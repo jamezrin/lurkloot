@@ -1061,6 +1061,12 @@
   "channelPointsPushClaimDescription": {
     "message": "一旦 Twitch 提供奖励即领取。关闭后每分钟只检查一次。"
   },
+  "joinRaidsTitle": {
+    "message": "加入突袭"
+  },
+  "joinRaidsDescription": {
+    "message": "当正在观看的频道突袭另一个频道时，加入该突袭。是否获得奖励点数由 Twitch 决定。Lurkloot 不会因此切换到另一个频道。"
+  },
   "alwaysEnterChatTitle": {
     "message": "始终进入频道聊天室"
   },

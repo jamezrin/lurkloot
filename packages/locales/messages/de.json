@@ -1061,6 +1061,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Beansprucht den Bonus, sobald Twitch ihn verfügbar macht. Deaktivieren, um nur einmal pro Minute zu prüfen."
   },
+  "joinRaidsTitle": {
+    "message": "Raids beitreten"
+  },
+  "joinRaidsDescription": {
+    "message": "Wenn der angesehene Kanal einen Raid auf einen anderen Kanal startet, tritt dem Raid bei. Ob das Bonuspunkte bringt, entscheidet Twitch. Lurkloot wechselt deshalb nicht in den anderen Kanal."
+  },
   "alwaysEnterChatTitle": {
     "message": "Immer dem Kanal-Chat beitreten"
   },

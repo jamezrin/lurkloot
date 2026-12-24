@@ -1061,6 +1061,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Resgata o bônus assim que a Twitch o disponibilizar. Desative para verificar apenas uma vez por minuto."
   },
+  "joinRaidsTitle": {
+    "message": "Entrar em raids"
+  },
+  "joinRaidsDescription": {
+    "message": "Quando o canal assistido fizer um raid para outro, entre no raid. A Twitch decide se isso dá pontos de bônus. O Lurkloot não muda para o outro canal por causa disso."
+  },
   "alwaysEnterChatTitle": {
     "message": "Sempre entrar no chat do canal"
   },

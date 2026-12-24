@@ -190,6 +190,7 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "strictCampaignAvailability",
     "endingBeforeDailyRewards",
     "channelPointsPushClaim",
+    "joinRaids",
     "watchStreakDefault",
     "watchStreakChannels",
     "watchStreakIgnoredChannels",
@@ -777,6 +778,7 @@ function normalizePlatform(
         twitch.ps.channelPointsPushClaim,
         DEFAULT_CLI_SETTINGS.platform.twitch.channelPointsPushClaim,
       ),
+      joinRaids: booleanOr(twitch.ps.joinRaids, DEFAULT_CLI_SETTINGS.platform.twitch.joinRaids),
       ...normalizeWatchStreakSettings(twitch.ps),
     },
     kick: {

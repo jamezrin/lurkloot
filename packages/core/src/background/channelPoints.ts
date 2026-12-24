@@ -9,13 +9,16 @@ import { autoClaimChannelPointsFor } from "@lurkloot/shared/settings";
 import { keepsAnyWatchStreak, watchStreakChoiceFor } from "@lurkloot/shared/watchStreaks";
 import { twitchExtensionProvider } from "../extensions/registry";
 import { pausedForManualWatch, recentManualWatch } from "../core/manualWatch";
+import { pausedBySchedule } from "../core/watchPause";
 import type { PlatformAdapter } from "../platforms/adapter";
-import type {
-  ChannelPointsClaimNotice,
-  ChannelPointsPushController,
-  PlaybackNotice,
-  PointsEarnedNotice,
-  WatchStreakNotice,
+import {
+  type ChannelPointsClaimNotice,
+  type ChannelPointsPushController,
+  type PlaybackNotice,
+  type PointsEarnedNotice,
+  RaidJoinUnsupportedError,
+  type RaidNotice,
+  type WatchStreakNotice,
 } from "../core/channelPointsPush";
 import { TWITCH_CHANNEL_POINTS_ALARM_NAME } from "./constants";
 import { requestedAdapterSettings } from "./adapterSettings";
@@ -62,6 +65,18 @@ function watchedTwitchChannelId(
   // Only a real Twitch id names a playback topic.
   return channelId && /^\d{1,20}$/.test(channelId) ? channelId : undefined;
 }
+
+// The channel whose raids are joined (#1457): the watched one, while the setting
+// is on. The daily pause is read here too, because the tick that ends the watch
+// runs a moment after the window begins.
+function raidChannelId(settings: EngineSettings, state: SchedulerState): string | undefined {
+  if (!settings.platform.twitch.joinRaids || pausedBySchedule(settings)) return undefined;
+  return watchedTwitchChannelId(settings, state);
+}
+
+// Raids remembered as joined. A countdown lasts about a minute and a half, so a
+// few cover any channel switch inside one.
+const RAID_JOINS_KEPT = 10;
 
 // The watching Twitch Extension provider whose Hermes broadcast topic says
 // when to refresh it (#757), on the channel LurkLoot itself watches.
@@ -134,11 +149,12 @@ export const TWITCH_CHANNEL_POINTS_JOBS: Readonly<Record<string, BackgroundJob>>
   [TWITCH_CHANNEL_POINTS_ALARM_NAME]: { run: (runner) => runner.runTwitchChannelPointsClaim() },
 };
 
-// Twitch channel points (#590): the push observer, its claim queue, the claim
-// effect and the one-minute job. Their state is this service's own.
+// Twitch channel points (#590): the push observer, its claim queue, the raid
+// joins it asks for (#1457), the claim effect and the one-minute job. Their
+// state is this service's own.
 export function createChannelPoints<S extends EngineSettings>(
   ports: BackgroundHostPorts<S>,
-  transaction: Pick<StateTransaction<S>, "onCommit" | "onTickConcluded">,
+  transaction: Pick<StateTransaction<S>, "commit" | "onCommit" | "onTickConcluded">,
   { lifecycleSlice }: Pick<ControllerSlices<S>, "lifecycleSlice">,
   calls: Pick<
     ControllerCalls<S>,
@@ -197,6 +213,16 @@ export function createChannelPoints<S extends EngineSettings>(
   // reset and shutdown abort them (#590); the tick's claim follows the tick's
   // own signal.
   const claimOperations = new Set<AbortController>();
+  // The raid join on its way, and the last raid acted on. Updates repeat all
+  // through a countdown; every one after the first ends here, unread.
+  let raidJoin: { raidId: string; channelId: string; operation: AbortController } | undefined;
+  let lastRaidId: string | undefined;
+  // Set once Twitch says it does not know the request: raids are left alone
+  // until this controller is created again.
+  let raidsUnsupported = false;
+  function abortRaidJoin(reason: string): void {
+    raidJoin?.operation.abort(new Error(reason));
+  }
   let jobReschedule: Promise<void> = Promise.resolve();
 
   function abortTwitchChannelPointsClaims(reason: string): void {
@@ -294,6 +320,7 @@ export function createChannelPoints<S extends EngineSettings>(
   // until #595 gives them after-commit hooks.
   async function stopTwitchChannelPointsPush(emit: EventEmitter): Promise<void> {
     cancelStreamDownCheck();
+    abortRaidJoin("Twitch live events stopped");
     await push.stop(emit);
   }
 
@@ -450,6 +477,7 @@ export function createChannelPoints<S extends EngineSettings>(
     controller: ChannelPointsPushController,
     settings: EngineSettings,
     claims: boolean,
+    raids: boolean,
     emit: EventEmitter,
   ): void {
     if (controller.pointsAvailable !== false) return;
@@ -460,11 +488,14 @@ export function createChannelPoints<S extends EngineSettings>(
       && requestedAdapterSettings("twitch", settings, ports.capabilities).some(
         ({ entry }) => entry.field === "channelPointsPushClaim",
       );
-    const level = requestedClaims ? "warn" : "debug";
+    const level = requestedClaims || raids ? "warn" : "debug";
     if (level === previousLevel) return;
     // A settings change can promote a previous debug report to a warning.
     pushAvailabilityReports.set(controller, level);
-    const detail = requestedClaims ? " Channel-point bonus claims will use polling." : "";
+    const detail = [
+      requestedClaims ? " Channel-point bonus claims will use polling." : "",
+      raids ? " Raids cannot be joined meanwhile." : "",
+    ].join("");
     emit({
       category: "diagnostic",
       platform: "twitch",
@@ -496,6 +527,109 @@ export function createChannelPoints<S extends EngineSettings>(
     streamDownCheck = { timer, channelId: notice.channelId };
   }
 
+  // Joins a raid as soon as it is announced (#1457). Waiting for the end of the
+  // countdown would lose it to a sleeping service worker, and a raid cancelled
+  // after joining needs no answer.
+  function handleRaidNotice(controller: ChannelPointsPushController, notice: RaidNotice): void {
+    if (push.current !== controller || lifecycleSlice.controllerShutdown || raidsUnsupported)
+      return;
+    if (notice.type === "raid-over") {
+      if (raidJoin?.raidId === notice.raidId) abortRaidJoin("The raid is over");
+      return;
+    }
+    if (lastRaidId === notice.raidId) return;
+    lastRaidId = notice.raidId;
+    abortRaidJoin("Another raid started");
+    const join = {
+      raidId: notice.raidId,
+      channelId: notice.channelId,
+      operation: new AbortController(),
+    };
+    raidJoin = join;
+    const run = withEventCollector(async (emit, events) => {
+      try {
+        await joinRaid(controller, notice, join.operation.signal, emit);
+      } catch (error) {
+        // A refusal is this raid's alone: it reaches no session, backoff or auth
+        // health, and the raid is not tried again.
+        if (join.operation.signal.aborted) return;
+        raidsUnsupported = error instanceof RaidJoinUnsupportedError;
+        emit({
+          category: "diagnostic",
+          platform: "twitch",
+          level: "warn",
+          message: raidsUnsupported
+            ? `Raids cannot be joined until Lurkloot is updated: ${errorMessage(error)}`
+            : `Could not join the raid: ${errorMessage(error)}`,
+        });
+      } finally {
+        if (raidJoin === join) raidJoin = undefined;
+        await reportBestEffort(events);
+      }
+    });
+    trackBackgroundWork(run);
+  }
+
+  // Not joined, so a later update may still find the channel watched.
+  function forgetRaid(raidId: string): void {
+    if (lastRaidId === raidId) lastRaidId = undefined;
+  }
+
+  async function joinRaid(
+    controller: ChannelPointsPushController,
+    { raidId, channelId }: RaidNotice,
+    signal: AbortSignal,
+    emit: EventEmitter,
+  ): Promise<void> {
+    const [settings, state] = await Promise.all([
+      ports.storage.loadSettings(),
+      ports.storage.loadState(),
+    ]);
+    if (push.current !== controller || signal.aborted) return;
+    const adapter =
+      raidChannelId(settings, state) === channelId
+        ? createAdapter("twitch", settings, emit, true)
+        : undefined;
+    if (!adapter?.joinRaid || push.observerFor(adapter.channelPointsPushRevision) !== controller) {
+      forgetRaid(raidId);
+      return;
+    }
+    // Recorded before the request, so a restart in between loses this raid
+    // rather than joining it twice.
+    const recorded = await transaction.commit(["twitch"], signal, (latest) => {
+      // The watch may have moved since the read above.
+      if (raidChannelId(settings, latest) !== channelId) {
+        forgetRaid(raidId);
+        return undefined;
+      }
+      const joined = latest.raidJoins?.twitch ?? [];
+      if (joined.includes(raidId)) return undefined;
+      return {
+        ...latest,
+        raidJoins: {
+          ...latest.raidJoins,
+          twitch: [...joined, raidId].slice(-RAID_JOINS_KEPT),
+        },
+      };
+    });
+    if (recorded.status !== "accepted") return;
+    // The commit can wait for its lock, and the user may have switched raids off
+    // or the daily pause begun meanwhile. The raid stays recorded, so it is lost.
+    const [currentSettings, currentState] = await Promise.all([
+      ports.storage.loadSettings(),
+      ports.storage.loadState(),
+    ]);
+    if (signal.aborted || raidChannelId(currentSettings, currentState) !== channelId) return;
+    await adapter.joinRaid(raidId, { signal });
+    const channel = state.sessions.twitch.channel;
+    emit({
+      category: "diagnostic",
+      platform: "twitch",
+      level: "info",
+      message: `Joined the raid from ${channel?.displayName ?? channel?.username ?? channelId}`,
+    });
+  }
+
   // Starts or stops the push for `state`. `since` is the slot's epoch read
   // before `state` was: a stop in between means `state` is out of date.
   async function reconcileTwitchChannelPointsPush(
@@ -509,6 +643,8 @@ export function createChannelPoints<S extends EngineSettings>(
     const streaks = streaksWanted(settings, state);
     const points = pointsWanted(settings, state);
     const channelId = watchedTwitchChannelId(settings, state);
+    const raidsFrom = raidsUnsupported ? undefined : raidChannelId(settings, state);
+    if (raidJoin && raidJoin.channelId !== raidsFrom) abortRaidJoin("The watch moved on");
     const sources = ports.twitch.supplementalSources;
     const watched = sources?.refreshNow ? watchedExtensionBroadcast(settings, state) : undefined;
     const token = watched
@@ -526,7 +662,7 @@ export function createChannelPoints<S extends EngineSettings>(
       since,
       emit,
       start: (controller) => {
-        reportPersistentPushFailure(controller, settings, claims, emit);
+        reportPersistentPushFailure(controller, settings, claims, raidsFrom !== undefined, emit);
         return controller.start({
           ...(claims
             ? {
@@ -555,6 +691,14 @@ export function createChannelPoints<S extends EngineSettings>(
                 playback: {
                   channelId,
                   onNotice: (notice: PlaybackNotice) => handlePlaybackNotice(controller, notice),
+                },
+              }
+            : {}),
+          ...(raidsFrom !== undefined
+            ? {
+                raid: {
+                  channelId: raidsFrom,
+                  onNotice: (notice: RaidNotice) => handleRaidNotice(controller, notice),
                 },
               }
             : {}),

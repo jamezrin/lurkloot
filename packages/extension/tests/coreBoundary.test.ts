@@ -105,6 +105,17 @@ describe("@lurkloot/core browser-free boundary", () => {
     ]);
   });
 
+  // The record is what keeps a raid from being joined twice (#1457).
+  it("records raid joins only from the channel-points service", () => {
+    const users = tsFiles(coreSrc)
+      .filter((file) => /raidJoins/.test(readFileSync(file, "utf8")))
+      .map((file) => file.slice(coreSrc.length + 1))
+      .sort();
+    // platformState.ts only classifies the key for merging.
+    expect(users).toEqual(["background/channelPoints.ts", "background/platformState.ts"]);
+    expect(readFileSync(join(coreSrc, "core/scheduler.ts"), "utf8")).not.toMatch(/raid/i);
+  });
+
   it("keeps the scheduler out of watch streaks", () => {
     expect(readFileSync(join(coreSrc, "core/scheduler.ts"), "utf8")).not.toMatch(/streak/i);
   });

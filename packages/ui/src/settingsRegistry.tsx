@@ -826,6 +826,26 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             ),
           };
 
+    const raidEntries: SettingsEntryDef[] =
+      platform === "twitch"
+        ? [
+            {
+              id: "twitch.joinRaids",
+              scope: scopeOf("platform"),
+              titleKey: "joinRaidsTitle",
+              descriptionKey: "joinRaidsDescription",
+              render: () => (
+                <SettingRow
+                  title={t("joinRaidsTitle")}
+                  description={t("joinRaidsDescription")}
+                  checked={settings.platform.twitch.joinRaids}
+                  onChange={(value) => void platformPatch("twitch", { joinRaids: value })}
+                />
+              ),
+            },
+          ]
+        : [];
+
     // Kick presence needs the Chrome offscreen relay (#754); on a host
     // without it the background warns once that the setting has no effect.
     const chatEntry: SettingsEntryDef = {
@@ -1138,7 +1158,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     return {
       id: platform,
       description: t(platform === "twitch" ? "twitchSectionDescription" : "kickSectionDescription"),
-      rows: [claimEntry, ...streakEntries, chatEntry],
+      rows: [claimEntry, ...raidEntries, ...streakEntries, chatEntry],
       groups,
     };
   };

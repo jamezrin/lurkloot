@@ -1061,6 +1061,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Odbierz bonus, gdy tylko Twitch go udostępni. Wyłącz, aby sprawdzać tylko raz na minutę."
   },
+  "joinRaidsTitle": {
+    "message": "Dołączaj do najazdów"
+  },
+  "joinRaidsDescription": {
+    "message": "Gdy oglądany kanał zrobi najazd na inny kanał, dołącz do najazdu. Czy to przyniesie bonusowe punkty, decyduje Twitch. Lurkloot z tego powodu nie przechodzi na inny kanał."
+  },
   "alwaysEnterChatTitle": {
     "message": "Zawsze wchodź na czat kanału"
   },

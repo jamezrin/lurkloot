@@ -6,19 +6,29 @@ sidebar:
 support:
   extension: "yes"
   cli: "yes"
-  note: In the CLI, instant claiming depends on Twitch accepting its live connection. Otherwise it checks once a minute.
+  note: In the CLI, instant claiming and joining raids depend on Twitch accepting its live connection. Without it, bonuses are checked once a minute.
 ---
 
 Every Twitch channel Lurkloot watches earns you that channel's channel points, whether it is watching for a drop, a Watchlist channel or a Twitch extension reward. On top of the points for watching, Lurkloot claims the bonus chest whenever one appears.
 
 ## Settings
 
-Both are in Settings under the Twitch section, and both are on by default:
+These are in Settings under the Twitch section. The first two are on by default, and **Join raids** is off:
 
 | Setting | What it does |
 | --- | --- |
 | **Auto-claim channel points** | Claims the bonus chest on the channel being watched. |
 | **Claim channel points from live events** | Claims the bonus as soon as Twitch offers it. Turn this off and Lurkloot checks once a minute instead. |
+| **Join raids** | Joins the raid when the channel being watched raids another one. |
+
+## Raids
+
+A raid is when a streamer sends their viewers on to another channel. With **Join raids** on, Lurkloot joins each raid of the channel it is watching, once.
+
+- Lurkloot stays on the channel it was watching and does not move to the raided one because of the raid, since that channel may not count for your drop. When the first channel goes offline, Lurkloot picks what to watch next as it always does.
+- Twitch decides whether joining a raid gives you bonus points. It may want you to be watching the raided channel, so do not count on them. If they arrive, **Activity** shows them under *Raid*.
+- Only the channel Lurkloot is watching counts. Channels it visits just to keep a watch streak do not, and nothing is joined during the daily pause or while you are watching Twitch yourself and Lurkloot is paused for it.
+- Raids are announced on Twitch's live connection. A raid is missed while that connection is down, or when Twitch turns the request down. Lurkloot does not try again and never opens a tab for it.
 
 ## Seeing what you earned
 
@@ -33,13 +43,14 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
   "accounts": {
     "twitch": {
       "autoClaimChannelPoints": true,
-      "channelPointsPushClaim": true
+      "channelPointsPushClaim": true,
+      "joinRaids": true
     }
   }
 }
 ```
 
-`channelPointsPushClaim` is **Claim channel points from live events**.
+`channelPointsPushClaim` is **Claim channel points from live events** and `joinRaids` is **Join raids**, which is off unless you turn it on.
 
 ## Things to know
 
