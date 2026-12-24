@@ -25,6 +25,10 @@ on:
         type: boolean
         default: false
     secrets:
+      ANDROID_ALPHA_KEYSTORE:
+        required: false
+      ANDROID_ALPHA_PASSWORD:
+        required: false
       CRX_PRIVATE_KEY:
         required: false
       CLOUDFLARE_API_TOKEN:
@@ -193,6 +197,9 @@ jobs:
       omit_apk: ${{ needs.pending.outputs.include_android == 'false' }}
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
+    secrets:
+      ANDROID_ALPHA_KEYSTORE: ${{ secrets.ANDROID_ALPHA_KEYSTORE }}
+      ANDROID_ALPHA_PASSWORD: ${{ secrets.ANDROID_ALPHA_PASSWORD }}
 
   desktop:
     needs: verify

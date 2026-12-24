@@ -96,6 +96,8 @@ jobs:
       pr_number: ${{ github.event.pull_request.number }}
       release_branch: true
     secrets:
+      ANDROID_ALPHA_KEYSTORE: ${{ secrets.ANDROID_ALPHA_KEYSTORE }}
+      ANDROID_ALPHA_PASSWORD: ${{ secrets.ANDROID_ALPHA_PASSWORD }}
       CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

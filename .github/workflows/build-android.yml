@@ -13,6 +13,17 @@ on:
         description: The trusted candidate asset list excludes Android
         type: boolean
         default: false
+    # As with CRX signing, the protected job environment supplies the values.
+    secrets:
+      ANDROID_ALPHA_KEYSTORE:
+        required: false
+      ANDROID_ALPHA_PASSWORD:
+        required: false
+      # Direct Test builds resolve these in android-test only.
+      ANDROID_TEST_KEYSTORE:
+        required: false
+      ANDROID_TEST_PASSWORD:
+        required: false
     outputs:
       has_android:
         description: Whether this run requires an Android artifact
@@ -137,8 +148,6 @@ jobs:
           grep -F "package: name='com.jamezrin.lurkloot.$channel' versionCode='$code' versionName='$VERSION'" badging.txt
       - name: Sign and verify the channel certificate
         env:
-          # Reference each environment secret by name. Dynamic secrets[...] lookup
-          # yielded empty inputs in the reusable Alpha job on the first 2.0 build.
           ALPHA_STORE: ${{ secrets.ANDROID_ALPHA_KEYSTORE }}
           ALPHA_PASSWORD: ${{ secrets.ANDROID_ALPHA_PASSWORD }}
           TEST_STORE: ${{ secrets.ANDROID_TEST_KEYSTORE }}
