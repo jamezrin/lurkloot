@@ -1,6 +1,6 @@
 ---
 title: Channels and chat
-description: Prefer channels you know, move a drop to another channel, block channels you don't want to support, and choose whether to appear in chat.
+description: Prefer channels you know or streams in your languages, move a drop to another channel, block channels, and choose whether to appear in chat.
 sidebar:
   order: 6
 support:
@@ -17,7 +17,25 @@ This also applies while a drop is being farmed. If a Watchlist channel, or a cha
 
 There is one exception. If the drop stopped making progress on one of your channels and Lurkloot moved it elsewhere, that channel waits 30 minutes before it can take the drop back. Each time it fails again on the same reward, the wait doubles, up to 4 hours. Once the drop makes progress on it again, or Lurkloot moves on to the next reward, the wait is cleared. If no other channel is live for the drop, Lurkloot still uses your channel.
 
-Turn it off to always go by viewer count.
+Turn it off to go by viewer count, or by your [preferred stream languages](#preferred-stream-languages) first if you set any.
+
+## Preferred stream languages
+
+The busiest channel for a drop is often in English. If you would rather support streamers in your own language, choose up to three languages under **Preferred stream languages**, best first. Lurkloot then picks a channel in this order:
+
+1. A channel from your Watchlist, then one you follow, while **Prefer followed and Watchlist channels** is on.
+2. A channel that streams in your first language, then your second, then your third.
+3. The channel with the most viewers.
+
+It is only a preference. When no channel in your languages is live for the drop, Lurkloot picks as if the list were empty. A drop limited to certain channels stays on those channels, and your languages only decide between them.
+
+This also applies while a drop is being farmed, and the same exception as above holds. If a channel in a language higher on your list goes live for the drop, Lurkloot moves to it and the drop keeps its progress. With **Prefer followed and Watchlist channels** on, it does not leave a channel you know for one you don't. It can take about ten minutes to notice a channel that is not among the biggest ones.
+
+Sometimes the channels in your languages do not count for a drop. When the drop has stopped on two of them, and has made no progress on another channel in the same language since, Lurkloot ignores your languages for the rest of that reward, so the drop is not held up. They count again from the next reward.
+
+To change the order, pick a language that is already in another place, and the two trade places. To remove one, choose **None**.
+
+The language is the one the streamer set for their channel, so it can be wrong. Some languages in the list exist only on Kick, such as Hebrew and Persian, or only on Twitch, such as American Sign Language. A language the platform does not have changes nothing there.
 
 ## Switch to another channel
 
@@ -56,16 +74,18 @@ The CLI's app (`lurkloot serve`) has the same controls, **Switch channel** inclu
   "accounts": {
     "twitch": {
       "preferKnownChannels": true,
+      "preferredStreamLanguages": ["fr", "es"],
       "excludedChannels": ["somechannel"],
       "strictCampaignAvailability": false,
       "alwaysEnterChat": false
     },
     "kick": {
       "preferKnownChannels": true,
+      "preferredStreamLanguages": ["fr"],
       "excludedChannels": ["otherchannel"]
     }
   }
 }
 ```
 
-Each account has its own values. `strictCampaignAvailability` is only for Twitch. Channel names are written without `@`.
+Each account has its own values. `strictCampaignAvailability` is only for Twitch. Channel names are written without `@`. Languages are codes such as `en`, `fr` or `pt`, best first. A code Lurkloot does not know is an error that lists the ones it accepts.

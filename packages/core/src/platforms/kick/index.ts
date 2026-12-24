@@ -9,6 +9,7 @@ import type {
   WatchSession,
   WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
+import type { StreamLanguage } from "@lurkloot/shared/streamLanguages";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import type { TablessWatchController } from "../../core/tablessWatch";
 import type { DiscoverySignalController } from "../../core/discoverySignals";
@@ -26,6 +27,7 @@ import {
   type ChannelPointsBalanceRead,
   type ChannelCheckBatch,
   type ChannelCheckRequest,
+  type ChannelLanguageLookup,
   type ClaimedChallenge,
   type KickPageContextCycleObservation,
   type PageFetcher,
@@ -60,6 +62,8 @@ import { isSafeFetchError } from "../../core/fetchError";
 import { KickRouteCounts, KickRouteState, safeKickRouteHost } from "./routeDiagnostics";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { isAuthIdentityValue } from "../../core/defaults";
+import { LanguageLookupState } from "../languageLookupState";
+import { KICK_DIRECTORY_LIMIT, kickLanguageLookup, kickStreamLanguage } from "./streamLanguages";
 import { FollowedChannelsCache, followedChannelFailureCause } from "../followedChannels";
 
 export { createKickClaimCapability } from "./claim/factory";
@@ -75,6 +79,7 @@ export { KickClaimState } from "./claim/v2";
 export class KickDiscoveryState {
   readonly followedChannels = new FollowedChannelsCache("kick", "Kick");
   readonly routeDiagnostics = new KickRouteState();
+  readonly languageLookup = new LanguageLookupState<ChannelCandidate[]>("kick", "Kick");
 }
 
 export interface KickAdapterOptions {
@@ -99,9 +104,10 @@ export interface KickAdapterOptions {
   // Kick farm (#755). Without it, the adapter's own fetcher is used, which is
   // right for a host whose fetcher has no tab fallback (the CLI).
   realtimeFetcher?: PageFetcher;
-  // Channel points balances are read through this when given. It must never open
-  // a page-context tab, since they are read only to be shown (#1455). Without
-  // it, the adapter's own fetcher is used, as for `realtimeFetcher`.
+  // Channel points balances and stream-language lookups are read through this
+  // when given. It must never open a page-context tab: the first are read only
+  // to be shown (#1455), the second serve only a preference (#1451). Without it,
+  // the adapter's own fetcher is used, as for `realtimeFetcher`.
   balanceFetcher?: PageFetcher;
 }
 
@@ -114,6 +120,7 @@ interface KickLivestream {
   channel?: { slug?: string; username?: string };
   category?: { id?: string | number; name?: string };
   viewer_count?: number;
+  language?: string | null;
   // The livestreams endpoint names the stream title `title`; channel-v2 uses
   // `session_title`. Accept both so candidate titles populate either way.
   title?: string;
@@ -129,6 +136,7 @@ interface KickChannelResponse {
     categories?: Array<{ id?: string | number; name?: string }>;
     viewer_count?: number;
     session_title?: string;
+    language?: string | null;
   } | null;
   // The channel's owner. profile_pic is null for an account without one.
   user?: { profile_pic?: string | null } | null;
@@ -804,12 +812,37 @@ export class KickAdapter implements PlatformAdapter {
     const aclCandidates = kickCandidatesFromCampaign(campaign);
     if (aclCandidates.length > 0) return aclCandidates;
 
+    return this.readDirectory(campaign, undefined, { signal, requireComplete });
+  }
+
+  readonly allowListLanguageLookup = true as const;
+
+  prepareLanguageLookup(languages: readonly StreamLanguage[]): ChannelLanguageLookup {
+    const lookups = this.discoveryState.languageLookup.begin(languages);
+    return kickLanguageLookup(languages, (key, campaign, language, signal) =>
+      lookups.read(
+        key,
+        () => this.readDirectory(campaign, language, { signal }, this.balanceFetcher),
+        this.emit,
+        signal,
+      ),
+    );
+  }
+
+  // The category's busiest live channels, in one language when given.
+  private async readDirectory(
+    campaign: DropCampaign,
+    language: string | undefined,
+    { signal, requireComplete }: AdapterOperationOptions,
+    fetcher: PageFetcher = this.fetcher,
+  ): Promise<ChannelCandidate[]> {
     const url = new URL("https://web.kick.com/api/v1/livestreams");
-    url.searchParams.set("limit", "25");
+    url.searchParams.set("limit", String(KICK_DIRECTORY_LIMIT));
     url.searchParams.set("sort", "viewer_count_desc");
     if (campaign.categoryId) url.searchParams.set("category_id", campaign.categoryId);
+    if (language) url.searchParams.set("language", language);
 
-    const response = await this.fetcher.fetchJson<KickLivestreamsResponse>(
+    const response = await fetcher.fetchJson<KickLivestreamsResponse>(
       url.toString(),
       { signal },
       this.emit,
@@ -828,6 +861,7 @@ export class KickAdapter implements PlatformAdapter {
     return streams
       .map((stream): ChannelCandidate => {
         const username = stream.channel?.slug ?? stream.channel?.username ?? stream.slug ?? "";
+        const streamLanguage = kickStreamLanguage(stream.language);
         return {
           platform: "kick",
           username,
@@ -840,6 +874,7 @@ export class KickAdapter implements PlatformAdapter {
           isAclMatch: false,
           viewerCount: stream.viewer_count,
           title: stream.title ?? stream.session_title,
+          ...(streamLanguage ? { language: streamLanguage } : {}),
           live: true,
         };
       })
@@ -1028,6 +1063,15 @@ export class KickAdapter implements PlatformAdapter {
       const actualCategoryId = category?.id == null ? undefined : String(category.id);
       const expectedCategoryId = campaign ? campaign.categoryId : channel.categoryId;
       const live = livestream !== null && Boolean(livestream?.is_live ?? true);
+      // The stream lists and the channel page can disagree. The lists pick the
+      // channel, so what they said stands, or two channels could take the
+      // watch from each other in turns. A page that names another language than
+      // it did before is different: the streamer changed it, and the lists are
+      // asked again.
+      const pageLanguage = kickStreamLanguage(livestream?.language) ?? channel.pageLanguage;
+      const changed = channel.pageLanguage !== undefined && pageLanguage !== channel.pageLanguage;
+      if (changed) this.discoveryState.languageLookup.forget();
+      const language = changed ? pageLanguage : (channel.language ?? pageLanguage);
       if (requireComplete && live && expectedCategoryId && actualCategoryId == null) {
         throw new Error("Kick discovery channel category evidence was incomplete");
       }
@@ -1041,6 +1085,8 @@ export class KickAdapter implements PlatformAdapter {
           categoryName: category?.name ?? channel.categoryName,
           viewerCount: livestream?.viewer_count ?? channel.viewerCount,
           title: livestream?.session_title ?? channel.title,
+          ...(language ? { language } : {}),
+          ...(pageLanguage ? { pageLanguage } : {}),
           profileImageUrl: safeHttpsUrl(data.user?.profile_pic) ?? channel.profileImageUrl,
           channelId: data.id == null ? channel.channelId : String(data.id),
           broadcastId: livestream?.id == null ? channel.broadcastId : String(livestream.id),

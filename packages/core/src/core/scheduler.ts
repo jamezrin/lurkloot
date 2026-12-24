@@ -25,6 +25,7 @@ import {
   type WatchTabStopOutcome,
 } from "@lurkloot/shared/models";
 import { campaignForWatching, campaignPassesCategoryFilter } from "@lurkloot/shared/categories";
+import { streamLanguageRank, type StreamLanguage } from "@lurkloot/shared/streamLanguages";
 import { pinIndex, rankCampaigns } from "@lurkloot/shared/ranking";
 import {
   campaignFilterMiss,
@@ -100,7 +101,14 @@ import { pausedForManualWatch } from "./manualWatch";
 import { pausedBySchedule } from "./watchPause";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "./heartbeatCadence";
 import { selectionAdapterFromDiscoverySnapshot, type DiscoverySnapshot } from "./discoverySnapshot";
-import { heldLoginGroups, heldLogins, noProgressEntries } from "./noProgressHold";
+import {
+  channelEarned,
+  heldLoginGroups,
+  heldLogins,
+  languagesForReward,
+  noProgressEntries,
+  withEarnedLanguage,
+} from "./noProgressHold";
 import {
   CAMPAIGN_HOLD_MIN_CHANNELS,
   CAMPAIGN_HOLD_MIN_UNCREDITED_MS,
@@ -273,7 +281,8 @@ function isPinned(campaign: DropCampaign, settings: EngineSettings): boolean {
 }
 
 // Ranks candidates the user has a relationship with above anonymous directory
-// channels: an explicit Watchlist entry first, then a followed channel.
+// channels: an explicit Watchlist entry first, then a followed channel. The
+// preferred stream languages rank the channels this leaves equal.
 // Purely a tie-break among channels that already qualify for the campaign, so it
 // never changes *what* is farmed, only *where* it is farmed.
 function channelPreferenceScore(
@@ -317,62 +326,79 @@ async function preferredFollowedChannels(
   }
 }
 
-// Whether "Prefer followed and Watchlist channels" ranks `candidate` above the
-// channel the current drop is farmed on. Selection applies that ranking when it
-// picks a channel; this applies it to a watch already running, so a known
-// channel that goes live for the same campaign takes over from a channel the
-// user does not know. Drop progress belongs to the account, not the channel, so
-// the move costs no watched minutes. It is only ever strictly better, so two
-// channels of the same rank never trade places back and forth.
-function knownChannelRanking(
+// Whether the channel preferences rank `candidate` above the channel the
+// current drop is farmed on: "Prefer followed and Watchlist channels" first,
+// then "Preferred stream languages". Selection applies that ranking when it
+// picks a channel; this applies it to a watch already running, so a preferred
+// channel that goes live for the same campaign takes over from one the user
+// has less reason to want. Drop progress belongs to the account, not the
+// channel, so the move costs no watched minutes. It is only ever strictly
+// better, so two channels of the same rank never trade places back and forth.
+function preferredChannelRanking(
   previous: WatchSession,
   settings: EngineSettings,
   adapter: Partial<Pick<PlatformAdapter, "listFollowedChannels">>,
   signal?: AbortSignal,
 ): {
-  // Whether any known channel could outrank the current one at all.
+  // Whether any channel could outrank the current one at all.
   canBeOutranked: () => Promise<boolean>;
   // The stop that hands the watch to `candidate`, or undefined to stay.
   outranks: (candidate: ChannelCandidate) => Promise<KeepWatchingResult | undefined>;
 } {
   const watchlist = preferredWatchlist(previous.platform, settings);
   const currentLogin = previous.channel?.username.toLowerCase();
-  // A known channel the no-progress rotation just moved away from does not get
-  // the watch back while its hold lasts.
-  const stalled = new Set(
-    heldLogins(noProgressEntries(previous.noProgressChannels, previous), Date.now()),
-  );
+  // A preferred channel the no-progress rotation just moved away from does not
+  // get the watch back while its hold lasts.
+  const stalls = noProgressEntries(previous.noProgressChannels, previous);
+  const stalled = new Set(heldLogins(stalls, Date.now()));
   let followed: Promise<ReadonlySet<string>> | undefined;
   const followedLogins = () => {
     followed ??= preferredFollowedChannels(settings, adapter, signal);
     return followed;
   };
-  const rankable = () =>
-    settings.preferKnownChannels && currentLogin !== undefined && !watchlist.has(currentLogin);
+  const preferred = languagesForReward(settings.preferredStreamLanguages, stalls);
+  const languageRank = (channel: ChannelCandidate | undefined) =>
+    streamLanguageRank(channel?.language, preferred);
+  // A current channel whose language nobody has read yet may well be in the
+  // best one, so it is not left for its language.
+  const currentLanguageRank = previous.channel?.language ? languageRank(previous.channel) : 0;
   return {
     async canBeOutranked() {
-      if (!rankable()) return false;
+      if (currentLogin === undefined) return false;
+      if (currentLanguageRank > 0) return true;
+      if (!settings.preferKnownChannels || watchlist.has(currentLogin)) return false;
       if (watchlist.size > 0) return true;
       const logins = await followedLogins();
-      return logins.size > 0 && !logins.has(currentLogin!);
+      return logins.size > 0 && !logins.has(currentLogin);
     },
     async outranks(candidate) {
-      if (!rankable()) return undefined;
+      if (currentLogin === undefined) return undefined;
       const login = candidate.username.toLowerCase();
       if (login === currentLogin || stalled.has(login)) return undefined;
       // The allow list outranks preference in selection too: a channel outside
       // it may not earn the drop at all, so it never takes over from one inside.
       if (previous.channel?.isAclMatch && !candidate.isAclMatch) return undefined;
-      if (watchlist.has(login)) {
+      const watchlisted = watchlist.has(login);
+      if (watchlisted !== watchlist.has(currentLogin)) {
+        if (!watchlisted) return undefined;
         return stopWatching(
           `Watchlist channel ${candidate.username} is live for the current campaign`,
           "higher_priority_watchlist",
         );
       }
-      const logins = await followedLogins();
-      if (!logins.has(login) || logins.has(currentLogin!)) return undefined;
+      if (!watchlisted) {
+        const logins = await followedLogins();
+        if (logins.has(login) !== logins.has(currentLogin)) {
+          if (!logins.has(login)) return undefined;
+          return stopWatching(
+            `Followed channel ${candidate.username} is live for the current campaign`,
+            "target_changed",
+          );
+        }
+      }
+      if (languageRank(candidate) >= currentLanguageRank) return undefined;
       return stopWatching(
-        `Followed channel ${candidate.username} is live for the current campaign`,
+        `Channel ${candidate.username} is live for the current campaign in a preferred language`,
         "target_changed",
       );
     },
@@ -406,6 +432,8 @@ export async function chooseCampaignDecision(
   watchlistAheadChecked = false,
   // Campaigns set aside because watching them credits nothing (#1448).
   holds: CampaignHoldView = NO_CAMPAIGN_HOLDS,
+  languagesFor: (campaign: DropCampaign, reward: DropReward) => readonly StreamLanguage[] = () =>
+    settings.preferredStreamLanguages,
 ): Promise<WatchDecision> {
   const sorted = rankForWatching(campaigns, settings, holds.setAside);
   const noCampaignReason = noEligibleCampaignReason(campaigns, settings);
@@ -500,6 +528,7 @@ export async function chooseCampaignDecision(
       deduplicated.length > 1
         ? await resolveFollowedChannels()
         : (followedChannels ?? new Set<string>());
+    const languages = languagesFor(campaign, reward);
     // Once it is likely that a campaign is not credited, the channels it was
     // already watched on go after the rest, the one tried longest ago first, so
     // each new round goes on with channels it has not tried.
@@ -517,6 +546,10 @@ export async function chooseCampaignDecision(
           channelPreferenceScore(left, idleWatchlist, followed)
           - channelPreferenceScore(right, idleWatchlist, followed);
         if (preference !== 0) return preference;
+        const language =
+          streamLanguageRank(left.language, languages)
+          - streamLanguageRank(right.language, languages);
+        if (language !== 0) return language;
         return (right.viewerCount ?? 0) - (left.viewerCount ?? 0);
       });
 
@@ -862,6 +895,8 @@ function channelFromCheck(
     categoryName: check.candidate.categoryName ?? candidate.categoryName,
     viewerCount: check.candidate.viewerCount ?? candidate.viewerCount,
     title: check.candidate.title ?? candidate.title,
+    language: check.candidate.language ?? candidate.language,
+    pageLanguage: check.candidate.pageLanguage ?? candidate.pageLanguage,
     profileImageUrl: check.candidate.profileImageUrl ?? candidate.profileImageUrl,
     broadcastId: check.candidate.broadcastId ?? candidate.broadcastId,
     channelId: check.candidate.channelId ?? candidate.channelId,
@@ -931,7 +966,7 @@ function sessionForDecision(
   return retainTablessHeartbeat(previous, next);
 }
 
-// The no-progress record for the session `next` (read by knownChannelRanking,
+// The no-progress record for the session `next` (read by preferredChannelRanking,
 // selectWatchTarget and discovery). A channel the rotation moves away from this
 // tick cannot take the watch back for a while. Not for the whole reward: a
 // stall is offlineRetryLimit flat progress readings (three by default), and
@@ -957,8 +992,14 @@ function nextNoProgressChannels(
   const { campaignId, rewardId } = next;
   // Nothing farmed this tick, for example while every channel is offline: the
   // record keeps its own scope, and the next watch keeps it only when that is
-  // the same reward.
-  if (next.status !== "watching" || !campaignId || !rewardId) return previous.noProgressChannels;
+  // the same reward. What the watch that ends here earned still counts.
+  if (next.status !== "watching" || !campaignId || !rewardId) {
+    const record = previous.noProgressChannels;
+    const own = noProgressEntries(record, previous);
+    return record && own.length > 0
+      ? { ...record, channels: withEarnedLanguage(own, previous, campaigns) }
+      : record;
+  }
   const entries = new Map(
     noProgressEntries(previous.noProgressChannels, next).map(
       (entry) => [entry.login, entry] as const,
@@ -974,11 +1015,18 @@ function nextNoProgressChannels(
       login: leaving,
       until: new Date(now + noProgressHoldMs(stalls)).toISOString(),
       stalls,
+      // A channel that earned during this watch says nothing against its language.
+      ...(previous.channel?.language && !channelEarned(previous, campaigns)
+        ? { language: previous.channel.language }
+        : {}),
     });
   }
   // lastWatchedMinutes is only carried while the channel stays the same, so
   // progress since that reading was earned on `leaving`.
   if (leaving && sameReward && watchProgress(campaigns, previous).advanced) entries.delete(leaving);
+  if (sameReward)
+    for (const entry of withEarnedLanguage([...entries.values()], previous, campaigns))
+      entries.set(entry.login, entry);
   if (leaving && moved && switched) {
     const prior = entries.get(leaving);
     const until = Math.max(now + noProgressHoldMs(1), Date.parse(prior?.until ?? "") || 0);
@@ -1083,6 +1131,26 @@ function readCampaignHolds(
     triedChannels: (campaign) => triedChannels(holdOf(campaign.id)),
   };
   return { holdOf, setAside, holdView };
+}
+
+// The preferred languages that count for a reward: none once its watch stalled
+// on enough channels in them. `stalling` is the channel that stalls right now
+// on the previous watch's reward, which no record holds yet.
+function languagesForSelection(
+  previous: WatchSession,
+  settings: EngineSettings,
+  stalling?: ChannelCandidate,
+) {
+  return (campaign: DropCampaign, reward: DropReward): readonly StreamLanguage[] =>
+    languagesForReward(
+      settings.preferredStreamLanguages,
+      // Scoped by the record itself, which outlives an idle stretch.
+      noProgressEntries(previous.noProgressChannels, {
+        campaignId: campaign.id,
+        rewardId: reward.id,
+      }),
+      campaign.id === previous.campaignId && reward.id === previous.rewardId ? stalling : undefined,
+    );
 }
 
 // What this check adds to the evidence that the campaign is not credited, or
@@ -1210,6 +1278,11 @@ async function selectWatchTarget(
         : undefined;
     // Scoped by the record itself, which outlives an idle stretch.
     const record = previous.noProgressChannels;
+    const languagesFor = languagesForSelection(
+      previous,
+      settings,
+      justStalled && !channelEarned(previous, campaigns) ? previous.channel : undefined,
+    );
     const stalled = (campaign: DropCampaign, reward: DropReward) =>
       heldLoginGroups(
         noProgressEntries(record, { campaignId: campaign.id, rewardId: reward.id }),
@@ -1240,6 +1313,7 @@ async function selectWatchTarget(
           false,
           true,
           holdView,
+          languagesFor,
         );
         return channel !== undefined && !tried.has(channel.username.toLowerCase());
       };
@@ -1270,6 +1344,7 @@ async function selectWatchTarget(
       includeIdleWatchlist,
       true,
       holdView,
+      languagesFor,
     );
     retention =
       currentWatch && (currentWatch.top || uncredited)
@@ -1489,6 +1564,7 @@ async function answerChannelSwitch(
     true,
     // Channels this campaign was watched on without credit go last here too.
     readCampaignHolds(snapshot.platform, [campaign], settings, holdContext).holdView,
+    languagesForSelection(previous, settings),
   );
   if (!other) return answered;
   const reason = "The user asked for another channel";
@@ -1541,6 +1617,7 @@ export function campaignSearchFingerprint(
     settings: {
       priorityMode: settings.priorityMode,
       preferKnownChannels: settings.preferKnownChannels,
+      preferredStreamLanguages: settings.preferredStreamLanguages,
       // Carries this platform's pins and exclusions.
       platform: settings.platform[campaign.platform],
     },
@@ -2729,6 +2806,15 @@ export async function* decidePlatformTick(
       // previous one's stall count or its minutes baseline.
       session.noProgressChecks =
         shouldKeep.keep && sameChannel ? (shouldKeep.noProgressChecks ?? 0) : 0;
+      const sameWatch =
+        shouldKeep.keep
+        && sameChannel
+        && previous.campaignId === session.campaignId
+        && previous.rewardId === session.rewardId;
+      session.startMinutes = sameWatch
+        ? previous.startMinutes
+        : watchProgress(campaigns, session).watchedMinutes;
+      session.earned = (sameWatch && channelEarned(previous, campaigns)) || undefined;
       session.lastWatchedMinutes =
         shouldKeep.keep && sameChannel ? shouldKeep.lastWatchedMinutes : undefined;
 
@@ -3265,20 +3351,20 @@ async function evaluateCurrentWatch(
     signal,
     hold,
   );
-  // The search this skips is also where "Prefer followed and Watchlist
-  // channels" picks the channel. When a known channel outranks the current one
-  // and is live for this campaign, run the search, so it is picked and
-  // shouldKeepWatching lets the watch move to it.
+  // The search this skips is also where the channel preferences pick the
+  // channel. When a preferred channel outranks the current one and is live for
+  // this campaign, run the search, so it is picked and shouldKeepWatching lets
+  // the watch move to it.
   if (
     top
     && keep.keep
-    && (await knownChannelLiveForCampaign(previous, campaign, settings, adapter, signal))
+    && (await preferredChannelLiveForCampaign(previous, campaign, settings, adapter, signal))
   )
     return undefined;
   return { decision, keep, top };
 }
 
-async function knownChannelLiveForCampaign(
+async function preferredChannelLiveForCampaign(
   previous: WatchSession,
   campaign: DropCampaign,
   settings: EngineSettings,
@@ -3286,7 +3372,7 @@ async function knownChannelLiveForCampaign(
     Partial<Pick<PlatformAdapter, "listFollowedChannels">>,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  const ranking = knownChannelRanking(previous, settings, adapter, signal);
+  const ranking = preferredChannelRanking(previous, settings, adapter, signal);
   if (!(await ranking.canBeOutranked())) return false;
   const platformSettings = settings.platform[previous.platform];
   const watchCampaign = campaignForWatching(campaign, platformSettings);
@@ -3390,15 +3476,15 @@ async function shouldKeepWatching(
     return stopWatching("Higher priority Watchlist channel available", "higher_priority_watchlist");
   }
 
-  // The same drop on a channel the user knows: with "Prefer followed and
-  // Watchlist channels" on, the known channel takes over.
+  // The same drop on a channel the user prefers: one they know, or one in a
+  // preferred language, takes over.
   if (
     changedTarget
     && nextDecision.action === "watch"
     && nextDecision.campaign?.id === previous.campaignId
     && nextDecision.channel
   ) {
-    const preferred = await knownChannelRanking(previous, settings, adapter, signal).outranks(
+    const preferred = await preferredChannelRanking(previous, settings, adapter, signal).outranks(
       nextDecision.channel,
     );
     if (preferred) return preferred;

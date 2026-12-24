@@ -18,6 +18,7 @@ import {
 import { DEFAULT_CAMPAIGN_MODE, normalizeCampaignMode } from "./campaignPicks";
 import { defaultRewardFilter, normalizeRewardFilter } from "./rewardFilter";
 import { normalizeSkippedRewards } from "./skippedRewards";
+import { normalizePreferredStreamLanguages } from "./streamLanguages";
 import { DEFAULT_UNLINKED_CAMPAIGN_MODE, normalizeUnlinkedCampaignMode } from "./unlinkedCampaigns";
 import { DEFAULT_WATCH_PAUSE_SCHEDULE, normalizeWatchPauseSchedule } from "./watchPauseSchedule";
 import {
@@ -94,6 +95,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   autoStartDropFarming: true,
   idleWatchlistFallbackOnly: true,
   preferKnownChannels: true,
+  preferredStreamLanguages: [],
   completedByRewardFilter: false,
   keepFinishedCampaigns: true,
   priorityMode: "ending_soonest",
@@ -240,6 +242,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
       value?.preferKnownChannels,
       DEFAULT_ENGINE_SETTINGS.preferKnownChannels,
     ),
+    preferredStreamLanguages: normalizePreferredStreamLanguages(value?.preferredStreamLanguages),
     completedByRewardFilter: booleanOr(
       value?.completedByRewardFilter,
       DEFAULT_ENGINE_SETTINGS.completedByRewardFilter,

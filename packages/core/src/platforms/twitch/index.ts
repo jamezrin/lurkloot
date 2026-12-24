@@ -10,6 +10,7 @@ import type {
   WatchStreakEntry,
   WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
+import type { StreamLanguage } from "@lurkloot/shared/streamLanguages";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { LogLevel } from "@lurkloot/shared/logging";
@@ -26,6 +27,13 @@ import {
   type TablessWatchController,
   type WatchContext,
 } from "../../core/tablessWatch";
+import { LanguageLookupState } from "../languageLookupState";
+import {
+  STREAM_LANGUAGES_OPERATION,
+  twitchLanguageLookup,
+  twitchStreamLanguage,
+  type TwitchStreamLanguagesData,
+} from "./streamLanguages";
 import { FollowedChannelsCache, followedChannelFailureCause } from "../followedChannels";
 import type { WebSocketFactory } from "../../core/webSocket";
 import type { ChatPresenceClient } from "../../core/chatPresence";
@@ -38,6 +46,7 @@ import {
   type CandidateSelectionOptions,
   type ChannelPointsBalanceRead,
   type ChannelPointsClaimOptions,
+  type ChannelLanguageLookup,
   type KnownChannelChecks,
   type PageFetcher,
   type PlatformAdapter,
@@ -235,6 +244,9 @@ export interface TwitchAdapterOptions {
   // candidate and left drops unfarmed (#400). When off, live/category
   // validation alone decides, matching TwitchDropsMiner's default.
   strictCampaignAvailability?: boolean;
+  // Whether stream checks also ask for the channel's language. Set while
+  // preferred stream languages are: nobody else depends on that field.
+  readStreamLanguages?: boolean;
   // Supplies the integrity bundle each request should carry. The transport
   // attaches it itself rather than letting the fetcher pick one up from a global,
   // so the token a rejection reports is provably the token that was sent: the
@@ -298,14 +310,16 @@ const TWITCH_QUERIES = {
 // Persisted query hashes for stream info rotate and eventually return
 // PersistedQueryNotFound. The viewer-count check sends this inline query instead
 // so it keeps working without depending on a server-side registered hash.
-const STREAM_INFO_QUERY = `query StreamInfo($channel: String!) {
+const streamInfoQuery = (language: string) => `query StreamInfo($channel: String!) {
   user(login: $channel) {
     id
     displayName
     profileImageURL(width: 70)
-    stream { id type viewersCount game { id name } }
+${language}    stream { id type viewersCount game { id name } }
   }
 }`;
+const STREAM_INFO_QUERY = streamInfoQuery("");
+const STREAM_INFO_LANGUAGE_QUERY = streamInfoQuery("    broadcastSettings { language }\n");
 
 // Inline query for the signed-in account's live followed channels. Sent inline
 // because the web client resolves the follow directory from its sidebar cache,
@@ -626,6 +640,7 @@ interface TwitchStreamInfoData {
     id?: string;
     displayName?: string;
     profileImageURL?: string;
+    broadcastSettings?: { language?: string | null } | null;
     stream?: {
       id?: string;
       type?: string;
@@ -732,6 +747,8 @@ type TwitchAvailabilityCandidate = {
 interface TwitchKnownChannelProbe {
   rateLimited: boolean;
   attemptedAvailability: Set<string>;
+  // Whether the answers rank channels, which the language takes part in.
+  ranksChannels?: true;
 }
 
 interface TwitchFollowedLiveData {
@@ -843,6 +860,7 @@ export class TwitchDiscoveryState {
   // self-contained value object. Not readonly only so setAuthenticatedUser can
   // swap it wholesale — see there for why replacing beats clearing in place.
   followedChannels = new FollowedChannelsCache("twitch", "Twitch");
+  readonly languageLookup = new LanguageLookupState<TwitchStreamLanguagesData>("twitch", "Twitch");
   // Reward campaigns (#904): replaced whole on an account switch, like the
   // follow list, so a read in flight for the old account cannot write into it.
   rewardCampaigns = new TwitchRewardCampaignCache();
@@ -2704,6 +2722,37 @@ export class TwitchAdapter implements PlatformAdapter {
       .filter((candidate): candidate is ChannelCandidate => Boolean(candidate));
   }
 
+  // Anonymous, like the stream checks: public data a rejected session must not
+  // hide, and no reason to mint an integrity token.
+  prepareLanguageLookup(
+    languages: readonly StreamLanguage[],
+    current?: ChannelCandidate,
+  ): ChannelLanguageLookup {
+    const lookups = this.discoveryState.languageLookup.begin(languages);
+    // Already known to have ended, so its replacement is looked for right away.
+    const ended = this.streamEndReported(current?.channelId);
+    return twitchLanguageLookup(languages, current, ended, (key, variables, query, signal) =>
+      lookups.read(
+        key,
+        async () => {
+          const { data } = await this.gql<TwitchStreamLanguagesData>(
+            STREAM_LANGUAGES_OPERATION,
+            "",
+            variables,
+            query,
+            "omit",
+            this.emit,
+            signal,
+          );
+          if (!data) throw new Error("Twitch returned no stream languages");
+          return data;
+        },
+        this.emit,
+        signal,
+      ),
+    );
+  }
+
   // A campaign that earns in several categories (a reward campaign) reads their
   // directories in order until it has enough channels, within a request cap:
   // the first categories it lists can be all but empty of Drops-enabled streams
@@ -3066,7 +3115,11 @@ export class TwitchAdapter implements PlatformAdapter {
     candidates: ChannelCandidate[],
     { signal }: AdapterOperationOptions = {},
   ): Promise<KnownChannelChecks> {
-    const probe: TwitchKnownChannelProbe = { rateLimited: false, attemptedAvailability: new Set() };
+    const probe: TwitchKnownChannelProbe = {
+      rateLimited: false,
+      attemptedAvailability: new Set(),
+      ranksChannels: true,
+    };
     const streams = await this.batchStreamInfoChecks(candidates, undefined, signal, probe);
     return {
       streams: {
@@ -3644,6 +3697,13 @@ export class TwitchAdapter implements PlatformAdapter {
     const cache = this.discoveryState.streams;
     const generation = cache.generation;
     const at = Date.now();
+    // Only where the answer ranks a campaign's channels. The single checks after
+    // a failed batch never ask for it, so a problem with that one field costs
+    // the preference and not the channel.
+    const query =
+      this.options.readStreamLanguages && (campaign || probe?.ranksChannels)
+        ? STREAM_INFO_LANGUAGE_QUERY
+        : STREAM_INFO_QUERY;
     let raw: unknown;
     try {
       raw = await this.fetcher.fetchJson<unknown>(
@@ -3663,7 +3723,7 @@ export class TwitchAdapter implements PlatformAdapter {
             candidates.map((candidate) => ({
               operationName: "StreamInfo",
               variables: { channel: candidate.username },
-              query: STREAM_INFO_QUERY,
+              query,
             })),
           ),
         },
@@ -3711,6 +3771,7 @@ export class TwitchAdapter implements PlatformAdapter {
   ): ChannelCheck {
     const stream = user.stream;
     const categoryId = stream?.game?.id;
+    const language = twitchStreamLanguage(user.broadcastSettings?.language);
     return {
       live: Boolean(stream),
       ...(!stream && this.streamEndReported(user.id ?? candidate.channelId)
@@ -3724,6 +3785,7 @@ export class TwitchAdapter implements PlatformAdapter {
         categoryId: categoryId ?? candidate.categoryId,
         categoryName: stream?.game?.name ?? candidate.categoryName,
         viewerCount: stream?.viewersCount ?? candidate.viewerCount,
+        ...(language ? { language } : {}),
         channelId: user.id ?? candidate.channelId,
         broadcastId: stream?.id ?? candidate.broadcastId,
         live: Boolean(stream),

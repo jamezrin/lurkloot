@@ -29,6 +29,7 @@ import {
   SettingsLinkRow,
 } from "./settingsControls";
 import { PlatformExcludedChannels } from "./settingsPlatform";
+import { PreferredStreamLanguagesRow } from "./streamLanguageSettings";
 import { WatchPauseScheduleSettings } from "./watchPauseSettings";
 import { NotificationChannelSettings } from "./notificationChannelSettings";
 import {
@@ -463,6 +464,23 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                 checked={settings.preferKnownChannels}
                 onChange={(value) =>
                   void onSettingsChange({ preferKnownChannels: value }, { tickAfterSave: true })
+                }
+              />
+            ),
+          },
+          {
+            id: "general.drops.preferredStreamLanguages",
+            scope: scopeOf("preferredStreamLanguages"),
+            titleKey: "preferredStreamLanguagesTitle",
+            descriptionKey: "preferredStreamLanguagesDescription",
+            render: () => (
+              <PreferredStreamLanguagesRow
+                languages={settings.preferredStreamLanguages}
+                onChange={(value) =>
+                  void onSettingsChange(
+                    { preferredStreamLanguages: value },
+                    { tickAfterSave: true },
+                  )
                 }
               />
             ),

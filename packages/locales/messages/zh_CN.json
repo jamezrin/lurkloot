@@ -968,6 +968,21 @@
   "preferKnownChannelsDescription": {
     "message": "当某个掉宝可在多个频道获取时，优先选择你已关注或已加入观看列表的频道，而非陌生频道。"
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "优先直播语言"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "当某个掉宝可在多个频道获取时，优先选择以你列表中第一种语言直播的频道，其次是列表中的下一种语言，而非观众更多的频道。绝不会让掉宝未被挂机。"
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "优先语言 $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "无"
+  },
+  "streamLanguageAse": {
+    "message": "美国手语"
+  },
   "completedByRewardFilterTitle": {
     "message": "按要挂机的奖励完成活动"
   },

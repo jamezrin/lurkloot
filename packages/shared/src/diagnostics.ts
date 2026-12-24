@@ -151,6 +151,7 @@ export function buildDiagnosticsExport(input: DiagnosticsExportInput): {
             [
               ...farmingSettingsEntries(snapshot.settings, id),
               ["preferKnownChannels", snapshot.settings.preferKnownChannels],
+              ["preferredStreamLanguages", snapshot.settings.preferredStreamLanguages.join(", ")],
               ["pollIntervalMinutes", snapshot.settings.pollIntervalMinutes],
               [
                 "watchSourcePriority",

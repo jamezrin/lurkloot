@@ -126,6 +126,7 @@ const BACKING: Record<string, Backing> = {
   priorityMode: engine("scheduler campaign order"),
   idleWatchlistFallbackOnly: engine("watch source priority migration input"),
   preferKnownChannels: engine("scheduler channel order"),
+  preferredStreamLanguages: engine("scheduler channel order and discovery language lookup"),
   completedByRewardFilter: engine("app UI Completed list"),
   keepFinishedCampaigns: engine("state commits' campaign history"),
   offlineRetryLimit: engine("scheduler offline rotation"),

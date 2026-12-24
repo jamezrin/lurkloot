@@ -18,6 +18,7 @@ export const SETTING_SCOPES = {
   autoStartDropFarming: "extension",
   idleWatchlistFallbackOnly: "old-layout",
   preferKnownChannels: "account",
+  preferredStreamLanguages: "account",
   completedByRewardFilter: "account",
   keepFinishedCampaigns: "account",
   priorityMode: "account",

@@ -14,7 +14,7 @@ Kick runs drop campaigns too: watch a game's streams for a while and earn an in-
 ## How it works
 
 1. **Finding campaigns.** Lurkloot reads Kick's list of drop campaigns and your progress on each. It hears about newly started campaigns straight away.
-2. **Choosing a channel.** It uses a channel the campaign lists, or else the live channel with the most viewers in that game. A channel you follow or have in your Watchlist wins when **Prefer followed and Watchlist channels** is on.
+2. **Choosing a channel.** It uses a channel the campaign lists, or else the live channel with the most viewers in that game. A channel you follow or have in your Watchlist wins when **Prefer followed and Watchlist channels** is on, and a channel in one of your [preferred stream languages](/guide/choosing/channels#preferred-stream-languages) wins over a bigger one.
 3. **Watching.** In the background, Lurkloot joins the stream as a viewer, the same way an open Kick page does, without playing the video.
 4. **Claiming.** Each reward is claimed once its watch time is reached.
 

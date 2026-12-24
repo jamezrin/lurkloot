@@ -162,6 +162,7 @@ describe("settings registry", () => {
         "general.drops.autoClaim",
         "general.drops.skipUnfinishable",
         "general.drops.preferKnownChannels",
+        "general.drops.preferredStreamLanguages",
         "general.drops.completedByRewardFilter",
         "general.drops.keepFinishedCampaigns",
         "general.drops.forgetExcluded",

@@ -97,7 +97,7 @@ async function mountPopup(
 
 // The first watch order on the page is Twitch's; Kick's follows in its section.
 function shownSources(container: Element): string[] {
-  const list = container.querySelector("ol");
+  const list = container.querySelector("ol:has([data-watch-source])");
   return [...(list?.querySelectorAll("[data-watch-source]") ?? [])].map(
     (item) => item.getAttribute("data-watch-source") ?? "",
   );

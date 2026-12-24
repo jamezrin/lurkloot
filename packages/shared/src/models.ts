@@ -1,5 +1,6 @@
 import type { CriticalHealthState } from "./criticalHealth";
 import type { NotificationSettings } from "./notificationChannels";
+import type { ChannelLanguage, StreamLanguage } from "./streamLanguages";
 import type { WatchPauseSchedule } from "./watchPauseSchedule";
 
 /** Every supported platform, in display order. Derive platform lists from this, never a literal copy. */
@@ -257,6 +258,12 @@ export interface ChannelCandidate {
   isAclMatch?: boolean;
   viewerCount?: number;
   title?: string;
+  // Undefined until something has read it.
+  language?: ChannelLanguage;
+  // Kick: what the channel's own page said when it was last checked. It can
+  // differ from `language`, which the stream lists decide; a change of it tells
+  // that the streamer changed their language.
+  pageLanguage?: ChannelLanguage;
   live?: boolean;
   profileImageUrl?: string;
   // Identifiers the tabless watcher needs to send watch heartbeats without a
@@ -310,20 +317,32 @@ export interface WatchSession {
   // this is what rotates off one that never pays out (#400).
   noProgressChecks?: number;
   lastWatchedMinutes?: number;
+  // The reward's minutes when this channel's watch began, so late progress still
+  // shows that the channel earned (channelEarned in noProgressHold.ts).
+  startMinutes?: number;
+  // The channel earned during its watch. Kept because a later reading can be lower.
+  earned?: true;
   // Channels the no-progress rotation moved this reward's watch away from
   // (lowercased logins), each held until `until` so a preferred channel that
   // does not pay out is not handed the watch straight back. The hold expires:
   // platforms report progress late, so a stall can also mark a channel that
   // earns. `stalls` counts this reward's stalls on the channel and doubles each
   // new hold; an entry outlives its hold for that, and goes once the channel
-  // earns. Kept while nothing is farmed, and cleared once a different campaign
-  // or reward is farmed.
+  // earns. `language` is the one the channel had when it stalled: enough stalls
+  // in preferred languages set that preference aside for the reward. Absent
+  // where that language earned, before the stall or since. Kept while
+  // nothing is farmed, and cleared once a different campaign or reward is farmed.
   // A channel the user switched away from is held here too (#1456). That is not
   // a stall, so it leaves `stalls` alone.
   noProgressChannels?: {
     campaignId: string;
     rewardId: string;
-    channels: Array<{ login: string; until: string; stalls: number }>;
+    channels: Array<{
+      login: string;
+      until: string;
+      stalls: number;
+      language?: ChannelLanguage;
+    }>;
   };
   // The user asked to move this drop, the reward of the campaign named here, off
   // the channel `from`, a lowercased login (#1456). Another drop is not moved
@@ -747,6 +766,10 @@ export interface EngineSettings {
   // adapter's followed-channel lookup entirely, so a platform/account that never
   // wants the extra request can turn it off.
   preferKnownChannels: boolean;
+  // Stream languages in the user's order, at most three (streamLanguages.ts).
+  // Ranks a campaign's channels after preferKnownChannels and before viewer
+  // count, never a filter. Empty adds no request to discovery.
+  preferredStreamLanguages: StreamLanguage[];
   priorityMode: PriorityMode;
   platform: PlatformSettingsByPlatform;
   compatibility: CompatibilitySettings;

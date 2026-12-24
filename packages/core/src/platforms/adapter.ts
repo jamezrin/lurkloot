@@ -15,6 +15,7 @@ import type {
   WatchStreakStream,
   WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
+import type { ChannelLanguage, StreamLanguage } from "@lurkloot/shared/streamLanguages";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { ResolvedCompatibility } from "../compatibility/types";
@@ -150,6 +151,30 @@ export interface KnownChannelChecks {
     campaign: DropCampaign,
     streams: ChannelCheck[],
   ): Promise<CandidateChannelSelection>;
+}
+
+// "Preferred stream languages" for one discovery refresh. The adapter holds the
+// answers for a while and pauses after a failure (LanguageLookupState).
+export interface ChannelLanguageLookup {
+  // What `listed` leaves open: the languages the platform told, by lowercase
+  // login, and live channels of the campaign's category in a preferred language
+  // that `listed` misses, best language first. `skip` holds the logins that do
+  // not count as found, such as blocked channels. `limit` is how many of the
+  // languages still matter: the channel being watched is in the next one.
+  // Undefined when nothing was looked up. Never rejects, except when aborted.
+  find(
+    campaign: DropCampaign,
+    listed: readonly ChannelCandidate[],
+    options: { signal?: AbortSignal; skip: ReadonlySet<string>; limit: number },
+  ): Promise<FoundChannelLanguages | undefined>;
+}
+
+export interface FoundChannelLanguages {
+  languages: ReadonlyMap<string, ChannelLanguage>;
+  channels: ChannelCandidate[];
+  // False for an answer held from an earlier refresh: what the platform said
+  // since stands over it.
+  fresh: boolean;
 }
 
 export interface KickPageContextCycleObservation {
@@ -306,6 +331,15 @@ export interface PlatformAdapter {
     candidates: ChannelCandidate[],
     options?: AdapterOperationOptions,
   ): Promise<KnownChannelChecks>;
+  // Starts a refresh's language lookup. Called only with languages to look for.
+  // `current` is the channel being watched, whose language is wanted too.
+  prepareLanguageLookup?(
+    languages: readonly StreamLanguage[],
+    current?: ChannelCandidate,
+  ): ChannelLanguageLookup;
+  // Whether that lookup also helps a campaign with a channel allow list. Not
+  // where checking those channels already tells their language.
+  readonly allowListLanguageLookup?: true;
   // Logins of live channels the signed-in account follows, used for general
   // campaign discovery and for ranking candidates that qualify.
   listFollowedChannels?(options?: AdapterOperationOptions): Promise<string[]>;

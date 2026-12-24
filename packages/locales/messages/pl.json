@@ -968,6 +968,21 @@
   "preferKnownChannelsDescription": {
     "message": "Gdy drop jest na wielu kanałach, wybiera ten, który obserwujesz lub masz na Watchlist, zamiast nieznanego."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "Preferowane języki transmisji"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "Gdy drop jest na wielu kanałach, wybiera ten, który nadaje w pierwszym języku z Twojej listy, potem w następnym, zamiast kanału z większą liczbą widzów. Nigdy nie zostawia dropu bez farmienia."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Preferowany język $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "Brak"
+  },
+  "streamLanguageAse": {
+    "message": "Amerykański język migowy"
+  },
   "completedByRewardFilterTitle": {
     "message": "Kończ kampanie według Nagród do farmienia"
   },

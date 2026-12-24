@@ -968,6 +968,21 @@
   "preferKnownChannelsDescription": {
     "message": "اگر دراپ در چند کانال باشد، کانالی را که دنبال می‌کنید یا در فهرست تماشا است به کانال ناآشنا ترجیح می‌دهد."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "زبان‌های ترجیحی استریم"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "اگر دراپ در چند کانال باشد، کانالی را انتخاب می‌کند که به اولین زبان فهرست شما پخش می‌کند، سپس به زبان بعدی، و آن را به کانالی با بیننده بیشتر ترجیح می‌دهد. هرگز دراپی را بدون فارم رها نمی‌کند."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "زبان ترجیحی $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "هیچ"
+  },
+  "streamLanguageAse": {
+    "message": "زبان اشاره آمریکایی"
+  },
   "completedByRewardFilterTitle": {
     "message": "تکمیل کمپین‌ها با پاداش‌های قابل فارم"
   },
