@@ -22,6 +22,8 @@ It is in Settings, next to **Pause when watching manually**. Turn on **Daily wat
 
 Below the fields, Lurkloot shows when the next pause starts, or when the current one ends. If the start and end are the same, or the time zone is not one it knows (such as Europe/Madrid or UTC), it says so and keeps your last working schedule.
 
+If you import settings with an invalid time or time zone, the extension turns off **Daily watch pause**. Check the times and time zone before turning it back on.
+
 ## While it is paused
 
 - Lurkloot closes the farming tabs it opened and stops background watching. It leaves the tabs you opened yourself alone.
