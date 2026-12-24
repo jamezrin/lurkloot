@@ -866,9 +866,10 @@ codes; a failed device login has the same ones in `errorCode`:
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,
 `removeCompletedCampaigns` (`platform` and a list of `campaignIds`), `selectRewardLane`,
-`revealRewardCode` (`platform`, `campaignId` and `rewardId`; answers `{ ok: true, code }` with a
-reward's code, which is stored nowhere, or `{ ok: false }`), `markRewardCodeRedeemed` (the same
-plus a boolean `redeemed`),
+`revealRewardCode` (`platform`, the `accountId` of the list in `state.rewardCodes`,
+`campaignId` and `rewardId`; answers `{ ok: true, code }` with a reward's code, which is
+stored nowhere, or `{ ok: false }`), `markRewardCodeRedeemed` (the same plus a boolean
+`redeemed`),
 `searchCategories`, `dismissCriticalFailure`, the settings
 messages `saveSettings`, `updateIdleWatchlist`, `setPlatformEnabled`, `setAutomation`
 and `setTwitchExtensionEnabled`, and the activity messages `getActivity`,
@@ -985,7 +986,9 @@ LURKLOOT_SERVE_TRUSTED_NETWORKS="192.168.1.0/24" lurkloot serve --host 0.0.0.0
 
 Any device in those ranges can do everything the app can: change settings, sign
 in and log out, and read your Twitch reward codes, which whoever has them can
-redeem. Anyone else needs the token, or is refused with a 403 if none is
+redeem. This example is plain HTTP, so anyone who can watch the network can read
+a code shown to another machine: put an HTTPS proxy in front of it to read codes
+from there. Anyone else needs the token, or is refused with a 403 if none is
 set. This machine keeps access when there is no token; when there is one, add
 `127.0.0.1` to skip it here too. `serve` refuses to start on an entry it cannot
 read, and on a `/0` range.

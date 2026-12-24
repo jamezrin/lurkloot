@@ -87,7 +87,7 @@ LURKLOOT_SERVE_TRUSTED_NETWORKS="192.168.1.0/24" lurkloot serve --host 0.0.0.0
 
 Then open the app by the machine's IP address, such as `http://192.168.1.10:8420/`.
 
-Every device in that range can change your settings, sign you in or out, and see and redeem your Twitch [reward codes](/guide/farming/twitch-reward-campaigns#code-rewards), so only list a network where you trust everyone.
+Every device in that range can change your settings, sign you in or out, and see and redeem your Twitch [reward codes](/guide/farming/twitch-reward-campaigns#code-rewards), so only list a network where you trust everyone. Over plain `http://`, a code you show also crosses the network unencrypted. To see codes from another device, use a reverse proxy with HTTPS.
 
 - Use the IP address, not a name such as `nas.local`. Under a name the app still needs the token.
 - Through a reverse proxy the app still needs the token. Do not list the proxy's own address.

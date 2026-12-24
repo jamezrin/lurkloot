@@ -21,7 +21,7 @@ Your codes are listed under **Reward codes**, at the top of **Completed**, with 
 - **Redeem** opens the page where you redeem it, when Twitch gives one.
 - **Mark as redeemed** hides the code from the list. To bring it back, press **Show redeemed** and then **Mark as not redeemed**. This is only a note for you: Lurkloot cannot tell whether a code was used.
 
-With **Reward earned** on, you also get one reminder about a day before a code you have not marked expires. If Lurkloot only finds the code later than that, the reminder comes sooner.
+With **Reward earned** on, you also get one reminder about a day before a code you have not marked expires. If Lurkloot only finds the code later than that, the reminder comes sooner. A code Twitch gives no expiry date for gets no reminder.
 
 Anyone who has a code can redeem it, so Lurkloot does not save it. It asks Twitch each time you press **Show code**, and the code is never in a notification, in Activity or in an exported log.
 

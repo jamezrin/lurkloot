@@ -2609,21 +2609,28 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
   to the popup and stores nothing, and the popup keeps it in the row's component until the view
   closes. The message is `POPUP_UI` only, answers for codes already found for the account signed in,
   and `serve` sends it with `cache-control: no-store` like every answer.
+- **For the list that was shown.** `revealRewardCode` and `markRewardCodeRedeemed` carry the
+  `accountId` of the list on screen, since the account can change before the next snapshot. A request
+  without it, or for another account than the stored list's, is refused. A reveal needs a healthy
+  sign-in as that account before the platform is asked and again before the code is answered; a mark
+  is compared inside its commit.
 - **Where one could leak.** State and its CLI copies, the snapshot, activity, diagnostics, both
   exports, the failure report, the settings export, the console, OS notifications, channel posts and
   their keys, and a redeem link that carries the code. Requests drop the transport's own diagnostics,
-  since an error can quote the answer, a failure is reported without its text, and a link holding the
-  code is dropped. `backgroundController/rewardCodes.test.ts` runs the real Twitch adapter against
+  since an error can quote the answer, a failure is reported without its text, and a link that may hold the
+  code is dropped: it is decoded until it no longer changes and compared by its letters and digits, and
+  one that cannot be decoded is dropped too. `backgroundController/rewardCodes.test.ts` runs the real Twitch adapter against
   answers and errors that carry a code and looks for it in every one of these.
 - **Twitch's source** (`platforms/twitch/rewardCodes.ts`). `list` reads the persisted `Inventory` with
   `fetchRewardCampaigns: true` for `completedRewardCampaigns`; `check` and `reveal` ask the persisted
   `RewardCodeModal`. The inventory does not say which rewards have a code, and Twitch answers
-  `server error` for one that has none, so that exact message counts as no code. Anything else, an
-  integrity rejection, a dropped query or an answer without the inventory included, is `unavailable`. All are plain requests, not
+  `server error` for one that has none, so that exact message counts as no code, and so does an empty
+  value. Anything else, an integrity rejection, a dropped query or an answer without a usable value
+  included, is `unavailable`. All are plain requests, not
   `gqlWithIntegrityRetry`: none may open a tab or refresh a token.
 - **The job.** `lurkloot.reward-codes` wakes every minute on every host, never inside a tick, and
   mostly only compares stamps. The inventory is read every 6 hours, and every 15 minutes for an hour
-  after a code reward was obtained whose code is not found yet. A read asks about at most 10 rewards,
+  after code rewards were obtained, until the campaign has as many codes found since. A read asks about at most 10 rewards,
   one request at a time per platform, each with a 20 s limit. The attempt is stamped before the first
   request, so storage that fails causes no reads. `lurkloot run --once` does not run the job.
 - **Which rewards are asked about.** `list.records` holds only the codes found; `list.progress` holds
@@ -2643,14 +2650,16 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
 - **The reminder.** One per code, 24 hours before it expires, or after half the time left when it was
   found later than that. It needs no request, so an outage or a platform switched off does not hold it
   back; a signed-out account does. `remindedAt` is committed before `notify`, so a restart can lose a
-  reminder but not repeat it. It is a `code_expiring` notification under `notifyRewardEarned`, and
-  says the reward, the game and the date.
+  reminder but not repeat it. The settings are read right before each one. It is a `code_expiring`
+  notification under `notifyRewardEarned`, and says the reward, the game and the date. A code without
+  an expiry date gets none.
 - **Per account.** A list names its account. Another healthy account's first read replaces it, marks
   included, and while nobody or somebody else is signed in the popup shows none of it. While the
   sign-in cannot be checked (`unavailable`) the last list stays and takes marks, but no code is asked
   for. A reward the
   inventory stops listing is hidden, and its marks are kept for 30 days or until the code expires, so
-  one incomplete answer does not bring a redeemed code back. At most 200 codes are kept.
+  one incomplete answer does not bring a redeemed code back. At most 200 codes are
+  kept, those still to redeem first, by one rule for a listing and for a code just found.
 - **One writer.** The key merges as `global`, so a tick that started before a mark never restores the
   older copy.
 
