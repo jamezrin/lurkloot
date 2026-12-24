@@ -23,8 +23,6 @@ const record = (rewardId: string, patch: Partial<RewardCodeRecord> = {}): Reward
   rewardId,
   rewardName: `Reward ${rewardId}`,
   gameName: "Game",
-  status: "code",
-  attempts: 0,
   ...patch,
 });
 
@@ -81,7 +79,6 @@ describe("RewardCodesSection", () => {
       record("soon", { expiresAt: later(1) }),
       record("expired", { expiresAt: later(-1) }),
       record("gone", { missingSince: later(-1) }),
-      record("unknown", { status: "unknown" }),
       record("done", { redeemedAt: later(-1) }),
     ]);
     expect(rows(container)).toEqual(["soon", "later", "never"]);

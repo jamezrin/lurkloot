@@ -20,8 +20,9 @@ import {
 } from "@lurkloot/shared/rewardCodes";
 import {
   freshCodeCampaigns,
-  recordAfterCheck,
-  recordsAfterListing,
+  listAfterCheck,
+  listAfterListing,
+  rewardCodeKinds,
   rewardCodeReadInterval,
   rewardsToCheck,
   withRewardCodeRecord,
@@ -157,6 +158,8 @@ export function createRewardCodes<S extends EngineSettings>(
       list: RewardCodeList | undefined,
       latest: SchedulerState,
     ) => RewardCodeList | undefined,
+    // The user's own marks need no sign-in check that works right now.
+    owner = signedInAccount,
   ): Promise<boolean> {
     const result = await withStateLock(
       () =>
@@ -164,7 +167,7 @@ export function createRewardCodes<S extends EngineSettings>(
           [platform],
           () => isCurrent(signal),
           (latest) => {
-            if (signedInAccount(latest, platform) !== accountId) return undefined;
+            if (owner(latest, platform) !== accountId) return undefined;
             const list = latest.rewardCodes?.[platform];
             const next = change(list?.accountId === accountId ? list : undefined, latest);
             return next && { ...latest, rewardCodes: { ...latest.rewardCodes, [platform]: next } };
@@ -272,6 +275,11 @@ export function createRewardCodes<S extends EngineSettings>(
       (state.campaignAccounts?.[platform] ?? accountId) === accountId
         ? state.campaigns[platform]
         : [];
+    // Finished campaigns the platform no longer lists still tell what they gave.
+    const history = (state.campaignHistory?.[platform] ?? []).flatMap((entry) =>
+      (entry.accountId ?? accountId) === accountId ? [entry.campaign] : [],
+    );
+    const kindOf = rewardCodeKinds([...history, ...campaigns]);
     const fresh = freshCodeCampaigns(campaigns, stored?.records ?? [], now);
     if (stored && !olderThan(stored.checkedAt, rewardCodeReadInterval(stored, fresh.size > 0), now))
       return;
@@ -295,7 +303,15 @@ export function createRewardCodes<S extends EngineSettings>(
         checkedAt: new Date(now).toISOString(),
       }));
       if (!stamped) return;
-      const answered = await readRewards(platform, accountId, source, fresh, freshOnly, signal);
+      const answered = await readRewards(
+        platform,
+        accountId,
+        source,
+        kindOf,
+        fresh,
+        freshOnly,
+        signal,
+      );
       if (!isCurrent(signal)) return;
       await commitList(platform, accountId, signal, (list) => {
         if (!list) return undefined;
@@ -317,6 +333,7 @@ export function createRewardCodes<S extends EngineSettings>(
     platform: Platform,
     accountId: string,
     source: RewardCodeSource,
+    kindOf: ReturnType<typeof rewardCodeKinds>,
     fresh: ReadonlySet<string>,
     freshOnly: boolean,
     signal: AbortSignal,
@@ -324,32 +341,26 @@ export function createRewardCodes<S extends EngineSettings>(
     const listed = await request(platform, signal, (each) => source.list({ signal: each }));
     // Somebody else's rewards: the sign-in changed and the next auth check says so.
     if (!listed || (listed.accountId && listed.accountId !== accountId)) return false;
-    let records: readonly RewardCodeRecord[] = [];
+    let known: RewardCodeList | undefined;
     await commitList(platform, accountId, signal, (list) => {
       if (!list) return undefined;
-      const next = {
-        ...list,
-        records: recordsAfterListing(list.records, listed.rewards, Date.now()),
-      };
-      records = next.records;
-      return next;
+      known = listAfterListing(list, listed.rewards, kindOf, Date.now());
+      return known;
     });
-    for (const reward of rewardsToCheck(records, listed.rewards, fresh, freshOnly)) {
+    if (!known) return false;
+    for (const reward of rewardsToCheck(known, listed.rewards, fresh, freshOnly, Date.now())) {
       const check = await request(platform, signal, (each) =>
         source.check(reward, { signal: each }),
       );
-      if (!check || check.kind === "unavailable") return false;
+      if (!check) return false;
       await commitList(
         platform,
         accountId,
         signal,
         (list) =>
-          list
-          && withRewardCodeRecord(list, reward, (record) =>
-            // It may have been found, or its marks changed, since the listing.
-            record.status === "unknown" ? recordAfterCheck(record, check, Date.now()) : record,
-          ),
+          list && listAfterCheck(list, reward, check, fresh.has(reward.campaignId), Date.now()),
       );
+      if (check.kind === "unavailable") return false;
     }
     return true;
   }
@@ -376,6 +387,8 @@ export function createRewardCodes<S extends EngineSettings>(
     try {
       const [settings, state] = await readSettingsAndState();
       const list = signedInRewardCodes(state, platform);
+      // While the sign-in cannot be checked, whose code this would be is unknown.
+      if (signedInAccount(state, platform) === undefined) return { ok: false };
       // Only a code already found for this account: a caller cannot use this to
       // ask the platform about anything else.
       const record = list?.records.find((entry) => rewardCodeKey(entry) === rewardCodeKey(target));
@@ -416,6 +429,7 @@ export function createRewardCodes<S extends EngineSettings>(
               ? { ...rest, redeemedAt: redeemedAt ?? new Date().toISOString() }
               : rest;
           }),
+        (latest) => signedInRewardCodes(latest, platform)?.accountId,
       );
     return snapshot();
   }

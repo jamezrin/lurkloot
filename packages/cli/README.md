@@ -984,7 +984,8 @@ LURKLOOT_SERVE_TRUSTED_NETWORKS="192.168.1.0/24" lurkloot serve --host 0.0.0.0
 ```
 
 Any device in those ranges can do everything the app can: change settings, sign
-in and log out. Anyone else needs the token, or is refused with a 403 if none is
+in and log out, and read your Twitch reward codes, which whoever has them can
+redeem. Anyone else needs the token, or is refused with a 403 if none is
 set. This machine keeps access when there is no token; when there is one, add
 `127.0.0.1` to skip it here too. `serve` refuses to start on an entry it cannot
 read, and on a `/0` range.
@@ -1013,7 +1014,8 @@ address of each client refused access without a token.
 `LURKLOOT_SERVE_INSECURE=1` turns the check off: `serve` binds any address with no
 token, and lets in everyone who can reach it, by host name and through a proxy
 too. It wins over `LURKLOOT_SERVE_TOKEN` and `LURKLOOT_SERVE_TRUSTED_NETWORKS`,
-and `serve` logs a warning when it starts.
+and `serve` logs a warning when it starts. Whoever is let in can change settings,
+sign in and log out, and read your Twitch reward codes.
 
 ```bash
 LURKLOOT_SERVE_INSECURE=1 lurkloot serve --host 0.0.0.0

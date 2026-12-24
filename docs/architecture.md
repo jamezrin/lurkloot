@@ -2619,15 +2619,23 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
   `fetchRewardCampaigns: true` for `completedRewardCampaigns`; `check` and `reveal` ask the persisted
   `RewardCodeModal`. The inventory does not say which rewards have a code, and Twitch answers
   `server error` for one that has none, so that exact message counts as no code. Anything else, an
-  integrity rejection or a dropped query included, is `unavailable`. All are plain requests, not
+  integrity rejection, a dropped query or an answer without the inventory included, is `unavailable`. All are plain requests, not
   `gqlWithIntegrityRetry`: none may open a tab or refresh a token.
 - **The job.** `lurkloot.reward-codes` wakes every minute on every host, never inside a tick, and
   mostly only compares stamps. The inventory is read every 6 hours, and every 15 minutes for an hour
   after a code reward was obtained whose code is not found yet. A read asks about at most 10 rewards,
-  one request at a time per platform, each with a 20 s limit. A code that was found is not asked about
-  again, and a reward that answers "no code" five times is taken to have none. The attempt is stamped
-  before the first request, so storage that fails causes no reads. `lurkloot run --once` does not run
-  the job.
+  one request at a time per platform, each with a 20 s limit. The attempt is stamped before the first
+  request, so storage that fails causes no reads. `lurkloot run --once` does not run the job.
+- **Which rewards are asked about.** `list.records` holds only the codes found; `list.progress` holds
+  a small entry for every reward asked about or ruled out, so giving up on one is remembered without
+  a record. A "no code" answer may only be early, or a platform in trouble, so the questions spread
+  out: a reward nothing is known of gets five over at least 11 days. One whose stored campaign says it
+  gives a code is asked about for the first reads and then daily, for about two months, and answers in
+  its first hour do not count. One that gives only badges or emotes is never asked about. Rewards just
+  earned go first, then those known to give a code, then the others, the least recently asked first,
+  and last those the platform refused, since a refusal ends the read. Progress is bounded at 500
+  rewards: when it is full, only rewards just earned or known to give a code are added, so a long
+  inventory still settles. A code without an expiry date is asked about a few times more, for its date.
 - **A refusal is quiet.** A read that is not answered ends there and is tried again after 30 minutes,
   doubling to 6 hours. It is a debug line, never an auth status, a platform error, a backoff or an
   entry for the critical-failure detector. The popup says so only when a finished reward came with a
@@ -2638,9 +2646,11 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
   reminder but not repeat it. It is a `code_expiring` notification under `notifyRewardEarned`, and
   says the reward, the game and the date.
 - **Per account.** A list names its account. Another healthy account's first read replaces it, marks
-  included, and while nobody or somebody else is signed in the popup shows none of it. A reward the
+  included, and while nobody or somebody else is signed in the popup shows none of it. While the
+  sign-in cannot be checked (`unavailable`) the last list stays and takes marks, but no code is asked
+  for. A reward the
   inventory stops listing is hidden, and its marks are kept for 30 days or until the code expires, so
-  one incomplete answer does not bring a redeemed code back. At most 200 rewards are kept.
+  one incomplete answer does not bring a redeemed code back. At most 200 codes are kept.
 - **One writer.** The key merges as `global`, so a tick that started before a mark never restores the
   older copy.
 

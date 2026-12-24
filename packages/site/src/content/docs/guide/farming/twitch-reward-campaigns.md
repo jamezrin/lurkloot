@@ -15,7 +15,7 @@ Besides game drops, Twitch runs reward campaigns, which its drops page lists und
 
 Some game reward campaigns give you a code to redeem on the game's own site. Lurkloot farms the watch time and, with **Reward earned** notifications on, tells you when the code is ready. Redeeming it on the game's site is up to you.
 
-Your codes are listed under **Reward codes**, at the top of **Completed**, with the game and the date each one expires. It can take a while for a new one to appear there, up to a few hours.
+Your codes are listed under **Reward codes**, at the top of **Completed**, with the game and the date each one expires. A new one usually appears within a few hours of Twitch having it ready.
 
 - **Show code** asks Twitch for the code and shows it. **Copy code** then copies it.
 - **Redeem** opens the page where you redeem it, when Twitch gives one.
@@ -27,7 +27,7 @@ Anyone who has a code can redeem it, so Lurkloot does not save it. It asks Twitc
 
 Codes and your marks belong to the Twitch account they were earned with. If you sign in to another Twitch account, Lurkloot starts over with that account's codes and forgets the marks of the first.
 
-If Twitch does not show the codes to Lurkloot, it says so there. Find them under *Rewards* at the bottom of your Twitch Drops Inventory instead, marked as a code. Farming goes on as usual.
+If a code is missing, Twitch may not show it to Lurkloot. When it shows none at all and you have finished a code reward, **Completed** says so. Find your codes under *Rewards* at the bottom of your Twitch Drops Inventory instead, marked as a code. Farming goes on as usual.
 
 ## Rewards that repeat
 

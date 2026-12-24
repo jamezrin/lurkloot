@@ -91,6 +91,16 @@ describe("Twitch reward codes", () => {
     });
   });
 
+  it("drops a redeem link too long to keep", async () => {
+    const redemptionURL = `https://game.example/${"a".repeat(100_000)}`;
+    const { codes } = twitch(() =>
+      listing([{ id: "camp", rewards: [{ id: "a", redemptionURL }] }]),
+    );
+    expect((await codes.list())?.rewards).toEqual([
+      { campaignId: "camp", rewardId: "a", rewardName: "a" },
+    ]);
+  });
+
   it("tells a list Twitch left out from an empty one", async () => {
     await expect(twitch(() => listing(undefined)).codes.list()).resolves.toBeUndefined();
     await expect(twitch(() => listing([])).codes.list()).resolves.toEqual({
@@ -148,6 +158,7 @@ describe("Twitch reward codes", () => {
     ["a query Twitch dropped", () => ({ errors: [{ message: "PersistedQueryNotFound" }] })],
     ["a lost session", () => ({ error: "Unauthorized", message: "OAuth token is invalid" })],
     ["a signed-out answer", () => ({ data: { currentUser: null } })],
+    ["a partial answer", () => ({ data: { currentUser: { inventory: null } } })],
     [
       "an outage",
       () => {

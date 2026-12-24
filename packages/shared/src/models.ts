@@ -837,9 +837,9 @@ export interface CampaignHistoryEntry {
   accountId?: string;
 }
 
-// One reward the platform's inventory says the account completed, and what is
-// known of its code (#1454). The code itself is worth something to whoever has
-// it, so it is never kept: it is asked for again each time the user wants it.
+// A completed reward that came with a code (#1454). The code itself is worth
+// something to whoever has it, so it is never kept: it is asked for again each
+// time the user wants it.
 export interface RewardCodeRecord {
   campaignId: string;
   rewardId: string;
@@ -847,11 +847,6 @@ export interface RewardCodeRecord {
   gameName?: string;
   // Where the code is redeemed. https only, and never one that holds the code.
   redeemUrl?: string;
-  // "unknown" until the platform says the reward has a code; "none" once it
-  // said often enough that there is none, so it is not asked about again.
-  status: "unknown" | "code" | "none";
-  // Reads that found no code.
-  attempts: number;
   // When the code was found, and when it expires, if it does.
   foundAt?: string;
   expiresAt?: string;
@@ -864,7 +859,20 @@ export interface RewardCodeRecord {
   missingSince?: string;
 }
 
-// The codes of one account. A record of another account replaces it.
+// What asking about one completed reward has led to so far.
+export interface RewardCodeProgress {
+  // Answers that count towards giving up on it.
+  attempts: number;
+  askedAt?: string;
+  // The platform refused the last question about it.
+  refused?: true;
+  // Its campaign is known to give a code.
+  coded?: true;
+  // Not asked about again.
+  done?: true;
+}
+
+// The codes of one account. A list of another account replaces it.
 export interface RewardCodeList {
   accountId: string;
   // Stamped before every read, so one that fails or is cut short is not
@@ -873,6 +881,8 @@ export interface RewardCodeList {
   // Reads in a row the platform did not answer. Absent after one it did.
   failures?: number;
   records: RewardCodeRecord[];
+  // By rewardCodeKey: the rewards asked about, or never worth asking about.
+  progress?: Record<string, RewardCodeProgress>;
 }
 
 export interface SchedulerState {

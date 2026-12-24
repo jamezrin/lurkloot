@@ -611,8 +611,6 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
               rewardName: "Emberwing Mount",
               gameName: "Spellforge",
               redeemUrl: "https://example.com/redeem",
-              status: "code",
-              attempts: 0,
               foundAt: inHours(-30),
               expiresAt: inHours(52),
             },

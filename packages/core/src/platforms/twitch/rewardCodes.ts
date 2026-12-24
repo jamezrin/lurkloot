@@ -1,5 +1,5 @@
 import { errorMessage } from "@lurkloot/shared/errors";
-import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
+import { redeemLink } from "../../core/rewardCodes";
 import type { AdapterOperationOptions, CompletedReward, RewardCodeSource } from "../adapter";
 
 // The codes Twitch keeps for reward campaigns (#1073, #1454). The inventory lists
@@ -73,8 +73,7 @@ function parseTwitchCompletedRewards(
     const gameName = nameOf(campaign.game?.displayName ?? campaign.game?.name);
     return (Array.isArray(campaign.rewards) ? campaign.rewards : []).flatMap((reward) => {
       if (!reward || !isId(reward.id)) return [];
-      const redeemUrl =
-        safeHttpsUrl(reward.redemptionURL, true) ?? safeHttpsUrl(campaign.externalURL, true);
+      const redeemUrl = redeemLink(reward.redemptionURL) ?? redeemLink(campaign.externalURL);
       return [
         {
           campaignId,
@@ -111,8 +110,9 @@ export function createTwitchRewardCodes(requests: TwitchRewardCodeRequests): Rew
       const { data } = await requests.value(reward, options);
       const value = data?.currentUser?.inventory?.rewardValue;
       const code = typeof value?.value === "string" ? value.value.trim() : "";
-      // A signed-out answer has no user at all.
-      if (!code) return { kind: data?.currentUser ? "none" : "unavailable" };
+      // Only an answer that reached the reward says there is none: a signed-out
+      // one has no user, and a partial one no inventory.
+      if (!code) return { kind: value === undefined ? "unavailable" : "none" };
       const expiresAt = Date.parse(value?.expiresAt ?? "");
       return {
         kind: "code",

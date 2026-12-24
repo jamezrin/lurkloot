@@ -10,7 +10,8 @@ import { REWARD_CODES_ALARM_NAME } from "@lurkloot/core/controller";
 import { TwitchAdapter } from "@lurkloot/core/twitch";
 import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import { buildFailureReport } from "@lurkloot/shared/failureReport";
-import type { ExtensionSettings, SchedulerState } from "@lurkloot/shared/models";
+import type { DropCampaign, ExtensionSettings, SchedulerState } from "@lurkloot/shared/models";
+import { rewardCodeReminderAt, signedInRewardCodes } from "@lurkloot/shared/rewardCodes";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { buildSettingsExportPayload } from "@lurkloot/shared/settingsExport";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
@@ -112,6 +113,23 @@ async function drive(env: ReturnType<typeof harness>, ms: number, stepMs = 5 * 6
   }
 }
 
+const earned = (type: "code" | "badge", obtainedAt = at(0)): DropCampaign => ({
+  id: "camp",
+  platform: "twitch",
+  name: "Campaign",
+  status: "active",
+  rewards: [
+    {
+      id: "group",
+      name: "Reward",
+      benefits: [{ id: "b", name: "Benefit", type }],
+      requiredMinutes: 0,
+      watchedMinutes: 0,
+      status: "claimed",
+      obtainedAt,
+    },
+  ],
+});
 const records = (state: SchedulerState) => state.rewardCodes?.twitch?.records ?? [];
 const record = (env: ReturnType<typeof harness>, id: string) =>
   records(env.state).find(({ rewardId }) => rewardId === id);
@@ -138,8 +156,6 @@ describe("reading reward codes", () => {
     expect(records(env.state)).toEqual([
       {
         ...reward("a"),
-        status: "code",
-        attempts: 0,
         foundAt: at(0),
         expiresAt: at(30 * DAY),
         redeemUrl: "https://game.example/redeem",
@@ -153,7 +169,7 @@ describe("reading reward codes", () => {
     expect(source.mostAtOnce).toBe(1);
   });
 
-  it("asks about ten rewards a read, one at a time, and gives up on one without a code", async () => {
+  it("asks about ten rewards a read, one at a time, and gives up slowly on one without a code", async () => {
     const source = fakeSource(
       Array.from({ length: 25 }, (_, index) => reward(`r${index}`)),
       { kind: "none" },
@@ -162,10 +178,106 @@ describe("reading reward codes", () => {
     await run(env);
     expect(source.check).toHaveBeenCalledTimes(10);
     expect(source.mostAtOnce).toBe(1);
-    await drive(env, 10 * DAY, HOUR);
-    // Five attempts each, and none after that.
-    expect(source.check).toHaveBeenCalledTimes(125);
-    expect(records(env.state).every(({ status }) => status === "none")).toBe(true);
+    // A platform in trouble for a week does not finish a reward off.
+    await drive(env, 7 * DAY, HOUR);
+    source.answer = { kind: "code", expiresAt: at(90 * DAY) };
+    await drive(env, 8 * DAY, HOUR);
+    expect(records(env.state)).toHaveLength(25);
+
+    const never = setup(fakeSource(current.rewards, { kind: "none" }));
+    await drive(never, 40 * DAY, HOUR);
+    // Five questions each, and none after that.
+    expect(current.check).toHaveBeenCalledTimes(125);
+  });
+
+  it("finds a code that comes hours or weeks after the reward was earned", async () => {
+    for (const delay of [7 * HOUR, 40 * DAY]) {
+      vi.setSystemTime(START);
+      const source = fakeSource([reward("a")], { kind: "none" });
+      const env = setup(source);
+      env.state.campaigns.twitch = [earned("code")];
+      await drive(env, delay);
+      expect(records(env.state)).toEqual([]);
+      source.answer = { kind: "code", expiresAt: at(90 * DAY) };
+      await drive(env, 1.5 * DAY, HOUR);
+      expect(record(env, "a")).toBeDefined();
+    }
+  });
+
+  it("asks daily at most, and not for ever, for a known code that never comes", async () => {
+    const source = fakeSource([reward("a")], { kind: "none" });
+    const env = setup(source);
+    env.state.campaigns.twitch = [earned("code")];
+    await drive(env, 100 * DAY, HOUR);
+    expect(source.check.mock.calls.length).toBeLessThanOrEqual(65);
+    const asked = source.check.mock.calls.length;
+    await drive(env, 30 * DAY, HOUR);
+    expect(source.check).toHaveBeenCalledTimes(asked);
+  });
+
+  it("never asks about a badge", async () => {
+    const source = fakeSource([reward("a")]);
+    const env = setup(source);
+    env.state.campaigns.twitch = [earned("badge")];
+    await run(env);
+    env.state.campaigns.twitch = [];
+    await drive(env, 2 * DAY, HOUR);
+    expect(source.check).not.toHaveBeenCalled();
+  });
+
+  it("finds the other codes while one reward is always refused", async () => {
+    const source = fakeSource(["a", "b", "c", "d"].map((id) => reward(id)));
+    source.check.mockImplementation(
+      async ({ rewardId }): Promise<RewardCodeCheck> =>
+        rewardId === "a" ? { kind: "unavailable" } : { kind: "code", expiresAt: at(90 * DAY) },
+    );
+    const env = setup(source);
+    await drive(env, 30 * DAY, HOUR);
+    expect(records(env.state).map(({ rewardId }) => rewardId)).toEqual(["b", "c", "d"]);
+    const { rewardCodes } = env.state;
+    expect(rewardCodes?.twitch?.progress?.["camp\na"]?.refused).toBe(true);
+    expect(mergeSchedulerState(clone(env.state)).rewardCodes).toEqual(rewardCodes);
+    // One question a read for the refused one.
+    expect(source.check.mock.calls.length).toBeLessThanOrEqual(130);
+
+    // A code earned now is still found within its hour.
+    env.state.campaigns.twitch = [{ ...earned("code", at(30 * DAY)), id: "new" }];
+    source.rewards = [...source.rewards, reward("e", { campaignId: "new" })];
+    await drive(env, HOUR);
+    expect(record(env, "e")).toBeDefined();
+  });
+
+  it.each([250, 600])("settles %i rewards, and still finds a new code", async (total) => {
+    const source = fakeSource(
+      Array.from({ length: total }, (_, index) => reward(`r${index}`)),
+      { kind: "none" },
+    );
+    const env = setup(source);
+    await drive(env, 100 * DAY, 6 * HOUR);
+    const asked = source.check.mock.calls.length;
+    expect(asked).toBeLessThanOrEqual(5 * total);
+    await drive(env, 30 * DAY, 6 * HOUR);
+    expect(source.check).toHaveBeenCalledTimes(asked);
+    const { progress = {} } = env.state.rewardCodes?.twitch ?? {};
+    expect(Object.keys(progress).length).toBeLessThanOrEqual(500);
+
+    const now = at(130 * DAY);
+    env.state.campaigns.twitch = [{ ...earned("code", now), id: "new" }];
+    source.rewards = [...source.rewards, reward("last", { campaignId: "new" })];
+    source.answer = { kind: "code", expiresAt: at(200 * DAY) };
+    await drive(env, HOUR);
+    expect(record(env, "last")).toBeDefined();
+  });
+
+  it("finds a code listed last among many rewards nothing is known of", async () => {
+    const source = fakeSource(Array.from({ length: 250 }, (_, index) => reward(`r${index}`)));
+    source.check.mockImplementation(
+      async ({ rewardId }): Promise<RewardCodeCheck> =>
+        rewardId === "r249" ? { kind: "code", expiresAt: at(90 * DAY) } : { kind: "none" },
+    );
+    const env = setup(source);
+    await drive(env, 8 * DAY, HOUR);
+    expect(record(env, "r249")).toBeDefined();
   });
 
   it("looks sooner for the code of a reward just earned, for an hour", async () => {
@@ -174,25 +286,7 @@ describe("reading reward codes", () => {
     await run(env);
     source.list.mockClear();
     source.check.mockClear();
-    env.state.campaigns.twitch = [
-      {
-        id: "camp",
-        platform: "twitch",
-        name: "Campaign",
-        status: "active",
-        rewards: [
-          {
-            id: "a",
-            name: "Reward a",
-            benefits: [{ id: "b", name: "Code", type: "code" }],
-            requiredMinutes: 0,
-            watchedMinutes: 0,
-            status: "claimed",
-            obtainedAt: at(0),
-          } as never,
-        ],
-      },
-    ];
+    env.state.campaigns.twitch = [earned("code")];
     source.rewards = [reward("old", { campaignId: "other" }), reward("a")];
     await drive(env, HOUR - 1);
     // Every fifteen minutes, and only about the campaign just earned.
@@ -227,7 +321,7 @@ describe("reading reward codes", () => {
     source.list.mockImplementation(async () => ({ accountId: "me", rewards: [reward("a")] }));
     await drive(env, 6 * HOUR);
     expect(env.state.rewardCodes?.twitch?.failures).toBeUndefined();
-    expect(record(env, "a")?.status).toBe("code");
+    expect(record(env, "a")).toBeDefined();
   });
 
   it("stops a read at the first refusal", async () => {
@@ -235,7 +329,7 @@ describe("reading reward codes", () => {
     const env = setup(source);
     await run(env);
     expect(source.check).toHaveBeenCalledTimes(1);
-    expect(record(env, "a")).toMatchObject({ status: "unknown", attempts: 0 });
+    expect(records(env.state)).toEqual([]);
     expect(env.state.rewardCodes?.twitch?.failures).toBe(1);
   });
 
@@ -281,7 +375,7 @@ describe("reading reward codes", () => {
     expect(env.state.rewardCodes?.twitch).toMatchObject({ accountId: "other", records: [] });
     source.list.mockImplementation(async () => ({ accountId: "other", rewards: [reward("a")] }));
     await drive(env, 6 * HOUR);
-    expect(record(env, "a")).toMatchObject({ status: "code" });
+    expect(record(env, "a")).toBeDefined();
     expect(record(env, "a")).not.toHaveProperty("redeemedAt");
   });
 });
@@ -378,6 +472,21 @@ describe("the reminder", () => {
     expect(alerts(late)).toEqual([]);
   });
 
+  it("is raised for a code whose expiry date came later", async () => {
+    const source = fakeSource([reward("a")], { kind: "code" });
+    const env = setup(source);
+    await run(env);
+    source.answer = expiring(5 * DAY);
+    await drive(env, 5 * DAY - 1, HOUR);
+    expect(record(env, "a")).toMatchObject({ foundAt: at(0), expiresAt: at(5 * DAY) });
+    expect(alerts(env)).toHaveLength(1);
+  });
+
+  it("comes before the expiry when the clock was ahead as the code was found", () => {
+    const found = { ...reward("a"), foundAt: at(9 * DAY), expiresAt: at(3 * DAY) };
+    expect(rewardCodeReminderAt(found)).toBe(START + 2 * DAY);
+  });
+
   it("is not raised when it cannot be recorded", async () => {
     let broken = false;
     const env = setup(fakeSource([reward("a")], expiring(3 * DAY)), {
@@ -442,6 +551,29 @@ describe("showing and marking a code", () => {
       );
     expect(records((await mark(true)).state)[0]?.redeemedAt).toBe(at(0));
     expect(records((await mark(false)).state)[0]).not.toHaveProperty("redeemedAt");
+  });
+
+  it("keeps the list, and takes marks, while the sign-in cannot be checked", async () => {
+    const source = fakeSource([reward("a")]);
+    const env = setup(source);
+    await run(env);
+    signIn(env, undefined, "unavailable");
+    expect(signedInRewardCodes(env.state, "twitch")?.records).toHaveLength(1);
+    await env.controller.handleMessage({
+      type: "markRewardCodeRedeemed",
+      ...target("a"),
+      redeemed: true,
+    });
+    expect(record(env, "a")?.redeemedAt).toBe(at(0));
+    // Whose code the platform would answer with is unknown.
+    await expect(
+      env.controller.handleMessage({ type: "revealRewardCode", ...target("a") }),
+    ).resolves.toEqual({ ok: false });
+    expect(source.reveal).not.toHaveBeenCalled();
+    for (const status of ["signed_out", "missing_credentials"]) {
+      signIn(env, undefined, status);
+      expect(signedInRewardCodes(env.state, "twitch")).toBeUndefined();
+    }
   });
 
   it("keeps a mark made while a tick is under way", async () => {
@@ -550,7 +682,7 @@ describe("a code stays out of everything but the answer to Show code", () => {
     Object.assign(env.twitch, { rewardCodes });
 
     await run(env);
-    expect(record(env, "a")).toMatchObject({ status: "code", expiresAt: at(3 * DAY) });
+    expect(record(env, "a")).toMatchObject({ expiresAt: at(3 * DAY) });
     fail = failing;
     const revealed = await env.controller.handleMessage({
       type: "revealRewardCode",
