@@ -1730,14 +1730,14 @@ export function PopupFrame({
   // Prompts for a settings file, validates/migrates it (never trusting file
   // contents), and applies the result as a full patch — the same save path
   // every other settings mutation uses, so it goes through the same queue and
-  // storage lock. Returns false when the user cancels the file picker.
+  // storage lock. Returns null when the user cancels the file picker.
   const importSettings = adapter.importSettings
     ? async () => {
         const raw = await adapter.importSettings!();
-        if (raw == null) return false;
-        const { settings: imported } = parseSettingsImportPayload(raw);
+        if (raw == null) return null;
+        const { settings: imported, watchPauseTurnedOff } = parseSettingsImportPayload(raw);
         await updateSettings(imported as SettingsPatch, { tickAfterSave: true });
-        return true;
+        return { watchPauseTurnedOff };
       }
     : undefined;
 

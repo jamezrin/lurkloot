@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "Ce fichier n'est pas une exportation de paramètres Lurkloot valide."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Paramètres importés, mais le paramètre « $1 » a été désactivé, car ses horaires ou son fuseau horaire ne peuvent pas être utilisés."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot n'a pas pu exporter vos paramètres. Réessayez."
   },

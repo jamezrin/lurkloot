@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "そのファイルは有効な Lurkloot 設定エクスポートではありません。"
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "設定をインポートしましたが、設定「$1」は時刻またはタイムゾーンが使用できないため、オフになりました。"
+  },
   "settingsExportFailed": {
     "message": "Lurkloot は設定をエクスポートできませんでした。もう一度お試しください。"
   },
