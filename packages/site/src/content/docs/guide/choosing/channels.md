@@ -29,7 +29,7 @@ The busiest channel for a drop is often in English. If you would rather support 
 
 It is only a preference. When no channel in your languages is live for the drop, Lurkloot picks as if the list were empty. A drop limited to certain channels stays on those channels, and your languages only decide between them.
 
-This also applies while a drop is being farmed, and the same exception as above holds. If a channel in a language higher on your list goes live for the drop, Lurkloot moves to it and the drop keeps its progress. It can take about ten minutes to notice a channel that is not among the biggest ones.
+This also applies while a drop is being farmed, and the same exception as above holds. If a channel in a language higher on your list goes live for the drop, Lurkloot moves to it and the drop keeps its progress. With **Prefer followed and Watchlist channels** on, it does not leave a channel you know for one you don't. It can take about ten minutes to notice a channel that is not among the biggest ones.
 
 Sometimes the channels in your languages do not count for a drop. When the drop has stopped on two of them, and has made no progress on another channel in the same language since, Lurkloot ignores your languages for the rest of that reward, so the drop is not held up. They count again from the next reward.
 

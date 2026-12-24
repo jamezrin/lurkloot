@@ -793,6 +793,44 @@ describe.each(["twitch", "kick"] as const)("hours of farming by language on %s",
     expect(earned).toBeGreaterThanOrEqual(170);
   });
 
+  it("still knows that the channel earned after a lower reading", async () => {
+    const fake = platformWith(platform, () => [...busy, ...frenchStreams]);
+    // Twenty minutes are earned, then the reading drops and stays there.
+    const { session } = await farm(platform, fake, settingsFor(platform, ["fr"]), 24, {
+      reported: (earned, minute) => (minute < 20 ? 10 + earned : 5),
+    });
+    const entries = session.noProgressChannels?.channels ?? [];
+    expect(entries.map(({ login }) => login)).toEqual(["french0"]);
+    expect(entries[0]!.language).toBeUndefined();
+  });
+
+  // Twitch lists no languages, and none are asked for once two channels stalled,
+  // so there the third channel's is unknown.
+  it.runIf(platform === "kick")(
+    "counts minutes that show up as the last channel goes away",
+    async () => {
+      let live: Stream[] = [...busy, ...frenchStreams.slice(0, 2)];
+      const fake = platformWith(platform, () => live);
+      const settings = settingsFor(platform, ["fr"]);
+      const { watched, session } = await farm(platform, fake, settings, 25, {
+        earns: (login) => login === "french2",
+        onMinute: (minute) => {
+          // Two stalls, then a third French channel is all there is to watch.
+          if (minute === 20) live = [frenchStreams[2]!];
+          if (minute === 23) settings.platform[platform].excludedChannels = ["french2"];
+        },
+        // Its minutes show only once it has gone.
+        reported: (earned, minute) => (minute < 23 ? 0 : earned),
+      });
+      expect(watched.slice(20)).toEqual(["french2", "french2", "french2", undefined, undefined]);
+      const entries = session.noProgressChannels?.channels ?? [];
+      expect(entries.map(({ login }) => login)).toEqual(
+        expect.arrayContaining(["french0", "french1"]),
+      );
+      expect(languagesForReward(["fr"], entries)).toEqual(["fr"]);
+    },
+  );
+
   const froze = (minute: number, ...freezes: Array<[from: number, length: number]>) =>
     freezes.some(([from, length]) => minute >= from && minute < from + length);
   it.each([

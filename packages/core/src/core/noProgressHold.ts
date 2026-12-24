@@ -38,10 +38,24 @@ export function channelEarned(session: WatchSession, campaigns: readonly DropCam
   const reward = campaigns
     .find(({ id }) => id === session.campaignId)
     ?.rewards.find(({ id }) => id === session.rewardId);
+  if (!reward) return false;
   return (
-    session.startMinutes !== undefined
-    && reward !== undefined
-    && reward.watchedMinutes > session.startMinutes
+    session.earned === true
+    || (session.startMinutes !== undefined && reward.watchedMinutes > session.startMinutes)
+  );
+}
+
+// The entries once the watch of `session` is over or goes on: when its channel
+// earned, so does its language, and the stalls in it keep only their holds.
+export function withEarnedLanguage(
+  entries: readonly NoProgressEntry[],
+  session: WatchSession,
+  campaigns: readonly DropCampaign[],
+): NoProgressEntry[] {
+  const language = session.channel?.language;
+  if (!language || !channelEarned(session, campaigns)) return [...entries];
+  return entries.map((entry) =>
+    entry.language === language ? { ...entry, language: undefined } : entry,
   );
 }
 

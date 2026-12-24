@@ -320,6 +320,8 @@ export interface WatchSession {
   // The reward's minutes when this channel's watch began, so late progress still
   // shows that the channel earned (channelEarned in noProgressHold.ts).
   startMinutes?: number;
+  // The channel earned during its watch. Kept because a later reading can be lower.
+  earned?: true;
   // Channels the no-progress rotation moved this reward's watch away from
   // (lowercased logins), each held until `until` so a preferred channel that
   // does not pay out is not handed the watch straight back. The hold expires:

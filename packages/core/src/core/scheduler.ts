@@ -107,6 +107,7 @@ import {
   heldLogins,
   languagesForReward,
   noProgressEntries,
+  withEarnedLanguage,
 } from "./noProgressHold";
 import {
   CAMPAIGN_HOLD_MIN_CHANNELS,
@@ -991,8 +992,14 @@ function nextNoProgressChannels(
   const { campaignId, rewardId } = next;
   // Nothing farmed this tick, for example while every channel is offline: the
   // record keeps its own scope, and the next watch keeps it only when that is
-  // the same reward.
-  if (next.status !== "watching" || !campaignId || !rewardId) return previous.noProgressChannels;
+  // the same reward. What the watch that ends here earned still counts.
+  if (next.status !== "watching" || !campaignId || !rewardId) {
+    const record = previous.noProgressChannels;
+    const own = noProgressEntries(record, previous);
+    return record && own.length > 0
+      ? { ...record, channels: withEarnedLanguage(own, previous, campaigns) }
+      : record;
+  }
   const entries = new Map(
     noProgressEntries(previous.noProgressChannels, next).map(
       (entry) => [entry.login, entry] as const,
@@ -1017,11 +1024,9 @@ function nextNoProgressChannels(
   // lastWatchedMinutes is only carried while the channel stays the same, so
   // progress since that reading was earned on `leaving`.
   if (leaving && sameReward && watchProgress(campaigns, previous).advanced) entries.delete(leaving);
-  // Its language earns, so the stalls in it keep only their holds.
-  const language = previous.channel?.language;
-  if (language && sameReward && channelEarned(previous, campaigns))
-    for (const [login, entry] of entries)
-      if (entry.language === language) entries.set(login, { ...entry, language: undefined });
+  if (sameReward)
+    for (const entry of withEarnedLanguage([...entries.values()], previous, campaigns))
+      entries.set(entry.login, entry);
   if (leaving && moved && switched) {
     const prior = entries.get(leaving);
     const until = Math.max(now + noProgressHoldMs(1), Date.parse(prior?.until ?? "") || 0);
@@ -2801,13 +2806,15 @@ export async function* decidePlatformTick(
       // previous one's stall count or its minutes baseline.
       session.noProgressChecks =
         shouldKeep.keep && sameChannel ? (shouldKeep.noProgressChecks ?? 0) : 0;
-      session.startMinutes =
+      const sameWatch =
         shouldKeep.keep
         && sameChannel
         && previous.campaignId === session.campaignId
-        && previous.rewardId === session.rewardId
-          ? previous.startMinutes
-          : watchProgress(campaigns, session).watchedMinutes;
+        && previous.rewardId === session.rewardId;
+      session.startMinutes = sameWatch
+        ? previous.startMinutes
+        : watchProgress(campaigns, session).watchedMinutes;
+      session.earned = (sameWatch && channelEarned(previous, campaigns)) || undefined;
       session.lastWatchedMinutes =
         shouldKeep.keep && sameChannel ? shouldKeep.lastWatchedMinutes : undefined;
 
