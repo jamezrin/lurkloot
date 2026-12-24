@@ -760,10 +760,10 @@ The rebase is a three-way merge per platform-owned key:
 
 On a conflict, or when the selection went stale, the decision is dropped. `tickEffectFacts` still
 records the rewards the tick claimed, its Kick challenge poll stamp (newest wins, #588) and the
-managed tab it closed. A tab only the dropped decision
-opened is closed after the lock is released. A conflict also requests a `tick_superseded` follow-up
-tick, which re-selects from the discovery already held. An aborted tick (reset, shutdown) records
-nothing, as before.
+managed tab it closed. The opening registry holds the full managed handle until commit or
+cleanup. After releasing the lock, the tick forces cleanup of any tab only the discarded decision
+opened, even with auto-close off. A refused close persists as `pendingClose` before the next tick. A conflict also requests a `tick_superseded` follow-up
+tick, which re-selects from the discovery already held. An aborted tick (reset, shutdown) discards its decision but still runs tab cleanup.
 
 With the tick unlocked, the claim jobs no longer queue behind it, so every claim path reserves first
 and skips while another path holds the reservation: rewards per id (`RewardClaimGuard`: the tick, the
@@ -948,8 +948,8 @@ releases its tabs, and normalizes the settings. A leftover watch tab that still 
 that the browser would not close (`WatchTabPort.closeManaged` returns it) goes back into
 `managedWatchTabs` and its session, unless another tick has taken a watch tab since. The next tick that
 watches in a tab then reuses it instead of opening a second one beside it. A tick that stops the watch
-instead (idle, tabless, platform off) tries the close again and forgets the tab whatever the outcome,
-as it does outside a restart. A tab that shows another page is not taken back, because tab ids from before a browser
+instead (idle, tabless, platform off) retries the close and keeps the handle until it succeeds.
+Host reset also restores any surviving managed handles before it admits ticks again. A tab that shows another page is not taken back, because tab ids from before a browser
 restart can belong to the user's tabs. It does not resume farming: the extension's
 `handleStartup` then marks auto-resuming platforms `starting` before ticking (or refreshes auth
 health), and the CLI fires its tick jobs. The
@@ -2827,7 +2827,8 @@ Stopping behavior depends on ownership and settings:
 
 - Extension-managed watch tabs are closed when `autoCloseFinishedDrops` allows it.
 - A refused close keeps both the session tab ID and the managed handle across pauses, sign-out, idle decisions and switches to tabless watching. The next stop retries the same tab. A resumed tab watch can reuse it.
-- A rejected document that could not be closed is marked `pendingClose` on its managed handle. After backoff, the scheduler retries cleanup before selecting a channel. Even a successful retry waits until the next tick to select a replacement. This holds with the critical-failure prompt off as well.
+- Failed preparation, including browser configuration errors, counts as a managed open. A failed close marks the handle `pendingClose`. For a reused tab the handle follows the attempted destination. A cleanup tick blocks a replacement tab and preserves failure evidence so alternating refused and successful closes cannot reset the breaker. Tabless watching can proceed during cleanup. Leftover tabs have no playback or ad-focus authority, and closing one by hand leaves a tabless watch running.
+- A failed handoff keeps the session handle while the browser still reports the tab open. A user tab stays user-owned.
 - Reused user tabs are unmuted, unpinned, and left open.
 
 ## Watch streaks (#897, #1272)

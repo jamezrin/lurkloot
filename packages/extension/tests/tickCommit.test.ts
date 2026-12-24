@@ -321,8 +321,8 @@ describe("facts of a dropped tick", () => {
     expect(facts.state.managedWatchTabs?.twitch).toBeUndefined();
     expect(facts.openedTab).toMatchObject({
       tabId: 11,
-      tabManagedByExtension: true,
-      status: "watching",
+      ownedByExtension: true,
+      channelUrl: "https://www.twitch.tv/creator",
     });
   });
 

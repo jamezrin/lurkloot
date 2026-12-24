@@ -1212,6 +1212,33 @@ describe("tab manager", () => {
     expect(isOpeningWatchTab(registry, 9)).toBe(false);
   });
 
+  it.each([true, false])(
+    "reports a refused handoff while the tab exists (managed %s)",
+    async (tabManagedByExtension) => {
+      const browser = browserMock();
+      browser.tabs.update.mockRejectedValue(new Error("busy"));
+      browser.tabs.get
+        .mockResolvedValueOnce({ id: 9 })
+        .mockRejectedValueOnce(new Error("No tab with id: 9"));
+      const stop = () =>
+        stopWatchTabWithBrowser(
+          registry,
+          browser,
+          {
+            platform: "twitch",
+            status: "watching",
+            offlineChecks: 0,
+            tabId: 9,
+            tabManagedByExtension,
+          },
+          { closeManagedTabs: false },
+        );
+      expect(await stop()).toBe("still_open");
+      expect(await stop()).toBe("stopped");
+      expect(browser.tabs.remove).not.toHaveBeenCalled();
+    },
+  );
+
   it("closes a newly created managed tab whose configuration fails", async () => {
     const browser = browserMock();
     vi.mocked(browser.tabs.update).mockRejectedValueOnce(new Error("update failed"));

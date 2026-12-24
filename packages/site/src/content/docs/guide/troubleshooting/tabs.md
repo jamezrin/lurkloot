@@ -19,7 +19,9 @@ Lurkloot reuses its tab when it switches channels, and closes it when nothing ne
 
 ## Closing the tab
 
-If you close Lurkloot's tab, it pauses that platform: *You closed the farming tab, so Lurkloot stopped farming here.* It does not reopen it until you click **Resume farming**.
+If you close the tab Lurkloot is using to watch a stream, it pauses that platform: *You closed the farming tab, so Lurkloot stopped farming here.* It does not reopen it until you click **Resume farming**.
+
+If Lurkloot has already switched to background watching, you can close a leftover tab without pausing farming.
 
 ## A tab that keeps opening and closing
 

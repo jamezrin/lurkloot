@@ -29,7 +29,7 @@ import {
 import { isTimestampStale, PLAYBACK_TELEMETRY_MAX_AGE_MS } from "@lurkloot/core/timestamps";
 import type { PageContextOpenAccountingReason } from "@lurkloot/core/criticalHealth";
 import { withAbortSignal } from "@lurkloot/core/abort";
-import { UnusableWatchTabError } from "@lurkloot/core/watchTabError";
+import { UnusableWatchTabError, WatchTabPreparationError } from "@lurkloot/core/watchTabError";
 import { fetchTwitchInBackgroundWith as fetchTwitchInBackgroundWithIdentity } from "@lurkloot/core/twitch/transport";
 import type { CookieApi } from "@lurkloot/core/transport";
 import {
@@ -113,6 +113,22 @@ function isMissingTabError(error: unknown): boolean {
   return /no tab with id|invalid tab id/i.test(errorMessage(error));
 }
 
+async function inspectFailedRelease(
+  browserApi: BrowserTabApi,
+  tabId: number,
+  error: unknown,
+  signal?: AbortSignal,
+): Promise<OwnedTabClose> {
+  try {
+    const tab = await withAbortSignal(browserApi.tabs.get(tabId), signal);
+    if (tab?.id === tabId) return { outcome: "open", error, url: tab.url };
+  } catch (lookupError) {
+    signal?.throwIfAborted();
+    if (!isMissingTabError(lookupError)) return { outcome: "open", error };
+  }
+  return { outcome: "gone" };
+}
+
 async function closeOwnedTab(
   registry: TabRegistry,
   browserApi: BrowserTabApi,
@@ -125,16 +141,7 @@ async function closeOwnedTab(
     return { outcome: "closed" };
   } catch (error) {
     signal?.throwIfAborted();
-    try {
-      const tab = await withAbortSignal(browserApi.tabs.get(tabId), signal);
-      if (tab?.id === tabId) return { outcome: "open", error, url: tab.url };
-    } catch (lookupError) {
-      signal?.throwIfAborted();
-      if (!isMissingTabError(lookupError)) {
-        return { outcome: "open", error };
-      }
-    }
-    return { outcome: "gone" };
+    return await inspectFailedRelease(browserApi, tabId, error, signal);
   }
 }
 
@@ -267,7 +274,11 @@ export async function openPinnedMutedTabWithBrowser(
           inspectDocument,
           tabOptions.signal,
         );
-        if (failure) throw new UnusableWatchTabError(tab.id, failure, { openedManagedTab: false });
+        if (failure)
+          throw new UnusableWatchTabError(tab.id, failure, {
+            openedManagedTab: false,
+            attemptedUrl: channel.url,
+          });
         if (!shouldPrimePlayback(tab, channel.url, session)) {
           // Playback is healthy, so the budget has served its purpose.
           resetPlaybackPriming(registry, channel.platform);
@@ -313,7 +324,11 @@ export async function openPinnedMutedTabWithBrowser(
           inspectDocument,
           tabOptions.signal,
         );
-        if (failure) throw new UnusableWatchTabError(tab.id, failure, { openedManagedTab: false });
+        if (failure)
+          throw new UnusableWatchTabError(tab.id, failure, {
+            openedManagedTab: false,
+            attemptedUrl: channel.url,
+          });
         if (!shouldPrimePlayback(tab, channel.url, session)) {
           // Playback is healthy, so the budget has served its purpose.
           resetPlaybackPriming(registry, channel.platform);
@@ -381,7 +396,7 @@ export async function openPinnedMutedTabWithBrowser(
   // Before any other await: priming brings the tab to the front, so it can
   // report playback before the tick that opened it commits.
   noteExtensionCreatedTab(registry, tab.id);
-  noteOpeningWatchTab(registry, tab.id, channel.platform);
+  noteOpeningWatchTab(registry, managedTab(channel, tab.id));
   try {
     tabOptions.signal?.throwIfAborted();
     await browserApi.tabs.update(tab.id, { pinned: true, muted: tabOptions.muted, active: false });
@@ -408,7 +423,12 @@ export async function openPinnedMutedTabWithBrowser(
         unclosedTab: managedTab(channel, tab.id),
       });
     }
-    throw error;
+    if (error instanceof UnusableWatchTabError || tabOptions.signal?.aborted) throw error;
+    throw new WatchTabPreparationError(
+      tab.id,
+      error,
+      closed.outcome === "open" ? managedTab(channel, tab.id) : undefined,
+    );
   }
   diagnostic(emit, "info", `Opened watch tab ${tab.id} for ${channel.username}`, channel.platform);
   return { tabId: tab.id, managedByExtension: true, managedTab: managedTab(channel, tab.id) };
@@ -627,8 +647,6 @@ export async function stopWatchTabWithBrowser(
     return "stopped";
   }
   try {
-    // Handed to the user, so it is no longer the engine's to close.
-    forgetOpeningWatchTab(registry, session.tabId);
     await browserApi.tabs.update(session.tabId, {
       muted: false,
       pinned: false,
@@ -640,10 +658,20 @@ export async function stopWatchTabWithBrowser(
       `Released your tab ${session.tabId} (unmuted, unpinned)`,
       session.platform,
     );
-  } catch {
-    // The user may have closed the tab already.
+  } catch (error) {
+    const result = await inspectFailedRelease(browserApi, session.tabId, error, tabOptions.signal);
+    if (result.outcome === "open") {
+      diagnostic(
+        emit,
+        "warn",
+        `Could not release watch tab ${session.tabId}: ${errorMessage(error)}`,
+        session.platform,
+      );
+      return "still_open";
+    }
     diagnostic(emit, "debug", `Watch tab ${session.tabId} was already closed`, session.platform);
   }
+  forgetOpeningWatchTab(registry, session.tabId);
   tabOptions.signal?.throwIfAborted();
   return "stopped";
 }

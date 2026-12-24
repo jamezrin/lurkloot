@@ -1,6 +1,11 @@
 import { storedAccountId } from "@lurkloot/shared/campaignFilters";
 import type { ActivityEvent } from "@lurkloot/shared/events";
-import type { Platform, SchedulerState, WatchSession } from "@lurkloot/shared/models";
+import type {
+  ManagedWatchTab,
+  Platform,
+  SchedulerState,
+  WatchSession,
+} from "@lurkloot/shared/models";
 import { rebaseCriticalHealth } from "../core/criticalHealth";
 import { isPlaybackTelemetryHealthy, preserveClaimedRewards } from "../core/scheduler";
 import { jsonEquivalent, SCHEDULER_STATE_MERGE } from "./platformState";
@@ -147,7 +152,7 @@ export function tickEffectFacts(
   before: SchedulerState,
   latest: SchedulerState,
   platform: Platform,
-): { state: SchedulerState; openedTab?: WatchSession } {
+): { state: SchedulerState; openedTab?: ManagedWatchTab } {
   const state: SchedulerState = {
     ...latest,
     campaigns: {
@@ -178,17 +183,5 @@ export function tickEffectFacts(
   }
   const opened =
     draftTab && draftTab.tabId !== previousTab?.tabId && draftTab.tabId !== latestTab?.tabId;
-  return {
-    state,
-    ...(opened
-      ? {
-          openedTab: {
-            ...draft.sessions[platform],
-            status: "watching" as const,
-            tabId: draftTab.tabId,
-            tabManagedByExtension: true,
-          },
-        }
-      : {}),
-  };
+  return { state, openedTab: opened ? draftTab : undefined };
 }

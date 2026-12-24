@@ -1,6 +1,7 @@
 import {
   PLATFORMS,
   type ManagedPageContextTab,
+  type ManagedWatchTab,
   type Platform,
   type SchedulerManagedPageContexts,
   type TabClosureOrigin,
@@ -86,7 +87,7 @@ export interface TabRegistry {
   // nor closed them yet, by platform. Ownership is provisional until then:
   // the tab's playback is the engine's, not the user watching, and a tick
   // that ends without committing one closes it.
-  openingWatchTabs: Map<number, Platform>;
+  openingWatchTabs: Map<number, ManagedWatchTab>;
   retainedPageContextRevision: number;
   // Mirrors SchedulerState.criticalHealth[platform].breakerOpen. The page-context
   // call sites are several layers deep and have no access to scheduler state, so
@@ -665,12 +666,8 @@ export function noteExtensionCreatedTab(registry: TabRegistry, tabId: number): v
   registry.extensionCreatedTabs.add(tabId);
 }
 
-export function noteOpeningWatchTab(
-  registry: TabRegistry,
-  tabId: number,
-  platform: Platform,
-): void {
-  registry.openingWatchTabs.set(tabId, platform);
+export function noteOpeningWatchTab(registry: TabRegistry, tab: ManagedWatchTab): void {
+  registry.openingWatchTabs.set(tab.tabId, tab);
 }
 
 // The tab was committed, closed, or handed to the user.
@@ -682,10 +679,8 @@ export function isOpeningWatchTab(registry: TabRegistry, tabId: number): boolean
   return registry.openingWatchTabs.has(tabId);
 }
 
-export function openingWatchTabIds(registry: TabRegistry, platform: Platform): number[] {
-  return [...registry.openingWatchTabs]
-    .filter(([, opening]) => opening === platform)
-    .map(([tabId]) => tabId);
+export function openingWatchTabs(registry: TabRegistry, platform: Platform): ManagedWatchTab[] {
+  return [...registry.openingWatchTabs.values()].filter((tab) => tab.platform === platform);
 }
 
 // What one scheduler cycle's page-context evidence means for the retained

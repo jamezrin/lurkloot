@@ -414,6 +414,25 @@ describe("scheduler tick decisions from plain inputs", () => {
     expect(late.tick.state.managedWatchTabs?.twitch).toBeUndefined();
   });
 
+  it("counts and retains an opened tab if selection goes stale and cleanup fails", async () => {
+    let current = true;
+    const { tick, effects } = await decide(
+      input([campaign("drops", [reward("first")])], channel("creator"), {
+        selectionIsCurrent: { twitch: () => current },
+      }),
+      {
+        openWatchTab: () => {
+          current = false;
+          return { tabId: 9, managedByExtension: true };
+        },
+        stopWatchTab: () => "still_open",
+      },
+    );
+    expect(effects.at(-1)).toMatchObject({ type: "stopWatchTab", closeManagedTab: true });
+    expect(tick.state.managedWatchTabs?.twitch).toMatchObject({ tabId: 9, pendingClose: true });
+    expect(tick.state.criticalHealth?.twitch?.managedTabOpens).toHaveLength(1);
+  });
+
   it("stops the tab and releases the page context for a disabled platform", async () => {
     const tickInput = input([], channel("creator"), {
       settings: {
@@ -626,6 +645,74 @@ describe("scheduler tick decisions from plain inputs", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it("stops a day of rejections even when every first close fails", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const creator = channel("creator");
+        const opens: number[] = [];
+        let current = state;
+        for (let minute = 0; minute < 1440; minute++) {
+          vi.setSystemTime(Date.UTC(2026, 6, 1, 0, minute));
+          const { tick } = await decide(input(drops(), creator, { state: current }), {
+            openWatchTab: () => {
+              opens.push(minute);
+              throw new UnusableWatchTabError(9, blocked, {
+                openedManagedTab: true,
+                unclosedTab: {
+                  platform: "twitch",
+                  tabId: 9,
+                  ownedByExtension: true,
+                  channelUrl: creator.url,
+                },
+              });
+            },
+            stopWatchTab: () => "stopped",
+          });
+          current = tick.state;
+        }
+        expect(opens.length).toBeGreaterThan(1);
+        expect(opens.at(-1)).toBeLessThan(120);
+        expect(current.criticalHealth?.twitch).toMatchObject({
+          status: "flagged",
+          breakerOpen: true,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("tracks the rejected destination and can continue tabless during cleanup", async () => {
+      const first = await decide(input(drops(), channel("old")));
+      const creator = channel("new");
+      const rejected = await decide(input(drops(), creator, { state: first.tick.state }), {
+        openWatchTab: () => {
+          throw new UnusableWatchTabError(7, blocked, {
+            openedManagedTab: false,
+            attemptedUrl: creator.url,
+          });
+        },
+        stopWatchTab: () => "still_open",
+      });
+      expect(rejected.tick.state.managedWatchTabs?.twitch).toMatchObject({
+        channelUrl: creator.url,
+        pendingClose: true,
+      });
+      rejected.tick.state.sessions.twitch.retryAfter = undefined;
+      const next = await decide(
+        input(drops(), creator, {
+          state: rejected.tick.state,
+          settings: settings({ tablessMode: true }),
+        }),
+        { stopWatchTab: () => "still_open" },
+      );
+      expect(next.tick.state.sessions.twitch).toMatchObject({
+        status: "watching",
+        watchMode: "tabless",
+        tabId: 7,
+      });
+      expect(next.effects.some((e) => e.type === "openWatchTab")).toBe(false);
     });
 
     it("does not reopen the tab on the next tick", async () => {

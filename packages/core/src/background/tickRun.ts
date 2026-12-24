@@ -3,7 +3,6 @@ import {
   type EngineSettings,
   type Platform,
   type SchedulerState,
-  type WatchSession,
 } from "@lurkloot/shared/models";
 import type { EngineEvent, EventEmitter } from "@lurkloot/shared/events";
 import { isFarmingActive } from "@lurkloot/shared/settings";
@@ -12,7 +11,7 @@ import type {
   SelectionView,
   SnapshotSelectionResult,
 } from "../core/scheduler";
-import { syncManagedTabBreakers } from "../core/tabRegistry";
+import { noteOpeningWatchTab, syncManagedTabBreakers } from "../core/tabRegistry";
 import type { PlatformAdapter } from "../platforms/adapter";
 import {
   type DiscoverySnapshotState,
@@ -707,7 +706,6 @@ export function createTickRun<S extends EngineSettings>(
 
       // Facts from a tick whose decision did not commit: what it claimed and
       // the managed tab it closed are recorded; a tab it opened is closed below.
-      let openedTab: WatchSession | undefined;
       let superseded = false;
       // The tabless watchers this tick reserved inside the lock (#586).
       let heartbeat: HeartbeatReservation | undefined;
@@ -751,7 +749,8 @@ export function createTickRun<S extends EngineSettings>(
           const facts = result
             ? tickEffectFacts(result.state, state, latest, platform)
             : { state: latest };
-          openedTab = facts.openedTab;
+          // The tick's finally block owns cleanup even if this commit is aborted.
+          if (facts.openedTab) noteOpeningWatchTab(tabRegistry, facts.openedTab);
           for (const event of factEvents) emit(event);
           emit({ category: "diagnostic", level: "debug", platform, message: reason });
           await persistPlatformAndReport(
@@ -948,24 +947,6 @@ export function createTickRun<S extends EngineSettings>(
         await Promise.all(followed);
       }
 
-      // Outside the lock again: close a tab only the superseded decision
-      // wanted, and let a fresh tick decide from the state that won.
-      if (openedTab && !signal.aborted) {
-        try {
-          await tickEffects().run(
-            { type: "stopWatchTab", platform, session: openedTab },
-            { ...effectContext, emit, signal },
-          );
-        } catch (error) {
-          emit({
-            category: "diagnostic",
-            level: "warn",
-            platform,
-            message: error instanceof Error ? error.message : "Could not stop watch tab",
-          });
-          await reportBestEffort(correlateTickDiagnostics(events, tickContext));
-        }
-      }
       if (superseded) tickInBackground([platform], "tick_superseded");
     }, tickContext);
     return claimedRewards;

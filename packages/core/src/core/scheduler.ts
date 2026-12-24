@@ -86,7 +86,7 @@ import {
 } from "./rewardClaims";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { authHealthFromError, isSafeFetchError, SafeFetchError } from "./fetchError";
-import { UnusableWatchTabError } from "./watchTabError";
+import { UnusableWatchTabError, WatchTabPreparationError } from "./watchTabError";
 import { applyPlatformAuthHealth } from "./authHealth";
 import { rememberedClaims, withoutRemovedCampaigns, type ClaimHistory } from "./removedCampaigns";
 import type { CriticalHealthObservation } from "./criticalHealth";
@@ -2567,14 +2567,6 @@ export async function* decidePlatformTick(
       return;
     }
 
-    // A rejected page cannot be reused. Spend this tick on its cleanup, even
-    // when the breaker is disabled. Selection may resume on the following tick.
-    if (tick.state.managedWatchTabs?.[platform]?.pendingClose) {
-      const tab = yield* stopWatchTab(tick, platform, previous);
-      tick.state.sessions[platform] = { ...previous, ...tab };
-      return;
-    }
-
     const selectionStartedAt = Date.now();
     const retentionCampaigns = discoveryFailed
       ? [
@@ -2804,6 +2796,25 @@ export async function* decidePlatformTick(
       const useTabless =
         supplemental !== undefined
         || chooseTablessWatch(previous, settings, capabilities, sameChannel);
+      // Never reuse a failed preparation. Cleanup must not look like a healthy
+      // tick between two failed attempts, or the breaker can never trip.
+      if (!useTabless && tick.state.managedWatchTabs?.[platform]?.pendingClose) {
+        const tab = yield* stopWatchTab(tick, platform, previous);
+        const message =
+          tab.tabId === undefined ? "Watch tab cleanup completed" : "Waiting for watch tab cleanup";
+        observation = apiErrorObservation(new Error(message));
+        tick.state.sessions[platform] = {
+          ...clearedWatchSession(previous, {
+            status: tab.tabId === undefined ? "idle" : "error",
+            reasonCode: "platform_error",
+            message,
+            retryAfter: undefined,
+          }),
+          ...tab,
+          lastCheckedAt: new Date().toISOString(),
+        };
+        return;
+      }
       session.offlineChecks = shouldKeep.keep ? shouldKeep.offlineChecks : 0;
       session.playbackChecks = useTabless ? 0 : shouldKeep.playbackChecks;
       // Both reset when the watch moves, so a fresh channel never inherits the
@@ -2827,6 +2838,7 @@ export async function* decidePlatformTick(
         // platform; the controller starts/keeps the heartbeat watcher.
         const tab = yield* stopWatchTab(tick, platform, previous);
         session.watchMode = "tabless";
+        session.playback = undefined;
         session.tablessFallback = false;
         session.tablessFallbackAt = undefined;
         // A retry keeps the count, so a watch that keeps failing reaches the
@@ -2871,28 +2883,6 @@ export async function* decidePlatformTick(
           session: previous,
           ...(managedTab ? { managedTab } : {}),
         });
-        if (input.selectionIsCurrent?.[platform]?.() === false) {
-          if (prepared.managedByExtension && prepared.tabId !== previousManagedTabId) {
-            yield* yieldEffect({
-              type: "stopWatchTab",
-              platform,
-              session: {
-                ...previous,
-                status: "watching",
-                channel: decision.channel,
-                tabId: prepared.tabId,
-                tabManagedByExtension: true,
-              },
-            });
-          }
-          emitDiagnostic(
-            emit,
-            platform,
-            "debug",
-            "Snapshot selection discarded after target health changed",
-          );
-          return;
-        }
         // Only a genuinely NEW extension-managed tab counts as churn evidence.
         // Reusing the tab we already track happens on every ordinary tick, and
         // counting it would trip the breaker during completely normal farming.
@@ -2906,6 +2896,37 @@ export async function* decidePlatformTick(
           });
           tick.state = opened.state;
           if (opened.event) emit(opened.event);
+        }
+        if (input.selectionIsCurrent?.[platform]?.() === false) {
+          if (prepared.managedByExtension && prepared.tabId !== previousManagedTabId) {
+            const opened = {
+              ...previous,
+              tabId: prepared.tabId,
+              tabManagedByExtension: true,
+              channel: decision.channel,
+            };
+            const tab = yield* stopWatchTab(tick, platform, opened, true);
+            tick.state.sessions[platform] = { ...previous, ...tab };
+            if (tab.tabId !== undefined) {
+              tick.state.managedWatchTabs = {
+                ...tick.state.managedWatchTabs,
+                [platform]: {
+                  platform,
+                  tabId: tab.tabId,
+                  ownedByExtension: true,
+                  channelUrl: decision.channel.url,
+                  pendingClose: true,
+                },
+              };
+            }
+          }
+          emitDiagnostic(
+            emit,
+            platform,
+            "debug",
+            "Snapshot selection discarded after target health changed",
+          );
+          return;
         }
         session.tabId = prepared.tabId;
         session.tabManagedByExtension = prepared.managedByExtension;
@@ -3002,7 +3023,7 @@ export async function* decidePlatformTick(
       return;
     }
     const failed =
-      error instanceof UnusableWatchTabError
+      error instanceof UnusableWatchTabError || error instanceof WatchTabPreparationError
         ? yield* dropUnusableWatchTab(
             tick,
             platform,
@@ -3138,8 +3159,8 @@ async function* stopWatchTab(
     );
     outcome = "still_open";
   }
-  if (outcome === "still_open" && session.tabId !== undefined && session.tabManagedByExtension) {
-    return { tabId: session.tabId, tabManagedByExtension: true };
+  if (outcome === "still_open" && session.tabId !== undefined) {
+    return { tabId: session.tabId, tabManagedByExtension: session.tabManagedByExtension };
   }
   tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
   return { tabId: undefined, tabManagedByExtension: undefined };
@@ -3173,7 +3194,7 @@ async function* dropUnusableWatchTab(
   tick: SchedulerTickDraft,
   platform: Platform,
   previous: WatchSession,
-  error: UnusableWatchTabError,
+  error: UnusableWatchTabError | WatchTabPreparationError,
   countChurn: boolean,
 ): AsyncGenerator<SchedulerEffect, WatchSession, unknown> {
   if (countChurn && error.openedManagedTab) {
@@ -3197,6 +3218,9 @@ async function* dropUnusableWatchTab(
   let retained = error.unclosedTab;
   if (!error.openedManagedTab) {
     const tab = yield* stopWatchTab(tick, platform, previous);
+    if (tab.tabId !== undefined && !tab.tabManagedByExtension) {
+      return { ...previous, ...tab, playback: undefined, playbackChecks: 0 };
+    }
     if (tab.tabId !== undefined) {
       retained = tick.state.managedWatchTabs?.[platform];
       if (!retained && previous.channel) {
@@ -3212,7 +3236,14 @@ async function* dropUnusableWatchTab(
   if (retained) {
     tick.state.managedWatchTabs = {
       ...tick.state.managedWatchTabs,
-      [platform]: { ...retained, pendingClose: true },
+      [platform]: {
+        ...retained,
+        pendingClose: true,
+        channelUrl:
+          error instanceof UnusableWatchTabError && error.attemptedUrl
+            ? error.attemptedUrl
+            : retained.channelUrl,
+      },
     };
   } else {
     tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
