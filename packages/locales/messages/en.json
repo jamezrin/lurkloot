@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "No settings match “$1”."
   },
+  "settingsScopeAll": {
+    "message": "All accounts"
+  },
+  "settingsScopeLabel": {
+    "message": "Settings for"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Only for $1 on $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Only for your $1 account."
+  },
+  "settingsScopeAllHint": {
+    "message": "For every account."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Advanced actions"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "Watching paused. Toggle to resume drop farming."
   },
+  "platformSwitchTitle": {
+    "message": "Show the Twitch and Kick switch"
+  },
+  "platformSwitchDescription": {
+    "message": "Keep the switch between Twitch and Kick at the top of the sidebar, as well as in the account menu."
+  },
   "hideTipsTitle": {
     "message": "Hide tips"
   },
@@ -327,10 +348,10 @@
     "message": "Tabless mode uses fewer resources and falls back to a muted tab when needed."
   },
   "tipCli": {
-    "message": "Prefer running without an extension? Lurkloot is also available as a Docker-based CLI."
+    "message": "Prefer running without an extension? Lurkloot is also a desktop app, and a CLI for servers."
   },
   "tipCliAction": {
-    "message": "Read the CLI guide"
+    "message": "Compare the options"
   },
   "tipFeedback": {
     "message": "Found a bug or have an idea?"
@@ -340,6 +361,9 @@
   },
   "tipExcludedCampaigns": {
     "message": "Excluded a campaign by mistake? It is under Skipped in the Queue, with a button to put it back."
+  },
+  "tipCampaignMode": {
+    "message": "Want to choose what gets farmed? Set the switch above to Only ones I pick."
   },
   "tipTranslations": {
     "message": "Translations are maintained automatically with AI. Help improve them on GitHub."
@@ -420,7 +444,7 @@
     "message": "Twitch Extensions"
   },
   "tourExtensionsBody": {
-    "message": "Some games hand out rewards through Twitch Extensions, like NoPixel. Switch each one on to farm those too."
+    "message": "Some games hand out rewards through Twitch Extensions, like NoPixel. Turn providers on in Settings → Twitch extensions. Only the ones you switch on stay in the sidebar."
   },
   "tourKickProgressTitle": {
     "message": "Your Kick level"
@@ -608,6 +632,12 @@
   "watchToGo": {
     "message": "$1 to watch"
   },
+  "estimatedCompletion": {
+    "message": "Est. completion $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "When the watch time left runs out if watching goes on without a break. It updates each time the watch time left changes."
+  },
   "left": {
     "message": "Left"
   },
@@ -688,6 +718,12 @@
   },
   "themeAlwaysDark": {
     "message": "Always dark"
+  },
+  "popupSizeTitle": {
+    "message": "Popup size"
+  },
+  "popupSizeDescription": {
+    "message": "Makes the popup and its text larger, and the panel on Twitch and Kick too. At larger sizes, less fits at once."
   },
   "settingsGroupAppearance": {
     "message": "Appearance & behavior"
@@ -782,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "When a drop is available on several channels, picks one you follow or listed in your Watchlist over an unfamiliar one."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Finish campaigns by Rewards to farm"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Lists a campaign under Completed once you have every reward your Rewards to farm choices include, even if it has other rewards you don't farm. Farming is not affected."
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "Keep finished campaigns"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Keeps up to 100 campaigns per platform in Completed after Twitch or Kick stops listing them, even if you earned only some of the rewards. Turning it off deletes the copies kept on this device."
+  },
   "farmingTabsDescription": {
     "message": "Controls for video-tab farming. Tab-specific controls are disabled while tabless low-resource mode is enabled."
   },
@@ -864,10 +912,10 @@
     "message": "Advanced & compatibility"
   },
   "twitchSectionDescription": {
-    "message": "Watch-source priority, channel points, categories, excluded channels, and Twitch compatibility."
+    "message": "Watch-source priority, channel points, categories, blocked channels, and Twitch compatibility."
   },
   "kickSectionDescription": {
-    "message": "Watch-source priority, daily challenges, categories, excluded channels, and Kick compatibility."
+    "message": "Watch-source priority, daily challenges, categories, blocked channels, and Kick compatibility."
   },
   "twitchAdvancedDescription": {
     "message": "Campaign availability, plus the heartbeat and inventory transports Lurkloot uses. Change these only when Twitch stops working."
@@ -949,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Its Queue group farms no reward types. Pin it to farm it."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "You have not picked this campaign."
   },
   "campaignRejectionGroupOff": {
     "message": "Its Queue group farms no reward types."
@@ -1034,27 +1085,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Only farm a campaign on channels Twitch lists it for. Twitch often omits farmable campaigns, so this can leave drops unfarmed."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Watch streak budget"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "How long a streak row is watched before LurkLoot moves on if Twitch has not confirmed the streak."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Watch streak retry delay"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "How long a streak row waits before trying again after its video would not play."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Watch streak tries"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "How many times a streak row is tried when its video will not play, before it is shown as Couldn't watch."
-  },
-  "roundsSuffix": {
-    "message": "tries"
-  },
   "autoClaimChallengesTitle": {
     "message": "Auto-claim daily challenges"
   },
@@ -1062,16 +1092,16 @@
     "message": "Claim Kick's daily challenge reward once its watch-time goal is met."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Excluded channels"
+    "message": "Blocked channels"
   },
   "excludedChannelsTitle": {
-    "message": "Excluded drop channels"
+    "message": "Blocked channels"
   },
   "excludedChannelsDescription": {
-    "message": "Campaign farming will skip these streamers."
+    "message": "Lurkloot never watches these channels, for drops or anything else, so they get none of your viewership. A stream you open yourself still plays."
   },
   "excludedChannelsEmpty": {
-    "message": "No excluded drop channels."
+    "message": "No blocked channels."
   },
   "settingsGroupCategories": {
     "message": "Categories"
@@ -1154,6 +1184,15 @@
   "rewardKindEmote": {
     "message": "Emotes"
   },
+  "rewardKindItemOne": {
+    "message": "In-game item"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Badge"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emote"
+  },
   "rewardKindOrderTitle": {
     "message": "Order by reward type"
   },
@@ -1201,6 +1240,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "Farm, skip or farm last the campaigns that need you to link your game account. Platform requirements can still require linking before a reward can be claimed."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Put campaigns about to end before daily rewards"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "A reward earned once a day goes first while today's window is open. With this on, a campaign about to end goes ahead of it when waiting would leave too little time to finish one of its rewards."
   },
   "unlinkedModeInclude": {
     "message": "Include"
@@ -1541,6 +1586,18 @@
   "factoryResetRetry": {
     "message": "Try reset again"
   },
+  "settingsResetTitle": {
+    "message": "Reset settings"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Puts every setting of $1 back to its default, including its Watchlist, its game lists, and its pinned and excluded campaigns. Farming stays on or off as it is."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Puts the settings of all accounts back to their defaults, notification channels included. Each account's own settings stay."
+  },
+  "settingsResetFailed": {
+    "message": "The settings could not be reset. Try again."
+  },
   "diagnosticLoggingTitle": {
     "message": "Include diagnostic logs"
   },
@@ -1734,7 +1791,7 @@
     "message": "the campaign is no longer eligible"
   },
   "activityReasonChannelExcluded": {
-    "message": "the channel is excluded"
+    "message": "the channel is blocked"
   },
   "activityReasonChannelOffline": {
     "message": "the channel went offline"
@@ -2141,9 +2198,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Watch streaks"
-  },
   "gamesStarHint": {
     "message": "★ ranks a game above the strategy"
   },
@@ -2240,11 +2294,56 @@
   "campaignFactWhyRank": {
     "message": "Why this rank"
   },
+  "campaignFactRewardType": {
+    "message": "Reward type"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Reward types"
+  },
   "campaignMoreChannels": {
     "message": "+$1 more"
   },
   "campaignFewerChannels": {
     "message": "Show fewer"
+  },
+  "campaignModeTitle": {
+    "message": "Campaigns to farm"
+  },
+  "campaignModeDescription": {
+    "message": "Farm every campaign Lurkloot finds, or only the ones you pick in the Queue."
+  },
+  "campaignModeAll": {
+    "message": "All campaigns"
+  },
+  "campaignModePicked": {
+    "message": "Only ones I pick"
+  },
+  "campaignModeAllHint": {
+    "message": "Every campaign is farmed unless you exclude it."
+  },
+  "campaignModePickedHint": {
+    "message": "Only the campaigns you pick are farmed. To pick one, press Farm on it in the Queue. Switching this on picks your pinned campaigns and the ones you have started."
+  },
+  "campaignFarm": {
+    "message": "Farm"
+  },
+  "campaignFarmHint": {
+    "message": "Farm this campaign"
+  },
+  "campaignFarmUndo": {
+    "message": "Picked. Click to stop farming it"
+  },
+  "campaignExcludeQuick": {
+    "message": "Exclude this campaign"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Excluded. Click to undo"
+  },
+  "queueNotPicked": {
+    "message": "Not picked"
+  },
+  "queueEmptyNotPicked": {
+    "message": "No picked campaigns to farm. Press Farm on a campaign below."
   },
   "campaignExclude": {
     "message": "Exclude"
@@ -2297,8 +2396,14 @@
   "rankReasonAvailability": {
     "message": "Fewer channels than those below"
   },
-  "rankReasonRewardOrder": {
-    "message": "Reward type: $1"
+  "rankReasonRewardType": {
+    "message": "Reward type prioritised"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Today's reward can still be earned"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Waiting for today's daily rewards would leave too little time"
   },
   "queueEditFavourites": {
     "message": "Edit"
@@ -2369,29 +2474,71 @@
   "watchlistOrderHint": {
     "message": "the first live channel is watched"
   },
-  "watchlistStreakHint": {
-    "message": "Streak rows are watched at the Watch streaks place in the watch order, each until Twitch confirms the streak or $1 minutes pass."
+  "blockedChannel": {
+    "message": "Blocked"
+  },
+  "blockedChannelHint": {
+    "message": "On your blocked channels, so Lurkloot never watches it."
+  },
+  "channelPointsOff": {
+    "message": "Points off"
+  },
+  "channelPointsOffHint": {
+    "message": "This channel has turned channel points off, so watching it earns none. Lurkloot still watches it from the Watchlist when it is live."
   },
   "watchlistStreakToggle": {
-    "message": "Maintain watch streak on $1"
+    "message": "Keep the watch streak on $1"
   },
-  "watchStreakPending": {
-    "message": "Streak pending"
+  "watchStreakDefaultTitle": {
+    "message": "Keep streaks on"
   },
-  "watchStreakWatching": {
-    "message": "Keeping streak"
+  "watchStreakDefaultPicked": {
+    "message": "Channels I pick"
   },
-  "watchStreakCredited": {
-    "message": "Streak confirmed"
+  "watchStreakDefaultWatchlist": {
+    "message": "Watchlist channels"
+  },
+  "watchStreakDefaultAll": {
+    "message": "All channels"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Which flames start out on. A channel you switch yourself stays as you set it."
+  },
+  "watchStreakKeeping": {
+    "message": "Keeping now"
+  },
+  "watchStreakDue": {
+    "message": "Due"
+  },
+  "watchStreakCounted": {
+    "message": "Counted"
+  },
+  "watchStreakOffline": {
+    "message": "Offline"
+  },
+  "watchStreakNew": {
+    "message": "No streak yet"
+  },
+  "watchStreaksNotPossible": {
+    "message": "Watch streaks not possible on this channel."
+  },
+  "watchStreaksOff": {
+    "message": "Channel has streaks off · bonus still earned."
+  },
+  "watchStreaksOffHint": {
+    "message": "This channel has turned watch streaks off, so Twitch keeps no streak count for it. Watching still earns the watch streak's channel point bonus, which is what the Watch Streak Tracker shows."
+  },
+  "watchStreaksUnavailable": {
+    "message": "Twitch's streak list can't be read right now, so streaks are paused."
+  },
+  "watchStreaksHint": {
+    "message": "Streaks are kept in the background. Your Drops keep farming."
+  },
+  "watchStreaksEmpty": {
+    "message": "You have no streaks yet. Add a channel to start one."
   },
   "watchStreakNotConfirmed": {
     "message": "Not confirmed"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Couldn't watch"
-  },
-  "watchStreakUnavailable": {
-    "message": "Streak unavailable"
   },
   "watchlistTabChannels": {
     "message": "Channels"
@@ -2399,20 +2546,32 @@
   "watchlistTabStreaks": {
     "message": "Streaks"
   },
-  "watchStreaksNone": {
-    "message": "No channel keeps a streak yet. Pick one below."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Streaks are kept on Watchlist channels. Add a channel first."
-  },
   "watchStreaksAddChannels": {
     "message": "Add channels"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "Keep a streak on"
+  "watchStreaksFollowedOnly": {
+    "message": "Only channels I follow"
+  },
+  "watchStreaksSort": {
+    "message": "Sort streaks"
+  },
+  "watchStreaksSortDue": {
+    "message": "Due first"
+  },
+  "watchStreaksSortCount": {
+    "message": "Highest streak"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "You don't follow any of these channels."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot doesn't know whether you follow some of these channels, so they are hidden. Turn off Only channels I follow to see them."
+  },
+  "watchStreakCount": {
+    "message": "Twitch streak: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Watch streaks"
+    "message": "Watch Streak Tracker"
   },
   "watchStreakHistoryWindow": {
     "message": "last 12 weeks"
@@ -2428,6 +2587,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Channels · $1 days"
+  },
+  "watchStreakHistorySort": {
+    "message": "Sort channels"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Highest streak"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 confirmed"
@@ -2448,7 +2616,7 @@
     "message": "Last streak not confirmed. $1 confirmed in a row before it"
   },
   "watchStreakHistoryNote": {
-    "message": "What Lurkloot confirmed, not Twitch's own streak count."
+    "message": "This calendar shows what Lurkloot confirmed. The counts above are Twitch's own."
   },
   "watchStreakHistoryEmpty": {
     "message": "Fills in as Lurkloot keeps your streaks."
@@ -2573,29 +2741,98 @@
   "windowAccountManage": {
     "message": "Manage accounts"
   },
+  "accountFarming": {
+    "message": "Farming"
+  },
+  "accountNothingToFarm": {
+    "message": "Nothing to farm"
+  },
+  "accountSignInAgain": {
+    "message": "Sign in again"
+  },
+  "accountRepeats": {
+    "message": "Same user as $1"
+  },
+  "accountAddFirst": {
+    "message": "Add an account"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch or Kick"
+  },
+  "accountAdd": {
+    "message": "Add account"
+  },
+  "accountAddSettings": {
+    "message": "Settings"
+  },
+  "accountAddDefaults": {
+    "message": "Start with the defaults"
+  },
+  "accountAddCopy": {
+    "message": "Copy from $1"
+  },
+  "accountAddWarning": {
+    "message": "You already have a $1 account here. $1 can see that your accounts farm from the same connection, and could act against them. Lurkloot does nothing to hide it."
+  },
+  "accountAlreadyHere": {
+    "message": "That's $1, which is already here."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "To add a different account, sign in from a private browser window."
+  },
+  "accountAdded": {
+    "message": "$1 was added."
+  },
+  "accountNeedsYou": {
+    "message": "Another account needs you"
+  },
+  "accountsPauseAll": {
+    "message": "Pause all"
+  },
+  "accountsResumeAll": {
+    "message": "Resume all"
+  },
+  "accountsSomeFailed": {
+    "message": "Could not change $1. Try again."
+  },
+  "accountViewDrops": {
+    "message": "View drops"
+  },
+  "accountSettingsAction": {
+    "message": "Account settings"
+  },
+  "accountRemove": {
+    "message": "Remove"
+  },
+  "accountRemoveConfirm": {
+    "message": "Removes $1 from Lurkloot with its sign-in, settings and history. This cannot be undone."
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 was removed and is signed out of Lurkloot, but some of its data could not be deleted. Lurkloot's log says what is left."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 no longer accepts this sign-in, so this account has stopped farming. Its settings and history are kept."
+  },
+  "accountRepeatsDetail": {
+    "message": "This is the same user as $1, so this one does not farm. You can remove it."
+  },
+  "accountOtherUser": {
+    "message": "You signed in as $1, which is not this account. Nothing was changed."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "You signed in as someone else, not as this account. Nothing was changed."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot could not check who signed in, so nothing was changed. Try again."
+  },
   "appAccountsIntro": {
     "message": "Sign Lurkloot in to Twitch and Kick. Your sign-in is saved in Lurkloot's own private store on the machine it runs on. This page never shows or keeps a token."
-  },
-  "appAccountSignedIn": {
-    "message": "Signed in"
-  },
-  "appAccountChecking": {
-    "message": "Checking…"
   },
   "appAccountSignedOut": {
     "message": "Not signed in"
   },
-  "appAccountRejected": {
-    "message": "Sign-in no longer valid"
-  },
   "appAccountUnavailable": {
     "message": "Can't check right now"
-  },
-  "appAccountSourceStored": {
-    "message": "Saved by Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "From an environment variable"
   },
   "appAccountEnvironmentNote": {
     "message": "An SA_* environment variable still supplies this sign-in, so Lurkloot keeps using it whatever you sign in or out here. Remove the variable and restart Lurkloot to use this page's sign-in."
@@ -2690,6 +2927,18 @@
   "appKickDeviceLoginScan": {
     "message": "Scan this with your phone's camera. The link opens in the Kick app; it does not open in a computer's browser."
   },
+  "appImportCredentialsTitle": {
+    "message": "Import from the extension"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Uses the sign-in of the browser where you have the Lurkloot extension. There, open Settings and choose Export credentials, then choose that file here."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Choose file"
+  },
+  "appImportCredentialsDone": {
+    "message": "Imported. Delete the file when you are done: anyone who has it can use your accounts."
+  },
   "appDeviceLoginCode": {
     "message": "Code"
   },
@@ -2716,6 +2965,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch rejected this sign-in. Start again from the sign-in page."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "That is not a credentials file from the Lurkloot extension, or it has no sign-in in it."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "The file has no $1 sign-in. Sign in to $1 in that browser, then export again."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "The Twitch sign-in in the file is incomplete. Export again, and allow access to the site your browser asks about."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Couldn't reach Twitch or Kick. Try again in a moment."
@@ -2788,6 +3046,126 @@
   },
   "appTokenSubmit": {
     "message": "Continue"
+  },
+  "appSignInTitle": {
+    "message": "Sign in to Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Enter the password for this Lurkloot. This browser stays signed in until you sign out."
+  },
+  "appPasswordLabel": {
+    "message": "Password"
+  },
+  "appSignInSubmit": {
+    "message": "Sign in"
+  },
+  "appSignInWrongPassword": {
+    "message": "That password is not right."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Too many wrong passwords. Try again in $1 seconds."
+  },
+  "appSignInUseToken": {
+    "message": "Use the access token instead"
+  },
+  "appSignInUsePassword": {
+    "message": "Sign in with the password"
+  },
+  "appSetupTitle": {
+    "message": "Create a password"
+  },
+  "appSetupBody": {
+    "message": "Paste the access token once (LURKLOOT_SERVE_TOKEN in .env) and choose a password. After that, this page asks for the password, and this browser stays signed in."
+  },
+  "appNewPasswordLabel": {
+    "message": "New password"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Repeat the password"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Current password"
+  },
+  "appPasswordLength": {
+    "message": "Use $1 to $2 characters."
+  },
+  "appPasswordMismatch": {
+    "message": "The two passwords are not the same."
+  },
+  "appSetupSubmit": {
+    "message": "Create password"
+  },
+  "appWebSignInTitle": {
+    "message": "Sign-in for this page"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Change password"
+  },
+  "appPasswordChanged": {
+    "message": "Password changed. Every other browser is signed out."
+  },
+  "appPasswordCreated": {
+    "message": "Password created. Sign in with it from now on."
+  },
+  "appWebSignOut": {
+    "message": "Sign out"
+  },
+  "appChooseTitle": {
+    "message": "How do you want to sign in?"
+  },
+  "appChooseBody": {
+    "message": "Choose once for this Lurkloot. You can change it later in Settings."
+  },
+  "appChoosePassword": {
+    "message": "Create a password for sign-in"
+  },
+  "appChoosePasswordHint": {
+    "message": "Paste the access token once, then sign in with a password. Each browser stays signed in until it signs out."
+  },
+  "appChooseToken": {
+    "message": "Use the access token for sign-in"
+  },
+  "appChooseTokenHint": {
+    "message": "Paste the access token in each new tab, as before."
+  },
+  "appSignInSettingsDescription": {
+    "message": "How browsers get into this page. The access token, LURKLOOT_SERVE_TOKEN in .env, always works as well."
+  },
+  "appSignInMethodTitle": {
+    "message": "Sign-in method"
+  },
+  "appSignInMethodDescription": {
+    "message": "With a password, each browser signs in once and stays signed in. With the access token, each new tab asks for it."
+  },
+  "appSignInMethodPassword": {
+    "message": "Password"
+  },
+  "appSignInMethodToken": {
+    "message": "Access token"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Choose a password. This browser stays signed in, and other browsers sign in with it once."
+  },
+  "appSwitchToTokenBody": {
+    "message": "This removes the password and signs out every browser. The page then asks for the access token, LURKLOOT_SERVE_TOKEN in .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Switch to the access token"
+  },
+  "appSignInCancel": {
+    "message": "Cancel"
+  },
+  "appChangePasswordTitle": {
+    "message": "Change password"
+  },
+  "appChangePasswordDescription": {
+    "message": "Changing it signs out every other browser. Signed in with the access token? Leave the current password empty."
+  },
+  "appSignOutTitle": {
+    "message": "Sign out of this browser"
+  },
+  "appSignOutDescription": {
+    "message": "The page asks for the password or the access token again."
   },
   "watchPauseTitle": {
     "message": "Daily watch pause"

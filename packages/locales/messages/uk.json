@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Немає налаштувань за запитом «$1»."
   },
+  "settingsScopeAll": {
+    "message": "Усі акаунти"
+  },
+  "settingsScopeLabel": {
+    "message": "Налаштування для"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Лише для $1 на $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Лише для вашого акаунта $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Для всіх акаунтів."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Додаткові дії"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "Перегляд призупинено. Увімкніть перемикач, щоб продовжити фарм дропів."
   },
+  "platformSwitchTitle": {
+    "message": "Показувати перемикач Twitch і Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Показує перемикач між Twitch і Kick також угорі бічної панелі, а не лише в меню облікового запису."
+  },
   "hideTipsTitle": {
     "message": "Приховати поради"
   },
@@ -327,10 +348,10 @@
     "message": "Режим без вкладок споживає менше ресурсів і за потреби перемикається на вкладку без звуку."
   },
   "tipCli": {
-    "message": "Хочете без розширення? Lurkloot також доступний як CLI на Docker."
+    "message": "Хочете без розширення? Lurkloot також доступний як настільний застосунок і CLI для серверів."
   },
   "tipCliAction": {
-    "message": "Читати посібник CLI"
+    "message": "Порівняти варіанти"
   },
   "tipFeedback": {
     "message": "Знайшли помилку чи маєте ідею?"
@@ -340,6 +361,9 @@
   },
   "tipExcludedCampaigns": {
     "message": "Випадково виключили кампанію? Вона в «Пропущених» у черзі — там є кнопка повернути."
+  },
+  "tipCampaignMode": {
+    "message": "Хочете вибрати, що фармити? Перемкніть перемикач угорі на «Лише обрані»."
   },
   "tipTranslations": {
     "message": "Переклади підтримуються автоматично за допомогою ШІ. Допоможіть покращити їх на GitHub."
@@ -420,7 +444,7 @@
     "message": "Розширення Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Деякі ігри видають нагороди через розширення Twitch, наприклад NoPixel. Увімкніть кожне, щоб фармити й ці нагороди."
+    "message": "Деякі ігри видають нагороди через розширення Twitch, наприклад NoPixel. Увімкніть постачальників у Налаштування → Розширення Twitch. На бічній панелі залишаться лише ті, які ви увімкнете."
   },
   "tourKickProgressTitle": {
     "message": "Ваш рівень на Kick"
@@ -608,6 +632,12 @@
   "watchToGo": {
     "message": "ще $1 перегляду"
   },
+  "estimatedCompletion": {
+    "message": "Заверш. прибл. $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Коли закінчиться залишок часу перегляду, якщо дивитися без перерв. Оновлюється щоразу, коли змінюється залишок часу перегляду."
+  },
   "left": {
     "message": "Залишилося"
   },
@@ -688,6 +718,12 @@
   },
   "themeAlwaysDark": {
     "message": "Завжди темна"
+  },
+  "popupSizeTitle": {
+    "message": "Розмір вікна"
+  },
+  "popupSizeDescription": {
+    "message": "Збільшує спливаюче вікно та його текст, а також панель на Twitch і Kick. За більшого розміру одночасно вміщується менше."
   },
   "settingsGroupAppearance": {
     "message": "Зовнішній вигляд і поведінка"
@@ -782,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "Коли дроп доступний на кількох каналах, обирає той, на який ви підписані або який є у списку перегляду, а не незнайомий."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Завершувати кампанії за Нагородами для фарму"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Кампанія потрапляє до Завершених, щойно ви отримаєте всі нагороди, що входять до ваших вибраних Нагород для фарму, навіть якщо в ній є інші нагороди, які ви не фармите. Фарм не змінюється."
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "Зберігати завершені кампанії"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Окремо для Twitch і Kick зберігає останні 100 кампаній у Завершених після того, як відповідна платформа перестає їх показувати, навіть якщо ви отримали лише частину нагород. Вимкнення видаляє копії, збережені на цьому пристрої."
+  },
   "farmingTabsDescription": {
     "message": "Керування фармом через відеовкладки. Налаштування вкладок вимкнено, поки увімкнено режим без вкладок із низьким споживанням."
   },
@@ -864,10 +912,10 @@
     "message": "Додатково та сумісність"
   },
   "twitchSectionDescription": {
-    "message": "Пріоритет джерел перегляду, бали каналу, категорії, виключені канали та сумісність Twitch."
+    "message": "Пріоритет джерел перегляду, бали каналу, категорії, заблоковані канали та сумісність Twitch."
   },
   "kickSectionDescription": {
-    "message": "Пріоритет джерел перегляду, щоденні виклики, категорії, виключені канали та сумісність Kick."
+    "message": "Пріоритет джерел перегляду, щоденні виклики, категорії, заблоковані канали та сумісність Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Доступність кампаній і транспорти heartbeat та інвентаря, які використовує Lurkloot. Змінюйте лише коли Twitch перестає працювати."
@@ -949,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Група черги цієї кампанії не фармить жодного типу нагород. Закріпіть, щоб фармити."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "Ви не обрали цю кампанію."
   },
   "campaignRejectionGroupOff": {
     "message": "Група черги цієї кампанії не фармить жодного типу нагород."
@@ -1034,27 +1085,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Фармити кампанію лише на каналах, для яких її показує Twitch. Twitch часто не вказує кампанії, які можна фармити, тож частина дропів може лишитися незібраною."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Бюджет часу серії перегляду"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Скільки триває перегляд рядка серії, перш ніж LurkLoot перейде далі, якщо Twitch не підтвердив серію."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Затримка повтору серії перегляду"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Скільки рядок серії чекає перед повторною спробою, якщо його відео не відтворилося."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Спроби серії перегляду"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Скільки разів намагаються переглянути рядок серії, якщо його відео не відтворюється, перш ніж позначити його як Не переглянуто."
-  },
-  "roundsSuffix": {
-    "message": "спроб"
-  },
   "autoClaimChallengesTitle": {
     "message": "Автозабір щоденних викликів"
   },
@@ -1062,16 +1092,16 @@
     "message": "Забирає нагороду щоденного виклику Kick, коли виконано ціль часу перегляду."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Виключені канали"
+    "message": "Заблоковані канали"
   },
   "excludedChannelsTitle": {
-    "message": "Виключені канали drops"
+    "message": "Заблоковані канали"
   },
   "excludedChannelsDescription": {
-    "message": "Фарм кампаній пропустить цих стримерів."
+    "message": "Lurkloot ніколи не дивиться ці канали, ні для drops, ні для чогось іншого, тож вони не отримують жодного з ваших переглядів. Трансляція, яку ви відкриваєте самі, все одно відтворюється."
   },
   "excludedChannelsEmpty": {
-    "message": "Немає виключених каналів drops."
+    "message": "Немає заблокованих каналів."
   },
   "settingsGroupCategories": {
     "message": "Категорії"
@@ -1154,6 +1184,15 @@
   "rewardKindEmote": {
     "message": "Емоути"
   },
+  "rewardKindItemOne": {
+    "message": "Внутрішньоігровий предмет"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Значок"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Емоут"
+  },
   "rewardKindOrderTitle": {
     "message": "Сортувати за типом нагороди"
   },
@@ -1201,6 +1240,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "Фармити, пропускати або фармити останніми кампанії, що потребують прив’язки вашого ігрового облікового запису. Вимоги платформи все одно можуть вимагати прив’язку перед отриманням нагороди."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Ставити кампанії, що скоро завершаться, перед щоденними нагородами"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Нагорода, яку можна отримати раз на день, іде першою, поки відкрите сьогоднішнє вікно. Коли цей параметр увімкнено, кампанія, що скоро завершиться, йде попереду, якщо очікування залишило б замало часу на виконання однієї з її нагород."
   },
   "unlinkedModeInclude": {
     "message": "Включити"
@@ -1541,6 +1586,18 @@
   "factoryResetRetry": {
     "message": "Повторити скидання"
   },
+  "settingsResetTitle": {
+    "message": "Скинути налаштування"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Поверне всі налаштування $1 до типових, зокрема його список перегляду, списки ігор, а також закріплені та виключені кампанії. Фарм лишиться увімкненим або вимкненим, як є."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Поверне до типових спільні налаштування всіх акаунтів, зокрема канали сповіщень. Налаштування кожного акаунта лишаться без змін."
+  },
+  "settingsResetFailed": {
+    "message": "Не вдалося скинути налаштування. Спробуйте ще раз."
+  },
   "diagnosticLoggingTitle": {
     "message": "Включати діагностичні журнали"
   },
@@ -1734,7 +1791,7 @@
     "message": "кампанія більше недоступна"
   },
   "activityReasonChannelExcluded": {
-    "message": "канал виключено"
+    "message": "канал заблоковано"
   },
   "activityReasonChannelOffline": {
     "message": "канал вийшов з ефіру"
@@ -2141,9 +2198,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Серії перегляду"
-  },
   "gamesStarHint": {
     "message": "★ ставить гру вище стратегії"
   },
@@ -2240,11 +2294,56 @@
   "campaignFactWhyRank": {
     "message": "Чому такий ранг"
   },
+  "campaignFactRewardType": {
+    "message": "Тип нагороди"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Типи нагород"
+  },
   "campaignMoreChannels": {
     "message": "+$1 ще"
   },
   "campaignFewerChannels": {
     "message": "Показати менше"
+  },
+  "campaignModeTitle": {
+    "message": "Кампанії для фарму"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot фармить кожну знайдену кампанію або лише ті, які ви обрали в черзі."
+  },
+  "campaignModeAll": {
+    "message": "Усі кампанії"
+  },
+  "campaignModePicked": {
+    "message": "Лише обрані"
+  },
+  "campaignModeAllHint": {
+    "message": "Кожна кампанія фармиться, якщо ви її не виключите."
+  },
+  "campaignModePickedHint": {
+    "message": "Фармляться лише ті кампанії, які ви оберете. Щоб обрати кампанію, натисніть у черзі Фармити біля неї. Увімкнення цієї опції обирає закріплені кампанії та ті, які ви вже почали."
+  },
+  "campaignFarm": {
+    "message": "Фармити"
+  },
+  "campaignFarmHint": {
+    "message": "Фармити цю кампанію"
+  },
+  "campaignFarmUndo": {
+    "message": "Обрано. Натисніть, щоб перестати фармити"
+  },
+  "campaignExcludeQuick": {
+    "message": "Виключити цю кампанію"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Виключено. Натисніть, щоб скасувати"
+  },
+  "queueNotPicked": {
+    "message": "Ще не обрані"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Немає обраних кампаній, які можна фармити. Натисніть Фармити на кампанії нижче."
   },
   "campaignExclude": {
     "message": "Виключити"
@@ -2297,8 +2396,14 @@
   "rankReasonAvailability": {
     "message": "Менше каналів, ніж у тих, що нижче"
   },
-  "rankReasonRewardOrder": {
-    "message": "Тип нагороди: $1"
+  "rankReasonRewardType": {
+    "message": "Тип нагороди пріоритетний"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Нагороду за сьогодні ще можна отримати"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Очікування сьогоднішніх щоденних нагород залишить замало часу"
   },
   "queueEditFavourites": {
     "message": "Редагувати"
@@ -2369,29 +2474,71 @@
   "watchlistOrderHint": {
     "message": "дивиться перший канал у ефірі"
   },
-  "watchlistStreakHint": {
-    "message": "Рядки із серіями обробляються на місці «Серії перегляду» в порядку перегляду, кожен доки Twitch не підтвердить серію або не минуть $1 хвилин."
+  "blockedChannel": {
+    "message": "Заблоковано"
+  },
+  "blockedChannelHint": {
+    "message": "У ваших заблокованих каналах, тож Lurkloot ніколи його не дивиться."
+  },
+  "channelPointsOff": {
+    "message": "Бали вимкнені"
+  },
+  "channelPointsOffHint": {
+    "message": "На цьому каналі вимкнено бали каналу, тож перегляд не приносить балів. Lurkloot усе одно стежить за ним зі списку перегляду, коли канал у мережі."
   },
   "watchlistStreakToggle": {
     "message": "Підтримувати серію перегляду на $1"
   },
-  "watchStreakPending": {
-    "message": "Серія очікується"
+  "watchStreakDefaultTitle": {
+    "message": "Підтримувати серії на каналах"
   },
-  "watchStreakWatching": {
-    "message": "Серія триває"
+  "watchStreakDefaultPicked": {
+    "message": "Вибрані канали"
   },
-  "watchStreakCredited": {
-    "message": "Серію підтверджено"
+  "watchStreakDefaultWatchlist": {
+    "message": "Канали зі списку перегляду"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Усі канали"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Які вогники увімкнені одразу. Канал, який ви перемкнули самі, лишається в тому стані, що ви задали."
+  },
+  "watchStreakKeeping": {
+    "message": "Зараз підтримується"
+  },
+  "watchStreakDue": {
+    "message": "Очікує"
+  },
+  "watchStreakCounted": {
+    "message": "Зараховано"
+  },
+  "watchStreakOffline": {
+    "message": "Офлайн"
+  },
+  "watchStreakNew": {
+    "message": "Серії ще немає"
+  },
+  "watchStreaksNotPossible": {
+    "message": "Серії перегляду на цьому каналі неможливі."
+  },
+  "watchStreaksOff": {
+    "message": "Серії вимкнено · бонус усе одно нараховується."
+  },
+  "watchStreaksOffHint": {
+    "message": "На цьому каналі вимкнено серії перегляду, тож Twitch не веде для нього лічильник серій. Перегляд однаково приносить бонус балів каналу за серію перегляду, який показано в Трекері серій перегляду."
+  },
+  "watchStreaksUnavailable": {
+    "message": "Список серій Twitch зараз не вдається прочитати, тож серії призупинено."
+  },
+  "watchStreaksHint": {
+    "message": "Серії ведуться у фоновому режимі. Ваші Drops продовжують фарм."
+  },
+  "watchStreaksEmpty": {
+    "message": "Серій поки немає. Додайте канал, щоб почати серію."
   },
   "watchStreakNotConfirmed": {
     "message": "Не підтверджено"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Не переглянуто"
-  },
-  "watchStreakUnavailable": {
-    "message": "Серія недоступна"
   },
   "watchlistTabChannels": {
     "message": "Канали"
@@ -2399,20 +2546,32 @@
   "watchlistTabStreaks": {
     "message": "Серії"
   },
-  "watchStreaksNone": {
-    "message": "Жоден канал ще не має серії. Оберіть нижче."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Серії ведуться для каналів зі списку перегляду. Спочатку додайте канал."
-  },
   "watchStreaksAddChannels": {
     "message": "Додати канали"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "Підтримувати серію на"
+  "watchStreaksFollowedOnly": {
+    "message": "Лише підписані канали"
+  },
+  "watchStreaksSort": {
+    "message": "Сортувати серії"
+  },
+  "watchStreaksSortDue": {
+    "message": "Спочатку ті, що очікують"
+  },
+  "watchStreaksSortCount": {
+    "message": "Спочатку з найдовшою серією"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Ви не підписані на жоден із цих каналів."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot не може визначити, на які з цих каналів ви підписані, тому вони приховані. Щоб їх побачити, вимкніть опцію «Лише підписані канали»."
+  },
+  "watchStreakCount": {
+    "message": "Серія Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Серії перегляду"
+    "message": "Трекер серій перегляду"
   },
   "watchStreakHistoryWindow": {
     "message": "останні 12 тижнів"
@@ -2428,6 +2587,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Канали · $1 дн."
+  },
+  "watchStreakHistorySort": {
+    "message": "Сортувати канали"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Спочатку з найдовшою серією"
+  },
+  "watchStreakHistorySortName": {
+    "message": "А–Я"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: підтверджено $2"
@@ -2448,7 +2616,7 @@
     "message": "Остання серія не підтверджена. Перед нею підтверджено поспіль: $1"
   },
   "watchStreakHistoryNote": {
-    "message": "Підтверджено Lurkloot, а не власний лічильник серій Twitch."
+    "message": "Цей календар показує те, що Lurkloot підтвердив. Числа вгорі — це дані самого Twitch."
   },
   "watchStreakHistoryEmpty": {
     "message": "Заповниться, коли Lurkloot збереже ваші серії."
@@ -2573,29 +2741,98 @@
   "windowAccountManage": {
     "message": "Керувати обліковими записами"
   },
+  "accountFarming": {
+    "message": "Фармиться"
+  },
+  "accountNothingToFarm": {
+    "message": "Нічого фармити"
+  },
+  "accountSignInAgain": {
+    "message": "Увійдіть знову"
+  },
+  "accountRepeats": {
+    "message": "Той самий користувач, що й $1"
+  },
+  "accountAddFirst": {
+    "message": "Додайте обліковий запис"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch або Kick"
+  },
+  "accountAdd": {
+    "message": "Додати обліковий запис"
+  },
+  "accountAddSettings": {
+    "message": "Налаштування"
+  },
+  "accountAddDefaults": {
+    "message": "Почати зі стандартних налаштувань"
+  },
+  "accountAddCopy": {
+    "message": "Скопіювати з: $1"
+  },
+  "accountAddWarning": {
+    "message": "У вас тут уже є обліковий запис $1. $1 може бачити, що ваші облікові записи фармлять з одного з'єднання, і може вжити заходів проти них. Lurkloot нічого не робить, щоб це приховати."
+  },
+  "accountAlreadyHere": {
+    "message": "Обліковий запис $1 уже є тут."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Щоб додати інший обліковий запис, увійдіть у приватному вікні браузера."
+  },
+  "accountAdded": {
+    "message": "Обліковий запис $1 додано."
+  },
+  "accountNeedsYou": {
+    "message": "Іншому обліковому запису потрібна увага"
+  },
+  "accountsPauseAll": {
+    "message": "Призупинити всі"
+  },
+  "accountsResumeAll": {
+    "message": "Відновити всі"
+  },
+  "accountsSomeFailed": {
+    "message": "Не вдалося змінити: $1. Спробуйте ще раз."
+  },
+  "accountViewDrops": {
+    "message": "Переглянути drops"
+  },
+  "accountSettingsAction": {
+    "message": "Налаштування облікового запису"
+  },
+  "accountRemove": {
+    "message": "Видалити"
+  },
+  "accountRemoveConfirm": {
+    "message": "Обліковий запис $1 буде видалено з Lurkloot разом із входом, налаштуваннями та історією фарму. Це не можна скасувати."
+  },
+  "accountRemoveIncomplete": {
+    "message": "Обліковий запис $1 та його вхід видалено з Lurkloot, але частину його даних не вдалося видалити. У журналі Lurkloot видно, що залишилося."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 більше не приймає цей вхід, тож цей обліковий запис припинив фармити. Його налаштування та історія збережені."
+  },
+  "accountRepeatsDetail": {
+    "message": "Це той самий користувач, що й $1, тож цей обліковий запис не фармить. Його можна видалити."
+  },
+  "accountOtherUser": {
+    "message": "Ви увійшли як $1, а не під цим обліковим записом. Нічого не змінено."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Ви увійшли як інша людина, а не під цим обліковим записом. Нічого не змінено."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot не зміг перевірити, хто увійшов, тому нічого не змінено. Спробуйте ще раз."
+  },
   "appAccountsIntro": {
     "message": "Увійдіть до Lurkloot у Twitch і Kick. Ваш вхід зберігається в приватному сховищі Lurkloot на комп’ютері, де він працює. Ця сторінка ніколи не показує і не зберігає токени."
-  },
-  "appAccountSignedIn": {
-    "message": "Вхід виконано"
-  },
-  "appAccountChecking": {
-    "message": "Перевірка…"
   },
   "appAccountSignedOut": {
     "message": "Вхід не виконано"
   },
-  "appAccountRejected": {
-    "message": "Вхід більше не дійсний"
-  },
   "appAccountUnavailable": {
     "message": "Зараз не можна перевірити"
-  },
-  "appAccountSourceStored": {
-    "message": "Збережено Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Зі змінної середовища"
   },
   "appAccountEnvironmentNote": {
     "message": "Змінна середовища SA_* досі задає цей вхід, тож Lurkloot продовжує його використовувати, що б ви не робили тут зі входом і виходом. Щоб користуватися входом із цієї сторінки, видаліть змінну й перезапустіть Lurkloot."
@@ -2690,6 +2927,18 @@
   "appKickDeviceLoginScan": {
     "message": "Відскануйте камерою телефона. Посилання відкриється в застосунку Kick, а не в браузері комп’ютера."
   },
+  "appImportCredentialsTitle": {
+    "message": "Імпорт з розширення"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Використовує вхід у браузері, де встановлено розширення Lurkloot. Там відкрийте Налаштування, виберіть Експортувати облікові дані, а потім виберіть тут цей файл."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Вибрати файл"
+  },
+  "appImportCredentialsDone": {
+    "message": "Імпортовано. Видаліть файл, коли закінчите: будь-хто, хто його має, може користуватися вашими обліковими записами."
+  },
   "appDeviceLoginCode": {
     "message": "Код"
   },
@@ -2716,6 +2965,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch відхилив цей вхід. Почніть знову зі сторінки входу."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Це не файл облікових даних із розширення Lurkloot, або в ньому немає входу."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "У файлі немає входу в $1. Увійдіть в $1 у цьому браузері, а потім експортуйте знову."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "Вхід у Twitch у файлі неповний. Експортуйте знову і дозвольте доступ до сайту, про який питає браузер."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Не вдалося зв’язатися з Twitch або Kick. Спробуйте за хвилину."
@@ -2788,6 +3046,126 @@
   },
   "appTokenSubmit": {
     "message": "Продовжити"
+  },
+  "appSignInTitle": {
+    "message": "Вхід до Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Введіть пароль для цього Lurkloot. Цей браузер залишається ввійшовши, доки ви не вийдете."
+  },
+  "appPasswordLabel": {
+    "message": "Пароль"
+  },
+  "appSignInSubmit": {
+    "message": "Увійти"
+  },
+  "appSignInWrongPassword": {
+    "message": "Пароль неправильний."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Забагато неправильних паролів. Спробуйте знову через $1 с."
+  },
+  "appSignInUseToken": {
+    "message": "Натомість використати токен доступу"
+  },
+  "appSignInUsePassword": {
+    "message": "Увійти за паролем"
+  },
+  "appSetupTitle": {
+    "message": "Створіть пароль"
+  },
+  "appSetupBody": {
+    "message": "Вставте токен доступу один раз (LURKLOOT_SERVE_TOKEN у .env) і виберіть пароль. Після цього ця сторінка запитуватиме пароль, а цей браузер залишатиметься ввійшовши."
+  },
+  "appNewPasswordLabel": {
+    "message": "Новий пароль"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Повторіть пароль"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Поточний пароль"
+  },
+  "appPasswordLength": {
+    "message": "Використовуйте від $1 до $2 символів."
+  },
+  "appPasswordMismatch": {
+    "message": "Паролі не збігаються."
+  },
+  "appSetupSubmit": {
+    "message": "Створити пароль"
+  },
+  "appWebSignInTitle": {
+    "message": "Вхід для цієї сторінки"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Змінити пароль"
+  },
+  "appPasswordChanged": {
+    "message": "Пароль змінено. Усі інші браузери виведено з системи."
+  },
+  "appPasswordCreated": {
+    "message": "Пароль створено. Відтепер входьте з ним."
+  },
+  "appWebSignOut": {
+    "message": "Вийти"
+  },
+  "appChooseTitle": {
+    "message": "Як ви хочете увійти?"
+  },
+  "appChooseBody": {
+    "message": "Виберіть один раз для цього Lurkloot. Пізніше можна змінити в налаштуваннях."
+  },
+  "appChoosePassword": {
+    "message": "Створіть пароль для входу"
+  },
+  "appChoosePasswordHint": {
+    "message": "Вставте токен доступу один раз, а потім входьте за паролем. Кожен браузер залишається ввійшовши, доки не вийде."
+  },
+  "appChooseToken": {
+    "message": "Використовувати токен доступу для входу"
+  },
+  "appChooseTokenHint": {
+    "message": "Вставляйте токен доступу в кожну нову вкладку, як і раніше."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Як браузери отримують доступ до цієї сторінки. Токен доступу, LURKLOOT_SERVE_TOKEN у .env, також завжди працює."
+  },
+  "appSignInMethodTitle": {
+    "message": "Спосіб входу"
+  },
+  "appSignInMethodDescription": {
+    "message": "За паролем кожен браузер входить один раз і залишається ввійшовши. За токеном доступу кожна нова вкладка запитує його."
+  },
+  "appSignInMethodPassword": {
+    "message": "Пароль"
+  },
+  "appSignInMethodToken": {
+    "message": "Токен доступу"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Виберіть пароль. Цей браузер залишиться ввійшовши, а інші браузери увійдуть із ним один раз."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Це видалить пароль і вийде з усіх браузерів. Сторінка запитуватиме токен доступу, LURKLOOT_SERVE_TOKEN у .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Перейти на токен доступу"
+  },
+  "appSignInCancel": {
+    "message": "Скасувати"
+  },
+  "appChangePasswordTitle": {
+    "message": "Змінити пароль"
+  },
+  "appChangePasswordDescription": {
+    "message": "Після зміни всі інші браузери вийдуть. Ввійшли за токеном доступу? Залиште поле поточного пароля порожнім."
+  },
+  "appSignOutTitle": {
+    "message": "Вийти з цього браузера"
+  },
+  "appSignOutDescription": {
+    "message": "Сторінка знову запитуватиме пароль або токен доступу."
   },
   "watchPauseTitle": {
     "message": "Щоденна пауза перегляду"

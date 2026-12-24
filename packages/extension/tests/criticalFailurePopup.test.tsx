@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";
 import { DEFAULT_CRITICAL_HEALTH } from "@lurkloot/shared/criticalHealth";
-import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/popup-ui";
+import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
 import { catalogDelay, resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";
 
 vi.mock("@lurkloot/locales", async (importOriginal) =>

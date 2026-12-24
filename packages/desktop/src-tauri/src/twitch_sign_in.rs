@@ -22,19 +22,63 @@ pub const TWITCH_SIGN_IN_EVENT: &str = "lurkloot:twitch-sign-in";
 
 /// The route that gives the sign-in link and takes the address back
 /// (packages/cli/src/runtime/controlPlaneAuth.ts).
-pub const BROWSER_LOGIN_PATH: &str = "/v1/session/auth/twitch/browser-login";
+pub const BROWSER_LOGIN_PATH: &str = "/v1/accounts/sign-in/twitch/browser-login";
 
 /// The fragment the app UI adds to the sign-in link to ask for the sign-in
 /// window (`SIGN_IN_WINDOW_FRAGMENT` in packages/app-ui/src/desktopHost.ts).
 /// The unmarked link, from the paste steps, goes to the system browser.
 pub const SIGN_IN_WINDOW_FRAGMENT: &str = "lurkloot-sign-in-window";
 
-/// Whether a link the app UI asked to open asks for the sign-in window:
-/// Twitch's sign-in page, marked with SIGN_IN_WINDOW_FRAGMENT. The shell opens
-/// its window from the link serve gives the shell itself; the page's link is
-/// only the signal.
-pub fn wants_sign_in_window(url: &Url) -> bool {
-    is_authorize_url(url) && url.fragment() == Some(SIGN_IN_WINDOW_FRAGMENT)
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Target {
+    #[default]
+    Add,
+    Copy(String),
+    Existing(String),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SignInRequest {
+    pub id: String,
+    pub target: Target,
+}
+
+fn twitch_id(value: &str) -> bool {
+    value == "twitch"
+        || value.strip_prefix("twitch-").is_some_and(|n| {
+            !n.is_empty() && !n.starts_with('0') && n.bytes().all(|b| b.is_ascii_digit())
+        })
+}
+
+impl SignInRequest {
+    pub fn parse(url: &Url) -> Option<Self> {
+        let mut fields = url.fragment()?.split('&');
+        if !is_authorize_url(url) || fields.next()? != SIGN_IN_WINDOW_FRAGMENT {
+            return None;
+        }
+        let mut request = Self::default();
+        for field in fields {
+            let (key, value) = field.split_once('=')?;
+            match key {
+                "request"
+                    if request.id.is_empty()
+                        && value.len() == 32
+                        && value.bytes().all(|b| b.is_ascii_hexdigit()) =>
+                {
+                    request.id = value.into()
+                }
+                "account" | "copy-from" if request.target == Target::Add && twitch_id(value) => {
+                    request.target = if key == "account" {
+                        Target::Existing(value.into())
+                    } else {
+                        Target::Copy(value.into())
+                    };
+                }
+                _ => return None,
+            }
+        }
+        Some(request)
+    }
 }
 
 /// Whether a link is Twitch's sign-in page.
@@ -133,6 +177,8 @@ pub fn sign_in_window_may_load(url: &Url) -> bool {
 pub enum SignInResult {
     #[serde(rename_all = "camelCase")]
     SignedIn {
+        account_id: String,
+        outcome: String,
         #[serde(skip_serializing_if = "Option::is_none")]
         login: Option<String>,
         environment_override: bool,
@@ -151,6 +197,8 @@ pub struct SignInError {
     pub status: Option<u16>,
     pub code: String,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub login: Option<String>,
 }
 
 impl SignInResult {
@@ -160,6 +208,7 @@ impl SignInResult {
                 status,
                 code: code.to_owned(),
                 message: message.into(),
+                login: None,
             },
         }
     }
@@ -185,18 +234,36 @@ impl SignInResult {
 }
 
 /// The script that tells the main window the outcome.
-pub fn result_script(result: &SignInResult) -> String {
+pub fn result_script(result: &SignInResult, request_id: &str) -> String {
     let event = serde_json::to_string(TWITCH_SIGN_IN_EVENT).expect("a string serializes");
-    let detail = serde_json::to_string(result).expect("a result serializes");
+    #[derive(serde::Serialize)]
+    struct Detail<'a> {
+        #[serde(rename = "requestId")]
+        request_id: &'a str,
+        #[serde(flatten)]
+        result: &'a SignInResult,
+    }
+    let detail =
+        serde_json::to_string(&Detail { request_id, result }).expect("a result serializes");
     format!("window.dispatchEvent(new CustomEvent({event}, {{ detail: {detail} }}));")
 }
 
-/// Reads serve's answer to the posted address: `{ login?, environmentOverride }`
+/// Reads the account ID, outcome, optional login and environment override
 /// on success, `{ error: { code, message } }` otherwise.
 pub fn read_completion(status: u16, body: &str) -> SignInResult {
     let value: serde_json::Value = serde_json::from_str(body).unwrap_or(serde_json::Value::Null);
     if (200..300).contains(&status) {
+        let (Some(account_id), Some(outcome)) = (
+            value["accountId"].as_str().filter(|id| twitch_id(id)),
+            value["outcome"]
+                .as_str()
+                .filter(|s| matches!(*s, "added" | "refreshed")),
+        ) else {
+            return SignInResult::failed(Some(status), "internal_error", "Invalid sign-in result");
+        };
         return SignInResult::SignedIn {
+            account_id: account_id.into(),
+            outcome: outcome.into(),
             login: value
                 .get("login")
                 .and_then(|v| v.as_str())
@@ -209,19 +276,49 @@ pub fn read_completion(status: u16, body: &str) -> SignInResult {
     }
     let error = value.get("error");
     let text = |key: &str| error.and_then(|e| e.get(key)).and_then(|v| v.as_str());
-    SignInResult::failed(
+    let mut result = SignInResult::failed(
         Some(status),
         text("code").unwrap_or("internal_error"),
         text("message").unwrap_or("lurkloot serve refused the sign-in"),
-    )
+    );
+    if let SignInResult::Failed { error } = &mut result {
+        if error.code == "other_user" {
+            error.login = text("login").map(str::to_owned);
+        }
+    }
+    result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn wants_sign_in_window(url: &Url) -> bool {
+        SignInRequest::parse(url).is_some()
+    }
+
     fn url(value: &str) -> Url {
         Url::parse(value).unwrap()
+    }
+
+    #[test]
+    fn rejects_ambiguous_or_invalid_sign_in_targets() {
+        for suffix in [
+            "account=kick",
+            "account=twitch-0",
+            "copy-from=twitch-01",
+            "account=twitch-",
+            "account=twitch-1/abc",
+            "account=twitch&copy-from=twitch",
+            "account=twitch&account=twitch",
+            "other=twitch",
+            "request=bad",
+        ] {
+            assert!(SignInRequest::parse(&url(&format!(
+                "https://id.twitch.tv/oauth2/authorize#lurkloot-sign-in-window&{suffix}"
+            )))
+            .is_none());
+        }
     }
 
     #[test]
@@ -372,19 +469,22 @@ mod tests {
     #[test]
     fn tells_the_page_the_outcome_and_never_the_token() {
         let signed_in = SignInResult::SignedIn {
+            account_id: "twitch".into(),
+            outcome: "added".into(),
             login: Some("viewer".into()),
             environment_override: false,
         };
         assert_eq!(
-            result_script(&signed_in),
-            r#"window.dispatchEvent(new CustomEvent("lurkloot:twitch-sign-in", { detail: {"status":"signedIn","login":"viewer","environmentOverride":false} }));"#
+            result_script(&signed_in, "test"),
+            r#"window.dispatchEvent(new CustomEvent("lurkloot:twitch-sign-in", { detail: {"requestId":"test","status":"signedIn","accountId":"twitch","outcome":"added","login":"viewer","environmentOverride":false} }));"#
         );
-        assert!(result_script(&SignInResult::Cancelled).contains(r#"{"status":"cancelled"}"#));
-        let failed = result_script(&SignInResult::unreadable());
+        assert!(result_script(&SignInResult::Cancelled, "test")
+            .contains(r#"{"requestId":"test","status":"cancelled"}"#));
+        let failed = result_script(&SignInResult::unreadable(), "test");
         assert!(failed.contains(r#""status":"failed","error":{"code":"redirect_unreadable""#));
         // Text from serve stays one JSON string value, never code.
         let message = "\"}); alert(1); ({\"";
-        let script = result_script(&SignInResult::failed(Some(400), "x", message));
+        let script = result_script(&SignInResult::failed(Some(400), "x", message), "test");
         let detail = script
             .strip_prefix(
                 r#"window.dispatchEvent(new CustomEvent("lurkloot:twitch-sign-in", { detail: "#,
@@ -397,12 +497,25 @@ mod tests {
 
     #[test]
     fn reads_serves_answer() {
+        let refusal = read_completion(
+            409,
+            r#"{"error":{"code":"other_user","login":"owl","address":"private"}}"#,
+        );
+        let script = result_script(&refusal, "test");
+        assert!(script.contains(r#""login":"owl""#));
+        assert!(!script.contains("private"));
+        assert!(matches!(
+            read_completion(200, "{}"),
+            SignInResult::Failed { .. }
+        ));
         assert_eq!(
             read_completion(
                 200,
-                r#"{"platform":"twitch","environmentOverride":true,"login":"viewer"}"#
+                r#"{"accountId":"twitch","outcome":"added","platform":"twitch","environmentOverride":true,"login":"viewer"}"#
             ),
             SignInResult::SignedIn {
+                account_id: "twitch".into(),
+                outcome: "added".into(),
                 login: Some("viewer".into()),
                 environment_override: true
             }

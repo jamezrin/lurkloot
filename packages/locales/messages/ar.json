@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "لا توجد إعدادات تطابق «$1»."
   },
+  "settingsScopeAll": {
+    "message": "كل الحسابات"
+  },
+  "settingsScopeLabel": {
+    "message": "الإعدادات الخاصة بـ"
+  },
+  "settingsScopeAccountHint": {
+    "message": "تنطبق هذه الإعدادات على $1 فقط، في $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "تنطبق فقط على حسابك في $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "تنطبق على كل الحسابات."
+  },
   "settingsSectionAdvancedActions": {
     "message": "إجراءات متقدمة"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "المشاهدة متوقفة مؤقتًا. فعّل المفتاح لاستئناف فارم Drops."
   },
+  "platformSwitchTitle": {
+    "message": "إظهار مبدّل Twitch وKick"
+  },
+  "platformSwitchDescription": {
+    "message": "أبقِ أيضًا المبدّل بين Twitch وKick في أعلى الشريط الجانبي، إلى جانب قائمة الحساب."
+  },
   "hideTipsTitle": {
     "message": "إخفاء النصائح"
   },
@@ -327,10 +348,10 @@
     "message": "يستهلك الوضع بلا تبويبات موارد أقل ويفتح تبويبًا مكتومًا عند الحاجة."
   },
   "tipCli": {
-    "message": "تفضّل العمل بلا إضافة؟ يتوفر Lurkloot أيضًا كواجهة CLI عبر Docker."
+    "message": "تفضّل التشغيل بلا إضافة؟ يتوفر Lurkloot أيضًا كتطبيق سطح مكتب، وكواجهة CLI للخوادم."
   },
   "tipCliAction": {
-    "message": "اقرأ دليل CLI"
+    "message": "قارن الخيارات"
   },
   "tipFeedback": {
     "message": "وجدت خطأ أو لديك فكرة؟"
@@ -340,6 +361,9 @@
   },
   "tipExcludedCampaigns": {
     "message": "استبعدت حملة بالخطأ؟ ستجدها ضمن المتجاوَزة في قائمة الانتظار، مع زر لإعادتها."
+  },
+  "tipCampaignMode": {
+    "message": "هل تريد اختيار ما يُفارَم؟ اضبط المفتاح الموجود أعلاه على «المختارة فقط»."
   },
   "tipTranslations": {
     "message": "تُصان الترجمات تلقائيًا بالذكاء الاصطناعي. ساعد في تحسينها على GitHub."
@@ -420,7 +444,7 @@
     "message": "إضافات Twitch"
   },
   "tourExtensionsBody": {
-    "message": "تمنح بعض الألعاب مكافآت عبر إضافات Twitch، مثل NoPixel. فعّل كل إضافة لتُفارَم هذه المكافآت أيضًا."
+    "message": "تمنح بعض الألعاب مكافآت عبر إضافات Twitch، مثل NoPixel. فعّل المزوّدين من الإعدادات → إضافات Twitch. لا يبقى في الشريط الجانبي إلا ما فعّلته منها."
   },
   "tourKickProgressTitle": {
     "message": "مستواك في Kick"
@@ -608,6 +632,12 @@
   "watchToGo": {
     "message": "$1 متبقية للمشاهدة"
   },
+  "estimatedCompletion": {
+    "message": "اكتمال متوقع $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "الوقت الذي ينفد فيه وقت المشاهدة المتبقي إذا استمرت المشاهدة دون توقف. يتحدّث في كل مرة يتغير فيها وقت المشاهدة المتبقي."
+  },
   "left": {
     "message": "المتبقي"
   },
@@ -688,6 +718,12 @@
   },
   "themeAlwaysDark": {
     "message": "داكن دائمًا"
+  },
+  "popupSizeTitle": {
+    "message": "حجم النافذة"
+  },
+  "popupSizeDescription": {
+    "message": "يكبّر النافذة ونصوصها، وكذلك اللوحة على Twitch وKick. عند الأحجام الأكبر يتّسع عدد أقل من العناصر في الوقت نفسه."
   },
   "settingsGroupAppearance": {
     "message": "المظهر والسلوك"
@@ -782,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "عند توفر drop على عدة قنوات، يتم اختيار قناة تتابعها أو مدرجة في قائمة المشاهدة بدلاً من قناة غير معروفة."
   },
+  "completedByRewardFilterTitle": {
+    "message": "إنهاء الحملات حسب المكافآت للفارم"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "تُدرَج الحملة ضمن المكتملة بمجرد حصولك على كل المكافآت التي تتضمنها اختياراتك في المكافآت للفارم، حتى لو كانت فيها مكافآت أخرى لا تقوم بفارمها. الفارم لا يتأثر."
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "الاحتفاظ بالحملات المنتهية"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "لكل من Twitch وKick على حدة، يُبقي على آخر 100 حملة ضمن المكتملة بعد أن تتوقف المنصة عن عرضها، حتى إن حصلت على بعض مكافآتها فقط. إيقاف هذا الخيار يحذف النسخ المحفوظة على هذا الجهاز."
+  },
   "farmingTabsDescription": {
     "message": "عناصر التحكم لفارم تبويبات الفيديو. تُعطّل عناصر التحكم الخاصة بالتبويب أثناء وضع منخفض الموارد بدون تبويب."
   },
@@ -864,10 +912,10 @@
     "message": "إعدادات متقدمة والتوافق"
   },
   "twitchSectionDescription": {
-    "message": "أولوية المصادر ونقاط القناة والفئات والقنوات المستبعدة وتوافق Twitch."
+    "message": "أولوية المصادر ونقاط القناة والفئات والقنوات المحظورة وتوافق Twitch."
   },
   "kickSectionDescription": {
-    "message": "أولوية المصادر والتحديات اليومية والفئات والقنوات المستبعدة وتوافق Kick."
+    "message": "أولوية المصادر والتحديات اليومية والفئات والقنوات المحظورة وتوافق Kick."
   },
   "twitchAdvancedDescription": {
     "message": "توفّر الحملات، إضافة إلى وسائل نقل النبض والمخزون التي يستخدمها Lurkloot. لا تغيّرها إلا إذا توقف Twitch عن العمل."
@@ -949,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "مجموعة قائمة الانتظار الخاصة بها لا تجمع أي أنواع مكافآت. ثبّتها لتجميعها."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "لم تختر هذه الحملة."
   },
   "campaignRejectionGroupOff": {
     "message": "مجموعة قائمة الانتظار الخاصة بها لا تجمع أي أنواع مكافآت."
@@ -1034,27 +1085,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "احصد الحملة فقط على القنوات التي تعرضها تويتش لها. غالبًا ما تغفل تويتش حملات قابلة للحصد، لذا قد تبقى بعض الدروبس دون حصد."
   },
-  "watchStreakBudgetTitle": {
-    "message": "ميزانية سلسلة المشاهدة"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "المدة التي يُشاهد فيها صف السلسلة قبل أن ينتقل LurkLoot إذا لم تؤكد Twitch السلسلة."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "تأخير إعادة محاولة سلسلة المشاهدة"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "المدة التي ينتظرها صف السلسلة قبل إعادة المحاولة بعد تعذّر تشغيل الفيديو."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "محاولات سلسلة المشاهدة"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "عدد مرات محاولة صف السلسلة عند تعذّر تشغيل الفيديو، قبل عرضه بعبارة «تعذّرت المشاهدة»."
-  },
-  "roundsSuffix": {
-    "message": "محاولات"
-  },
   "autoClaimChallengesTitle": {
     "message": "استلام التحديات اليومية تلقائيًا"
   },
@@ -1062,16 +1092,16 @@
     "message": "استلم مكافأة تحدي Kick اليومي بمجرد تحقيق هدف وقت المشاهدة."
   },
   "settingsGroupExcludedChannels": {
-    "message": "القنوات المستبعدة"
+    "message": "القنوات المحظورة"
   },
   "excludedChannelsTitle": {
-    "message": "قنوات Drops المستبعدة"
+    "message": "القنوات المحظورة"
   },
   "excludedChannelsDescription": {
-    "message": "سيتخطى فارم الحملات هؤلاء الباثين."
+    "message": "لا يشاهد Lurkloot أبدًا هذه القنوات، سواء من أجل Drops أو لأي سبب آخر، لذلك لا تحصل على أي من مشاهدتك. ولا يزال البث الذي تفتحه بنفسك يعمل."
   },
   "excludedChannelsEmpty": {
-    "message": "لا توجد قنوات Drops مستبعدة."
+    "message": "لا توجد قنوات محظورة."
   },
   "settingsGroupCategories": {
     "message": "الفئات"
@@ -1154,6 +1184,15 @@
   "rewardKindEmote": {
     "message": "إيموتات"
   },
+  "rewardKindItemOne": {
+    "message": "عنصر داخل اللعبة"
+  },
+  "rewardKindBadgeOne": {
+    "message": "شارة"
+  },
+  "rewardKindEmoteOne": {
+    "message": "إيموت"
+  },
   "rewardKindOrderTitle": {
     "message": "الترتيب حسب نوع المكافأة"
   },
@@ -1201,6 +1240,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "اختر فارم الحملات التي تتطلب ربط حساب اللعبة أو تخطيها أو فارمها أخيرًا. قد تظل متطلبات المنصة تفرض الربط قبل استلام أي مكافأة."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "تقديم الحملات على وشك الانتهاء على المكافآت اليومية"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "تُكسب المكافأة اليومية مرة واحدة في اليوم وتُنفَّذ أولاً ما دامت نافذة اليوم مفتوحة. عند تفعيل هذا الخيار، تتقدم حملة على وشك الانتهاء عليها إذا كان الانتظار سيترك وقتاً غير كافٍ لإكمال إحدى مكافآتها."
   },
   "unlinkedModeInclude": {
     "message": "تضمين"
@@ -1541,6 +1586,18 @@
   "factoryResetRetry": {
     "message": "حاول إعادة الضبط مجددًا"
   },
+  "settingsResetTitle": {
+    "message": "إعادة ضبط الإعدادات"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "يعيد كل إعدادات $1 إلى قيمها الافتراضية، بما في ذلك قائمة المشاهدة وقوائم الألعاب والحملات المثبتة والمستبعدة. يبقى الفارم مفعّلًا أو متوقفًا كما هو."
+  },
+  "settingsResetAllConfirm": {
+    "message": "يعيد الإعدادات المشتركة لجميع الحسابات إلى قيمها الافتراضية، بما في ذلك قنوات الإشعارات. تبقى إعدادات كل حساب الخاصة به كما هي."
+  },
+  "settingsResetFailed": {
+    "message": "تعذّر إعادة ضبط الإعدادات. حاول مرة أخرى."
+  },
   "diagnosticLoggingTitle": {
     "message": "تضمين سجلات التشخيص"
   },
@@ -1734,7 +1791,7 @@
     "message": "لم تعد الحملة مؤهلة"
   },
   "activityReasonChannelExcluded": {
-    "message": "القناة مستبعدة"
+    "message": "القناة محظورة"
   },
   "activityReasonChannelOffline": {
     "message": "أصبحت القناة غير متصلة"
@@ -2141,9 +2198,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "سلاسل المشاهدة"
-  },
   "gamesStarHint": {
     "message": "★ ترفع اللعبة فوق الاستراتيجية"
   },
@@ -2240,11 +2294,56 @@
   "campaignFactWhyRank": {
     "message": "سبب هذا الترتيب"
   },
+  "campaignFactRewardType": {
+    "message": "نوع المكافأة"
+  },
+  "campaignFactRewardTypes": {
+    "message": "أنواع المكافآت"
+  },
   "campaignMoreChannels": {
     "message": "+$1 أخرى"
   },
   "campaignFewerChannels": {
     "message": "عرض أقل"
+  },
+  "campaignModeTitle": {
+    "message": "الحملات للفارم"
+  },
+  "campaignModeDescription": {
+    "message": "تُفارَم كل حملة يجدها Lurkloot، أو الحملات التي تختارها فقط في قائمة الانتظار."
+  },
+  "campaignModeAll": {
+    "message": "كل الحملات"
+  },
+  "campaignModePicked": {
+    "message": "المختارة فقط"
+  },
+  "campaignModeAllHint": {
+    "message": "تُفارَم كل حملة ما لم تستبعدها."
+  },
+  "campaignModePickedHint": {
+    "message": "لا يُفارَم إلا الحملات التي تختارها. لاختيار حملة، اضغط فارم عليها في قائمة الانتظار. يختار تشغيل هذا الخيار حملاتك المثبتة والحملات التي بدأتها."
+  },
+  "campaignFarm": {
+    "message": "فارم"
+  },
+  "campaignFarmHint": {
+    "message": "فارم هذه الحملة"
+  },
+  "campaignFarmUndo": {
+    "message": "مختارة. اضغط لإيقاف فارمها."
+  },
+  "campaignExcludeQuick": {
+    "message": "استبعاد هذه الحملة"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "مستبعدة. اضغط للتراجع."
+  },
+  "queueNotPicked": {
+    "message": "لم تُختر بعد"
+  },
+  "queueEmptyNotPicked": {
+    "message": "لا توجد حملات مختارة للفارم حاليًا. اضغط فارم على حملة أدناه."
   },
   "campaignExclude": {
     "message": "استبعاد"
@@ -2297,8 +2396,14 @@
   "rankReasonAvailability": {
     "message": "قنوات أقل مما تحتها"
   },
-  "rankReasonRewardOrder": {
-    "message": "نوع المكافأة: $1"
+  "rankReasonRewardType": {
+    "message": "نوع المكافأة له أولوية"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "مكافأة اليوم ما زال يمكن كسبها"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "انتظار مكافآت اليوم اليومية سيترك وقتاً أقل من الكافي"
   },
   "queueEditFavourites": {
     "message": "تعديل"
@@ -2369,29 +2474,71 @@
   "watchlistOrderHint": {
     "message": "تُشاهَد أول قناة تبث مباشرة"
   },
-  "watchlistStreakHint": {
-    "message": "تُشاهد صفوف السلاسل في موضع سلاسل المشاهدة ضمن ترتيب المشاهدة، كل صف حتى يؤكد Twitch السلسلة أو تمر $1 دقيقة."
+  "blockedChannel": {
+    "message": "محظورة"
+  },
+  "blockedChannelHint": {
+    "message": "ضمن قنواتك المحظورة، لذلك لا يشاهدها Lurkloot أبدًا."
+  },
+  "channelPointsOff": {
+    "message": "النقاط معطلة"
+  },
+  "channelPointsOffHint": {
+    "message": "أوقفت هذه القناة نقاط القناة، لذا لا تكسب مشاهدتها أي نقاط. ما زال Lurkloot يراقبها من قائمة المشاهدة عندما تكون مباشرة."
   },
   "watchlistStreakToggle": {
-    "message": "الحفاظ على سلسلة المشاهدة في $1"
+    "message": "إبقاء سلسلة المشاهدة مفعّلة على $1"
   },
-  "watchStreakPending": {
-    "message": "السلسلة معلّقة"
+  "watchStreakDefaultTitle": {
+    "message": "الحفاظ على السلاسل"
   },
-  "watchStreakWatching": {
-    "message": "الحفاظ على السلسلة"
+  "watchStreakDefaultPicked": {
+    "message": "القنوات التي أختارها"
   },
-  "watchStreakCredited": {
-    "message": "تم تأكيد السلسلة"
+  "watchStreakDefaultWatchlist": {
+    "message": "قنوات قائمة المشاهدة"
+  },
+  "watchStreakDefaultAll": {
+    "message": "كل القنوات"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "الشعلات التي تكون مفعّلة منذ البداية. القناة التي تبدّلها بنفسك تبقى كما ضبطتها."
+  },
+  "watchStreakKeeping": {
+    "message": "تُحفظ الآن"
+  },
+  "watchStreakDue": {
+    "message": "في الانتظار"
+  },
+  "watchStreakCounted": {
+    "message": "محسوب"
+  },
+  "watchStreakOffline": {
+    "message": "غير متصل"
+  },
+  "watchStreakNew": {
+    "message": "لا توجد سلسلة بعد"
+  },
+  "watchStreaksNotPossible": {
+    "message": "لا يمكن تتبع السلاسل في هذه القناة."
+  },
+  "watchStreaksOff": {
+    "message": "القناة أوقفت السلاسل · المكافأة ما زالت تُكتسب."
+  },
+  "watchStreaksOffHint": {
+    "message": "أوقفت هذه القناة سلاسل المشاهدة، لذلك لا يحتفظ Twitch بعدد سلسلة لها. ما زالت المشاهدة تمنح مكافأة نقاط القناة الخاصة بسلسلة المشاهدة، وهي ما يعرضه متتبع سلاسل المشاهدة."
+  },
+  "watchStreaksUnavailable": {
+    "message": "تعذّرت قراءة قائمة سلاسل Twitch الآن، لذلك السلاسل متوقفة مؤقتًا."
+  },
+  "watchStreaksHint": {
+    "message": "تُحفظ السلاسل في الخلفية، ويستمر فارم Drops."
+  },
+  "watchStreaksEmpty": {
+    "message": "لا توجد سلاسل بعد. أضف قناةً لبدء سلسلة."
   },
   "watchStreakNotConfirmed": {
     "message": "لم تُؤكَّد"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "تعذّرت المشاهدة"
-  },
-  "watchStreakUnavailable": {
-    "message": "السلسلة غير متاحة"
   },
   "watchlistTabChannels": {
     "message": "القنوات"
@@ -2399,20 +2546,32 @@
   "watchlistTabStreaks": {
     "message": "السلاسل"
   },
-  "watchStreaksNone": {
-    "message": "لا توجد قناة تحافظ على سلسلة بعد. اختر واحدة أدناه."
-  },
-  "watchStreaksNoChannels": {
-    "message": "تُحفظ السلاسل على قنوات قائمة المشاهدة. أضف قناة أولاً."
-  },
   "watchStreaksAddChannels": {
     "message": "إضافة قنوات"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "الحفاظ على سلسلة في"
+  "watchStreaksFollowedOnly": {
+    "message": "القنوات التي تتابعها فقط"
+  },
+  "watchStreaksSort": {
+    "message": "ترتيب السلاسل"
+  },
+  "watchStreaksSortDue": {
+    "message": "في الانتظار أولاً"
+  },
+  "watchStreaksSortCount": {
+    "message": "أعلى سلسلة"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "لا تتابع أيًّا من هذه القنوات."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "لا يستطيع Lurkloot معرفة ما إذا كنت تتابع بعض هذه القنوات، لذلك تم إخفاؤها. ألغِ تحديد «القنوات التي تتابعها فقط» لعرضها."
+  },
+  "watchStreakCount": {
+    "message": "سلسلة Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "سلاسل المشاهدة"
+    "message": "متتبع سلاسل المشاهدة"
   },
   "watchStreakHistoryWindow": {
     "message": "آخر 12 أسبوعًا"
@@ -2428,6 +2587,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "القنوات · $1 يومًا"
+  },
+  "watchStreakHistorySort": {
+    "message": "ترتيب القنوات"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "أعلى سلسلة"
+  },
+  "watchStreakHistorySortName": {
+    "message": "أ–ي"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 مؤكدة"
@@ -2448,7 +2616,7 @@
     "message": "آخر سلسلة غير مؤكدة. قبلها $1 مؤكدة متتالية"
   },
   "watchStreakHistoryNote": {
-    "message": "ما أكدته Lurkloot، وليس عدّاد Twitch الخاص بالسلاسل."
+    "message": "يعرض هذا التقويم ما أكّدته Lurkloot. الأعداد أعلاه هي أعداد Twitch نفسها."
   },
   "watchStreakHistoryEmpty": {
     "message": "تظهر البيانات بعد أن تحافظ Lurkloot على سلاسلك."
@@ -2573,29 +2741,98 @@
   "windowAccountManage": {
     "message": "إدارة الحسابات"
   },
+  "accountFarming": {
+    "message": "يفارم"
+  },
+  "accountNothingToFarm": {
+    "message": "لا يوجد ما يُفارَم"
+  },
+  "accountSignInAgain": {
+    "message": "سجّل الدخول مجددًا"
+  },
+  "accountRepeats": {
+    "message": "نفس مستخدم $1"
+  },
+  "accountAddFirst": {
+    "message": "أضف حسابًا"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch أو Kick"
+  },
+  "accountAdd": {
+    "message": "إضافة حساب"
+  },
+  "accountAddSettings": {
+    "message": "الإعدادات"
+  },
+  "accountAddDefaults": {
+    "message": "ابدأ بالإعدادات الافتراضية"
+  },
+  "accountAddCopy": {
+    "message": "نسخ من $1"
+  },
+  "accountAddWarning": {
+    "message": "لديك بالفعل حساب $1 هنا. يستطيع $1 أن يرى أن حساباتك تفارم من الاتصال نفسه، وقد يتخذ إجراءً ضدها. لا يفعل Lurkloot شيئًا لإخفاء ذلك."
+  },
+  "accountAlreadyHere": {
+    "message": "الحساب $1 موجود هنا بالفعل."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "لإضافة حساب مختلف، سجّل الدخول من نافذة تصفح خاصة."
+  },
+  "accountAdded": {
+    "message": "تمت إضافة الحساب $1."
+  },
+  "accountNeedsYou": {
+    "message": "حساب آخر يحتاج إليك"
+  },
+  "accountsPauseAll": {
+    "message": "إيقاف الكل مؤقتًا"
+  },
+  "accountsResumeAll": {
+    "message": "استئناف الكل"
+  },
+  "accountsSomeFailed": {
+    "message": "تعذّر تغيير $1. حاول مرة أخرى."
+  },
+  "accountViewDrops": {
+    "message": "عرض الجوائز"
+  },
+  "accountSettingsAction": {
+    "message": "إعدادات الحساب"
+  },
+  "accountRemove": {
+    "message": "إزالة"
+  },
+  "accountRemoveConfirm": {
+    "message": "سيُحذف الحساب $1 من Lurkloot مع تسجيل دخوله وإعداداته وسجلّ الفارم الخاص به. لا يمكن التراجع عن ذلك."
+  },
+  "accountRemoveIncomplete": {
+    "message": "أُزيل الحساب $1 وخرج من Lurkloot، لكن تعذّر حذف بعض بياناته. يوضّح سجل Lurkloot ما تبقّى."
+  },
+  "accountRejectedDetail": {
+    "message": "تسجيل الدخول هذا لم يعد مقبولًا لدى $1، لذلك توقّف هذا الحساب عن الفارم. تُحفظ إعداداته وسجلّه."
+  },
+  "accountRepeatsDetail": {
+    "message": "هذا هو نفس مستخدم $1، لذلك لا يفارم هذا الحساب. يمكنك إزالته."
+  },
+  "accountOtherUser": {
+    "message": "سجّلت الدخول باسم $1، وليس باسم هذا الحساب. لم يتم تغيير أي شيء."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "سجّلت الدخول بحساب آخر، وليس بهذا الحساب. لم يتم تغيير أي شيء."
+  },
+  "accountUnknownUser": {
+    "message": "تعذّر على Lurkloot التحقق من هوية من سجّل الدخول، لذلك لم يتم تغيير أي شيء. حاول مرة أخرى."
+  },
   "appAccountsIntro": {
     "message": "سجّل دخول Lurkloot إلى Twitch وKick. يُحفظ تسجيل دخولك في المخزن الخاص بـ Lurkloot على الجهاز الذي يعمل عليه. هذه الصفحة لا تعرض أي رمز ولا تحتفظ به."
-  },
-  "appAccountSignedIn": {
-    "message": "مسجّل الدخول"
-  },
-  "appAccountChecking": {
-    "message": "جارٍ التحقق…"
   },
   "appAccountSignedOut": {
     "message": "غير مسجّل الدخول"
   },
-  "appAccountRejected": {
-    "message": "تسجيل الدخول لم يعد صالحًا"
-  },
   "appAccountUnavailable": {
     "message": "تعذّر التحقق الآن"
-  },
-  "appAccountSourceStored": {
-    "message": "محفوظ بواسطة Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "من متغير بيئة"
   },
   "appAccountEnvironmentNote": {
     "message": "ما زال متغير البيئة SA_* يوفّر تسجيل الدخول هذا، لذا يواصل Lurkloot استخدامه مهما سجّلت الدخول أو خرجت هنا. احذف المتغير وأعد تشغيل Lurkloot لاستخدام تسجيل الدخول من هذه الصفحة."
@@ -2690,6 +2927,18 @@
   "appKickDeviceLoginScan": {
     "message": "امسح هذا الرمز بكاميرا هاتفك. يفتح الرابط في تطبيق Kick، ولا يفتح في متصفح الكمبيوتر."
   },
+  "appImportCredentialsTitle": {
+    "message": "استيراد من الإضافة"
+  },
+  "appImportCredentialsDescription": {
+    "message": "يستخدم تسجيل الدخول في المتصفح الذي تثبّت فيه إضافة Lurkloot. هناك، افتح الإعدادات واختر تصدير بيانات الاعتماد، ثم اختر هذا الملف هنا."
+  },
+  "appImportCredentialsChoose": {
+    "message": "اختر الملف"
+  },
+  "appImportCredentialsDone": {
+    "message": "تم الاستيراد. احذف الملف عند الانتهاء: كل من يملكه يستطيع استخدام حساباتك."
+  },
   "appDeviceLoginCode": {
     "message": "الرمز"
   },
@@ -2716,6 +2965,15 @@
   },
   "appErrorLoginRejected": {
     "message": "رفض Twitch تسجيل الدخول هذا. ابدأ من جديد من صفحة تسجيل الدخول."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "هذا ليس ملف بيانات اعتماد من إضافة Lurkloot، أو أنه لا يحتوي على تسجيل دخول."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "لا يحتوي الملف على تسجيل دخول إلى $1. سجّل الدخول إلى $1 في ذلك المتصفح، ثم صدّر الملف مرة أخرى."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "تسجيل الدخول إلى Twitch في الملف غير مكتمل. صدّر الملف مرة أخرى، واسمح بالوصول إلى الموقع الذي يسأل عنه المتصفح."
   },
   "appErrorUpstreamUnavailable": {
     "message": "تعذّر الوصول إلى Twitch أو Kick. حاول مرة أخرى بعد قليل."
@@ -2788,6 +3046,126 @@
   },
   "appTokenSubmit": {
     "message": "متابعة"
+  },
+  "appSignInTitle": {
+    "message": "تسجيل الدخول إلى Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "أدخل كلمة المرور الخاصة بهذا Lurkloot. يبقى هذا المتصفح مسجَّل الدخول حتى تسجّل الخروج."
+  },
+  "appPasswordLabel": {
+    "message": "كلمة المرور"
+  },
+  "appSignInSubmit": {
+    "message": "سجّل الدخول"
+  },
+  "appSignInWrongPassword": {
+    "message": "كلمة المرور غير صحيحة."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "محاولات كثيرة بكلمات مرور خاطئة. حاول مجددًا بعد $1 ثانية."
+  },
+  "appSignInUseToken": {
+    "message": "استخدم رمز الوصول بدلًا من ذلك"
+  },
+  "appSignInUsePassword": {
+    "message": "سجّل الدخول بكلمة المرور"
+  },
+  "appSetupTitle": {
+    "message": "إنشاء كلمة مرور"
+  },
+  "appSetupBody": {
+    "message": "الصق رمز الوصول مرة واحدة (LURKLOOT_SERVE_TOKEN في ملف .env) واختر كلمة مرور. بعد ذلك تطلب هذه الصفحة كلمة المرور، ويبقى هذا المتصفح مسجَّل الدخول."
+  },
+  "appNewPasswordLabel": {
+    "message": "كلمة المرور الجديدة"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "أعد كتابة كلمة المرور"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "كلمة المرور الحالية"
+  },
+  "appPasswordLength": {
+    "message": "استخدم من $1 إلى $2 حرفًا."
+  },
+  "appPasswordMismatch": {
+    "message": "كلمتا المرور غير متطابقتين."
+  },
+  "appSetupSubmit": {
+    "message": "إنشاء كلمة المرور"
+  },
+  "appWebSignInTitle": {
+    "message": "تسجيل الدخول إلى هذه الصفحة"
+  },
+  "appChangePasswordSubmit": {
+    "message": "تغيير كلمة المرور"
+  },
+  "appPasswordChanged": {
+    "message": "تم تغيير كلمة المرور. تم تسجيل خروج كل المتصفحات الأخرى."
+  },
+  "appPasswordCreated": {
+    "message": "تم إنشاء كلمة المرور. من الآن فصاعدًا، سجّل الدخول بها."
+  },
+  "appWebSignOut": {
+    "message": "تسجيل الخروج"
+  },
+  "appChooseTitle": {
+    "message": "كيف تريد تسجيل الدخول؟"
+  },
+  "appChooseBody": {
+    "message": "اختر مرة واحدة لهذا Lurkloot. يمكنك تغيير ذلك لاحقًا في الإعدادات."
+  },
+  "appChoosePassword": {
+    "message": "إنشاء كلمة مرور لتسجيل الدخول"
+  },
+  "appChoosePasswordHint": {
+    "message": "الصق رمز الوصول مرة واحدة، ثم سجّل الدخول بكلمة مرور. يبقى كل متصفح مسجَّل الدخول حتى يسجّل الخروج."
+  },
+  "appChooseToken": {
+    "message": "استخدام رمز الوصول لتسجيل الدخول"
+  },
+  "appChooseTokenHint": {
+    "message": "الصق رمز الوصول في كل تبويب جديد، كما كان من قبل."
+  },
+  "appSignInSettingsDescription": {
+    "message": "كيفية دخول المتصفحات إلى هذه الصفحة. رمز الوصول، أي LURKLOOT_SERVE_TOKEN في ملف .env، يعمل دائمًا أيضًا."
+  },
+  "appSignInMethodTitle": {
+    "message": "طريقة تسجيل الدخول"
+  },
+  "appSignInMethodDescription": {
+    "message": "مع كلمة المرور، يسجّل كل متصفح الدخول مرة واحدة ويبقى مسجَّل الدخول. مع رمز الوصول، يطلبه كل تبويب جديد."
+  },
+  "appSignInMethodPassword": {
+    "message": "كلمة المرور"
+  },
+  "appSignInMethodToken": {
+    "message": "رمز الوصول"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "اختر كلمة مرور. يبقى هذا المتصفح مسجَّل الدخول، وتسجّل المتصفحات الأخرى الدخول بها مرة واحدة."
+  },
+  "appSwitchToTokenBody": {
+    "message": "سيؤدي هذا إلى حذف كلمة المرور وتسجيل خروج كل المتصفحات. ستطلب الصفحة بعد ذلك رمز الوصول، أي LURKLOOT_SERVE_TOKEN في ملف .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "التبديل إلى رمز الوصول"
+  },
+  "appSignInCancel": {
+    "message": "إلغاء"
+  },
+  "appChangePasswordTitle": {
+    "message": "تغيير كلمة المرور"
+  },
+  "appChangePasswordDescription": {
+    "message": "تغييرها يسجّل خروج كل المتصفحات الأخرى. مسجَّل الدخول برمز الوصول؟ اترك حقل كلمة المرور الحالية فارغًا."
+  },
+  "appSignOutTitle": {
+    "message": "تسجيل الخروج من هذا المتصفح"
+  },
+  "appSignOutDescription": {
+    "message": "ستطلب الصفحة كلمة المرور أو رمز الوصول مرة أخرى."
   },
   "watchPauseTitle": {
     "message": "إيقاف المشاهدة اليومي"

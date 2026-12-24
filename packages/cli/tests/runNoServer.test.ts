@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { createLogger } from "../src/logger";
 import { runLoop } from "../src/runtime/run";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
-import { idleTransport, memoryStateStore } from "./helpers/fakeFarming";
+import { accountsOn, idleTransport, loopStorage } from "./helpers/fakeFarming";
+import { settingsDocument } from "./helpers/settings";
 
 const servers = vi.hoisted(() => ({ created: 0 }));
 
@@ -31,10 +32,10 @@ describe("lurkloot run", () => {
 
   it("starts no server in a single tick", async () => {
     await runLoop({
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath: join(dir, "state.json"),
-      stateStore: memoryStateStore(),
-      transport: idleTransport(),
+      storage: loopStorage(),
+      ...accountsOn(idleTransport()),
       logger: createLogger("error"),
       once: true,
     });
@@ -44,10 +45,10 @@ describe("lurkloot run", () => {
   it("starts no server in the long-running loop", async () => {
     const transport = idleTransport();
     const running = runLoop({
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath: join(dir, "state.json"),
-      stateStore: memoryStateStore(),
-      transport,
+      storage: loopStorage(),
+      ...accountsOn(transport),
       logger: createLogger("error"),
       checkCredentialAvailability: async () => ({ status: "available" }),
     });

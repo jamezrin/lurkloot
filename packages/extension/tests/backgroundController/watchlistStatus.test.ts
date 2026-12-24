@@ -199,6 +199,61 @@ describe("Watchlist status job", () => {
     expect(Object.keys(env.state.watchlistStatus?.kick?.channels ?? {})).toEqual(["dano"]);
   });
 
+  it("stores a channel's picture beside its answer, not in it", async () => {
+    const picture = "https://files.example/dano.webp";
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(
+      async (): Promise<Answers> => ({ dano: { ...live, imageUrl: picture } }),
+    );
+
+    await runJob(env);
+
+    const entry = env.state.watchlistStatus?.kick?.channels.dano;
+    expect(entry?.imageUrl).toBe(picture);
+    expect(entry?.status).toEqual(live);
+  });
+
+  // A live badge goes stale; a profile picture does not. The row keeps showing
+  // the last one read until a newer answer brings another, or the channel
+  // leaves the Watchlist.
+  it("keeps a picture past its answer's age, until a newer one replaces it", async () => {
+    const kept = "https://files.example/kept.webp";
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["silent", "bare", "changed"]), {
+      initialState: state({
+        watchlistStatus: {
+          kick: {
+            lastCheckedAt: ago(6),
+            channels: {
+              // Unanswered now, and its answer is too old to keep.
+              silent: { checkedAt: ago(6), status: live, fetchedAt: ago(30), imageUrl: kept },
+              // Answered without a picture this time.
+              bare: { checkedAt: ago(6), status: live, fetchedAt: ago(6), imageUrl: kept },
+              // Answered with a new picture.
+              changed: { checkedAt: ago(6), status: live, fetchedAt: ago(6), imageUrl: kept },
+              gone: { checkedAt: ago(6), status: live, fetchedAt: ago(6), imageUrl: kept },
+            },
+          },
+        },
+      }),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(
+      async (): Promise<Answers> => ({
+        bare: { live: false },
+        changed: { live: false, imageUrl: "https://files.example/new.webp" },
+      }),
+    );
+
+    await runJob(env);
+
+    const channels = env.state.watchlistStatus?.kick?.channels;
+    expect(channels?.silent).toEqual({ checkedAt: expect.any(String), imageUrl: kept });
+    expect(channels?.bare?.imageUrl).toBe(kept);
+    expect(channels?.changed?.imageUrl).toBe("https://files.example/new.webp");
+    expect(channels?.gone).toBeUndefined();
+  });
+
   it("treats a failed read as unanswered, without touching auth or the session", async () => {
     const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
       initialState: state(),
@@ -312,5 +367,147 @@ describe("Watchlist status job", () => {
 
     // Three hours at one read per five minutes.
     expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledTimes(36);
+  });
+});
+
+describe("Watchlist channel points check", () => {
+  it("asks about channels never checked or 6 hours old, and keeps the rest as they were", async () => {
+    const hourAgo = ago(60);
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["fresh", "stale", "added"]), {
+      initialState: state({
+        watchlistStatus: {
+          kick: {
+            lastCheckedAt: ago(6),
+            channels: {
+              fresh: { checkedAt: ago(6), pointsEnabled: false, pointsCheckedAt: hourAgo },
+              stale: { checkedAt: ago(6), pointsEnabled: true, pointsCheckedAt: ago(6 * 60) },
+            },
+          },
+        },
+      }),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({}));
+    env.kick.fetchChannelPointsEnabled = vi.fn(
+      async (): Promise<Record<string, boolean>> => ({ stale: false, added: true }),
+    );
+
+    await runJob(env);
+
+    expect(env.kick.fetchChannelPointsEnabled).toHaveBeenCalledWith(
+      ["stale", "added"],
+      expect.anything(),
+    );
+    const poll = env.state.watchlistStatus?.kick;
+    expect(poll?.channels.fresh).toMatchObject({ pointsEnabled: false, pointsCheckedAt: hourAgo });
+    expect(poll?.channels.stale).toMatchObject({
+      pointsEnabled: false,
+      pointsCheckedAt: poll?.lastCheckedAt,
+    });
+    expect(poll?.channels.added).toMatchObject({
+      pointsEnabled: true,
+      pointsCheckedAt: poll?.lastCheckedAt,
+    });
+  });
+
+  it("keeps the setting through a failed check and waits the interval to ask again", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state({
+        watchlistStatus: {
+          kick: {
+            lastCheckedAt: ago(6),
+            channels: {
+              dano: { checkedAt: ago(6), pointsEnabled: false, pointsCheckedAt: ago(7 * 60) },
+            },
+          },
+        },
+      }),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({ dano: live }));
+    env.kick.fetchChannelPointsEnabled = vi.fn(async (): Promise<Record<string, boolean>> => {
+      throw new SafeFetchError({ kind: "http_error", status: 429 });
+    });
+
+    await runJob(env);
+
+    const poll = env.state.watchlistStatus?.kick;
+    // The live answer is stored all the same.
+    expect(poll?.channels.dano).toMatchObject({
+      status: live,
+      pointsEnabled: false,
+      pointsCheckedAt: poll?.lastCheckedAt,
+    });
+    expect(allDiagnostics(env)).toContainEqual(
+      expect.objectContaining({
+        level: "debug",
+        message: expect.stringContaining("Watchlist channel points read failed"),
+      }),
+    );
+    vi.useFakeTimers({ now: Date.now() + 6 * 60_000, toFake: ["Date"] });
+    await runJob(env);
+    expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledTimes(2);
+    expect(env.kick.fetchChannelPointsEnabled).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it("asks only about channels the settings still have once the live read is done", async () => {
+    const watched = withWatchlist(farming(DEFAULT_SETTINGS), ["kept", "removed"]);
+    const off = structuredClone(watched);
+    off.platform.kick.enabled = false;
+    const cases: Array<{ saved: ExtensionSettings; asked: string[] | undefined }> = [
+      { saved: withWatchlist(watched, ["kept"]), asked: ["kept"] },
+      { saved: off, asked: undefined },
+    ];
+    for (const { saved, asked } of cases) {
+      const env = harness(watched, { initialState: state() });
+      const read = deferred<Answers>();
+      env.kick.fetchWatchlistStatus = vi.fn(async () => read.promise);
+      env.kick.fetchChannelPointsEnabled = vi.fn(
+        async (): Promise<Record<string, boolean>> => ({}),
+      );
+
+      const reading = runJob(env);
+      await vi.waitFor(() => expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledOnce());
+      await env.deps.saveSettings(saved);
+      read.resolve({ kept: live });
+      await reading;
+
+      expect(
+        vi.mocked(env.kick.fetchChannelPointsEnabled).mock.calls.map(([logins]) => logins),
+      ).toEqual(asked ? [asked] : []);
+      expect(env.state.watchlistStatus?.kick?.channels.kept?.status).toEqual(live);
+    }
+  });
+
+  it("stores the live answers when the points check never answers", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    const timeout = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({ dano: live }));
+    // Settles only when its signal aborts, as a stalled fetch does.
+    env.kick.fetchChannelPointsEnabled = vi.fn(
+      (_logins, options) =>
+        new Promise<Record<string, boolean>>((_resolve, reject) => {
+          options?.signal?.addEventListener("abort", () => reject(options.signal?.reason));
+        }),
+    );
+
+    try {
+      const reading = runJob(env);
+      await vi.waitFor(() => expect(env.kick.fetchChannelPointsEnabled).toHaveBeenCalledOnce());
+      timeout.abort(new DOMException("Took too long", "TimeoutError"));
+      await reading;
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+
+    expect(env.state.watchlistStatus?.kick?.channels.dano?.status).toEqual(live);
+    expect(allDiagnostics(env)).toContainEqual(
+      expect.objectContaining({
+        level: "debug",
+        message: expect.stringContaining("Watchlist channel points read failed"),
+      }),
+    );
   });
 });

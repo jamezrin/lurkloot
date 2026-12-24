@@ -12,8 +12,8 @@ import {
   RETIRED_TWITCH_EXTENSION_PROVIDERS,
   isTwitchExtensionProviderRetired,
 } from "@lurkloot/shared/watchSources";
-import { DEFAULT_HOST_CAPABILITIES, watchSourceShown } from "../../popup-ui/src/hostCapabilities";
-import { viewForHost } from "../../popup-ui/src/shell";
+import { DEFAULT_HOST_CAPABILITIES, watchSourceShown } from "../../ui/src/hostCapabilities";
+import { viewForHost } from "../../ui/src/shell";
 
 // Fortnite's Twitch extension and its backend are gone (2026-12-08). The
 // provider stays registered with its code, settings and permissions, but no

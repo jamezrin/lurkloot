@@ -20,13 +20,12 @@ import {
   normalizeWatchSourcePriority,
 } from "@lurkloot/shared/watchSources";
 
-const twitchDefaults = ["watch_streaks", "drops", "nopixel", "fortnite", "alienware", "watchlist"];
+const twitchDefaults = ["drops", "nopixel", "fortnite", "alienware", "watchlist"];
 const kickDefaults = ["drops", "watchlist"];
 
 describe("watch-source settings", () => {
   it("appends every supported source to partial orders without sharing mutable defaults", () => {
     expect(normalizeWatchSourcePriority("twitch", ["nopixel"])).toEqual([
-      "watch_streaks",
       "nopixel",
       "drops",
       "fortnite",
@@ -56,14 +55,7 @@ describe("watch-source settings", () => {
       } as never).platform,
     ).toMatchObject({
       twitch: {
-        watchSourcePriority: [
-          "watch_streaks",
-          "fortnite",
-          "watchlist",
-          "drops",
-          "nopixel",
-          "alienware",
-        ],
+        watchSourcePriority: ["fortnite", "watchlist", "drops", "nopixel", "alienware"],
       },
       kick: { watchSourcePriority: ["watchlist", "drops"] },
     });
@@ -75,7 +67,6 @@ describe("watch-source settings", () => {
     expect(migration.toVersion).toBe(CURRENT_SETTINGS_SCHEMA_VERSION);
     const settings = mergeSettings(migration.settings as never);
     expect(settings.platform.twitch).toHaveProperty("watchSourcePriority", [
-      "watch_streaks",
       "watchlist",
       "drops",
       "nopixel",
@@ -101,7 +92,7 @@ describe("watch-source settings", () => {
       } as never);
       expect(settings.platform.twitch.watchSourcePriority).toEqual(
         Array.isArray(value) && value.length
-          ? ["watch_streaks", "drops", "fortnite", "nopixel", "alienware", "watchlist"]
+          ? ["drops", "fortnite", "nopixel", "alienware", "watchlist"]
           : twitchDefaults,
       );
       expect(settings.platform.kick.watchSourcePriority).toEqual(kickDefaults);
@@ -121,7 +112,6 @@ describe("watch-source settings", () => {
       twitch: { watchSourcePriority: [...priority, "alienware"] },
     });
     expect(mergeSettings(migration.settings as never).platform.twitch.watchSourcePriority).toEqual([
-      "watch_streaks",
       "fortnite",
       "alienware",
       "drops",
@@ -137,20 +127,16 @@ describe("watch-source settings", () => {
           .settings as never,
       ).platform.twitch.watchSourcePriority;
     // Appended last, it would sit behind the Watchlist and never run.
-    expect(stored(["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"])).toEqual(
-      twitchDefaults,
-    );
-    expect(stored(["fortnite", "watchlist", "nopixel", "drops", "watch_streaks"])).toEqual([
+    expect(stored(["drops", "nopixel", "fortnite", "watchlist"])).toEqual(twitchDefaults);
+    expect(stored(["fortnite", "watchlist", "nopixel", "drops"])).toEqual([
       "fortnite",
       "watchlist",
       "nopixel",
       "alienware",
       "drops",
-      "watch_streaks",
     ]);
     // An order naming neither provider keeps the usual rule: new sources go last.
     expect(stored(["watchlist", "drops"])).toEqual([
-      "watch_streaks",
       "watchlist",
       "drops",
       "nopixel",
@@ -169,7 +155,7 @@ describe("watch-source settings", () => {
     const changed = applySettingsPatch(DEFAULT_SETTINGS, {
       platform: {
         twitch: {
-          watchSourcePriority: ["nopixel", "watch_streaks", "watchlist", "drops", "fortnite"],
+          watchSourcePriority: ["nopixel", "watchlist", "drops", "fortnite"],
         },
         kick: { watchSourcePriority: ["watchlist", "drops"] },
       },
@@ -179,7 +165,6 @@ describe("watch-source settings", () => {
     );
     expect(restarted.platform.twitch.watchSourcePriority).toEqual([
       "nopixel",
-      "watch_streaks",
       "watchlist",
       "drops",
       "fortnite",

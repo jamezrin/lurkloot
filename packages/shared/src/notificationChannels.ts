@@ -201,3 +201,36 @@ export const NOTIFICATION_SECRET_PATTERNS: readonly RegExp[] = NOTIFICATION_CHAN
     return pattern ? [pattern] : [];
   },
 );
+
+// Per channel, the secret fields that hold a value. A channel with none is
+// left out.
+export type StoredNotificationSecrets = Partial<Record<NotificationChannelId, string[]>>;
+
+export function storedNotificationSecrets(
+  settings: NotificationSettings,
+): StoredNotificationSecrets {
+  const stored: StoredNotificationSecrets = {};
+  for (const id of NOTIFICATION_CHANNEL_IDS) {
+    const config = settings[id] as unknown as Record<string, unknown>;
+    for (const field of NOTIFICATION_CHANNELS[id].fields) {
+      const value = config[field.key];
+      if (field.kind === "secret" && typeof value === "string" && value)
+        (stored[id] ??= []).push(field.key);
+    }
+  }
+  return stored;
+}
+
+// The block with every secret field at its channel's default, for an answer
+// that leaves the host (#1349): the control plane sends the settings without
+// their secrets, and `storedNotificationSecrets` beside them.
+export function withoutNotificationSecrets(settings: NotificationSettings): NotificationSettings {
+  const next = structuredClone(settings) as unknown as Record<string, Record<string, unknown>>;
+  for (const id of NOTIFICATION_CHANNEL_IDS) {
+    const defaults = NOTIFICATION_CHANNELS[id].defaults as unknown as Record<string, unknown>;
+    for (const field of NOTIFICATION_CHANNELS[id].fields) {
+      if (field.kind === "secret" && next[id]) next[id][field.key] = defaults[field.key];
+    }
+  }
+  return next as unknown as NotificationSettings;
+}

@@ -4,14 +4,14 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccountProgressPoll, KickAccountProgress } from "@lurkloot/shared/models";
-import { AccountProgressSlot } from "../../popup-ui/src/accountProgress";
+import { AccountProgressSlot } from "../../ui/src/accountProgress";
 import {
   kickLevelPercent,
   kickStreakShownLength,
   kickStreakTodayKept,
-} from "../../popup-ui/src/kickAccountProgress";
-import { StatusStrip } from "../../popup-ui/src/statusStrip";
-import { I18nContext } from "../../popup-ui/src/context";
+} from "../../ui/src/kickAccountProgress";
+import { StatusStrip } from "../../ui/src/statusStrip";
+import { I18nContext } from "../../ui/src/context";
 
 const messages: Record<string, string> = {
   kickLevelSummary: "Kick level $1 · $2% to level $3",

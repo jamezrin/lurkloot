@@ -13,15 +13,19 @@ The extension uses the Twitch and Kick sessions already signed in to your browse
 - There is no Lurkloot account, no Lurkloot server and no analytics. Your settings, progress and activity stay in your browser.
 - It talks to Twitch and Kick directly. When you turn on [NoPixel](/guide/farming/nopixel) or [Alienware Arena](/guide/farming/alienware-arena), it also talks to that extension's own service, and only after your browser asks you for permission. That service gets the same viewer pass a Twitch extension normally gets. Depending on how your accounts are linked, it can tell who you are and update your rewards there. It never gets your Twitch or Kick login. For Alienware Arena, Lurkloot also reads Arena's public list of live streamers, without your Arena cookies.
 
-The CLI can also post your reward and no-drops alerts to a Discord channel, but only to a webhook you add yourself. See [Discord notifications](/guide/settings/discord-notifications).
+The desktop app also checks GitHub for updates, which you can turn off in its tray menu. See [Updates](/guide/desktop/using#updates).
+
+The CLI and the desktop app can also post your reward and no-drops alerts to a Discord channel, but only to a webhook you add yourself. Anyone who can read that channel can see the account username when Lurkloot knows it. See [Discord notifications](/guide/settings/discord-notifications).
 
 The [privacy policy](/privacy) has the full details.
 
 ## Exporting your sign-ins
 
-**Settings → Export credentials** saves your Twitch and Kick sign-ins to a file, to set up the CLI. Only you can start it, and Lurkloot asks you to confirm first.
+**Settings → Export credentials** saves your Twitch and Kick sign-ins to a file, to sign in to the [desktop app](/guide/desktop/using#sign-in) or [CLI](/guide/headless/sign-in#import-from-the-extension). Only you can start it, and Lurkloot asks you to confirm first.
 
-Treat that file like a password. Anyone who has it can use your Twitch and Kick accounts. Do not share it, upload it or attach it to a bug report. Delete it once the CLI has imported it.
+When you import through the web app, the whole file goes to the server running your CLI, even if you choose just one platform. Only import it on a server you trust.
+
+Treat that file like a password. Anyone who has it can use your Twitch and Kick accounts. Do not share it, upload it or attach it to a bug report. Delete it once you have imported the sign-ins you need.
 
 **Export settings** is different: it never contains your login. It does contain your Watchlist, games and other preferences, so look through it before you share it.
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import type { PageFetcher } from "@lurkloot/core/adapter";
 import type { DropCampaign, EngineSettings } from "@lurkloot/shared/models";
 import type { EngineEvent } from "@lurkloot/shared/events";
@@ -88,6 +89,87 @@ function aclCandidate(username: string) {
 }
 
 describe("twitch campaign availability trust (#400)", () => {
+  it("reuses stream evidence across adapters but evaluates each category and expires it", async () => {
+    const operations: string[] = [];
+    const discoveryState = new TwitchDiscoveryState();
+    const select = (campaign = CAMPAIGN) =>
+      twitchAdapter(recordingFetcher(operations, respondWithOmittedCampaign), undefined, {
+        discoveryState,
+        strictCampaignAvailability: false,
+      }).selectCandidateChannel([aclCandidate("one")], campaign);
+    vi.useFakeTimers();
+    try {
+      discoveryState.setAuthenticatedUser("1");
+      expect((await select()).channel).toBeDefined();
+      expect((await select({ ...CAMPAIGN, categoryId: "other" })).channel).toBeUndefined();
+      expect(operations).toEqual(["StreamInfo"]);
+      vi.advanceTimersByTime(31_000);
+      await select();
+      expect(operations).toHaveLength(2);
+      discoveryState.recordPlaybackNotice({ type: "stream-down", channelId: "one-id" });
+      await select();
+      expect(operations).toHaveLength(3);
+      discoveryState.setAuthenticatedUser("2");
+      await select();
+      expect(operations).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("spreads the first offline expiry over three scans and keeps each refresh for 150 seconds", async () => {
+    const operations: string[] = [];
+    const adapter = twitchAdapter(
+      recordingFetcher(operations, (_, entry) => ({
+        data: { user: { id: (entry.variables as { channel: string }).channel, stream: null } },
+      })),
+    );
+    const candidates = Array.from({ length: 120 }, (_, i) => aclCandidate("offline-" + i));
+    const check = async () => {
+      operations.length = 0;
+      await adapter.selectCandidateChannel(candidates, CAMPAIGN);
+      return operations.length;
+    };
+    vi.useFakeTimers();
+    try {
+      expect(await check()).toBe(120);
+      const groups: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        vi.advanceTimersByTime(60_000);
+        groups.push(await check());
+      }
+      expect(groups.slice(0, 3)).toEqual(groups.slice(3));
+      expect(groups.slice(0, 3).reduce((a, b) => a + b, 0)).toBe(120);
+      for (const size of groups) expect(size).toBeGreaterThan(20);
+      vi.advanceTimersByTime(29_999);
+      expect(await check()).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(await check()).toBe(groups[0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("preserves order when a cached offline ACL channel precedes a fresh live one", async () => {
+    const operations: string[] = [];
+    const adapter = twitchAdapter(
+      recordingFetcher(operations, (op, entry) =>
+        (entry.variables as { channel: string }).channel === "off"
+          ? { data: { user: { id: "off-id", stream: null } } }
+          : respondWithOmittedCampaign(op, entry),
+      ),
+      undefined,
+      { strictCampaignAvailability: false },
+    );
+    await adapter.selectCandidateChannel([aclCandidate("off")], CAMPAIGN);
+    const result = await adapter.selectCandidateChannel(
+      [aclCandidate("off"), aclCandidate("on")],
+      CAMPAIGN,
+    );
+    expect(result.channel?.username).toBe("on");
+    expect(operations).toHaveLength(2);
+  });
+
   it("accepts a directory candidate whose AvailableDrops omits the campaign", async () => {
     const operations: string[] = [];
     const selection = await twitchAdapter(

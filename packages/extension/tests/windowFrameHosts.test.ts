@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { scrollIntoPanel } from "../../popup-ui/src/primitives";
+import { scrollIntoPanel } from "../../ui/src/primitives";
 import { appTabWindowFrame } from "../src/core/appTab";
 
 const PACKAGES = join(__dirname, "../..");
@@ -13,7 +13,18 @@ describe("the window frame's hosts", () => {
     ["the extension's app tab", "extension/entrypoints/app/main.tsx"],
     ["the app UI", "app-ui/src/styles.css"],
   ])("sizes the page with the shared window.css in %s", (_, path) => {
-    expect(read(path)).toContain("@lurkloot/popup-ui/window.css");
+    expect(read(path)).toContain("@lurkloot/ui/window.css");
+  });
+
+  it.each(["window.css", "popup.css"])("zooms %s pages with the shared zoom.css", (name) => {
+    const css = read(`ui/src/${name}`);
+    expect(css).toContain('@import "./zoom.css";');
+    expect(css).not.toMatch(/[\s{;]zoom:/);
+  });
+
+  it.each(["popup", "inpagePanel"])("sizes the %s document with popup.css", (page) => {
+    expect(read(`extension/entrypoints/${page}/main.tsx`)).toContain("@lurkloot/ui/popup.css");
+    expect(read(`extension/entrypoints/${page}/index.html`)).toContain('<div id="root">');
   });
 
   it("leaves the page zoom to window.css", () => {
@@ -21,7 +32,7 @@ describe("the window frame's hosts", () => {
   });
 
   it("keeps a dragged row out of the zoom, so it stays under the pointer", () => {
-    expect(read("popup-ui/src/window.css")).toMatch(
+    expect(read("ui/src/zoom.css")).toMatch(
       /\[data-dnd-dragging\] \{\s*zoom: calc\(1 \/ var\(--window-zoom\)\);/,
     );
   });
@@ -30,7 +41,7 @@ describe("the window frame's hosts", () => {
   // are multiplied again, and the popup opens away from its trigger or off the
   // page, which then scrolls sideways.
   it("zooms the host's root and what a floating popup holds, never body or the positioner", () => {
-    const css = read("popup-ui/src/window.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const css = read("ui/src/zoom.css").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).toMatch(/#root,\s*\.floating-positioner > \* \{\s*zoom: var\(--window-zoom\);/);
     expect(css).not.toMatch(
       /(^|[\s,}])(html|body|\.floating-positioner)\s*(,[^{}]*)?\{[^}]*\bzoom:/,
@@ -39,12 +50,12 @@ describe("the window frame's hosts", () => {
     expect(read("app-ui/index.html")).toContain('<div id="root">');
   });
 
-  const popupUiSources = readdirSync(join(PACKAGES, "popup-ui/src"))
+  const uiSources = readdirSync(join(PACKAGES, "ui/src"))
     .filter((name) => name.endsWith(".tsx"))
-    .map((name) => [name, read(`popup-ui/src/${name}`)] as const);
+    .map((name) => [name, read(`ui/src/${name}`)] as const);
 
   it("marks every floating popup's positioner", () => {
-    const positioners = popupUiSources.flatMap(([name, source]) =>
+    const positioners = uiSources.flatMap(([name, source]) =>
       [...source.matchAll(/<\w+\.Positioner\b[\s\S]*?className=(.*)/g)].map(
         (match) => [name, match[1]] as const,
       ),
@@ -56,7 +67,7 @@ describe("the window frame's hosts", () => {
   });
 
   it("takes the sizes Base UI measures on screen out of the zoom", () => {
-    const unscaled = popupUiSources.flatMap(([name, source]) =>
+    const unscaled = uiSources.flatMap(([name, source]) =>
       [
         ...source.matchAll(
           /var\(--(?:anchor|available)-(?:width|height)\)(?!\/var\(--window-zoom,1\))/g,
@@ -94,7 +105,7 @@ describe("the window frame's hosts", () => {
   });
 
   it("combines the drops views in both", () => {
-    expect(appTabWindowFrame(localStorageStub).combineDropViews).toBe(true);
+    expect(appTabWindowFrame().combineDropViews).toBe(true);
     expect(read("app-ui/src/App.tsx")).toMatch(/combineDropViews: true/);
   });
 });
@@ -102,26 +113,38 @@ describe("the window frame's hosts", () => {
 // Popup.tsx is the runtime and the views; each frame arranges them in its own
 // file, and what only one host has stays in that host (#1233).
 describe("the frames' boundary", () => {
-  const popupUi = (name: string) => read(`popup-ui/src/${name}`);
+  const ui = (name: string) => read(`ui/src/${name}`);
   const importsOf = (source: string) =>
     [...source.matchAll(/\bfrom "([^"]+)"|\bimport\("([^"]+)"\)/g)].map(
       (match) => (match[1] ?? match[2])!,
     );
 
   it("leaves the rail, the status strip and the window's shell to the frames", () => {
-    expect(popupUi("Popup.tsx")).not.toMatch(
+    expect(ui("Popup.tsx")).not.toMatch(
       /<(WorkspaceRail|StatusStrip|WindowHeader|AccountSwitcher|main)\b|_FRAME_CLASS|data-frame/,
     );
   });
 
   it("keeps each frame apart from the other and from the runtime", () => {
     const forbidden = {
-      "frame.tsx": ["./Popup", "./compactFrame", "./windowFrame", "./windowShell"],
-      "compactFrame.tsx": ["./Popup", "./windowFrame", "./windowShell", "./windowLoading"],
+      "frame.tsx": [
+        "./Popup",
+        "./compactFrame",
+        "./windowFrame",
+        "./windowShell",
+        "./accountSwitcher",
+      ],
+      "compactFrame.tsx": [
+        "./Popup",
+        "./windowFrame",
+        "./windowShell",
+        "./windowLoading",
+        "./accountSwitcher",
+      ],
       "windowFrame.tsx": ["./Popup", "./compactFrame"],
     };
     for (const [name, modules] of Object.entries(forbidden)) {
-      const imports = importsOf(popupUi(name));
+      const imports = importsOf(ui(name));
       expect(imports.length, name).toBeGreaterThan(0);
       expect(
         imports.filter((path) => modules.includes(path)),
@@ -130,18 +153,18 @@ describe("the frames' boundary", () => {
     }
   });
 
-  it("knows nothing of the hosts in popup-ui", () => {
-    const hostImports = readdirSync(join(PACKAGES, "popup-ui/src"), {
+  it("knows nothing of the hosts in @lurkloot/ui", () => {
+    const hostImports = readdirSync(join(PACKAGES, "ui/src"), {
       recursive: true,
       encoding: "utf8",
     })
       .filter((name) => /\.tsx?$/.test(name))
-      .flatMap((name) => importsOf(popupUi(name)).map((path) => `${name}: ${path}`))
+      .flatMap((name) => importsOf(ui(name)).map((path) => `${name}: ${path}`))
       .filter((entry) => /@lurkloot\/(app-ui|extension|cli|core)\b|wxt|\.\.\/\.\.\//.test(entry));
     expect(hostImports).toEqual([]);
-    const requests = readdirSync(join(PACKAGES, "popup-ui/src"))
+    const requests = readdirSync(join(PACKAGES, "ui/src"))
       .filter((name) => /\.tsx?$/.test(name))
-      .filter((name) => /["'`]\/v1\//.test(popupUi(name)));
+      .filter((name) => /["'`]\/v1\//.test(ui(name)));
     expect(requests).toEqual([]);
   });
 
@@ -151,5 +174,3 @@ describe("the frames' boundary", () => {
     }
   });
 });
-
-const localStorageStub = { getItem: () => null, setItem: () => undefined };

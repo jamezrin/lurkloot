@@ -15,6 +15,9 @@ on:
         description: Optional release version to overlay before building
         type: string
         default: ""
+      macos_in_desktop:
+        type: boolean
+        default: false
       artifact_prefix:
         type: string
         default: cli-executable
@@ -28,9 +31,12 @@ on:
       - packages/cli/**
       - packages/core/**
       - packages/locales/**
-      - packages/popup-ui/**
+      - packages/ui/**
       - packages/shared/**
       - pnpm-lock.yaml
+      - scripts/release.mjs
+      - scripts/release/cli.mjs
+      - scripts/release/main-module.mjs
       - scripts/release/pipeline.mjs
       - .github/workflows/build-cli-executables.yml
   workflow_dispatch:
@@ -38,23 +44,34 @@ on:
 permissions:
   contents: read
 
+# Only direct PR builds supersede one another. The release controller owns candidate cancellation.
+concurrency:
+  group: build-cli-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  handoff:
+    if: >-
+      inputs.ref == '' && github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+      github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(join(github.event.pull_request.labels.*.name, ','), 'release/')
+    permissions:
+      contents: read
+      statuses: read
+    uses: ./.github/workflows/native-handoff.yml
+
   build:
+    needs: handoff
+    if: ${{ !cancelled() && needs.handoff.outputs.covered != 'true' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: linux-x64
-            runner: ubuntu-latest
-          - target: linux-arm64
-            runner: ubuntu-24.04-arm
-          - target: macos-arm64
-            runner: macos-latest
-          - target: macos-x64
-            runner: macos-15-intel
-          - target: windows-x64
-            runner: windows-latest
-    runs-on: ${{ matrix.runner }}
+        target: >-
+          ${{ fromJSON(inputs.macos_in_desktop &&
+            '["linux-x64","linux-arm64","windows-x64"]' ||
+            '["linux-x64","linux-arm64","windows-x64","macos-arm64","macos-x64"]') }}
+    runs-on: >-
+      ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","windows-x64":"windows-latest","macos-arm64":"macos-latest","macos-x64":"macos-15-intel"}')[matrix.target] }}
     outputs:
       # All matrix legs build from the same ref, so this boolean is identical across them.
       has_archive: ${{ steps.support.outputs.available }}
@@ -81,13 +98,18 @@ jobs:
       - uses: actions/setup-node@v7
         if: steps.support.outputs.available == 'true'
         with:
-          node-version: 24
+          # postject misplaces __thread_bss in Node 24.24.0 on Intel Macs, so dyld aborts.
+          node-version: ${{ matrix.target == 'macos-x64' && '24.23.0' || '24' }}
           cache: pnpm
+      # Pull requests overlay a made-up version, so a runner where the overlay breaks shows up here
+      # and not while a release candidate is being published.
       - name: Set the release version
-        if: steps.support.outputs.available == 'true' && inputs.version != ''
+        if: steps.support.outputs.available == 'true' && (inputs.version != '' || github.event_name == 'pull_request')
         env:
-          VERSION: ${{ inputs.version }}
-        run: node scripts/release/cli.mjs prepare-workspace --version "$VERSION" --date "$(date -u +%F)"
+          VERSION: ${{ inputs.version || '99.0.0' }}
+        run: |
+          node scripts/release/cli.mjs prepare-workspace --version "$VERSION" --date "$(date -u +%F)"
+          test "$(node -p "require('./package.json').version")" = "$VERSION"
       # Only the CLI's workspace subtree, as the Docker build installs it. app-ui is a dev
       # dependency of the CLI, so its build inputs come along.
       - run: pnpm install --frozen-lockfile --filter @lurkloot/cli...
@@ -95,7 +117,7 @@ jobs:
       - run: pnpm --filter @lurkloot/cli build:executable --archive "$GITHUB_WORKSPACE/cli-assets"
         if: steps.support.outputs.available == 'true'
       # Unpacks the archive into a fresh directory and runs it with no node on PATH: serve must
-      # answer /v1/session and /, and a Kick request through the shipped impit and cycletls is reported
+      # answer /v1/accounts and /, and a Kick request through the shipped impit and cycletls is reported
       # (a warning when Kick's WAF challenges the runner).
       - name: Smoke-test the archive
         if: steps.support.outputs.available == 'true'

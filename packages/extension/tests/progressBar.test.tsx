@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { AnimatePresence } from "motion/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ProgressBar, progressFillOffset } from "../../popup-ui/src/primitives";
+import { ProgressBar, progressFillOffset } from "../../ui/src/primitives";
 
 let root: Root | undefined;
 

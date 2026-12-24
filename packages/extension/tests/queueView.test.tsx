@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   DropCampaign,
+  DropReward,
   ExtensionSettings,
   RewardFilter,
   WatchSession,
@@ -14,11 +15,16 @@ import type {
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import { mergeSettings } from "@lurkloot/shared/settings";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
-import { I18nContext } from "../../popup-ui/src/context";
-import { QueuePanel } from "../../popup-ui/src/queue";
-import { CompletedPanel } from "../../popup-ui/src/completed";
-import { campaignViewFromCampaign, showsSubscriptionChoice } from "../../popup-ui/src/viewModels";
-import type { CampaignView, TFunction } from "../../popup-ui/src/types";
+import { I18nContext } from "../../ui/src/context";
+import { QueuePanel } from "../../ui/src/queue";
+import { CompletedPanel } from "../../ui/src/completed";
+import {
+  campaignViewFromCampaign,
+  queueRankRules,
+  showsSubscriptionChoice,
+} from "../../ui/src/viewModels";
+import { formatClockTime, formatDateTime } from "../../ui/src/format";
+import type { CampaignView, TFunction } from "../../ui/src/types";
 
 const t: TFunction = (key, substitutions) => {
   const value = Array.isArray(substitutions) ? substitutions.join(", ") : substitutions;
@@ -57,8 +63,12 @@ function campaign(id: string, patch: Partial<DropCampaign> = {}): DropCampaign {
   } as DropCampaign;
 }
 
+// As the popup builds them: in rank order, each with the rule that placed it.
 function views(sources: DropCampaign[], settings: ExtensionSettings): CampaignView[] {
-  return rankCampaigns(sources, settings).map((source) =>
+  const now = Date.now();
+  const ranked = rankCampaigns(sources, settings, now);
+  const rules = queueRankRules(ranked, settings, now);
+  return ranked.map((source) =>
     campaignViewFromCampaign(
       source,
       idleSession,
@@ -66,6 +76,8 @@ function views(sources: DropCampaign[], settings: ExtensionSettings): CampaignVi
       {
         skipUnfinishableRewards: settings.skipUnfinishableRewards,
         deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
+        now,
+        rankRules: rules,
         settings,
       },
     ),
@@ -98,7 +110,26 @@ function queue(
   settings: ExtensionSettings,
   overrides: Partial<React.ComponentProps<typeof QueuePanel>> = {},
 ) {
-  return mount(
+  return mount(queuePanel(campaigns, settings, overrides));
+}
+
+// Renders the queue again into the mounted root, so the cards keep their state.
+function rerenderQueue(campaigns: CampaignView[], settings: ExtensionSettings): void {
+  act(() => {
+    root!.render(
+      <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+        {queuePanel(campaigns, settings)}
+      </I18nContext.Provider>,
+    );
+  });
+}
+
+function queuePanel(
+  campaigns: CampaignView[],
+  settings: ExtensionSettings,
+  overrides: Partial<React.ComponentProps<typeof QueuePanel>> = {},
+): React.ReactElement {
+  return (
     <QueuePanel
       campaigns={campaigns}
       gameMap={{}}
@@ -115,11 +146,14 @@ function queue(
       onUnlinkedCampaignsChange={() => undefined}
       onRefreshCampaign={() => undefined}
       onPinChange={() => undefined}
+      campaignMode={settings.platform.twitch.campaignMode}
+      onCampaignModeChange={() => undefined}
+      onTogglePick={() => undefined}
       onToggleExclude={() => undefined}
       onOpenGames={() => undefined}
       onOpenSettings={() => undefined}
       {...overrides}
-    />,
+    />
   );
 }
 
@@ -411,6 +445,9 @@ describe("queue view", () => {
         onUnlinkedCampaignsChange={() => undefined}
         onRefreshCampaign={() => undefined}
         onPinChange={() => undefined}
+        campaignMode="all"
+        onCampaignModeChange={() => undefined}
+        onTogglePick={() => undefined}
         onToggleExclude={() => undefined}
         onOpenGames={() => undefined}
         onOpenSettings={() => undefined}
@@ -635,12 +672,32 @@ describe("queue view", () => {
     expect(strategy?.dataset.value).toBe("lowest_availability");
   });
 
-  it("names the reward type that placed a row, before the strategy", () => {
+  it("lists a campaign's reward types after its watch time, marking the one the order ranked it by", () => {
     const settings = mergeSettings({
       platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
     } as never);
     const badge = campaign("badge", {
       rewards: [
+        {
+          id: "loot-reward-2",
+          name: "loot reward 2",
+          benefits: [{ id: "loot-2", name: "loot 2", type: "item" }],
+          requiredMinutes: 60,
+          requirement: "watch",
+          isWatchBased: true,
+          watchedMinutes: 0,
+          status: "locked",
+        },
+        {
+          id: "loot-reward",
+          name: "loot reward",
+          benefits: [{ id: "loot", name: "loot", type: "item" }],
+          requiredMinutes: 30,
+          requirement: "watch",
+          isWatchBased: true,
+          watchedMinutes: 0,
+          status: "locked",
+        },
         {
           id: "badge-reward",
           name: "badge reward",
@@ -656,16 +713,173 @@ describe("queue view", () => {
     const { container } = queue(views([campaign("loot"), badge], settings), settings);
 
     expect(rows(container, "strategy")).toEqual(["badge", "loot"]);
-    expect(openCard(container, "badge").textContent).toContain(
-      "rankReasonRewardOrder:rewardKindBadge · rankReasonEnding",
+    const card = openCard(container, "badge");
+    // Its badge put it above the item-only campaign: the reason says so, and
+    // the Reward types fact marks which type it was.
+    expect(card.textContent).toContain("campaignFactWhyRankrankReasonRewardType");
+    expect(card.textContent).not.toContain("rankReasonEnding");
+    expect(
+      [...card.querySelectorAll("[data-campaign-reward-kind-prioritized]")].map((mark) =>
+        mark.closest("[data-campaign-reward-kind]")?.getAttribute("data-campaign-reward-kind"),
+      ),
+    ).toEqual(["badge"]);
+    // Nothing below it of another type: the strategy placed it.
+    expect(openCard(container, "loot").textContent).toContain(
+      "campaignFactWhyRankrankReasonEnding",
+    );
+    // The last of the top row, after the watch time.
+    const columns = [...card.querySelectorAll("[data-campaign-times] > div")];
+    expect(columns.at(-2)?.textContent).toMatch(/^campaignFactWatchTime/);
+    // One type per line, in the reward type order: one badge reward is a
+    // "Badge", two item rewards are "In-game items".
+    const [label, value] = [...(columns.at(-1)?.children ?? [])];
+    expect(label?.textContent).toBe("campaignFactRewardTypes");
+    expect(
+      [...(value?.querySelectorAll(":scope > span > span") ?? [])].map((line) => line.textContent),
+    ).toEqual(["rewardKindBadgeOne", "rewardKindItem"]);
+  });
+
+  // A reward earned once a day (#1118) goes ahead of the reward type order and
+  // the strategy while today's can be earned, so that is the reason it shows.
+  it("names today's reward as the reason when a once-a-day reward put it first", () => {
+    const settings = mergeSettings({
+      platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
+    } as never);
+    const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const reward = (id: string, type: "badge" | "item", patch: Partial<DropReward> = {}) =>
+      ({
+        id: `${id}-reward`,
+        name: `${id} reward`,
+        benefits: [{ id, name: id, type }],
+        requiredMinutes: 15,
+        requirement: "watch",
+        isWatchBased: true,
+        watchedMinutes: 0,
+        status: "locked",
+        ...patch,
+      }) as DropReward;
+    const daily = campaign("daily", {
+      endsAt: inHours(15 * 24),
+      rewards: [reward("daily", "badge", { repeat: { grantCount: 0, times: 3 } })],
+    });
+    const soon = campaign("soon", { endsAt: inHours(2), rewards: [reward("soon", "badge")] });
+    const loot = campaign("loot", { endsAt: inHours(1), rewards: [reward("loot", "item")] });
+    const { container } = queue(views([loot, soon, daily], settings), settings);
+
+    expect(rows(container, "strategy")).toEqual(["daily", "soon", "loot"]);
+    expect(openCard(container, "daily").textContent).toContain(
+      "campaignFactWhyRankrankReasonRepeatWindow",
+    );
+    // Below the daily one, the badge still goes ahead of the item that ends sooner.
+    expect(openCard(container, "soon").textContent).toContain(
+      "campaignFactWhyRankrankReasonRewardType",
+    );
+    expect(openCard(container, "loot").textContent).toContain(
+      "campaignFactWhyRankrankReasonEnding",
     );
   });
 
-  it("gives no reward type reason while no order is set", () => {
+  it("names the end date under Low availability first when the channel counts are equal", () => {
+    const settings = mergeSettings({ priorityMode: "lowest_availability" } as never);
+    const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const scarce = campaign("scarce", { endsAt: inHours(9), allowedChannels: ["one"] });
+    const sooner = campaign("sooner", { endsAt: inHours(2), allowedChannels: ["two", "three"] });
+    const later = campaign("later", { endsAt: inHours(5), allowedChannels: ["four", "five"] });
+    const { container } = queue(views([later, sooner, scarce], settings), settings);
+
+    expect(rows(container, "strategy")).toEqual(["scarce", "sooner", "later"]);
+    expect(openCard(container, "scarce").textContent).toContain(
+      "campaignFactWhyRankrankReasonAvailability",
+    );
+    // As many channels as the one below it: the end date placed it.
+    expect(openCard(container, "sooner").textContent).toContain(
+      "campaignFactWhyRankrankReasonEnding",
+    );
+  });
+
+  it("says waiting for today's daily rewards would leave too little time when that placed it", () => {
+    // Low availability first, as reported on the PR: two channels against the
+    // daily's one, so the channel count is not why it went first.
+    const settings = mergeSettings({
+      priorityMode: "lowest_availability",
+      platform: { twitch: { endingBeforeDailyRewards: true } },
+    } as never);
+    const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+    const badge = (id: string, requiredMinutes: number, patch: Partial<DropReward> = {}) =>
+      ({
+        id: `${id}-reward`,
+        name: `${id} reward`,
+        benefits: [{ id, name: id, type: "badge" }],
+        requiredMinutes,
+        requirement: "watch",
+        isWatchBased: true,
+        watchedMinutes: 0,
+        status: "locked",
+        ...patch,
+      }) as DropReward;
+    const daily = campaign("daily", {
+      endsAt: inMinutes(7 * 24 * 60),
+      allowedChannels: ["only"],
+      rewards: [badge("daily", 60, { repeat: { grantCount: 0, times: 3 } })],
+    });
+    // 76 minutes left; after the daily's hour, 16 are short of 15 + the margin.
+    const ending = campaign("ending", {
+      endsAt: inMinutes(76),
+      allowedChannels: ["first", "second"],
+      rewards: [badge("ending", 15)],
+    });
+    const { container } = queue(views([daily, ending], settings), settings);
+
+    expect(rows(container, "strategy")).toEqual(["ending", "daily"]);
+    expect(openCard(container, "ending").textContent).toContain(
+      "campaignFactWhyRankrankReasonEndingBeforeDaily",
+    );
+  });
+
+  it("keeps the strategy's reason when the campaigns below share its reward type", () => {
+    const settings = mergeSettings({
+      platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
+    } as never);
+    const { container } = queue(views([campaign("first"), campaign("second")], settings), settings);
+    const card = openCard(container, rows(container, "strategy")[0]!);
+    expect(card.textContent).toContain("campaignFactWhyRankrankReasonEnding");
+    // Still marks the type the order ranks it by.
+    expect(
+      card.querySelector(
+        '[data-campaign-reward-kind="item"] [data-campaign-reward-kind-prioritized]',
+      ),
+    ).not.toBeNull();
+  });
+
+  it("marks no type without a reward type order, or on a pinned campaign", () => {
+    const ordered = mergeSettings({
+      platform: {
+        twitch: {
+          rewardFilter: { kindOrder: ["badge", "emote", "item"] },
+          campaignPins: ["pinned"],
+        },
+      },
+    } as never);
+    const pinned = queue(views([campaign("pinned"), campaign("free")], ordered), ordered);
+    expect(
+      openCard(pinned.container, "pinned").querySelector("[data-campaign-reward-kind-prioritized]"),
+    ).toBeNull();
+    act(() => root?.unmount());
+
+    const settings = mergeSettings(undefined);
+    const { container } = queue(views([campaign("one")], settings), settings);
+    expect(
+      openCard(container, "one").querySelector("[data-campaign-reward-kind-prioritized]"),
+    ).toBeNull();
+  });
+
+  it("names a single reward type, and a single reward of it, in the singular", () => {
     const settings = mergeSettings(undefined);
     const { container } = queue(views([campaign("one")], settings), settings);
 
-    expect(openCard(container, "one").textContent).not.toContain("rankReasonRewardOrder");
+    const text = openCard(container, "one").textContent ?? "";
+    expect(text).toContain("campaignFactRewardTyperewardKindItemOne");
+    expect(text).not.toContain("campaignFactRewardTypes");
   });
 
   it("lists unlinked campaigns in their own group after the strategy when farmed last", () => {
@@ -1212,7 +1426,7 @@ describe("campaign boundaries", () => {
     expect(row.querySelector("[data-campaign-watch-left]")?.textContent).toBe("watchToGo:20m");
 
     openCard(container, "running");
-    const [started, ends, watch] = times(row);
+    const [started, ends, watch, kinds] = times(row);
     expect(started?.[0]).toBe("campaignFactStarted");
     expect(started?.[2]).toBe("relativeAgo:3h");
     expect(ends?.[2]).toBe("relativeIn:2d");
@@ -1221,6 +1435,95 @@ describe("campaign boundaries", () => {
       "watchTimeLeftValue:20m",
       "watchTimeOfTotal:30m",
     ]);
+    // The reward types close the row.
+    expect(kinds).toEqual(["campaignFactRewardType", "rewardKindItemOne"]);
+  });
+
+  describe("estimated completion", () => {
+    const estimate = (row: Element) => row.querySelector("[data-campaign-estimated-completion]");
+    // The campaign being farmed: 10 of 30 minutes watched, two days to go.
+    function farming(watchedMinutes = 10, endsAt = at(2 * 24 * 60)): CampaignView[] {
+      const settings = mergeSettings(undefined);
+      const running = campaign("running", { startsAt: at(-3 * 60), endsAt });
+      running.rewards[0] = { ...running.rewards[0]!, watchedMinutes, status: "in_progress" };
+      return views([running], settings).map((view) => ({
+        ...view,
+        farmingChannel: { name: "streamer" },
+      }));
+    }
+
+    it("shows when the campaign being farmed should be done: now plus the watch time left", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
+      const settings = mergeSettings(undefined);
+      const { container } = queue(farming(), settings);
+      const done = Date.parse("2026-10-16T12:20:00Z");
+
+      const fact = estimate(card(container, "running"));
+      expect(fact?.textContent).toBe(`estimatedCompletion:${formatClockTime(done, "en")}`);
+      expect(fact?.getAttribute("data-tooltip")?.split("\n")).toEqual([
+        formatDateTime(new Date(done).toISOString(), "en"),
+        "estimatedCompletionHint",
+      ]);
+    });
+
+    it("stays put while the watch time left does, and moves once it changes", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
+      const settings = mergeSettings(undefined);
+      const { container } = queue(farming(), settings);
+      const label = () => estimate(card(container, "running"))?.textContent;
+      const first = label();
+
+      // Five minutes on, the platform has credited nothing: still 20 minutes
+      // to watch, and the estimate has not moved with the clock.
+      vi.setSystemTime(new Date("2026-10-16T12:05:00Z"));
+      rerenderQueue(farming(), settings);
+      expect(label()).toBe(first);
+
+      // The credit catches up to 25 minutes: 5 left from 12:05.
+      rerenderQueue(farming(25), settings);
+      expect(label()).toBe(
+        `estimatedCompletion:${formatClockTime(Date.parse("2026-10-16T12:10:00Z"), "en")}`,
+      );
+    });
+
+    it("is left out for a campaign that is not being farmed", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
+      const settings = mergeSettings(undefined);
+      const idle = farming().map(({ farmingChannel: _channel, ...view }) => view);
+      const { container } = queue(idle, settings);
+
+      expect(card(container, "running").querySelector("[data-campaign-watch-left]")).not.toBeNull();
+      expect(estimate(card(container, "running"))).toBeNull();
+    });
+
+    it("starts the estimate when farming starts, even without a progress change", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
+      const settings = mergeSettings(undefined);
+      const idle = farming().map(({ farmingChannel: _channel, ...view }) => view);
+      const { container } = queue(idle, settings);
+      vi.setSystemTime(new Date("2026-10-16T13:00:00Z"));
+      rerenderQueue(farming(), settings);
+      expect(estimate(card(container, "running"))?.textContent).toBe(
+        `estimatedCompletion:${formatClockTime(Date.parse("2026-10-16T13:20:00Z"), "en")}`,
+      );
+    });
+
+    it("is left out when the watching cannot fit before the end", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
+      const settings = mergeSettings(undefined);
+      // Shown in the queue whatever the skip setting would do with it.
+      const tight = farming(10, at(10)).map((view) => ({ ...view, section: "queue" as const }));
+      const { container } = queue(tight, settings);
+
+      expect(card(container, "running").querySelector("[data-campaign-watch-left]")).not.toBeNull();
+
+      expect(estimate(card(container, "running"))).toBeNull();
+    });
   });
 
   it("warns in the card when the watching left cannot fit before the end", () => {
@@ -1237,5 +1540,223 @@ describe("campaign boundaries", () => {
       "watchTimeNeeded:30m",
       "insufficientTimeRemaining",
     ]);
+  });
+});
+
+describe("formatClockTime", () => {
+  it("uses the local date across the spring clock change", () => {
+    const start = new Date(2026, 2, 29, 12).getTime();
+    const tomorrow = new Date(2026, 2, 30, 0, 15);
+    expect(formatClockTime(tomorrow.getTime(), "en", start)).toBe(
+      new Intl.DateTimeFormat("en", {
+        weekday: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(tomorrow),
+    );
+  });
+
+  // Local times, as the popup shows them.
+  const now = new Date(2026, 9, 16, 12, 0).getTime();
+  const later = (days: number, hours: number) => new Date(2026, 9, 16 + days, hours, 30).getTime();
+
+  it("gives the time alone today", () => {
+    expect(formatClockTime(later(0, 16), "en", now)).toBe(
+      new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(later(0, 16)),
+    );
+  });
+
+  it("adds the weekday later this week", () => {
+    expect(formatClockTime(later(1, 9), "en", now)).toBe(
+      new Intl.DateTimeFormat("en", {
+        hour: "numeric",
+        minute: "2-digit",
+        weekday: "short",
+      }).format(later(1, 9)),
+    );
+  });
+
+  it("gives the date from six days on", () => {
+    expect(formatClockTime(later(7, 9), "en", now)).toBe(
+      formatDateTime(new Date(later(7, 9)).toISOString(), "en"),
+    );
+  });
+});
+
+describe("picking and excluding from the card", () => {
+  const withTwitch = (twitch: Record<string, unknown>) =>
+    mergeSettings({ platform: { twitch } } as never);
+  const farmOf = (container: Element, id: string) =>
+    container.querySelector<HTMLButtonElement>(`[data-campaign-id="${id}"] [data-campaign-farm]`);
+  const excludeOf = (container: Element, id: string) =>
+    container.querySelector<HTMLButtonElement>(
+      `[data-campaign-id="${id}"] [data-campaign-exclude-quick]`,
+    );
+  const expandedCard = (container: Element, id: string) =>
+    container
+      .querySelector(`[data-campaign-id="${id}"] button[aria-expanded][aria-label="${id}"]`)
+      ?.getAttribute("aria-expanded");
+  const subscription: DropReward = {
+    id: "sub",
+    name: "sub",
+    requiredMinutes: 0,
+    requiredSubs: 1,
+    watchedMinutes: 0,
+    status: "locked",
+    requirement: "subscription",
+  };
+  const picked = withTwitch({
+    campaignMode: "picked",
+    pickedCampaignIds: ["mine"],
+    excludedCampaignIds: ["hidden"],
+  });
+  const sources = [
+    campaign("mine"),
+    campaign("new"),
+    campaign("hidden"),
+    campaign("needs-sub", { rewards: [subscription] }),
+  ];
+
+  it("lists undecided campaigns under Not picked, open and before the other groups", () => {
+    const { container } = queue(views(sources, picked), picked);
+    expect(rows(container, "strategy")).toEqual(["mine"]);
+    expect(rows(container, "not-picked")).toEqual(["new"]);
+    expect(groups(container).indexOf("not-picked")).toBeLessThan(
+      groups(container).indexOf("action-required"),
+    );
+    const disclosure = container.querySelector('[data-queue-disclosure="not-picked"]');
+    expect(disclosure?.getAttribute("aria-expanded")).toBe("true");
+    expect(disclosure?.textContent).toContain("1");
+    expand(container, "skipped");
+    expect(rows(container, "skipped")).toEqual(["hidden"]);
+  });
+
+  it("shows each campaign's choice on its buttons, and changes it without opening the card", () => {
+    const onTogglePick = vi.fn();
+    const onToggleExclude = vi.fn();
+    const { container } = queue(views(sources, picked), picked, { onTogglePick, onToggleExclude });
+    expand(container, "skipped");
+    const states = ["mine", "new", "hidden"].map((id) => [
+      farmOf(container, id)?.getAttribute("aria-pressed"),
+      excludeOf(container, id)?.getAttribute("aria-pressed"),
+    ]);
+    expect(states).toEqual([
+      ["true", "false"],
+      ["false", "false"],
+      ["false", "true"],
+    ]);
+    expect(container.querySelector('[data-campaign-id="hidden"] [data-queue-fix]')).toBeNull();
+
+    const before = expandedCard(container, "new");
+    act(() => farmOf(container, "new")!.click());
+    act(() => excludeOf(container, "new")!.click());
+    expect(onTogglePick.mock.calls).toEqual([["new"]]);
+    expect(onToggleExclude.mock.calls).toEqual([["new"]]);
+    expect(expandedCard(container, "new")).toBe(before);
+  });
+
+  it("only offers Exclude while every campaign is farmed", () => {
+    const settings = withTwitch({ excludedCampaignIds: ["hidden"] });
+    const { container } = queue(views(sources, settings), settings);
+    expand(container, "skipped");
+    expect(container.querySelector("[data-campaign-farm]")).toBeNull();
+    expect(excludeOf(container, "mine")?.getAttribute("aria-pressed")).toBe("false");
+    expect(excludeOf(container, "hidden")).toBeNull();
+    expect(
+      container.querySelector('[data-campaign-id="hidden"] [data-queue-fix]')?.textContent,
+    ).toBe("queueFixInclude");
+    expect(groups(container)).not.toContain("not-picked");
+  });
+
+  it("lets an upcoming campaign be picked, but not one with nothing to watch", () => {
+    const list = [
+      campaign("soon", { status: "upcoming" }),
+      campaign("needs-sub", { rewards: [subscription] }),
+    ];
+    const { container } = queue(views(list, picked), picked);
+    expand(container, "upcoming");
+    expand(container, "action-required");
+    expect(farmOf(container, "soon")).not.toBeNull();
+    expect(excludeOf(container, "soon")).not.toBeNull();
+    expect(farmOf(container, "needs-sub")).toBeNull();
+    expect(excludeOf(container, "needs-sub")).toBeNull();
+  });
+
+  it("updates the buttons of an unchanged campaign when the mode changes", () => {
+    const all = withTwitch({});
+    const list = views([campaign("soon", { status: "upcoming" })], all);
+    const { container } = queue(list, all);
+    expand(container, "upcoming");
+    expect(farmOf(container, "soon")).toBeNull();
+    rerenderQueue(list, picked);
+    expect(farmOf(container, "soon")).not.toBeNull();
+  });
+
+  it("keeps a picked campaign of a blocked game skipped, with the game's fix", () => {
+    const settings = withTwitch({
+      campaignMode: "picked",
+      pickedCampaignIds: ["mine"],
+      blockedCategories: [{ id: "mine", name: "mine" }],
+    });
+    const { container } = queue(views([campaign("mine")], settings), settings);
+    expand(container, "skipped");
+    expect(rows(container, "skipped")).toEqual(["mine"]);
+    expect(container.querySelector('[data-campaign-id="mine"] [data-queue-fix]')?.textContent).toBe(
+      "queueFixGames",
+    );
+    expect(farmOf(container, "mine")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("lets a campaign with only a reward to claim be picked and un-picked", () => {
+    const claimable = { ...subscription, status: "claimable" } as typeof subscription;
+    const list = [campaign("claim-only", { rewards: [claimable] })];
+    const waiting = withTwitch({ campaignMode: "picked" });
+    const first = queue(views(list, waiting), waiting);
+    expect(rows(first.container, "not-picked")).toEqual(["claim-only"]);
+    expect(farmOf(first.container, "claim-only")?.getAttribute("aria-pressed")).toBe("false");
+
+    const done = withTwitch({ campaignMode: "picked", pickedCampaignIds: ["claim-only"] });
+    const second = queue(views(list, done), done);
+    expect(farmOf(second.container, "claim-only")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("says how to start when nothing is picked", () => {
+    const settings = withTwitch({ campaignMode: "picked", pickedCampaignIds: ["last-season"] });
+    const { container } = queue(views([campaign("new")], settings), settings);
+    expect(container.textContent).toContain("queueEmptyNotPicked");
+  });
+
+  it("keeps the usual empty text when every campaign is excluded", () => {
+    const settings = withTwitch({ campaignMode: "picked", excludedCampaignIds: ["new"] });
+    const { container } = queue(views([campaign("new")], settings), settings);
+    expect(container.textContent).not.toContain("queueEmptyNotPicked");
+    expect(container.textContent).toContain("queueEmpty");
+  });
+
+  it("opens Not picked for a campaign asked for from elsewhere", () => {
+    const list = views([campaign("new")], picked);
+    const { container } = queue(list, picked);
+    act(() =>
+      container.querySelector<HTMLButtonElement>('[data-queue-disclosure="not-picked"]')!.click(),
+    );
+    expect(rows(container, "not-picked")).toEqual([]);
+    act(() => {
+      root!.render(
+        <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+          {queuePanel(list, picked, { focus: { id: "new", seq: 1 } })}
+        </I18nContext.Provider>,
+      );
+    });
+    expect(rows(container, "not-picked")).toEqual(["new"]);
+  });
+
+  it("keeps the keyboard on a campaign's button when picking moves its card", () => {
+    const { container } = queue(views(sources, picked), picked);
+    farmOf(container, "new")!.focus();
+    act(() => farmOf(container, "new")!.click());
+    const next = withTwitch({ campaignMode: "picked", pickedCampaignIds: ["mine", "new"] });
+    rerenderQueue(views(sources, next), next);
+    expect(rows(container, "strategy")).toContain("new");
+    expect(document.activeElement).toBe(farmOf(container, "new"));
   });
 });

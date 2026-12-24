@@ -223,6 +223,9 @@ export function createHlsHeartbeat(options: HlsHeartbeatOptions): TwitchHeartbea
     const sentAt = lastTelemetryAt;
     if (sentAt !== undefined && now() - sentAt < HLS_TELEMETRY_INTERVAL_MS) return;
     if (signal.aborted) return;
+    // Asked before the interval is stamped, so a refusal is asked again on the
+    // next poll.
+    if (context.mayCreditPoints?.() === false) return;
     // Claim the slot before the request so a blocked event is not retried
     // on the next 10-second poll.
     lastTelemetryAt = now();

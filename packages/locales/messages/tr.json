@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "“$1” ile ilgili ayar bulunamadı."
   },
+  "settingsScopeAll": {
+    "message": "Tüm hesaplar"
+  },
+  "settingsScopeLabel": {
+    "message": "Ayarların geçerli olduğu hesap"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Bu ayarlar yalnızca $2 üzerindeki $1 için geçerlidir."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Yalnızca $1 hesabınız için geçerlidir."
+  },
+  "settingsScopeAllHint": {
+    "message": "Tüm hesaplar için geçerlidir."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Gelişmiş işlemler"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "İzleme duraklatıldı. Devam etmek için tekrar başlatın."
   },
+  "platformSwitchTitle": {
+    "message": "Twitch ve Kick geçişini göster"
+  },
+  "platformSwitchDescription": {
+    "message": "Twitch ve Kick arasındaki geçişi hesap menüsünün yanı sıra kenar çubuğunun üstünde de gösterir."
+  },
   "hideTipsTitle": {
     "message": "İpuçlarını gizle"
   },
@@ -327,10 +348,10 @@
     "message": "Sekmesiz mod daha az sistem kaynağı kullanır."
   },
   "tipCli": {
-    "message": "Uzantı olmadan mı kullanmak istiyorsunuz? Docker tabanlı CLI sürümümüzü deneyin."
+    "message": "Uzantı olmadan mı kullanmak istersiniz? Lurkloot bir masaüstü uygulaması ve sunucular için bir CLI olarak da mevcut."
   },
   "tipCliAction": {
-    "message": "CLI rehberine git"
+    "message": "Seçenekleri karşılaştırın"
   },
   "tipFeedback": {
     "message": "Bir sorun mu var veya fikrinizi mi paylaşmak istiyorsunuz?"
@@ -340,6 +361,9 @@
   },
   "tipExcludedCampaigns": {
     "message": "Yanlışlıkla bir kampanyayı mı çıkardın? Sıra'daki Atlanan bölümünde, geri koyma düğmesiyle duruyor."
+  },
+  "tipCampaignMode": {
+    "message": "Neyin farmlanacağını seçmek ister misiniz? Üstteki anahtarı “Yalnızca seçtiklerim” olarak ayarlayın."
   },
   "tipTranslations": {
     "message": "Çeviriler yapay zekâ ile otomatik olarak güncel tutulur. GitHub'da iyileştirmeye yardımcı olun."
@@ -420,7 +444,7 @@
     "message": "Twitch Eklentileri"
   },
   "tourExtensionsBody": {
-    "message": "Bazı oyunlar ödülleri Twitch Eklentileri üzerinden dağıtır; NoPixel gibi. Bunları da farmlamak için her birini aç."
+    "message": "Bazı oyunlar ödülleri Twitch Eklentileri üzerinden dağıtır; NoPixel gibi. Sağlayıcıları Ayarlar → Twitch uzantıları bölümünden açın. Kenar çubuğunda yalnızca açtıklarınız kalır."
   },
   "tourKickProgressTitle": {
     "message": "Kick seviyen"
@@ -608,6 +632,12 @@
   "watchToGo": {
     "message": "$1 izlenecek"
   },
+  "estimatedCompletion": {
+    "message": "Tah. tamamlanma $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Kesintisiz izlemeye devam edilirse kalan izleme süresinin tükeneceği an. Kalan izleme süresi her değiştiğinde güncellenir."
+  },
   "left": {
     "message": "kaldı"
   },
@@ -688,6 +718,12 @@
   },
   "themeAlwaysDark": {
     "message": "Her zaman koyu"
+  },
+  "popupSizeTitle": {
+    "message": "Açılır pencere boyutu"
+  },
+  "popupSizeDescription": {
+    "message": "Açılır pencereyi ve yazılarını, Twitch ve Kick'teki paneli de büyütür. Büyük boyutlarda aynı anda daha az şey sığar."
   },
   "settingsGroupAppearance": {
     "message": "Görünüm ve Davranış"
@@ -782,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "Bir drop birden fazla kanalda mevcut olduğunda, tanımadığınız bir kanal yerine takip ettiğiniz veya izleme listesi kanallarınızdan birini seçer."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Kampanyaları Farmlanacak ödüllere göre tamamla"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Farmlanacak ödüller seçimlerinize dahil olan tüm ödülleri aldığınızda, farmlamadığınız başka ödüller olsa bile kampanyayı Tamamlanan altında listeler. Farmlama etkilenmez."
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "Tamamlanan kampanyaları sakla"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Twitch ve Kick için ayrı ayrı, ilgili platform listelemeyi bıraktıktan sonra son 100 kampanyayı, ödüllerinin yalnızca bir kısmını kazanmış olsanız bile Tamamlanan altında tutar. Kapatmak, bu cihazda tutulan kopyaları siler."
+  },
   "farmingTabsDescription": {
     "message": "Arka planda açılan sekmelerin kontrolü."
   },
@@ -864,10 +912,10 @@
     "message": "Gelişmiş ve uyumluluk"
   },
   "twitchSectionDescription": {
-    "message": "Kaynak önceliği, kanal puanları, kategoriler, hariç tutulan kanallar ve Twitch uyumluluğu."
+    "message": "Kaynak önceliği, kanal puanları, kategoriler, engellenen kanallar ve Twitch uyumluluğu."
   },
   "kickSectionDescription": {
-    "message": "Kaynak önceliği, günlük görevler, kategoriler, hariç tutulan kanallar ve Kick uyumluluğu."
+    "message": "Kaynak önceliği, günlük görevler, kategoriler, engellenen kanallar ve Kick uyumluluğu."
   },
   "twitchAdvancedDescription": {
     "message": "Kampanya uygunluğu ve Lurkloot'un kullandığı sinyal ile envanter aktarımları. Bunları yalnızca Twitch çalışmayı bıraktığında değiştirin."
@@ -949,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Sıra grubu hiçbir ödül türünü farmlamıyor. Farmlamak için sabitleyin."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "Bu kampanyayı seçmediniz."
   },
   "campaignRejectionGroupOff": {
     "message": "Sıra grubu hiçbir ödül türünü farmlamıyor."
@@ -1034,27 +1085,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Bir kampanyayı yalnızca Twitch'in onu listelediği kanallarda farmla. Twitch farmlanabilir kampanyaları sıkça atlar, bu yüzden bazı droplar farmlanmadan kalabilir."
   },
-  "watchStreakBudgetTitle": {
-    "message": "İzleme serisi süresi"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Twitch seriyi onaylamadıysa, LurkLoot'un ilerlemeden önce seri satırını ne kadar izleyeceği."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "İzleme serisi yeniden deneme bekleme süresi"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Videosu oynatılamayan seri satırının yeniden denemeden önce ne kadar bekleyeceği."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "İzleme serisi denemeleri"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Videosu oynatılamayan seri satırının, “İzlenemedi” olarak gösterilmeden önce kaç kez deneneceği."
-  },
-  "roundsSuffix": {
-    "message": "deneme"
-  },
   "autoClaimChallengesTitle": {
     "message": "Günlük görevleri otomatik al"
   },
@@ -1062,16 +1092,16 @@
     "message": "Kick günlük görev ödüllerini otomatik toplar."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Gizlenen Kanallar"
+    "message": "Engellenen kanallar"
   },
   "excludedChannelsTitle": {
-    "message": "Hariç tutulan kanallar"
+    "message": "Engellenen kanallar"
   },
   "excludedChannelsDescription": {
-    "message": "Bu kanallardan drop toplanmaz."
+    "message": "Lurkloot bu kanalları drop'lar için de, başka bir amaçla da asla izlemez; bu yüzden izlenme süreniz bu kanallara hiç yansımaz. Kendi açtığınız bir yayın yine oynatılır."
   },
   "excludedChannelsEmpty": {
-    "message": "Hariç tutulan kanal yok."
+    "message": "Engellenen kanal yok."
   },
   "settingsGroupCategories": {
     "message": "Kategoriler"
@@ -1154,6 +1184,15 @@
   "rewardKindEmote": {
     "message": "Emote'ler"
   },
+  "rewardKindItemOne": {
+    "message": "Oyun içi eşya"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Rozet"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emote"
+  },
   "rewardKindOrderTitle": {
     "message": "Ödül türüne göre sırala"
   },
@@ -1201,6 +1240,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "Hesap bağlantısı gerektiren kampanyaları farmla, atla veya en son farmla. Platform kuralları ödül almadan önce yine de bağlantı isteyebilir."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Bitmek üzere olan kampanyaları günlük ödüllerden önce çalıştır"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Günde bir kez kazanılan ödül, bugünkü zaman penceresi açıkken öncelikli olarak işlenir. Bu seçenek açıkken, beklemek kampanyadaki bir ödülü tamamlamak için çok az zaman bırakacaksa, bitmek üzere olan kampanya bu ödülden önce gelir."
   },
   "unlinkedModeInclude": {
     "message": "Dahil"
@@ -1541,6 +1586,18 @@
   "factoryResetRetry": {
     "message": "Tekrar dene"
   },
+  "settingsResetTitle": {
+    "message": "Ayarları sıfırla"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "$1 hesabının tüm ayarlarını varsayılana döndürür; İzleme Listesi, oyun listeleri ile sabitlenmiş ve dışlanmış kampanyaları da kapsar. Farm açık ya da kapalı, olduğu gibi kalır."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Tüm hesapların ortak ayarlarını, bildirim kanalları dahil, varsayılana döndürür. Her hesabın kendi ayarları korunur."
+  },
+  "settingsResetFailed": {
+    "message": "Ayarlar sıfırlanamadı. Tekrar deneyin."
+  },
   "diagnosticLoggingTitle": {
     "message": "Teknik günlükleri kaydet"
   },
@@ -1734,7 +1791,7 @@
     "message": "Kampanya artık uygun değil"
   },
   "activityReasonChannelExcluded": {
-    "message": "Kanal listeden çıkarıldı"
+    "message": "kanal engellendi"
   },
   "activityReasonChannelOffline": {
     "message": "Kanal yayını kapattı"
@@ -2141,9 +2198,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "İzleme serileri"
-  },
   "gamesStarHint": {
     "message": "★ oyunu stratejinin üstüne koyar"
   },
@@ -2240,11 +2294,56 @@
   "campaignFactWhyRank": {
     "message": "Neden bu sıra"
   },
+  "campaignFactRewardType": {
+    "message": "Ödül türü"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Ödül türleri"
+  },
   "campaignMoreChannels": {
     "message": "+$1 daha"
   },
   "campaignFewerChannels": {
     "message": "Daha az göster"
+  },
+  "campaignModeTitle": {
+    "message": "Farmlanacak kampanyalar"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot'un bulduğu her kampanya farmlanır ya da yalnızca Sıra'da seçtiğiniz kampanyalar farmlanır."
+  },
+  "campaignModeAll": {
+    "message": "Tüm kampanyalar"
+  },
+  "campaignModePicked": {
+    "message": "Yalnızca seçtiklerim"
+  },
+  "campaignModeAllHint": {
+    "message": "Hariç tutmadığınız sürece her kampanya farmlanır."
+  },
+  "campaignModePickedHint": {
+    "message": "Yalnızca seçtiğiniz kampanyalar farmlanır. Bir kampanya seçmek için Sıra'da onun Farmla'sına basın. Bunu açmak, sabitlediğiniz ve başlattığınız kampanyaları seçer."
+  },
+  "campaignFarm": {
+    "message": "Farmla"
+  },
+  "campaignFarmHint": {
+    "message": "Bu kampanyayı farmla"
+  },
+  "campaignFarmUndo": {
+    "message": "Seçildi. Farmlamayı durdurmak için tıklayın."
+  },
+  "campaignExcludeQuick": {
+    "message": "Bu kampanyayı hariç tut"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Hariç tutuldu. Geri almak için tıklayın."
+  },
+  "queueNotPicked": {
+    "message": "Henüz seçilmedi"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Farmlanabilecek seçtiğiniz kampanya yok. Aşağıdaki bir kampanyada Farmla'ya basın."
   },
   "campaignExclude": {
     "message": "Hariç tut"
@@ -2297,8 +2396,14 @@
   "rankReasonAvailability": {
     "message": "Alttakilerden daha az kanal"
   },
-  "rankReasonRewardOrder": {
-    "message": "Ödül türü: $1"
+  "rankReasonRewardType": {
+    "message": "Ödül türü öncelikli"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Bugünün ödülü hâlâ kazanılabilir"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Bugünün günlük ödüllerini beklemek çok az zaman bırakır"
   },
   "queueEditFavourites": {
     "message": "Düzenle"
@@ -2369,29 +2474,71 @@
   "watchlistOrderHint": {
     "message": "ilk canlı kanal izlenir"
   },
-  "watchlistStreakHint": {
-    "message": "Seri kayıtları izleme sırasındaki İzleme serileri yerinde işlenir; her biri Twitch seriyi onaylayana ya da $1 dakika geçene kadar sürer."
+  "blockedChannel": {
+    "message": "Engellendi"
+  },
+  "blockedChannelHint": {
+    "message": "Engellediğiniz kanallarda olduğu için Lurkloot bunu asla izlemez."
+  },
+  "channelPointsOff": {
+    "message": "Puanlar kapalı"
+  },
+  "channelPointsOffHint": {
+    "message": "Bu kanal kanal puanlarını kapatmış, bu yüzden izlemek puan kazandırmaz. Yayındayken Lurkloot yine de onu İzleme listesi üzerinden takip eder."
   },
   "watchlistStreakToggle": {
-    "message": "$1 kanalında izleme serisini sürdür"
+    "message": "$1 için izleme serisini açık tut"
   },
-  "watchStreakPending": {
-    "message": "Seri bekleniyor"
+  "watchStreakDefaultTitle": {
+    "message": "Şu kanallarda serileri sürdür"
   },
-  "watchStreakWatching": {
-    "message": "Seri sürüyor"
+  "watchStreakDefaultPicked": {
+    "message": "Seçtiğim kanallar"
   },
-  "watchStreakCredited": {
-    "message": "Seri onaylandı"
+  "watchStreakDefaultWatchlist": {
+    "message": "İzleme listesindeki kanallar"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Tüm kanallar"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Hangi alev simgelerinin baştan açık olacağı. Kendiniz açıp kapattığınız bir kanal, ayarladığınız gibi kalır."
+  },
+  "watchStreakKeeping": {
+    "message": "Şu an sürdürülüyor"
+  },
+  "watchStreakDue": {
+    "message": "Bekliyor"
+  },
+  "watchStreakCounted": {
+    "message": "Sayıldı"
+  },
+  "watchStreakOffline": {
+    "message": "Çevrimdışı"
+  },
+  "watchStreakNew": {
+    "message": "Henüz seri yok"
+  },
+  "watchStreaksNotPossible": {
+    "message": "Bu kanalda izleme serisi mümkün değil."
+  },
+  "watchStreaksOff": {
+    "message": "Kanalda seriler kapalı · bonus yine kazanılır."
+  },
+  "watchStreaksOffHint": {
+    "message": "Bu kanal izleme serilerini kapatmış, bu yüzden Twitch bu kanal için seri sayısı tutmaz. Yine de izleme, izleme serisinin kanal puanı bonusunu kazandırır; bu bonus İzleme serileri takibi'nde gösterilir."
+  },
+  "watchStreaksUnavailable": {
+    "message": "Twitch’in seri listesi şu an okunamıyor, bu yüzden seriler duraklatıldı."
+  },
+  "watchStreaksHint": {
+    "message": "Seriler arka planda tutulur. Drop’larınız toplanmaya devam eder."
+  },
+  "watchStreaksEmpty": {
+    "message": "Henüz seriniz yok. Bir kanal ekleyerek başlayın."
   },
   "watchStreakNotConfirmed": {
     "message": "Onaylanmadı"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "İzlenemedi"
-  },
-  "watchStreakUnavailable": {
-    "message": "Seri kullanılamıyor"
   },
   "watchlistTabChannels": {
     "message": "Kanallar"
@@ -2399,20 +2546,32 @@
   "watchlistTabStreaks": {
     "message": "Seriler"
   },
-  "watchStreaksNone": {
-    "message": "Henüz hiçbir kanalda seri yok. Aşağıdan birini seçin."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Seriler izleme listesindeki kanallarda tutulur. Önce bir kanal ekleyin."
-  },
   "watchStreaksAddChannels": {
     "message": "Kanal ekle"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "Şu kanalda seriyi sürdür"
+  "watchStreaksFollowedOnly": {
+    "message": "Yalnızca takip ettiğiniz kanallar"
+  },
+  "watchStreaksSort": {
+    "message": "Serileri sırala"
+  },
+  "watchStreaksSortDue": {
+    "message": "Önce bekleyenler"
+  },
+  "watchStreaksSortCount": {
+    "message": "En yüksek seri önce"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Bu kanalların hiçbirini takip etmiyorsunuz."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot, takip ettiğiniz bazı kanalları belirleyemediği için bu kanallar gizlendi. Bunları görmek için «Yalnızca takip ettiğiniz kanallar» seçeneğini kapatın."
+  },
+  "watchStreakCount": {
+    "message": "Twitch serisi: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "İzleme serileri"
+    "message": "İzleme serileri takibi"
   },
   "watchStreakHistoryWindow": {
     "message": "son 12 hafta"
@@ -2428,6 +2587,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Kanallar · $1 gün"
+  },
+  "watchStreakHistorySort": {
+    "message": "Kanalları sırala"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "En yüksek seri önce"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 onaylandı"
@@ -2448,7 +2616,7 @@
     "message": "Son seri onaylanmadı. Ondan önce $1 art arda onaylandı"
   },
   "watchStreakHistoryNote": {
-    "message": "Lurkloot'un onayladıkları, Twitch'in kendi seri sayacı değil."
+    "message": "Bu takvim Lurkloot’un onayladıklarını gösterir. Yukarıdaki sayılar Twitch’in kendi sayılarıdır."
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot serilerinizi korudukça dolacak."
@@ -2573,29 +2741,98 @@
   "windowAccountManage": {
     "message": "Hesapları yönet"
   },
+  "accountFarming": {
+    "message": "Farmlanıyor"
+  },
+  "accountNothingToFarm": {
+    "message": "Farmlanacak bir şey yok"
+  },
+  "accountSignInAgain": {
+    "message": "Tekrar giriş yapın"
+  },
+  "accountRepeats": {
+    "message": "$1 ile aynı kullanıcı"
+  },
+  "accountAddFirst": {
+    "message": "Hesap ekleyin"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch veya Kick"
+  },
+  "accountAdd": {
+    "message": "Hesap ekle"
+  },
+  "accountAddSettings": {
+    "message": "Ayarlar"
+  },
+  "accountAddDefaults": {
+    "message": "Varsayılan ayarlarla başla"
+  },
+  "accountAddCopy": {
+    "message": "Kopyala: $1"
+  },
+  "accountAddWarning": {
+    "message": "Burada zaten bir $1 hesabınız var. $1, hesaplarınızın aynı bağlantıdan farm yaptığını görebilir ve bunlara karşı harekete geçebilir. Lurkloot bunu gizlemek için hiçbir şey yapmıyor."
+  },
+  "accountAlreadyHere": {
+    "message": "$1 hesabı zaten burada."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Başka bir hesap eklemek için özel bir tarayıcı penceresinden oturum açın."
+  },
+  "accountAdded": {
+    "message": "$1 hesabı eklendi."
+  },
+  "accountNeedsYou": {
+    "message": "Başka bir hesap ilginizi bekliyor"
+  },
+  "accountsPauseAll": {
+    "message": "Tümünü duraklat"
+  },
+  "accountsResumeAll": {
+    "message": "Tümünü sürdür"
+  },
+  "accountsSomeFailed": {
+    "message": "Değiştirilemedi: $1. Tekrar deneyin."
+  },
+  "accountViewDrops": {
+    "message": "Drop'ları gör"
+  },
+  "accountSettingsAction": {
+    "message": "Hesap ayarları"
+  },
+  "accountRemove": {
+    "message": "Kaldır"
+  },
+  "accountRemoveConfirm": {
+    "message": "$1 hesabı, oturum açma bilgileri, ayarları ve farm geçmişiyle birlikte Lurkloot'tan kaldırılır. Bu işlem geri alınamaz."
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 hesabı kaldırıldı ve Lurkloot'tan çıkış yapıldı, ancak bazı verileri silinemedi. Lurkloot günlüğünde neyin kaldığı yazıyor."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 bu oturum açmayı artık kabul etmiyor, bu yüzden bu hesap farm yapmayı durdurdu. Ayarları ve geçmişi korunuyor."
+  },
+  "accountRepeatsDetail": {
+    "message": "Bu, $1 ile aynı kullanıcı; bu nedenle bu hesap farm yapmıyor. Kaldırabilirsiniz."
+  },
+  "accountOtherUser": {
+    "message": "$1 olarak oturum açtınız; bu hesap değil. Hiçbir şey değiştirilmedi."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Başka biri olarak oturum açtınız, bu hesap olarak değil. Hiçbir şey değiştirilmedi."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot oturum açan kişiyi doğrulayamadı, bu yüzden hiçbir şey değiştirilmedi. Tekrar deneyin."
+  },
   "appAccountsIntro": {
     "message": "Lurkloot'u Twitch ve Kick'e giriş yaptırın. Oturum açma bilginiz, Lurkloot'un çalıştığı makinedeki kendi özel deposunda saklanır. Bu sayfa hiçbir zaman belirteç göstermez veya saklamaz."
-  },
-  "appAccountSignedIn": {
-    "message": "Oturum açıldı"
-  },
-  "appAccountChecking": {
-    "message": "Kontrol ediliyor…"
   },
   "appAccountSignedOut": {
     "message": "Oturum açılmadı"
   },
-  "appAccountRejected": {
-    "message": "Oturum açma artık geçerli değil"
-  },
   "appAccountUnavailable": {
     "message": "Şu an kontrol edilemiyor"
-  },
-  "appAccountSourceStored": {
-    "message": "Lurkloot tarafından kaydedildi"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Bir ortam değişkeninden"
   },
   "appAccountEnvironmentNote": {
     "message": "Bir SA_* ortam değişkeni bu oturum açmayı hâlâ sağlıyor; bu yüzden Lurkloot, burada oturum açsanız da kapatsanız da onu kullanmaya devam eder. Bu sayfadaki oturum açmayı kullanmak için değişkeni kaldırın ve Lurkloot'u yeniden başlatın."
@@ -2690,6 +2927,18 @@
   "appKickDeviceLoginScan": {
     "message": "Telefonunuzun kamerasıyla tarayın. Bağlantı Kick uygulamasında açılır, bilgisayarın tarayıcısında değil."
   },
+  "appImportCredentialsTitle": {
+    "message": "Uzantıdan içe aktar"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Lurkloot uzantısının bulunduğu tarayıcıdaki oturum açma bilgisini kullanır. Orada Ayarları açın, Giriş bilgilerini indir seçeneğini seçin, sonra buraya o dosyayı seçin."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Dosya seç"
+  },
+  "appImportCredentialsDone": {
+    "message": "İçe aktarıldı. İşiniz bittiğinde dosyayı silin: dosyaya sahip olan herkes hesaplarınızı kullanabilir."
+  },
   "appDeviceLoginCode": {
     "message": "Kod"
   },
@@ -2716,6 +2965,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch bu oturum açmayı reddetti. Oturum açma sayfasından yeniden başlayın."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Bu, Lurkloot uzantısından bir giriş bilgisi dosyası değil ya da içinde hiç oturum açma bilgisi yok."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "Dosyada $1 oturum açma bilgisi yok. O tarayıcıda $1'e oturum açın, sonra yeniden dışa aktarın."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "Dosyadaki Twitch oturum açma bilgisi eksik. Yeniden dışa aktarın ve tarayıcınızın sorduğu siteye erişime izin verin."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Twitch veya Kick'e ulaşılamadı. Biraz sonra tekrar deneyin."
@@ -2788,6 +3046,126 @@
   },
   "appTokenSubmit": {
     "message": "Devam et"
+  },
+  "appSignInTitle": {
+    "message": "Lurkloot'a giriş yapın"
+  },
+  "appSignInBody": {
+    "message": "Bu Lurkloot için parolayı girin. Bu tarayıcı, oturumu kapatana kadar oturumda kalır."
+  },
+  "appPasswordLabel": {
+    "message": "Parola"
+  },
+  "appSignInSubmit": {
+    "message": "Giriş yap"
+  },
+  "appSignInWrongPassword": {
+    "message": "Parola doğru değil."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Çok fazla yanlış parola girildi. $1 saniye sonra tekrar deneyin."
+  },
+  "appSignInUseToken": {
+    "message": "Bunun yerine erişim belirteci kullanın"
+  },
+  "appSignInUsePassword": {
+    "message": "Parola ile giriş yap"
+  },
+  "appSetupTitle": {
+    "message": "Parola oluşturun"
+  },
+  "appSetupBody": {
+    "message": "Erişim belirtecini bir kez yapıştırın (.env dosyasındaki LURKLOOT_SERVE_TOKEN) ve bir parola seçin. Bundan sonra bu sayfa parola ister ve bu tarayıcı oturumda kalır."
+  },
+  "appNewPasswordLabel": {
+    "message": "Yeni parola"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Parolayı tekrarlayın"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Mevcut parola"
+  },
+  "appPasswordLength": {
+    "message": "$1 ile $2 arasında karakter kullanın."
+  },
+  "appPasswordMismatch": {
+    "message": "İki parola aynı değil."
+  },
+  "appSetupSubmit": {
+    "message": "Parola oluştur"
+  },
+  "appWebSignInTitle": {
+    "message": "Bu sayfa için giriş"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Parolayı değiştir"
+  },
+  "appPasswordChanged": {
+    "message": "Parola değiştirildi. Diğer tüm tarayıcıların oturumu kapatıldı."
+  },
+  "appPasswordCreated": {
+    "message": "Parola oluşturuldu. Bundan sonra onunla giriş yapın."
+  },
+  "appWebSignOut": {
+    "message": "Oturumu kapat"
+  },
+  "appChooseTitle": {
+    "message": "Nasıl giriş yapmak istersiniz?"
+  },
+  "appChooseBody": {
+    "message": "Bu Lurkloot için bir kez seçin. Daha sonra Ayarlar'dan değiştirebilirsiniz."
+  },
+  "appChoosePassword": {
+    "message": "Giriş için bir parola oluşturun"
+  },
+  "appChoosePasswordHint": {
+    "message": "Erişim belirtecini bir kez yapıştırın, ardından parolayla giriş yapın. Her tarayıcı, oturumu kapatana kadar oturumda kalır."
+  },
+  "appChooseToken": {
+    "message": "Giriş için erişim belirtecini kullanın"
+  },
+  "appChooseTokenHint": {
+    "message": "Erişim belirtecini her yeni sekmede, daha önceki gibi yapıştırın."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Tarayıcıların bu sayfaya nasıl eriştiği. .env dosyasındaki LURKLOOT_SERVE_TOKEN olan erişim belirteci de her zaman çalışır."
+  },
+  "appSignInMethodTitle": {
+    "message": "Giriş yöntemi"
+  },
+  "appSignInMethodDescription": {
+    "message": "Parolayla her tarayıcı bir kez giriş yapar ve oturumda kalır. Erişim belirteciyle her yeni sekme bunu ister."
+  },
+  "appSignInMethodPassword": {
+    "message": "Parola"
+  },
+  "appSignInMethodToken": {
+    "message": "Erişim belirteci"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Bir parola seçin. Bu tarayıcı oturumda kalır, diğer tarayıcılar ise onunla bir kez giriş yapar."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Bu, parolayı kaldırır ve tüm tarayıcıların oturumunu kapatır. Sayfa bundan sonra .env dosyasındaki LURKLOOT_SERVE_TOKEN olan erişim belirtecini ister."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Erişim belirtecine geçin"
+  },
+  "appSignInCancel": {
+    "message": "İptal"
+  },
+  "appChangePasswordTitle": {
+    "message": "Parolayı değiştir"
+  },
+  "appChangePasswordDescription": {
+    "message": "Değiştirildiğinde diğer tüm tarayıcıların oturumu kapanır. Erişim belirteciyle mi giriş yaptınız? Mevcut parola alanını boş bırakın."
+  },
+  "appSignOutTitle": {
+    "message": "Bu tarayıcıdan oturumu kapatın"
+  },
+  "appSignOutDescription": {
+    "message": "Sayfa parolayı veya erişim belirtecini yeniden ister."
   },
   "watchPauseTitle": {
     "message": "Günlük izleme duraklatma"

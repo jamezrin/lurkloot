@@ -45,6 +45,7 @@ import {
   DEFAULT_STATE,
   forgetStorageCacheForTest,
   loadSettings,
+  loadPlaybackSession,
   loadState,
   resetStorage,
   saveSettings,
@@ -64,6 +65,31 @@ describe("storage cache", () => {
     mocks.values.schedulerState = structuredClone(DEFAULT_STATE);
     mocks.get.mockClear();
     mocks.set.mockClear();
+  });
+
+  it("projects playback ownership from the latest state without cloning the warm cache", async () => {
+    expect(await loadPlaybackSession("twitch")).toEqual({
+      status: DEFAULT_STATE.sessions.twitch.status,
+      tabId: undefined,
+    });
+    const next = await loadState();
+    next.sessions.twitch = { ...next.sessions.twitch, status: "watching", tabId: 42 };
+    const saving = saveState(next);
+    const reading = loadPlaybackSession("twitch");
+    await saving;
+    expect(await reading).toEqual({ status: "watching", tabId: 42 });
+    const clone = vi.spyOn(globalThis, "structuredClone");
+    try {
+      const session = await loadPlaybackSession("twitch");
+      session.tabId = 99;
+      expect((await loadPlaybackSession("twitch")).tabId).toBe(42);
+      expect(clone).not.toHaveBeenCalled();
+    } finally {
+      clone.mockRestore();
+    }
+    mocks.values.schedulerState = DEFAULT_STATE;
+    mocks.emit(["schedulerState"]);
+    expect((await loadPlaybackSession("twitch")).tabId).toBeUndefined();
   });
 
   it("reads each document from storage once", async () => {

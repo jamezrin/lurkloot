@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const PACKAGES = join(__dirname, "../..");
-const POPUP_UI_SRC = join(PACKAGES, "popup-ui/src");
+const UI_SRC = join(PACKAGES, "ui/src");
 const APP_UI_SRC = join(PACKAGES, "app-ui/src");
 // The app UI's boot screen draws before any window frame exists.
 const OUTSIDE_FRAME = new Set(["App.tsx"]);
@@ -41,23 +41,21 @@ describe("the popup type scale", () => {
   it("sizes component text with the named steps, never a raw small px size", () => {
     // A raw text-[11px] stays 11px in the window frame, where the named steps
     // (text-micro … text-title) read one size up through --fs-*.
-    const offenders = [...componentFiles(POPUP_UI_SRC), ...componentFiles(APP_UI_SRC)].flatMap(
-      (file) => {
-        const source = readFileSync(file, "utf8");
-        const where = relative(PACKAGES, file);
-        return [
-          ...[...source.matchAll(RAW_PX_SIZE)]
-            .filter((match) => Number(match[1]) <= LARGEST_STEP_PX)
-            .map((match) => `${where}: ${match[0]}`),
-          ...[...source.matchAll(TEXT_XS)].map((match) => `${where}: ${match[0]}`),
-        ];
-      },
-    );
+    const offenders = [...componentFiles(UI_SRC), ...componentFiles(APP_UI_SRC)].flatMap((file) => {
+      const source = readFileSync(file, "utf8");
+      const where = relative(PACKAGES, file);
+      return [
+        ...[...source.matchAll(RAW_PX_SIZE)]
+          .filter((match) => Number(match[1]) <= LARGEST_STEP_PX)
+          .map((match) => `${where}: ${match[0]}`),
+        ...[...source.matchAll(TEXT_XS)].map((match) => `${where}: ${match[0]}`),
+      ];
+    });
     expect(offenders).toEqual([]);
   });
 
   it("defines every step for the popup and reads each one larger in the window frame", () => {
-    const css = readFileSync(join(POPUP_UI_SRC, "styles.css"), "utf8");
+    const css = readFileSync(join(UI_SRC, "styles.css"), "utf8");
     const popup = stepValues(css, /:root, :host, \[data-frame="popup"\] \{[^}]*\}/);
     const windowFrame = stepValues(
       css,

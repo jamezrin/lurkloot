@@ -1,3 +1,4 @@
+import { jsonDocument } from "../src/jsonStorage";
 import { stateSidecarPath } from "../src/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -13,7 +14,7 @@ import type { ActivityHistoryRecord, EngineEvent } from "@lurkloot/shared/events
 import {
   ACTIVITY_WRITE_INTERVAL_MS,
   type CliActivityHistory,
-  createFileActivityHistory,
+  createActivityHistory,
 } from "../src/activityStore";
 
 let dir: string;
@@ -77,7 +78,7 @@ function sessionStarted(sessionId: string, startedAt: string): EngineEvent {
 function history(options: { now?: () => number } = {}) {
   let id = 0;
   return track(
-    createFileActivityHistory(path, {
+    createActivityHistory(jsonDocument(path), {
       now: options.now ?? (() => NOW),
       randomId: () => String((id += 1)).padStart(8, "0"),
     }),
@@ -337,7 +338,7 @@ describe("CLI activity history", () => {
   it("starts empty from an unreadable file and reports it", async () => {
     await writeFile(path, "{not json");
     const onLoadError = vi.fn();
-    const store = track(createFileActivityHistory(path, { onLoadError, now: () => NOW }));
+    const store = track(createActivityHistory(jsonDocument(path), { onLoadError, now: () => NOW }));
     expect((await store.load({ category: "activity" })).events).toEqual([]);
     expect(onLoadError).toHaveBeenCalledOnce();
 
@@ -357,9 +358,13 @@ describe("CLI activity history", () => {
       }),
     );
     const onLoadError = vi.fn();
-    const store = track(createFileActivityHistory(path, { onLoadError }));
+    const store = track(createActivityHistory(jsonDocument(path), { onLoadError, now: () => NOW }));
     expect((await store.load({ category: "activity" })).events).toEqual([]);
     expect(onLoadError).toHaveBeenCalledOnce();
+    // It can never be read, so it must not block saving new activity.
+    await store.append([claimed("fresh", at(-1_000))]);
+    await store.close();
+    expect((await history().load({ category: "activity" })).events).toHaveLength(1);
   });
 
   it("leaves an unsupported version on disk after clear, append and close", async () => {
@@ -379,7 +384,7 @@ describe("CLI activity history", () => {
     const onSaveError = vi.fn();
     const file = join(blocked, "activity.json");
     const store = track(
-      createFileActivityHistory(file, {
+      createActivityHistory(jsonDocument(file), {
         onSaveError,
         now: () => NOW,
       }),
@@ -398,7 +403,7 @@ describe("CLI activity history", () => {
     const blocked = join(dir, "state-directory");
     await writeFile(blocked, "");
     const store = track(
-      createFileActivityHistory(join(blocked, "activity.json"), { now: () => NOW }),
+      createActivityHistory(jsonDocument(join(blocked, "activity.json")), { now: () => NOW }),
     );
     await store.append([claimed("kept", at(-1_000))]);
     await expect(store.clear()).rejects.toThrow();
@@ -422,4 +427,80 @@ describe("one activity history implementation", () => {
     expect(source).not.toContain("foldSessionEvent");
     expect(source).not.toMatch(/RETENTION_MS\s*=/);
   });
+});
+
+it("replays live activity over existing sessions after a transient read failure", async () => {
+  const seed = history();
+  await seed.append([sessionStarted("previous", at(-3000)), claimed("old", at(-2000), "previous")]);
+  await seed.close();
+  const doc = jsonDocument(path);
+  vi.spyOn(doc, "read").mockRejectedValueOnce(new Error("locked"));
+  const store = track(createActivityHistory(doc, { now: () => NOW }));
+  await store.append([claimed("fresh", at(-1000), "previous")]);
+  await store.close();
+  const restored = history();
+  expect((await restored.load({ category: "activity" })).events.map(rewardName)).toContain("old");
+  expect(await restored.loadSessions("twitch")).toHaveLength(1);
+  expect((await restored.load({ category: "activity" })).events.map(rewardName)).toContain("fresh");
+});
+
+it("can replace and clear an invalid snapshot even when the first read was locked", async () => {
+  await writeFile(path, "{}");
+  const doc = jsonDocument(path);
+  vi.spyOn(doc, "read").mockRejectedValueOnce(new Error("locked"));
+  const store = track(createActivityHistory(doc, { now: () => NOW }));
+  await store.append([claimed("fresh", at(-1))]);
+  await store.close();
+  expect((await history().load({ category: "activity" })).events.map(rewardName)).toEqual([
+    "fresh",
+  ]);
+  await writeFile(path, "{}");
+  await history().clear();
+  expect(JSON.parse(await readFile(path, "utf8"))).toEqual({
+    version: 1,
+    events: [],
+    sessions: [],
+  });
+});
+
+it("recovers complete session totals independently of timeline retention", async () => {
+  const gain: EngineEvent = {
+    category: "activity",
+    code: "points_earned",
+    level: "info",
+    platform: "twitch",
+    sessionId: "s1",
+    data: { channelId: "42", reason: "WATCH", amount: 10 },
+    emittedAt: at(-3000),
+  };
+  const seed = history();
+  await seed.append([sessionStarted("s1", at(-5000)), claimed("old", at(-4000), "s1"), gain]);
+  await seed.close();
+  const doc = jsonDocument(path);
+  const read = doc.read;
+  let locked = true;
+  doc.read = async () => {
+    if (locked) throw new Error("locked");
+    return read();
+  };
+  const store = track(createActivityHistory(doc, { now: () => NOW }));
+  await store.append([claimed("new", at(-3500), "s1")]);
+  await store.append(Array.from({ length: MAX_ACTIVITY_RECORDS_PER_CATEGORY + 1 }, () => gain));
+  await store.append([sessionStarted("s2", at(-1000))]);
+  locked = false;
+  await store.close();
+  const reopened = history();
+  expect((await reopened.load({ category: "activity" })).events.map(rewardName)).toContain("new");
+  expect(await reopened.loadSessions("twitch")).toMatchObject([
+    { id: "s2" },
+    {
+      id: "s1",
+      startedAt: at(-5000),
+      endedAt: at(-1000),
+      rewardCounts: { drop: 2 },
+      tallies: {
+        "channel_points:42": { total: 20020, breakdown: { WATCH: { count: 2002, amount: 20020 } } },
+      },
+    },
+  ]);
 });

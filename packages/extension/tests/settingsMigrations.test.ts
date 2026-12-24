@@ -12,14 +12,7 @@ import { mergeSettings } from "@lurkloot/shared/settings";
 
 const defaultSourceSettings = {
   twitch: {
-    watchSourcePriority: [
-      "watch_streaks",
-      "drops",
-      "nopixel",
-      "fortnite",
-      "alienware",
-      "watchlist",
-    ],
+    watchSourcePriority: ["drops", "nopixel", "fortnite", "alienware", "watchlist"],
   },
   kick: { watchSourcePriority: ["drops", "watchlist"] },
 };
@@ -140,14 +133,7 @@ describe("migration 1: legacy aliases", () => {
       platform: {
         twitch: {
           watchlistChannels: ["Legacy"],
-          watchSourcePriority: [
-            "watch_streaks",
-            "watchlist",
-            "drops",
-            "nopixel",
-            "fortnite",
-            "alienware",
-          ],
+          watchSourcePriority: ["watchlist", "drops", "nopixel", "fortnite", "alienware"],
         },
         kick: {
           watchlistChannels: ["KickLegacy"],
@@ -1048,5 +1034,50 @@ describe("migration diagnostics", () => {
     expect(result.diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
       "farmingEligibility.farmUnlinkedCampaigns",
     ]);
+  });
+});
+
+describe("migration 14: background watch streaks", () => {
+  const migrate = (twitch: Record<string, unknown>) =>
+    migrateSettings({ [SETTINGS_SCHEMA_VERSION_KEY]: 13, platform: { twitch } });
+
+  it("keeps exactly the channels that had their streak kept, and nothing more", () => {
+    const { settings } = migrate({
+      watchlistChannels: ["@Alpha", "beta"],
+      // Gamma left the Watchlist, so the old engine ignored it.
+      watchlistStreakChannels: ["alpha", "gamma"],
+      watchSourcePriority: ["drops", "watch_streaks", "watchlist"],
+    });
+    expect(settings.platform).toEqual({
+      twitch: {
+        watchlistChannels: ["@Alpha", "beta"],
+        watchStreakChannels: ["alpha"],
+        watchSourcePriority: ["drops", "watchlist"],
+      },
+    });
+    const { twitch } = mergeSettings(settings as never).platform;
+    expect(twitch.watchStreakDefault).toBe("picked");
+    expect(twitch.watchStreakChannels).toEqual(["alpha"]);
+    expect(twitch.watchStreakIgnoredChannels).toEqual([]);
+  });
+
+  it("removes the tuning and says so", () => {
+    const { settings, diagnostics } = migrate({
+      watchStreakBudgetMinutes: 40,
+      watchStreakRetryCooldownMinutes: 60,
+      watchStreakMaxRounds: 5,
+    });
+    expect(settings.platform).toEqual({ twitch: {} });
+    expect(diagnostics.map(({ code, path }) => [code, path])).toEqual([
+      ["removed_property", "platform.twitch.watchStreakBudgetMinutes"],
+      ["removed_property", "platform.twitch.watchStreakRetryCooldownMinutes"],
+      ["removed_property", "platform.twitch.watchStreakMaxRounds"],
+    ]);
+  });
+
+  it("leaves a malformed block to validation", () => {
+    expect(migrate({ watchlistStreakChannels: "alpha" }).settings.platform).toEqual({
+      twitch: { watchStreakChannels: "alpha" },
+    });
   });
 });

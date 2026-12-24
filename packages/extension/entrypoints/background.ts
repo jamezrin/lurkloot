@@ -10,6 +10,7 @@ import {
 import { browser } from "wxt/browser";
 import {
   loadSettings,
+  loadPlaybackSession,
   loadState,
   loadTwitchIntegrity,
   resetStorage,
@@ -311,7 +312,14 @@ function createExtensionAdapter(
 
 const controller = createBackgroundController<ExtensionSettings>({
   capabilities: EXTENSION_CAPABILITIES,
-  storage: { loadSettings, saveSettings, loadState, saveState, applySettingsPatch },
+  storage: {
+    loadSettings,
+    saveSettings,
+    loadState,
+    loadPlaybackSession,
+    saveState,
+    applySettingsPatch,
+  },
   events: {
     report: reportEvents,
     notify: async ({ title, message }) => {
@@ -502,6 +510,7 @@ function resetExtension(): Promise<RuntimeSnapshot<ExtensionSettings>> {
 // Credential export reads the user's live session cookies, which only the
 // extension can do. Keep it ahead of activity routing and core delegation.
 const dispatchRuntimeMessage = createRuntimeMessageDispatcher({
+  extensionOrigin,
   exportCliCredentials: () =>
     buildCliCredentialBlob(async (url, name, partitionedUnder) => {
       try {

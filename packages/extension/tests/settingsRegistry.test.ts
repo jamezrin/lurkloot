@@ -12,8 +12,14 @@ import {
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_CHANNELS,
 } from "@lurkloot/shared/notificationChannels";
-import { DEFAULT_HOST_CAPABILITIES } from "../../popup-ui/src/hostCapabilities";
-import { buildSettingsRegistry } from "../../popup-ui/src/settingsRegistry";
+import { DEFAULT_HOST_CAPABILITIES } from "../../ui/src/hostCapabilities";
+import type { PopupHostSettingsGroup } from "../../ui/src/hostSettings";
+import { buildSettingsRegistry, settingsInScope } from "../../ui/src/settingsRegistry";
+import { filterSettingsTree } from "../../ui/src/settingsSearch";
+import { splitSettingsPatch } from "@lurkloot/shared/settingScopes";
+import { PLATFORMS } from "@lurkloot/shared/models";
+import type { SettingsPatch } from "@lurkloot/shared/settings";
+import { isValidElement, type ReactNode } from "react";
 
 const englishPath = createRequire(import.meta.url).resolve("@lurkloot/locales/messages/en.json");
 const english = JSON.parse(readFileSync(englishPath, "utf8")) as Record<
@@ -155,6 +161,8 @@ describe("settings registry", () => {
         "general.drops.autoClaim",
         "general.drops.skipUnfinishable",
         "general.drops.preferKnownChannels",
+        "general.drops.completedByRewardFilter",
+        "general.drops.keepFinishedCampaigns",
         "general.drops.forgetExcluded",
         "general.farmingTabs.tabless",
         "general.farmingTabs.autoClose",
@@ -170,21 +178,22 @@ describe("settings registry", () => {
         "general.advanced.deadlineSafetyMargin",
         "general.advanced.diagnosticLogging",
         "twitch.autoClaimChannelPoints",
+        "twitch.watchStreakDefault",
         "twitch.alwaysEnterChat",
         "twitch.watchSourcePriority.order",
+        "twitch.rewards.campaigns",
         "twitch.rewards.filter",
         "twitch.rewards.unlinked",
+        "twitch.rewards.endingBeforeDailyRewards",
         "twitch.categories.games",
         "twitch.channels.excluded",
         "twitch.advanced.channelPointsPushClaim",
         "twitch.advanced.strictCampaignAvailability",
-        "twitch.advanced.watchStreakBudget",
-        "twitch.advanced.watchStreakRetryCooldown",
-        "twitch.advanced.watchStreakMaxRounds",
         "twitch.compatibility.rows",
         "kick.autoClaimChallenges",
         "kick.alwaysEnterChat",
         "kick.watchSourcePriority.order",
+        "kick.rewards.campaigns",
         "kick.rewards.filter",
         "kick.rewards.unlinked",
         "kick.categories.games",
@@ -244,5 +253,238 @@ describe("notification channels in the settings registry", () => {
     const channelEntries = NOTIFICATION_CHANNEL_IDS.map((id) => `general.notifications.${id}`);
     expect(ids(true)).toEqual(expect.arrayContaining(channelEntries));
     expect(ids(false)).not.toEqual(expect.arrayContaining([channelEntries[0]]));
+  });
+
+  it("offers the popup size only to the extension, where the popup has a size of its own", () => {
+    const shown = (popupScalable: boolean, extensionPreferences: boolean) =>
+      allEntryIds(
+        buildSettingsRegistry({
+          t: (key: string) => key,
+          settings: DEFAULT_SETTINGS,
+          onSettingsChange: async () => undefined,
+          suggestions: { twitch: [], kick: [] },
+          onSearchCategories: async () => [],
+          popupScalable,
+          hostCapabilities: { ...DEFAULT_HOST_CAPABILITIES, extensionPreferences },
+        }),
+      ).includes("general.appearance.popupSize");
+    expect(shown(true, true)).toBe(true);
+    expect(shown(false, true)).toBe(false);
+    expect(shown(true, false)).toBe(false);
+  });
+});
+
+describe("the scope of each settings entry", () => {
+  const capable = { ...DEFAULT_HOST_CAPABILITIES, notificationChannels: true };
+
+  // The registry, and every patch its rows send.
+  function editable() {
+    const patches: SettingsPatch[] = [];
+    const sections = buildSettingsRegistry({
+      t: (key: string) => key,
+      settings: DEFAULT_SETTINGS,
+      onSettingsChange: async (patch) => void patches.push(patch),
+      // The host builds this patch (campaignModePatch); it is the platform's.
+      onCampaignModeChange: (platform, campaignMode) =>
+        void patches.push({ platform: { [platform]: { campaignMode } } }),
+      suggestions: { twitch: [], kick: [] },
+      onSearchCategories: async () => [],
+      compatibilityRegistry: COMPATIBILITY_REGISTRY,
+      compatibilityResolution: resolveCompatibility(DEFAULT_SETTINGS.compatibility, {
+        host: "extension",
+        twitchIdentity: "web",
+      }),
+      hostCapabilities: capable,
+      platformSwitch: { shown: false, setShown: () => undefined },
+      popupScalable: true,
+    });
+    return { sections, patches };
+  }
+
+  const entriesOf = (sections: ReturnType<typeof registry>) =>
+    sections.flatMap((section) => [
+      ...section.rows,
+      ...section.groups.flatMap((group) => group.entries),
+    ]);
+
+  // Calls the change handler of a rendered row, wherever it sits in it.
+  function edit(node: ReactNode, value: unknown): void {
+    if (Array.isArray(node)) for (const child of node) edit(child, value);
+    if (!isValidElement<Record<string, unknown>>(node)) return;
+    for (const name of ["onChange", "onForget", "onExcludedChannelsChange"]) {
+      const handler = node.props[name];
+      if (typeof handler === "function") handler(value);
+    }
+    edit(node.props.children as ReactNode, value);
+  }
+
+  // Rows that change no engine setting themselves. Games edits an account's lists.
+  const WITHOUT_PATCH: Record<string, "account" | "all"> = {
+    "general.appearance.theme": "all",
+    "general.appearance.platformSwitch": "all",
+    "general.appearance.popupSize": "all",
+    "twitch.categories.games": "account",
+    "kick.categories.games": "account",
+  };
+
+  it("is the scope of the setting the entry edits", () => {
+    const { sections, patches } = editable();
+    const entries = entriesOf(sections);
+    for (const entry of entries) {
+      patches.length = 0;
+      // The compatibility editor hands over a whole patch.
+      edit(entry.render(), entry.id.endsWith(".compatibility.rows") ? { compatibility: {} } : []);
+      if (entry.id in WITHOUT_PATCH) {
+        expect(patches, entry.id).toEqual([]);
+        expect(entry.scope, entry.id).toBe(WITHOUT_PATCH[entry.id]);
+        continue;
+      }
+      expect(patches, entry.id).toHaveLength(1);
+      const { account, platform, all } = splitSettingsPatch(patches[0]!);
+      const ofAccount = platform !== undefined || Object.keys(account).length > 0;
+      expect(entry.scope, entry.id).toBe(ofAccount ? "account" : "all");
+      expect(Object.keys(all).length > 0, entry.id).toBe(!ofAccount);
+    }
+    const scope = (id: string) => entries.find((entry) => entry.id === id)?.scope;
+    expect(scope("twitch.alwaysEnterChat")).toBe("account");
+    expect(scope("kick.compatibility.rows")).toBe("all");
+    expect(scope("general.appearance.language")).toBe("all");
+  });
+
+  it("splits the page into each account's entries and everyone's", () => {
+    const { sections } = editable();
+    const shown = (scope: "account" | "all", platform: "twitch" | "kick") =>
+      settingsInScope(sections, scope, platform);
+    const twitch = allEntryIds(shown("account", "twitch"));
+    const kick = allEntryIds(shown("account", "kick"));
+    const all = allEntryIds(shown("all", "twitch"));
+
+    expect(allEntryIds(shown("all", "kick"))).toEqual(all);
+    expect(shown("account", "kick").map(({ id }) => id)).toEqual(["general", "kick"]);
+    expect(kick.filter((id) => id.startsWith("twitch."))).toEqual([]);
+    expect(twitch.filter((id) => id.startsWith("kick."))).toEqual([]);
+    // What both accounts have is general, each with its own value.
+    const general = twitch.filter((id) => id.startsWith("general."));
+    expect(kick.filter((id) => id.startsWith("general."))).toEqual(general);
+    expect(entriesOf(shown("all", "twitch")).map(({ scope }) => scope)).not.toContain("account");
+
+    const own = (ids: string[]) => ids.filter((id) => !id.startsWith("general."));
+    const once = [...general, ...own(twitch), ...own(kick), ...all];
+    expect([...once].sort()).toEqual([...allEntryIds(sections)].sort());
+  });
+
+  it("drops what a scope leaves empty, and a description it no longer fits", () => {
+    const { sections } = editable();
+    for (const platform of PLATFORMS)
+      for (const scope of ["account", "all"] as const) {
+        const shown = settingsInScope(sections, scope, platform);
+        for (const { id, rows, groups, description } of shown) {
+          expect(rows.length + groups.length, id).toBeGreaterThan(0);
+          expect(
+            groups.filter(({ entries }) => entries.length === 0),
+            id,
+          ).toEqual([]);
+          if (scope === "all") expect(description, id).toBeUndefined();
+        }
+      }
+    const groups = settingsInScope(sections, "all", "twitch").flatMap((section) =>
+      section.groups.map(({ id }) => id),
+    );
+    expect(groups).not.toContain("general.drops");
+    expect(groups).toContain("twitch.advanced");
+  });
+
+  it("drops a group's description where the scope has only part of the group", () => {
+    const { sections } = editable();
+    const described = (scope: "account" | "all", platform: "twitch" | "kick") =>
+      settingsInScope(sections, scope, platform).flatMap(({ groups }) =>
+        groups.filter(({ description }) => description).map(({ id }) => id),
+      );
+    for (const scope of ["account", "all"] as const) {
+      expect(described(scope, "twitch")).not.toContain("twitch.advanced");
+      expect(described(scope, "twitch")).not.toContain("general.advanced");
+    }
+    // A group that one scope has whole keeps it.
+    expect(described("all", "twitch")).toContain("general.notifications");
+    expect(described("account", "kick")).toContain("general.drops");
+  });
+});
+
+describe("a host's own settings groups", () => {
+  const hostGroup: PopupHostSettingsGroup = {
+    id: "general.hostOwn",
+    titleKey: "appWebSignInTitle",
+    descriptionKey: "appSignInSettingsDescription",
+    entries: [
+      {
+        id: "general.hostOwn.method",
+        titleKey: "appSignInMethodTitle",
+        descriptionKey: "appSignInMethodDescription",
+        searchKeys: ["appSignInMethodToken"],
+        render: () => null,
+      },
+      {
+        id: "general.hostOwn.signOut",
+        titleKey: "appSignOutTitle",
+        descriptionKey: "appSignOutDescription",
+        render: () => null,
+      },
+    ],
+  };
+  const english = (key: string) => {
+    const entry = (
+      JSON.parse(readFileSync(englishPath, "utf8")) as Record<string, { message: string }>
+    )[key];
+    return entry?.message ?? key;
+  };
+  const withHost = (t: (key: string) => string = (key) => key) =>
+    buildSettingsRegistry({
+      t,
+      settings: DEFAULT_SETTINGS,
+      onSettingsChange: async () => undefined,
+      suggestions: { twitch: [], kick: [] },
+      onSearchCategories: async () => [],
+      hostGroups: [hostGroup],
+    });
+
+  it("leaves the tree as it is for a host that adds none", () => {
+    const groups = registry()[0]!.groups.map((group) => group.id);
+    expect(groups).not.toContain("general.hostOwn");
+  });
+
+  it("puts them after Appearance with their description translated", () => {
+    const general = withHost()[0]!;
+    expect(general.groups.slice(0, 2).map((group) => group.id)).toEqual([
+      "general.appearance",
+      "general.hostOwn",
+    ]);
+    const group = general.groups[1]!;
+    expect(group.description).toBe("appSignInSettingsDescription");
+    expect(group.entries.map((entry) => entry.id)).toEqual([
+      "general.hostOwn.method",
+      "general.hostOwn.signOut",
+    ]);
+  });
+
+  it("shows them with the settings of every account", () => {
+    const groupIds = (scope: "account" | "all") =>
+      settingsInScope(withHost(), scope, "twitch").flatMap(({ groups }) =>
+        groups.map(({ id }) => id),
+      );
+    expect(groupIds("all")).toContain("general.hostOwn");
+    expect(groupIds("account")).not.toContain("general.hostOwn");
+  });
+
+  it("lets search find their entries by title and by their search keys", () => {
+    for (const query of ["Sign-in method", "Access token"]) {
+      const found = filterSettingsTree(withHost(english), {
+        t: english,
+        query,
+        showAdvanced: true,
+      }).flatMap((section) =>
+        section.groups.flatMap((group) => group.entries.map((entry) => entry.id)),
+      );
+      expect(found, query).toContain("general.hostOwn.method");
+    }
   });
 });

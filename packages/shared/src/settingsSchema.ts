@@ -10,14 +10,18 @@ import { isRecord } from "./records";
 // See docs/architecture.md ("Settings Migrations") before adding one.
 
 // Incremented for every semantic settings-shape migration.
-export const CURRENT_SETTINGS_SCHEMA_VERSION = 13;
+export const CURRENT_SETTINGS_SCHEMA_VERSION = 14;
 
 // Reserved metadata stored alongside the settings properties. It is stripped
 // before any runtime EngineSettings/ExtensionSettings/CliSettings value is
 // produced, so it never appears in those types.
 export const SETTINGS_SCHEMA_VERSION_KEY = "schemaVersion";
 
-export type SettingsMigrationDiagnosticCode = "deprecated_property" | "moved_property";
+export type SettingsMigrationDiagnosticCode =
+  | "deprecated_property"
+  | "moved_property"
+  // The setting no longer exists and nothing replaces it.
+  | "removed_property";
 
 export interface SettingsMigrationDiagnostic {
   // Stable across releases; hosts may route on it.
@@ -87,6 +91,7 @@ const MIGRATIONS: SettingsMigration[] = [
   { to: 11, migrate: migrateToV11 },
   { to: 12, migrate: migrateToV12 },
   { to: 13, migrate: migrateToV13 },
+  { to: 14, migrate: migrateToV14 },
 ];
 
 // Migration 1 consolidates every legacy shape that predates the registry: the
@@ -605,6 +610,46 @@ function migrateToV13(raw: Record<string, unknown>, _diagnose: Diagnose): Record
     "alienware",
     ...priority.slice(after + 1),
   ];
+  return raw;
+}
+
+// Watch streaks left the watch order (#1272): they are kept in the background.
+// The kept channels are the same ones, so the new default stays "picked". The
+// old list was read as a subset of the Watchlist, and the new one is not, so a
+// channel no longer on the Watchlist is dropped here. The settings that tuned a
+// watch which could fail to play have nothing left to tune.
+function migrateToV14(raw: Record<string, unknown>, diagnose: Diagnose): Record<string, unknown> {
+  const block = platformBlock(raw, "twitch");
+  if (!block) return raw;
+  const prefix = "platform.twitch.";
+  const kept = block.watchlistStreakChannels;
+  if (Array.isArray(kept)) {
+    const login = (value: unknown) =>
+      typeof value === "string" ? value.trim().replace(/^@+/, "").toLowerCase() : undefined;
+    const watchlist = new Set(
+      Array.isArray(block.watchlistChannels) ? block.watchlistChannels.map(login) : [],
+    );
+    block.watchlistStreakChannels = kept.filter((channel) => watchlist.has(login(channel)));
+  }
+  renameProperty(block, "watchlistStreakChannels", "watchStreakChannels", prefix, diagnose);
+  if (Array.isArray(block.watchSourcePriority)) {
+    block.watchSourcePriority = block.watchSourcePriority.filter(
+      (source) => source !== "watch_streaks",
+    );
+  }
+  for (const key of [
+    "watchStreakBudgetMinutes",
+    "watchStreakRetryCooldownMinutes",
+    "watchStreakMaxRounds",
+  ]) {
+    if (!Object.hasOwn(block, key)) continue;
+    delete block[key];
+    diagnose({
+      code: "removed_property",
+      path: `${prefix}${key}`,
+      message: `${prefix}${key} was removed; watch streaks are kept in the background now`,
+    });
+  }
   return raw;
 }
 

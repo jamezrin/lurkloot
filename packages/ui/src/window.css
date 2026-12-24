@@ -1,0 +1,34 @@
+@import "./zoom.css";
+
+/* For a page that is a window frame and nothing else: the extension's app tab
+   and the app UI both import it, so the same view is the same size in either.
+
+   The window frame already reads one type size up from the popup (its --fs-*
+   steps), so only very large monitors zoom the page further. The zoom
+   multiplies the frame's dvh height too, so that is divided back out. */
+:root {
+  --window-zoom: 1;
+}
+@media (min-width: 2200px) {
+  :root {
+    --window-zoom: 1.25;
+  }
+}
+@media (min-width: 3000px) {
+  :root {
+    --window-zoom: 1.5;
+  }
+}
+/* The frame's own surface, so the page is already that colour before the
+   frame, or the placeholder it loads behind, is drawn. */
+body {
+  background-color: var(--color-zinc-50);
+}
+@media (prefers-color-scheme: dark) {
+  body {
+    background-color: var(--color-zinc-950);
+  }
+}
+main[data-frame="window"] {
+  height: calc(100dvh / var(--window-zoom));
+}

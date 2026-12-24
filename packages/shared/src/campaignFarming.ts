@@ -1,3 +1,4 @@
+import { awaitsPick } from "./campaignPicks";
 import { campaignPassesCategoryFilter, isCampaignCategoryBlocked } from "./categories";
 import type {
   DropCampaign,
@@ -34,6 +35,7 @@ export type CampaignFarmingRejectionCode =
   | "category_filtered"
   | "category_blocked"
   | "not_pinned"
+  | "not_picked"
   | "reward_type_filtered"
   | "reward_types_obtained"
   | "no_rewards"
@@ -73,6 +75,27 @@ function rejected(code: CampaignFarmingRejectionCode): Rejection {
 
 function rewardRejected(code: CampaignFarmingRejectionCode, reward: DropReward): Rejection {
   return { farmable: false, code, rewardId: reward.id, rewardName: reward.name };
+}
+
+const IMMEDIATE_REWARD_BLOCKERS: ReadonlySet<CampaignFarmingRejectionCode> = new Set([
+  "insufficient_time",
+  "reward_not_started",
+  "subscription_required",
+  "action_required",
+]);
+
+// Pick the earliest relevant reward blocker in platform reward order (#391):
+// 1. Immediate/upcoming blockers on rewards whose prerequisites are met and
+//    whose window has not ended (preserving platform order across codes).
+// 2. Rewards whose window has already ended (root cause when later tiers wait on them).
+// 3. Downstream rewards blocked only by unmet prerequisites.
+function selectRepresentativeRewardBlocker(blockers: readonly Rejection[]): Rejection {
+  return (
+    blockers.find((blocker) => IMMEDIATE_REWARD_BLOCKERS.has(blocker.code))
+    ?? blockers.find((blocker) => blocker.code === "reward_window_ended")
+    ?? blockers.find((blocker) => blocker.code === "reward_prerequisites_unmet")
+    ?? rejected("no_farmable_reward")
+  );
 }
 
 function parsedTime(value: string | undefined): number | undefined {
@@ -175,6 +198,11 @@ export function evaluateCampaignFarming(
   // misses first (#731).
   if (awaitsPin(campaign, settings)) return rejected("not_pinned");
 
+  // Judged last, so "not picked" names exactly the campaigns a pick would start
+  // farming, and any other blocker is reported as itself.
+  const farmable: CampaignFarmingEvaluation = awaitsPick(campaign.id, platformSettings)
+    ? rejected("not_picked")
+    : { farmable: true };
   const blockers: Rejection[] = [];
   for (const reward of unclaimed) {
     if (reward.preconditionsMet === false) {
@@ -191,7 +219,7 @@ export function evaluateCampaignFarming(
       blockers.push(rewardRejected("reward_window_ended", reward));
       continue;
     }
-    if (canClaimReward(reward, now)) return { farmable: true };
+    if (canClaimReward(reward, now)) return farmable;
     if (isWatchReward(reward) && isRewardAvailableToEarn(reward, now)) {
       const feasibility = rewardFeasibility(
         campaign,
@@ -200,7 +228,7 @@ export function evaluateCampaignFarming(
         settings.deadlineSafetyMarginMinutes,
         now,
       );
-      if (feasibility.kind !== "insufficient_time") return { farmable: true };
+      if (feasibility.kind !== "insufficient_time") return farmable;
       blockers.push({
         ...rewardRejected("insufficient_time", reward),
         deadline: feasibility.deadline,
@@ -218,18 +246,7 @@ export function evaluateCampaignFarming(
     );
   }
 
-  const precedence: CampaignFarmingRejectionCode[] = [
-    "reward_prerequisites_unmet",
-    "reward_not_started",
-    "reward_window_ended",
-    "insufficient_time",
-    "subscription_required",
-    "action_required",
-  ];
-  return (
-    precedence.flatMap((code) => blockers.filter((blocker) => blocker.code === code))[0]
-    ?? rejected("no_farmable_reward")
-  );
+  return selectRepresentativeRewardBlocker(blockers);
 }
 
 export type CampaignFarmingRejection = Rejection;
@@ -291,6 +308,10 @@ function withBlockerLifted(
     case "not_pinned":
       return withPlatform({
         campaignPins: [...settings.platform[campaign.platform].campaignPins, campaign.id],
+      });
+    case "not_picked":
+      return withPlatform({
+        pickedCampaignIds: [...settings.platform[campaign.platform].pickedCampaignIds, campaign.id],
       });
     case "reward_type_filtered":
     case "reward_types_obtained":

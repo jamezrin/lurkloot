@@ -15,6 +15,7 @@ import {
   type SupportedLocale,
   type TwitchPlatformSettings,
 } from "./models";
+import { DEFAULT_CAMPAIGN_MODE, normalizeCampaignMode } from "./campaignPicks";
 import { defaultRewardFilter, normalizeRewardFilter } from "./rewardFilter";
 import { DEFAULT_UNLINKED_CAMPAIGN_MODE, normalizeUnlinkedCampaignMode } from "./unlinkedCampaigns";
 import { DEFAULT_WATCH_PAUSE_SCHEDULE, normalizeWatchPauseSchedule } from "./watchPauseSchedule";
@@ -28,6 +29,7 @@ import {
   DEFAULT_WATCH_SOURCE_PRIORITY,
   normalizePlatformWatchSourcePriority,
 } from "./watchSources";
+import { WATCH_STREAK_DEFAULTS } from "./watchStreaks";
 
 const AD_FOCUS_MODES: AdFocusMode[] = ["none", "tab", "window"];
 export const PRIORITY_MODES: readonly PriorityMode[] = ["ending_soonest", "lowest_availability"];
@@ -76,48 +78,6 @@ export type SettingsPatch = Partial<
   notifications?: NotificationSettingsPatch;
 };
 
-// How watch-streak attempts are run (#897), tunable in Advanced settings. The
-// bounds keep every value finite: the round cap and the rest are what stop a
-// row that never plays from reopening forever.
-export type WatchStreakTuning = Pick<
-  TwitchPlatformSettings,
-  "watchStreakBudgetMinutes" | "watchStreakRetryCooldownMinutes" | "watchStreakMaxRounds"
->;
-
-export const WATCH_STREAK_TUNING_BOUNDS: Record<
-  keyof WatchStreakTuning,
-  { min: number; max: number }
-> = {
-  watchStreakBudgetMinutes: { min: 5, max: 60 },
-  watchStreakRetryCooldownMinutes: { min: 10, max: 240 },
-  watchStreakMaxRounds: { min: 1, max: 5 },
-};
-
-export const DEFAULT_WATCH_STREAK_TUNING: Readonly<WatchStreakTuning> = {
-  watchStreakBudgetMinutes: 15,
-  watchStreakRetryCooldownMinutes: 30,
-  watchStreakMaxRounds: 3,
-};
-
-// Shared by every host's normalization, so the extension and the CLI clamp
-// the same way.
-export function normalizeWatchStreakTuning(
-  value: Partial<WatchStreakTuning> | undefined,
-): WatchStreakTuning {
-  const field = (key: keyof WatchStreakTuning) =>
-    clampInteger(
-      value?.[key],
-      WATCH_STREAK_TUNING_BOUNDS[key].min,
-      WATCH_STREAK_TUNING_BOUNDS[key].max,
-      DEFAULT_WATCH_STREAK_TUNING[key],
-    );
-  return {
-    watchStreakBudgetMinutes: field("watchStreakBudgetMinutes"),
-    watchStreakRetryCooldownMinutes: field("watchStreakRetryCooldownMinutes"),
-    watchStreakMaxRounds: field("watchStreakMaxRounds"),
-  };
-}
-
 // The engine-contract defaults: the universal subset every host shares.
 // chrome.alarms floors periodInMinutes at 1, so sub-minute values are inert.
 export const POLL_INTERVAL_MIN_MINUTES = 1;
@@ -132,6 +92,8 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   autoStartDropFarming: true,
   idleWatchlistFallbackOnly: true,
   preferKnownChannels: true,
+  completedByRewardFilter: false,
+  keepFinishedCampaigns: true,
   priorityMode: "ending_soonest",
   platform: {
     twitch: {
@@ -143,6 +105,8 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       rewardFilter: defaultRewardFilter("twitch"),
       campaignPins: [],
       excludedCampaignIds: [],
+      campaignMode: DEFAULT_CAMPAIGN_MODE,
+      pickedCampaignIds: [],
       unlinkedCampaigns: DEFAULT_UNLINKED_CAMPAIGN_MODE,
       categories: [],
       favouriteCategories: [],
@@ -150,9 +114,11 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       subscribedRewardMarks: [],
       autoClaimChannelPoints: true,
       strictCampaignAvailability: false,
+      endingBeforeDailyRewards: false,
       channelPointsPushClaim: true,
-      watchlistStreakChannels: [],
-      ...DEFAULT_WATCH_STREAK_TUNING,
+      watchStreakDefault: "picked",
+      watchStreakChannels: [],
+      watchStreakIgnoredChannels: [],
       alwaysEnterChat: false,
     },
     kick: {
@@ -164,6 +130,8 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       rewardFilter: defaultRewardFilter("kick"),
       campaignPins: [],
       excludedCampaignIds: [],
+      campaignMode: DEFAULT_CAMPAIGN_MODE,
+      pickedCampaignIds: [],
       unlinkedCampaigns: DEFAULT_UNLINKED_CAMPAIGN_MODE,
       categories: [],
       favouriteCategories: [],
@@ -265,6 +233,14 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
       value?.preferKnownChannels,
       DEFAULT_ENGINE_SETTINGS.preferKnownChannels,
     ),
+    completedByRewardFilter: booleanOr(
+      value?.completedByRewardFilter,
+      DEFAULT_ENGINE_SETTINGS.completedByRewardFilter,
+    ),
+    keepFinishedCampaigns: booleanOr(
+      value?.keepFinishedCampaigns,
+      DEFAULT_ENGINE_SETTINGS.keepFinishedCampaigns,
+    ),
     priorityMode: PRIORITY_MODES.includes(value?.priorityMode as PriorityMode)
       ? (value!.priorityMode as PriorityMode)
       : DEFAULT_ENGINE_SETTINGS.priorityMode,
@@ -288,6 +264,8 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         rewardFilter: normalizeRewardFilter(platform?.twitch?.rewardFilter, "twitch"),
         campaignPins: normalizeIdList(platform?.twitch?.campaignPins),
         excludedCampaignIds: normalizeIdList(platform?.twitch?.excludedCampaignIds),
+        campaignMode: normalizeCampaignMode(platform?.twitch?.campaignMode),
+        pickedCampaignIds: normalizeIdList(platform?.twitch?.pickedCampaignIds),
         unlinkedCampaigns: normalizeUnlinkedCampaignMode(platform?.twitch?.unlinkedCampaigns),
         categories: normalizeCategorySelections(platform?.twitch?.categories),
         favouriteCategories: normalizeCategorySelections(platform?.twitch?.favouriteCategories),
@@ -302,18 +280,15 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
           platform?.twitch?.strictCampaignAvailability,
           DEFAULT_ENGINE_SETTINGS.platform.twitch.strictCampaignAvailability,
         ),
+        endingBeforeDailyRewards: booleanOr(
+          platform?.twitch?.endingBeforeDailyRewards,
+          DEFAULT_ENGINE_SETTINGS.platform.twitch.endingBeforeDailyRewards,
+        ),
         channelPointsPushClaim: booleanOr(
           platform?.twitch?.channelPointsPushClaim,
           DEFAULT_ENGINE_SETTINGS.platform.twitch.channelPointsPushClaim,
         ),
-        watchlistStreakChannels: normalizeWatchStreakChannels(
-          watchlistField(platform?.twitch, "watchlistStreakChannels"),
-          normalizeChannelList(
-            watchlistField(platform?.twitch, "watchlistChannels"),
-            IDLE_WATCHLIST_LIMIT,
-          ),
-        ),
-        ...normalizeWatchStreakTuning(platform?.twitch),
+        ...normalizeWatchStreakSettings(platform?.twitch),
       },
       kick: {
         enabled: booleanOr(platform?.kick?.enabled, DEFAULT_ENGINE_SETTINGS.platform.kick.enabled),
@@ -331,6 +306,8 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         rewardFilter: normalizeRewardFilter(platform?.kick?.rewardFilter, "kick"),
         campaignPins: normalizeIdList(platform?.kick?.campaignPins),
         excludedCampaignIds: normalizeIdList(platform?.kick?.excludedCampaignIds),
+        campaignMode: normalizeCampaignMode(platform?.kick?.campaignMode),
+        pickedCampaignIds: normalizeIdList(platform?.kick?.pickedCampaignIds),
         unlinkedCampaigns: normalizeUnlinkedCampaignMode(platform?.kick?.unlinkedCampaigns),
         categories: normalizeCategorySelections(platform?.kick?.categories),
         favouriteCategories: normalizeCategorySelections(platform?.kick?.favouriteCategories),
@@ -639,25 +616,31 @@ export function normalizeChannelList(value: string[] | undefined, limit?: number
   return limit === undefined ? channels : channels.slice(0, limit);
 }
 
-// Watch-streak opt-ins (#897) only name channels still on the watchlist, so
-// removing a row clears its opt-in and reordering keeps it. Kept in watchlist
-// order.
-export function normalizeWatchStreakChannels(
-  value: string[] | undefined,
-  watchlist: readonly string[],
-): string[] {
-  const optedIn = new Set(normalizeChannelList(value));
-  return watchlist.filter((channel) => optedIn.has(channel));
+// Shared by every host, so the extension and the CLI read the same choices. A
+// channel in both lists is off.
+export function normalizeWatchStreakSettings(
+  value: Partial<TwitchPlatformSettings> | undefined,
+): Pick<
+  TwitchPlatformSettings,
+  "watchStreakDefault" | "watchStreakChannels" | "watchStreakIgnoredChannels"
+> {
+  const ignored = normalizeChannelList(value?.watchStreakIgnoredChannels);
+  return {
+    watchStreakDefault: WATCH_STREAK_DEFAULTS.includes(value?.watchStreakDefault as never)
+      ? value!.watchStreakDefault!
+      : "picked",
+    watchStreakChannels: normalizeChannelList(value?.watchStreakChannels).filter(
+      (channel) => !ignored.includes(channel),
+    ),
+    watchStreakIgnoredChannels: ignored,
+  };
 }
 
-// Only Twitch maintains watch streaks; every other platform reads as none, so
-// the scheduler can ask without knowing which platform does.
-// The watchlist keys were idleWatchlistChannels and idleWatchlistStreakChannels
-// before schema 10. Migration renames them; reading the old name too means a
-// document that skipped migration still keeps its channels.
+// The watchlist key was idleWatchlistChannels before schema 10. Migration
+// renames it; reading the old name too means a document that skipped migration
+// still keeps its channels.
 const LEGACY_WATCHLIST_FIELDS = {
   watchlistChannels: "idleWatchlistChannels",
-  watchlistStreakChannels: "idleWatchlistStreakChannels",
 } as const;
 
 function watchlistField(
@@ -670,20 +653,6 @@ function watchlistField(
   return (Object.hasOwn(record, key) ? record[key] : record[LEGACY_WATCHLIST_FIELDS[key]]) as
     | string[]
     | undefined;
-}
-
-export function watchStreakChannelsFor(settings: EngineSettings, platform: Platform): string[] {
-  return platform === "twitch" ? (settings.platform.twitch.watchlistStreakChannels ?? []) : [];
-}
-
-// A platform with no streaks reads the defaults, which nothing then uses.
-export function watchStreakTuningFor(
-  settings: EngineSettings,
-  platform: Platform,
-): WatchStreakTuning {
-  return platform === "twitch"
-    ? normalizeWatchStreakTuning(settings.platform.twitch)
-    : { ...DEFAULT_WATCH_STREAK_TUNING };
 }
 
 // The claim toggles are per-platform, so a scheduler loop holding `platform` as a

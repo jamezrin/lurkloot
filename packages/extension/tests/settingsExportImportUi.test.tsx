@@ -2,12 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  Popup,
-  createDemoPopupAdapter,
-  screenshotVariant,
-  type PopupAdapter,
-} from "@lurkloot/popup-ui";
+import { Popup, createDemoPopupAdapter, screenshotVariant, type PopupAdapter } from "@lurkloot/ui";
 import { buildSettingsExportPayload } from "@lurkloot/shared/settingsExport";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";

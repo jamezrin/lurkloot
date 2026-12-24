@@ -12,6 +12,8 @@ import type {
   CompatibilityResolution,
   ResolvedCompatibility,
 } from "@lurkloot/shared/compatibility";
+import { removalsOf, shownAccountId } from "@lurkloot/shared/campaignFilters";
+import { awaitsPick } from "@lurkloot/shared/campaignPicks";
 import { isCodeReward, isWatchReward } from "@lurkloot/shared/rewards";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { withActivityDiagnostics } from "../core/activityDiagnostics";
@@ -41,6 +43,36 @@ const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationCampaignEnds: "Ends $1",
   notificationCampaignEnded: "Ended $1",
 };
+
+// Whether the platform farms only picked campaigns and has just run out of
+// them. Unpicked campaigns are not drops the user is waiting for, and the pick
+// list alone proves nothing, since it keeps ids of campaigns long gone. So a
+// pick must be stored with nothing left to earn, or have had something to earn
+// in `previous` and no longer be listed for the same account. A pick yet to
+// start proves nothing either: its drops are still to come.
+function pickedDropsExhausted(
+  state: SchedulerState,
+  previous: SchedulerState | undefined,
+  platform: Platform,
+  settings: EngineSettings,
+): boolean {
+  const { excludedCampaignIds } = settings.platform[platform];
+  const picksOf = (source: SchedulerState): DropCampaign[] =>
+    source.campaigns[platform].filter(
+      ({ id, status, eligibility }) =>
+        status !== "upcoming"
+        && eligibility !== "upcoming"
+        && !awaitsPick(id, settings.platform[platform])
+        && !excludedCampaignIds.includes(id),
+    );
+  const picks = picksOf(state);
+  if (picks.length > 0) return !picks.some(hasEarnableReward);
+  return (
+    previous !== undefined
+    && shownAccountId(previous, platform) === shownAccountId(state, platform)
+    && picksOf(previous).some(hasEarnableReward)
+  );
+}
 
 function newlyEarnedRewards(
   previous: SchedulerState,
@@ -601,13 +633,25 @@ export function createReporting<S extends EngineSettings>(
     }
 
     if (settings.notifyNoDropsLeft) {
-      const isDropsExhausted = (state: SchedulerState, platform: Platform): boolean =>
-        state.sessions[platform].status === "idle"
-        // Removing every campaign from Completed leaves none stored; that is
-        // still a platform whose drops ran out, not one that was never read.
-        && (state.campaigns[platform].length > 0
-          || Boolean(state.removedCampaigns?.[platform]?.length))
-        && state.campaigns[platform].every((campaign) => !hasEarnableReward(campaign));
+      const isDropsExhausted = (
+        state: SchedulerState,
+        platform: Platform,
+        before?: SchedulerState,
+      ): boolean => {
+        if (state.sessions[platform].status !== "idle") return false;
+        if (settings.platform[platform].campaignMode === "picked")
+          return pickedDropsExhausted(state, before, platform, settings);
+        return (
+          // Removing every campaign from Completed leaves none stored; that is
+          // still a platform whose drops ran out, not one that was never read.
+          (state.campaigns[platform].length > 0
+            || Boolean(
+              removalsOf(state.removedCampaigns?.[platform], shownAccountId(state, platform))
+                ?.length,
+            ))
+          && state.campaigns[platform].every((campaign) => !hasEarnableReward(campaign))
+        );
+      };
 
       for (const platform of PLATFORMS) {
         if (
@@ -615,7 +659,7 @@ export function createReporting<S extends EngineSettings>(
           // Only on the transition into the exhausted state, so the
           // notification fires once instead of re-firing every tick (~1/min)
           // for as long as the platform stays out of earnable drops.
-          && isDropsExhausted(next, platform)
+          && isDropsExhausted(next, platform, previous)
           && !isDropsExhausted(previous, platform)
         ) {
           await notify(settings, {

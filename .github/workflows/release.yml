@@ -23,13 +23,16 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      statuses: read
       packages: read
       pull-requests: read
     outputs:
       version: ${{ steps.metadata.outputs.version }}
       ref: ${{ steps.metadata.outputs.ref }}
       pr_number: ${{ steps.metadata.outputs.pr_number }}
+      manifest: ${{ steps.candidate-image.outputs.manifest }}
       candidate_digest: ${{ steps.candidate-image.outputs.digest }}
+      backup: ${{ steps.candidate-image.outputs.backup }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -83,18 +86,21 @@ jobs:
           EXPECTED: ${{ steps.policy.outputs.version }}
         run: test "$COMMITTED" = "$EXPECTED"
       - run: node scripts/release.mjs check
-      # The candidate image is what verification approved, so publication promotes that exact
-      # manifest rather than rebuilding it. Resolving the digest here, rather than in publish, is
-      # what lets the rebuild job below stay skipped on the normal path. A missing candidate is not
-      # an error: it is the recovery case, and the rebuild fallback covers it.
+      # The merge commit fixes the release head even after branch deletion.
+      # Older release checkouts predate the digest-bearing ready status.
       - id: candidate-image
         name: Resolve the verified candidate image digest
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
           VERSION: ${{ steps.metadata.outputs.version }}
         run: |
+          if test -f scripts/release/reviewed.mjs; then
+            node scripts/release/cli.mjs reviewed-candidate --sha "$(git rev-parse HEAD^2)" --merge "$(git rev-parse HEAD)" --version "$VERSION"
+            exit 0
+          fi
           image="ghcr.io/$OWNER/lurkloot-cli"
           registry_token=$(curl --fail --silent --show-error \
             --user "$ACTOR:$GHCR_TOKEN" \
@@ -103,18 +109,18 @@ jobs:
           digest=$(curl --fail --silent --show-error --head \
             --header "Authorization: Bearer $registry_token" \
             --header 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
-            "https://ghcr.io/v2/$OWNER/lurkloot-cli/manifests/candidate-$VERSION" 2>/dev/null \
+            "https://ghcr.io/v2/$OWNER/lurkloot-cli/manifests/v$VERSION-rc" 2>/dev/null \
             | tr -d '\r' \
             | sed -n 's/^Docker-Content-Digest: //Ip' || true)
           case "$digest" in
             sha256:*) echo "promoting $image@$digest" ;;
-            *) digest=""; echo "no candidate-$VERSION image; publication will rebuild" ;;
+            *) digest=""; echo "no v$VERSION-rc image; publication will rebuild" ;;
           esac
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
   # The extension is not rebuilt here. Publication promotes the candidate prerelease in place, so the
   # signed artifacts it already carries are the ones that ship; publish downloads them back. The
-  # CLI executable archives and desktop installers ride along the same way: the candidate
+  # CLI executable archives, Android APK and desktop installers ride along the same way: the candidate
   # published them, SHA256SUMS covers them and assert-assets requires them.
 
   # The CLI image follows the same rule: the approved job retags the verified candidate manifest by
@@ -130,7 +136,7 @@ jobs:
     uses: ./.github/workflows/build-docker.yml
     with:
       ref: ${{ needs.resolve.outputs.ref }}
-      image_tag: ${{ needs.resolve.outputs.version }}
+      image_tag: v${{ needs.resolve.outputs.version }}
       # Keep run_attempt in the uploaded name so a full re-run can upload again, but consume the
       # producer job's output below. Reusing a successful prior attempt must download that attempt's
       # artifact, not one named for the current attempt (which was never uploaded).
@@ -163,6 +169,11 @@ jobs:
           retention-days: 1
 
   publish:
+    # Hold the same lock from candidate ownership check through asset upload
+    # and from stable download/verification through promotion.
+    concurrency:
+      group: release-assets-${{ needs.resolve.outputs.version }}
+      cancel-in-progress: false
     needs: [resolve, docker, site-build]
     # `docker` is skipped whenever a candidate image exists, and a skipped dependency would
     # otherwise skip this job with it.
@@ -175,12 +186,16 @@ jobs:
     environment: production
     permissions:
       contents: write
+      actions: read
+      statuses: write
       packages: write
       pull-requests: write
     env:
       VERSION: ${{ needs.resolve.outputs.version }}
       RELEASE_PR: ${{ needs.resolve.outputs.pr_number }}
       CANDIDATE_DIGEST: ${{ needs.resolve.outputs.candidate_digest }}
+      REVIEWED_MANIFEST: ${{ needs.resolve.outputs.manifest }}
+      IMAGE_BACKUP: ${{ needs.resolve.outputs.backup }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
@@ -221,9 +236,42 @@ jobs:
           if test -f scripts/release/updater.mjs; then
             node scripts/release/cli.mjs strip-updater-assets --assets release-assets --version "$VERSION"
           fi
+          if test -f scripts/release/reviewed.mjs; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq .object.sha)" = "$(git rev-parse HEAD^2)"
+            echo "$REVIEWED_MANIFEST  release-assets/SHA256SUMS" | sha256sum -c -
+            (cd release-assets && export LC_ALL=C && sha256sum lurkloot-* | cmp - SHA256SUMS)
+          fi
           (cd release-assets && sha256sum -c SHA256SUMS)
+          # sha256sum -c alone would accept a manifest that omitted the APK.
+          if test -f "release-assets/lurkloot-android-$VERSION.apk"; then
+            (cd release-assets && sha256sum "lurkloot-android-$VERSION.apk" | grep -Fx -f - SHA256SUMS)
+          fi
       - name: Verify the release asset set
         run: node scripts/release/cli.mjs assert-assets --assets release-assets --version "$VERSION"
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Ensure the reviewed image is available before promotion
+        if: needs.resolve.outputs.manifest != ''
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/lurkloot-cli
+        run: |
+          set -euo pipefail
+          if docker buildx imagetools inspect "$IMAGE@$CANDIDATE_DIGEST" >/dev/null; then
+            exit 0
+          fi
+          [[ "$IMAGE_BACKUP" =~ ^[1-9][0-9]*$ ]]
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y skopeo
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$IMAGE_BACKUP/zip" > image.zip
+          unzip -q image.zip -d image-backup
+          echo "${CANDIDATE_DIGEST#sha256:}  image-backup/manifest.json" | sha256sum -c -
+          skopeo copy --all --preserve-digests dir:image-backup "docker://$IMAGE:recovery-$GITHUB_RUN_ID"
+          docker buildx imagetools inspect "$IMAGE@$CANDIDATE_DIGEST" >/dev/null
       # The desktop updater (#1028). Only this approved job holds the signing key, so only the
       # stable release carries signatures and latest.json, and a candidate never feeds the updater.
       # The reviewed bytes are signed as they are, each signature bound to this version, and the
@@ -277,66 +325,68 @@ jobs:
             echo
             echo "## Install the desktop app"
             echo
-            echo "The \`lurkloot-desktop-*\` files install the desktop app on Windows, macOS and Linux. They are not signed yet, so the first launch needs one extra step. See [Install the desktop app](https://lurkloot.jamezrin.com/guide/headless/desktop)."
+            echo "The \`lurkloot-desktop-*\` files install the desktop app on Windows, macOS and Linux. They are not signed yet, so the first launch needs one extra step. See [Install the desktop app](https://lurkloot.jamezrin.com/guide/desktop/install)."
+            if test -f "release-assets/lurkloot-android-$VERSION.apk"; then
+              echo
+              echo "## Android Alpha"
+              echo
+              echo "[Download the signed APK](https://github.com/jamezrin/lurkloot/releases/download/v$VERSION/lurkloot-android-$VERSION.apk) for Android 10+. [Installation and updates](https://lurkloot.jamezrin.com/guide/android/install)."
+            fi
           } >> notes.md
           # Promotion strips the candidate marker, so a recovery checkout of the merged
           # SHA cannot satisfy promote-release's ownership check. Skip when already stable.
           if [ "$(gh release view "v$VERSION" --json isPrerelease --jq .isPrerelease)" = true ]; then
-            node scripts/release/cli.mjs promote-release --pr "$RELEASE_PR" --version "$VERSION" --notes notes.md
+            args=()
+            if test -f scripts/release/reviewed.mjs; then
+              args=(--sha "$(git rev-parse HEAD^2)" --manifest "$REVIEWED_MANIFEST"
+                    --merge "$(git rev-parse HEAD)" --digest "$CANDIDATE_DIGEST" --backup "$IMAGE_BACKUP")
+            fi
+            node scripts/release/cli.mjs promote-release --pr "$RELEASE_PR" --version "$VERSION" --notes notes.md "${args[@]}"
           else
             echo "v$VERSION is already the stable release"
           fi
-      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Promote the verified candidate image
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/lurkloot-cli
         run: |
           major="${VERSION%%.*}"
           minor="${VERSION%.*}"
+          existing=$(docker buildx imagetools inspect "$IMAGE:v$VERSION" --format '{{.Manifest.Digest}}' 2>/dev/null || true)
           if [ -n "$CANDIDATE_DIGEST" ]; then
             # The normal path. The candidate manifest is the one the required checks passed
             # against, so the stable tags point at those exact bytes; nothing is rebuilt.
-            source="$IMAGE@$CANDIDATE_DIGEST"
+            if [ -n "$existing" ] && [ "$existing" != "$CANDIDATE_DIGEST" ]; then
+              echo "refusing to move immutable image $IMAGE:v$VERSION from $existing to $CANDIDATE_DIGEST" >&2
+              exit 1
+            fi
+            sources=("$IMAGE@$CANDIDATE_DIGEST")
             desired="$CANDIDATE_DIGEST"
+          elif [ -n "$existing" ]; then
+            # A rerun that had to rebuild found the immutable tag already published. That digest
+            # stays authoritative; the moving aliases are pointed at it rather than at the rebuild.
+            echo "$IMAGE:v$VERSION already published; aliasing the published digest $existing"
+            sources=("$IMAGE@$existing")
+            desired="$existing"
           else
             # Recovery only, when the candidate image no longer exists. A rebuild of the same
             # source is not bit-identical, so its digest is not the reviewed one.
-            staging="release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             cd docker-images
             sha256sum -c image-amd64.tar.sha256
             sha256sum -c image-arm64.tar.sha256
             for arch in amd64 arm64; do
               docker load --input "image-$arch.tar"
-              docker tag "$IMAGE:$VERSION-$arch" "$IMAGE:$staging-$arch"
-              docker push "$IMAGE:$staging-$arch"
+              docker push "$IMAGE:v$VERSION-$arch"
             done
-            docker buildx imagetools create --tag "$IMAGE:$staging" \
-              "$IMAGE:$staging-amd64" "$IMAGE:$staging-arm64"
-            source="$IMAGE:$staging"
-            desired=$(docker buildx imagetools inspect "$IMAGE:$staging" --format '{{.Manifest.Digest}}')
             cd ..
-          fi
-          existing=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}' 2>/dev/null || true)
-          if [ -n "$existing" ] && [ "$existing" != "$desired" ]; then
-            if [ -n "$CANDIDATE_DIGEST" ]; then
-              echo "refusing to move immutable image $IMAGE:$VERSION from $existing to $desired" >&2
-              exit 1
-            fi
-            # A rerun that had to rebuild found the immutable tag already published. That digest
-            # stays authoritative; the moving aliases are pointed at it rather than at the rebuild.
-            echo "$IMAGE:$VERSION already published; aliasing the published digest $existing"
-            source="$IMAGE@$existing"
-            desired="$existing"
+            sources=("$IMAGE:v$VERSION-amd64" "$IMAGE:v$VERSION-arm64")
+            desired=""
           fi
           docker buildx imagetools create \
-            --tag "$IMAGE:$VERSION" --tag "$IMAGE:$minor" --tag "$IMAGE:$major" --tag "$IMAGE:latest" \
-            "$source"
-          published=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
-          test "$published" = "$desired"
+            --tag "$IMAGE:v$VERSION" --tag "$IMAGE:v$minor" --tag "$IMAGE:v$major" \
+            --tag "$IMAGE:latest" --tag "$IMAGE:main" \
+            "${sources[@]}"
+          published=$(docker buildx imagetools inspect "$IMAGE:v$VERSION" --format '{{.Manifest.Digest}}')
+          test "$published" = "${desired:-$published}"
       - name: Publish to the Chrome Web Store
         env:
           CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}

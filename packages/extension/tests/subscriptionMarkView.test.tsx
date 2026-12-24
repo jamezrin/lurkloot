@@ -11,15 +11,11 @@ import type {
 } from "@lurkloot/shared/models";
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import {
-  I18nContext,
-  PopupRuntimeContext,
-  SubscriptionMarkContext,
-} from "../../popup-ui/src/context";
-import { QueuePanel } from "../../popup-ui/src/queue";
-import { CompletedPanel } from "../../popup-ui/src/completed";
-import type { CampaignView, PopupAdapter } from "../../popup-ui/src/types";
-import { campaignViewFromCampaign } from "../../popup-ui/src/viewModels";
+import { I18nContext, PopupRuntimeContext, SubscriptionMarkContext } from "../../ui/src/context";
+import { QueuePanel } from "../../ui/src/queue";
+import { CompletedPanel } from "../../ui/src/completed";
+import type { CampaignView, PopupAdapter } from "../../ui/src/types";
+import { campaignViewFromCampaign } from "../../ui/src/viewModels";
 
 const idleSession: WatchSession = { platform: "twitch", offlineChecks: 0, status: "idle" };
 
@@ -120,6 +116,9 @@ function queue(campaigns: CampaignView[]): React.ReactElement {
       onUnlinkedCampaignsChange={() => undefined}
       onRefreshCampaign={() => undefined}
       onPinChange={() => undefined}
+      campaignMode="all"
+      onCampaignModeChange={() => undefined}
+      onTogglePick={() => undefined}
       onToggleExclude={() => undefined}
       onOpenGames={() => undefined}
       onOpenSettings={() => undefined}

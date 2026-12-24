@@ -3,6 +3,7 @@
 import { createSign } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import process from "node:process";
+import { isMainModule } from "./release/main-module.mjs";
 
 const scope = "https://www.googleapis.com/auth/chromewebstore";
 const apiOrigin = "https://chromewebstore.googleapis.com";
@@ -406,7 +407,7 @@ async function main() {
   await output({ action });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch((error) => {
     console.error(`cws: ${error.message}`);
     process.exitCode = 1;

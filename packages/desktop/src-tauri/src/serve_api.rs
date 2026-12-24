@@ -1,6 +1,5 @@
-//! The two control-plane calls the shell makes itself, for the Twitch sign-in
-//! window (#1026): read the sign-in link, and post back the address Twitch
-//! ended on. Plain HTTP to serve's loopback address with the launch's token;
+//! Loopback calls for the Twitch sign-in window and tray account controls.
+//! Plain HTTP to serve's loopback address with the launch's token;
 //! no proxy, no Origin header. Neither the URL's answer nor the posted body is
 //! ever logged.
 
@@ -9,7 +8,9 @@ use std::time::Duration;
 use url::Url;
 
 use crate::ready::is_loopback;
-use crate::twitch_sign_in::{is_authorize_url, read_completion, SignInResult, BROWSER_LOGIN_PATH};
+use crate::twitch_sign_in::{
+    is_authorize_url, read_completion, SignInRequest, SignInResult, Target, BROWSER_LOGIN_PATH,
+};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -24,7 +25,7 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
-fn route(serve: &Url) -> Result<Url, SignInResult> {
+fn route(serve: &Url, path: &str) -> Result<Url, SignInResult> {
     if serve.scheme() != "http" || !is_loopback(serve) {
         return Err(SignInResult::failed(
             None,
@@ -32,7 +33,7 @@ fn route(serve: &Url) -> Result<Url, SignInResult> {
             "lurkloot serve is not on this machine",
         ));
     }
-    serve.join(BROWSER_LOGIN_PATH).map_err(|_| {
+    serve.join(path).map_err(|_| {
         SignInResult::failed(
             None,
             "internal_error",
@@ -52,7 +53,7 @@ fn unreachable(error: ureq::Error) -> SignInResult {
 /// The Twitch sign-in link serve gives, checked to be Twitch's sign-in page.
 pub fn sign_in_link(serve: &Url, token: &str) -> Result<Url, SignInResult> {
     let mut response = agent()
-        .get(route(serve)?.as_str())
+        .get(route(serve, BROWSER_LOGIN_PATH)?.as_str())
         .header("authorization", &format!("Bearer {token}"))
         .call()
         .map_err(unreachable)?;
@@ -78,17 +79,26 @@ pub fn sign_in_link(serve: &Url, token: &str) -> Result<Url, SignInResult> {
 
 /// Posts the redirect address to serve, which reads, checks and saves the
 /// token, and returns what the page is told.
-pub fn complete(serve: &Url, token: &str, address: &str) -> SignInResult {
-    let route = match route(serve) {
+pub fn complete(serve: &Url, token: &str, address: &str, request: &SignInRequest) -> SignInResult {
+    let mut body = serde_json::json!({"address":address});
+    let path = match &request.target {
+        Target::Existing(id) => format!("/v1/accounts/{id}/sign-in/browser-login"),
+        Target::Copy(id) => {
+            body["options"] = serde_json::json!({"copySettingsFrom":id});
+            BROWSER_LOGIN_PATH.to_owned()
+        }
+        Target::Add => BROWSER_LOGIN_PATH.to_owned(),
+    };
+    let route = match route(serve, &path) {
         Ok(route) => route,
         Err(result) => return result,
     };
-    let body = serde_json::json!({ "address": address }).to_string();
+
     match agent()
         .post(route.as_str())
         .header("authorization", &format!("Bearer {token}"))
         .header("content-type", "application/json")
-        .send(body)
+        .send(body.to_string())
     {
         Ok(mut response) => {
             let status = response.status().as_u16();
@@ -96,6 +106,32 @@ pub fn complete(serve: &Url, token: &str, address: &str) -> SignInResult {
             read_completion(status, &text)
         }
         Err(error) => unreachable(error),
+    }
+}
+
+pub fn switch_all(serve: &Url, token: &str, action: &str) -> Result<(), ()> {
+    let path = match action {
+        "pause-all" => "/v1/accounts/pause-all",
+        "resume-all" => "/v1/accounts/resume-all",
+        _ => return Err(()),
+    };
+    let url = route(serve, path).map_err(|_| ())?;
+    let mut response = agent()
+        .post(url.as_str())
+        .header("authorization", &format!("Bearer {token}"))
+        .header("content-type", "application/json")
+        .send("{}")
+        .map_err(|_| ())?;
+    if !response.status().is_success() {
+        return Err(());
+    }
+    let body: serde_json::Value =
+        serde_json::from_str(&response.body_mut().read_to_string().map_err(|_| ())?)
+            .map_err(|_| ())?;
+    if body["failed"].as_array().is_some_and(Vec::is_empty) {
+        Ok(())
+    } else {
+        Err(())
     }
 }
 
@@ -153,6 +189,54 @@ mod tests {
     }
 
     #[test]
+    fn targets_the_row_or_copies_settings_only_when_adding() {
+        for (suffix, path, body) in [
+            (
+                "&account=twitch-2",
+                "/v1/accounts/twitch-2/sign-in/browser-login",
+                serde_json::json!({"address":"example"}),
+            ),
+            (
+                "&copy-from=twitch",
+                BROWSER_LOGIN_PATH,
+                serde_json::json!({"address":"example","options":{"copySettingsFrom":"twitch"}}),
+            ),
+        ] {
+            let target = SignInRequest::parse(
+                &Url::parse(&format!(
+                    "https://id.twitch.tv/oauth2/authorize#lurkloot-sign-in-window{suffix}"
+                ))
+                .unwrap(),
+            )
+            .unwrap();
+            let (serve, got) = stand_in(200, r#"{"accountId":"twitch-2","outcome":"refreshed"}"#);
+            let _ = complete(&serve, "launch-token", "example", &target);
+            let (line, headers, sent) = got.recv().unwrap();
+            assert_eq!(line, format!("POST {path} HTTP/1.1"));
+            assert!(headers
+                .iter()
+                .any(|h| h == "authorization: Bearer launch-token"));
+            assert_eq!(sent, body.to_string());
+        }
+    }
+
+    #[test]
+    fn tray_posts_both_commands_and_checks_partial_failure() {
+        for action in ["pause-all", "resume-all"] {
+            let (serve, got) = stand_in(200, r#"{"failed":[]}"#);
+            assert!(switch_all(&serve, "launch-token", action).is_ok());
+            let (line, headers, body) = got.recv().unwrap();
+            assert_eq!(line, format!("POST /v1/accounts/{action} HTTP/1.1"));
+            assert!(headers
+                .iter()
+                .any(|h| h == "authorization: Bearer launch-token"));
+            assert_eq!(body, "{}");
+        }
+        let (serve, _got) = stand_in(200, r#"{"failed":["twitch"]}"#);
+        assert!(switch_all(&serve, "t", "pause-all").is_err());
+    }
+
+    #[test]
     fn reads_the_sign_in_link_with_the_token() {
         let (serve, got) = stand_in(
             200,
@@ -164,7 +248,10 @@ mod tests {
             "https://id.twitch.tv/oauth2/authorize?client_id=x"
         );
         let (line, headers, _) = got.recv().unwrap();
-        assert_eq!(line, "GET /v1/session/auth/twitch/browser-login HTTP/1.1");
+        assert_eq!(
+            line,
+            "GET /v1/accounts/sign-in/twitch/browser-login HTTP/1.1"
+        );
         assert!(headers
             .iter()
             .any(|h| h == "authorization: Bearer launch-token"));
@@ -189,18 +276,23 @@ mod tests {
     fn posts_only_the_address() {
         let (serve, got) = stand_in(
             200,
-            r#"{"platform":"twitch","environmentOverride":false,"login":"viewer"}"#,
+            r#"{"accountId":"twitch","outcome":"added","platform":"twitch","environmentOverride":false,"login":"viewer"}"#,
         );
         let address = "https://www.twitch.tv/#access_token=abc123&scope=";
         assert_eq!(
-            complete(&serve, "launch-token", address),
+            complete(&serve, "launch-token", address, &SignInRequest::default()),
             SignInResult::SignedIn {
+                account_id: "twitch".into(),
+                outcome: "added".into(),
                 login: Some("viewer".into()),
                 environment_override: false
             }
         );
         let (line, headers, body) = got.recv().unwrap();
-        assert_eq!(line, "POST /v1/session/auth/twitch/browser-login HTTP/1.1");
+        assert_eq!(
+            line,
+            "POST /v1/accounts/sign-in/twitch/browser-login HTTP/1.1"
+        );
         assert!(headers
             .iter()
             .any(|h| h == "content-type: application/json"));
@@ -214,7 +306,12 @@ mod tests {
             r#"{"error":{"code":"login_rejected","message":"Twitch rejected the token"}}"#,
         );
         assert_eq!(
-            complete(&serve, "t", "https://www.twitch.tv/#access_token=x"),
+            complete(
+                &serve,
+                "t",
+                "https://www.twitch.tv/#access_token=x",
+                &SignInRequest::default()
+            ),
             SignInResult::failed(Some(400), "login_rejected", "Twitch rejected the token")
         );
     }
@@ -223,7 +320,7 @@ mod tests {
     fn never_calls_an_address_off_this_machine() {
         let serve = Url::parse("http://192.168.1.4:8420/").unwrap();
         assert!(matches!(
-            complete(&serve, "t", "x"),
+            complete(&serve, "t", "x", &SignInRequest::default()),
             SignInResult::Failed { .. }
         ));
         assert!(sign_in_link(&serve, "t").is_err());

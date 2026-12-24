@@ -9,8 +9,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: prepare-release
-  cancel-in-progress: false
+  # Serialize release cuts through their generated candidate. A new source push
+  # can supersede a preview retry. Unrelated label events must not cancel it.
+  group: >-
+    ${{ github.event.action == 'closed' && github.event.pull_request.merged &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        !startsWith(github.event.pull_request.head.ref, 'release/') &&
+        contains(join(github.event.pull_request.labels.*.name, ','), 'release/') && 'prepare-release' ||
+        ((github.event.action == 'synchronize' && contains(join(github.event.pull_request.labels.*.name, ','), 'release/')) ||
+         (github.event.action == 'labeled' && startsWith(github.event.label.name, 'release/'))) &&
+        format('prepare-preview-{0}', github.event.pull_request.number) ||
+        format('prepare-ignored-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
 
 jobs:
   # A label only validates and previews. It never modifies the pull request it is applied to;
@@ -38,6 +48,7 @@ jobs:
     outputs:
       action: ${{ steps.policy.outputs.action }}
       version: ${{ steps.policy.outputs.version }}
+      label: ${{ steps.policy.outputs.label }}
     steps:
       # pull_request_target supplies a write token, so only trusted base-branch tooling is executed.
       - uses: actions/checkout@v7
@@ -60,7 +71,7 @@ jobs:
           tags=$(git -C trusted tag --list 'v*' | tr '\n' ' ')
           prereleases=$(node trusted/scripts/release/cli.mjs prerelease-tags)
           if ! node trusted/scripts/release/cli.mjs policy --labels "$labels" --head "$HEAD_REF" --tags "$tags" --exclude "$prereleases"; then
-            gh pr comment "$PR" --body "Release preparation is blocked: only one of \`release/patch\`, \`release/minor\`, or \`release/major\` may be applied."
+            gh pr comment "$PR" --body "Release preparation is blocked. Check the policy step for version limits and apply only one of \`release/patch\`, \`release/minor\`, or \`release/major\`."
             exit 1
           fi
       - name: Report a removed release label
@@ -87,6 +98,7 @@ jobs:
       ref: ${{ github.event.pull_request.head.sha }}
       trusted_ref: ${{ github.event.pull_request.base.sha }}
       version: ${{ needs.validate.outputs.version }}
+      release_label: ${{ needs.validate.outputs.label }}
       pr_number: ${{ github.event.pull_request.number }}
     secrets:
       CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
@@ -108,6 +120,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     outputs:
       version: ${{ steps.policy.outputs.version }}
+      label: ${{ steps.policy.outputs.label }}
       release_pr: ${{ steps.open.outputs.release_pr }}
       release_sha: ${{ steps.open.outputs.release_sha }}
     steps:
@@ -213,6 +226,7 @@ jobs:
       ref: ${{ needs.cut.outputs.release_sha }}
       trusted_ref: ${{ github.event.pull_request.merge_commit_sha }}
       version: ${{ needs.cut.outputs.version }}
+      release_label: ${{ needs.cut.outputs.label }}
       pr_number: ${{ fromJSON(needs.cut.outputs.release_pr) }}
       release_branch: true
     secrets:

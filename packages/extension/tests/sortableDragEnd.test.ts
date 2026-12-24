@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reorderFromDragEnd, type SortableDragEndEvent } from "../../popup-ui/src/primitives";
+import { reorderFromDragEnd, type SortableDragEndEvent } from "../../ui/src/primitives";
 
 function dragEnd(
   source: { id: string; initialIndex: number; index: number },

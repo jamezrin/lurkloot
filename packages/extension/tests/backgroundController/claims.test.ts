@@ -64,6 +64,7 @@ describe("background controller", () => {
         runAccountProgressPolls: vi.fn(async () => undefined),
         runWatchPauseBoundary: vi.fn(async () => undefined),
         runWatchlistStatusPolls: vi.fn(async () => undefined),
+        runWatchStreaks: vi.fn(async () => undefined),
       };
       for (const name of [
         TWITCH_DROP_CLAIMS_ALARM_NAME,
@@ -115,8 +116,9 @@ describe("background controller", () => {
       const env = harness(farming(DEFAULT_SETTINGS));
       env.state.authHealth = {
         ...env.state.authHealth,
-        [platform]: { status: "healthy", checkedAt: new Date().toISOString() },
+        [platform]: { status: "healthy", accountId: "B", checkedAt: new Date().toISOString() },
       };
+      env.state.campaignAccounts = { [platform]: "A" };
       env.state.sessions[platform] = {
         platform,
         status: "paused",
@@ -143,6 +145,7 @@ describe("background controller", () => {
         beforeSession,
         expect.objectContaining({ requireComplete: true }),
       );
+      expect(env.state.campaignAccounts?.[platform]).toBe("B");
       expect(env.state.sessions[platform]).toEqual(beforeSession);
       expect(env.state.manualWatch?.[platform]?.active).toBe(true);
       expect(env.state.campaigns[platform][0]?.rewards[0]?.status).toBe("claimed");

@@ -9,35 +9,25 @@ import {
   normalizeCategoryMode,
   normalizeCategorySelections,
   normalizeChannelList,
-  normalizeWatchStreakChannels,
-  normalizeWatchStreakTuning,
+  normalizeWatchStreakSettings,
   normalizeIdList,
   normalizeSubscriptionMarks,
   POLL_INTERVAL_MAX_MINUTES,
   POLL_INTERVAL_MIN_MINUTES,
   IDLE_WATCHLIST_LIMIT,
 } from "@lurkloot/shared/settings";
+import { CAMPAIGN_MODES, normalizeCampaignMode } from "@lurkloot/shared/campaignPicks";
+import { WATCH_STREAK_DEFAULTS } from "@lurkloot/shared/watchStreaks";
 import {
   normalizeRewardFilter,
   REWARD_KINDS,
   SUBSCRIPTION_REWARD_MODES,
 } from "@lurkloot/shared/rewardFilter";
-import {
-  CURRENT_SETTINGS_SCHEMA_VERSION,
-  migrateSettings,
-  type SettingsMigrationDiagnostic,
-} from "@lurkloot/shared/settingsSchema";
+import { migrateSettings, type SettingsMigrationDiagnostic } from "@lurkloot/shared/settingsSchema";
 import {
   UNLINKED_CAMPAIGN_MODES,
   normalizeUnlinkedCampaignMode,
 } from "@lurkloot/shared/unlinkedCampaigns";
-import {
-  SETTINGS_EXPORT_KIND,
-  settingsWithEnvelopeVersion,
-  withoutUnexportedSettings,
-  type ExportedSettings,
-  type SettingsExportEnvelope,
-} from "@lurkloot/shared/settingsExport";
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
   NOTIFICATION_CHANNEL_IDS,
@@ -82,6 +72,11 @@ export interface CliSettings {
   // See EngineSettings.preferKnownChannels. Applies to campaign channel
   // selection the same way headless as in the extension.
   preferKnownChannels: boolean;
+  // See EngineSettings.completedByRewardFilter. Display only: the app UI's
+  // Completed list reads it; nothing headless does.
+  completedByRewardFilter: boolean;
+  // See EngineSettings.keepFinishedCampaigns. The state commits read it.
+  keepFinishedCampaigns: boolean;
   offlineRetryLimit: number;
   pollIntervalMinutes: number;
   // Bounded post-claim refresh. Twitch-only in practice: the Kick adapter does
@@ -118,6 +113,8 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   priorityMode: DEFAULT_SETTINGS.priorityMode,
   idleWatchlistFallbackOnly: DEFAULT_SETTINGS.idleWatchlistFallbackOnly,
   preferKnownChannels: DEFAULT_SETTINGS.preferKnownChannels,
+  completedByRewardFilter: DEFAULT_SETTINGS.completedByRewardFilter,
+  keepFinishedCampaigns: DEFAULT_SETTINGS.keepFinishedCampaigns,
   offlineRetryLimit: DEFAULT_SETTINGS.offlineRetryLimit,
   pollIntervalMinutes: DEFAULT_SETTINGS.pollIntervalMinutes,
   postClaimHandoff: DEFAULT_SETTINGS.postClaimHandoff,
@@ -150,6 +147,8 @@ const CLI_SETTING_KEYS = new Set<string>([
   "priorityMode",
   "idleWatchlistFallbackOnly",
   "preferKnownChannels",
+  "completedByRewardFilter",
+  "keepFinishedCampaigns",
   "offlineRetryLimit",
   "pollIntervalMinutes",
   "postClaimHandoff",
@@ -180,6 +179,8 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "rewardFilter",
     "campaignPins",
     "excludedCampaignIds",
+    "campaignMode",
+    "pickedCampaignIds",
     "unlinkedCampaigns",
     "categories",
     "favouriteCategories",
@@ -187,11 +188,11 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "subscribedRewardMarks",
     "autoClaimChannelPoints",
     "strictCampaignAvailability",
+    "endingBeforeDailyRewards",
     "channelPointsPushClaim",
-    "watchlistStreakChannels",
-    "watchStreakBudgetMinutes",
-    "watchStreakRetryCooldownMinutes",
-    "watchStreakMaxRounds",
+    "watchStreakDefault",
+    "watchStreakChannels",
+    "watchStreakIgnoredChannels",
     "alwaysEnterChat",
   ]),
   kick: new Set([
@@ -203,6 +204,8 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "rewardFilter",
     "campaignPins",
     "excludedCampaignIds",
+    "campaignMode",
+    "pickedCampaignIds",
     "unlinkedCampaigns",
     "categories",
     "favouriteCategories",
@@ -266,7 +269,7 @@ const EXTENSION_ONLY_KEYS = new Set<string>([
 ]);
 
 // One value the CLI settings rules reject, by dotted settings path.
-interface CliSettingsOffender {
+export interface CliSettingsOffender {
   path: string;
   message: string;
 }
@@ -276,7 +279,7 @@ interface CliSettingsOffender {
 export class CliSettingsValidationError extends Error {
   readonly paths: string[];
 
-  constructor(offenders: readonly CliSettingsOffender[]) {
+  constructor(readonly offenders: readonly CliSettingsOffender[]) {
     super(
       `Invalid CLI settings:\n  - ${offenders.map((offender) => offender.message).join("\n  - ")}`,
     );
@@ -361,61 +364,11 @@ export function parseCliSettings(raw: unknown): CliSettings {
   return parseCliSettingsWithDiagnostics(raw).settings;
 }
 
-export type CliSettingsExportPayload = SettingsExportEnvelope<ExportedSettings<CliSettings>>;
-
-// Uses the same envelope (`kind`/`schemaVersion`) the extension's export does,
-// so a file can be recognized by either host — but the settings block itself
-// is the CLI's own strict schema, not the extension's. Feeding an
-// extension-exported file into `config import` therefore fails with the same
-// per-key "extension-only setting" errors parseCliSettingsWithDiagnostics
-// already gives a copy-pasted config, rather than silently accepting inert
-// extension knobs.
-export function buildCliSettingsExportPayload(settings: CliSettings): CliSettingsExportPayload {
-  return {
-    kind: SETTINGS_EXPORT_KIND,
-    schemaVersion: CURRENT_SETTINGS_SCHEMA_VERSION,
-    exportedAt: new Date().toISOString(),
-    settings: withoutUnexportedSettings(parseCliSettingsWithDiagnostics(settings).settings),
-  };
-}
-
-export function parseCliSettingsImportPayload(raw: unknown): CliSettingsParseResult {
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error("Not a lurkloot settings file: expected a JSON object");
-  }
-  const envelope = raw as Record<string, unknown>;
-  if (envelope.kind !== SETTINGS_EXPORT_KIND) {
-    throw new Error('Not a lurkloot settings file: unrecognized "kind"');
-  }
-  if (
-    envelope.settings === null
-    || typeof envelope.settings !== "object"
-    || Array.isArray(envelope.settings)
-  ) {
-    throw new Error('Not a lurkloot settings file: missing "settings"');
-  }
-  // A file's own webhook is ignored, valid or not: `config import` keeps the
-  // local one (see withLocalUnexportedSettings).
-  return parseCliSettingsWithDiagnostics(
-    settingsWithEnvelopeVersion({
-      ...envelope,
-      settings: withoutUnexportedSettings(envelope.settings as CliSettings),
-    }),
-  );
-}
-
-// Imported settings with the settings an import never carries taken from the
-// config they replace.
-export function withLocalUnexportedSettings(
-  imported: CliSettings,
-  local: CliSettings,
-): CliSettings {
-  return { ...imported, notifications: local.notifications };
-}
-
 // The settings as `validate-config` prints them: every secret field of a
 // notification channel that is set is masked.
-export function redactCliSettingsForDisplay(settings: CliSettings): CliSettings {
+export function redactCliSettingsForDisplay<S extends Pick<CliSettings, "notifications">>(
+  settings: S,
+): S {
   const notifications = structuredClone(settings.notifications);
   for (const id of NOTIFICATION_CHANNEL_IDS) {
     const config = notifications[id] as unknown as Record<string, unknown>;
@@ -577,6 +530,26 @@ function parseMigratedCliSettings(
               message: `"platform.${name}.categoryMode" must be one of: ${CATEGORY_MODES.join(", ")}`,
             });
           }
+          // Likewise: a typo would fall back to "all" and farm campaigns the
+          // user never picked.
+          if (
+            Object.hasOwn(block, "campaignMode")
+            && !CAMPAIGN_MODES.includes(block.campaignMode as never)
+          ) {
+            offenders.push({
+              path: `platform.${name}.campaignMode`,
+              message: `"platform.${name}.campaignMode" must be one of: ${CAMPAIGN_MODES.join(", ")}`,
+            });
+          }
+          if (
+            Object.hasOwn(block, "watchStreakDefault")
+            && !WATCH_STREAK_DEFAULTS.includes(block.watchStreakDefault as never)
+          ) {
+            offenders.push({
+              path: `platform.${name}.watchStreakDefault`,
+              message: `"platform.${name}.watchStreakDefault" must be one of: ${WATCH_STREAK_DEFAULTS.join(", ")}`,
+            });
+          }
           if (Object.hasOwn(block, "rewardFilter")) {
             offenders.push(...rewardFilterOffenders(name, block.rewardFilter));
           }
@@ -666,6 +639,14 @@ function parseMigratedCliSettings(
       DEFAULT_CLI_SETTINGS.idleWatchlistFallbackOnly,
     ),
     preferKnownChannels: booleanOr(v.preferKnownChannels, DEFAULT_CLI_SETTINGS.preferKnownChannels),
+    completedByRewardFilter: booleanOr(
+      v.completedByRewardFilter,
+      DEFAULT_CLI_SETTINGS.completedByRewardFilter,
+    ),
+    keepFinishedCampaigns: booleanOr(
+      v.keepFinishedCampaigns,
+      DEFAULT_CLI_SETTINGS.keepFinishedCampaigns,
+    ),
     offlineRetryLimit: clampInteger(
       v.offlineRetryLimit,
       1,
@@ -764,6 +745,8 @@ function normalizePlatform(
         // Hand-edited headless, so order is the data.
         campaignPins: normalizeIdList(ps.campaignPins),
         excludedCampaignIds: normalizeIdList(ps.excludedCampaignIds),
+        campaignMode: normalizeCampaignMode(ps.campaignMode),
+        pickedCampaignIds: normalizeIdList(ps.pickedCampaignIds),
         unlinkedCampaigns: normalizeUnlinkedCampaignMode(ps.unlinkedCampaigns),
         categories: normalizeCategorySelections(ps.categories),
         favouriteCategories: normalizeCategorySelections(ps.favouriteCategories),
@@ -786,15 +769,15 @@ function normalizePlatform(
         twitch.ps.strictCampaignAvailability,
         DEFAULT_CLI_SETTINGS.platform.twitch.strictCampaignAvailability,
       ),
+      endingBeforeDailyRewards: booleanOr(
+        twitch.ps.endingBeforeDailyRewards,
+        DEFAULT_CLI_SETTINGS.platform.twitch.endingBeforeDailyRewards,
+      ),
       channelPointsPushClaim: booleanOr(
         twitch.ps.channelPointsPushClaim,
         DEFAULT_CLI_SETTINGS.platform.twitch.channelPointsPushClaim,
       ),
-      watchlistStreakChannels: normalizeWatchStreakChannels(
-        twitch.ps.watchlistStreakChannels,
-        twitch.base.watchlistChannels,
-      ),
-      ...normalizeWatchStreakTuning(twitch.ps),
+      ...normalizeWatchStreakSettings(twitch.ps),
     },
     kick: {
       ...kick.base,

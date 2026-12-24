@@ -14,12 +14,28 @@ export function parseManifestVersion(value) {
   return parseVersion(value);
 }
 
+// Match AndroidRelease.versionCode and the isolated Alpha signer. Keep tag
+// parsing unrestricted so older tags remain readable when selecting a bump.
+export function releaseVersion(version) {
+  const { major, minor, patch } = parseManifestVersion(version);
+  const code = major * 1_000_000 + minor * 1_000 + patch;
+  if (code < 1 || code > 2_100_000_000)
+    throw new Error(`${version} is outside the Android version code range 1–2100000000`);
+  if (minor > 999 || patch > 999) {
+    const bump = minor >= 999 ? "major" : "minor";
+    throw new Error(
+      `${version} exceeds the Android minor or patch limit of 999. Choose release/${bump}.`,
+    );
+  }
+  return version;
+}
+
 export function nextVersion(current, bump) {
   if (!bumps.has(bump)) throw new Error(`bump must be one of ${[...bumps].join(", ")}`);
   const { major, minor, patch } = parseVersion(current);
-  if (bump === "major") return `${major + 1}.0.0`;
-  if (bump === "minor") return `${major}.${minor + 1}.0`;
-  return `${major}.${minor}.${patch + 1}`;
+  if (bump === "major") return releaseVersion(`${major + 1}.0.0`);
+  if (bump === "minor") return releaseVersion(`${major}.${minor + 1}.0`);
+  return releaseVersion(`${major}.${minor}.${patch + 1}`);
 }
 
 // Staging candidates and prereleases must never influence the next version. This function only

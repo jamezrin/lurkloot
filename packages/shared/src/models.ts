@@ -7,13 +7,7 @@ export const PLATFORMS = ["twitch", "kick"] as const;
 
 export type Platform = (typeof PLATFORMS)[number];
 
-export type WatchSourceId =
-  | "drops"
-  | "nopixel"
-  | "fortnite"
-  | "alienware"
-  | "watch_streaks"
-  | "watchlist";
+export type WatchSourceId = "drops" | "nopixel" | "fortnite" | "alienware" | "watchlist";
 
 export type PlatformAuthStatus =
   | "checking"
@@ -56,6 +50,9 @@ export interface PlatformAuthHealth {
   // healthy check. Only a healthy health carries it; it keys per-account
   // runtime records such as watch-streak attempts.
   accountId?: string;
+  // The signed-in account's username, read by the same probe to name the account
+  // to the user. Only a healthy health carries it.
+  login?: string;
 }
 
 export type CampaignStatus = "active" | "upcoming" | "expired" | "completed";
@@ -127,6 +124,12 @@ export interface DropReward {
   // reward as subscribed, never by a platform parser. The reward's status stays
   // the platform's report.
   subscriptionMarked?: boolean;
+  // When Lurkloot first stored this reward as obtained (claimed, or marked as
+  // subscribed), not the platform's claim time. Set by stampObtainedRewards on
+  // every state commit from SchedulerState.obtainedRewardTimes, never by a
+  // platform parser, and cleared when the reward is no longer obtained. The
+  // Completed list orders by it (campaignCompletedAt).
+  obtainedAt?: string;
   isCurrentReward?: boolean;
   claimGuidance?: ClaimGuidance;
   // A reward earned again in each window (a Twitch reward-campaign group earned
@@ -137,6 +140,9 @@ export interface DropReward {
   // Only the equipped lane earns; the others are action rewards.
   lane?: RewardLaneRef;
 }
+
+// Platform -> accountCampaignKey -> reward id -> ISO time the reward was obtained.
+export type ObtainedRewardTimes = Partial<Record<Platform, Record<string, Record<string, string>>>>;
 
 export interface RewardRepeat {
   grantCount: number;
@@ -539,6 +545,11 @@ export interface CategorySelection {
 // goes in blockedCategories, which applies in both modes.
 export type CategoryMode = "all" | "include";
 
+// Which campaigns are farmed. Both modes keep the user's picks and exclusions:
+// - "all": every campaign that is not excluded.
+// - "picked": only campaigns in pickedCampaignIds.
+export type CampaignMode = "all" | "picked";
+
 // Chat presence (docs/superpowers/specs/2026-10-05-chat-presence-design.md):
 // whether LurkLoot is in the watched channel's chat. Runtime only; attached to
 // snapshots, never persisted.
@@ -570,6 +581,10 @@ export interface PlatformSettings {
   campaignPins: string[];
   // This platform's campaigns the user excluded: never farmed.
   excludedCampaignIds: string[];
+  campaignMode: CampaignMode;
+  // This platform's campaigns the user picked. Read only while campaignMode is
+  // "picked", and an exclusion wins over a pick. Changed through campaignPicks.ts.
+  pickedCampaignIds: string[];
   // This platform's campaigns with no linked account (real on Kick, which
   // accrues watch progress before linking): farmed, skipped or farmed last.
   unlinkedCampaigns: UnlinkedCampaignMode;
@@ -593,28 +608,31 @@ export interface PlatformSettings {
 
 // Per-platform settings carry the claim toggles that only make sense on that
 // platform, so the type never advertises a knob the platform ignores.
+// "picked": only channels the user turned on. "watchlist": every Watchlist
+// channel too. "all": every streak the platform lists.
+export type WatchStreakDefault = "picked" | "watchlist" | "all";
+
 export interface TwitchPlatformSettings extends PlatformSettings {
   autoClaimChannelPoints: boolean;
   // Advanced: require DropsHighlightService_AvailableDrops to list a campaign
   // before farming it on a channel. Off by default — see #400 and
   // TwitchAdapterOptions.strictCampaignAvailability.
   strictCampaignAvailability: boolean;
+  // Let a campaign about to end go ahead of an open once-a-day reward window
+  // (#1118) when waiting out that window's watch time today would make it miss
+  // a reward it can still finish now. Off by default: an open window always
+  // goes first. See rankCampaigns.
+  endingBeforeDailyRewards: boolean;
   // Advanced: claim channel-point bonuses from Twitch's live Hermes
   // notification. On by default. Off restores the one-minute ChannelPointsContext
   // alarm as the only dedicated claim trigger. See #529.
   channelPointsPushClaim: boolean;
-  // Watchlist channels whose watch streak Lurkloot maintains (#897).
-  // Always a subset of watchlistChannels, in no meaningful order: the
-  // watchlist's own order decides. Empty by default.
-  watchlistStreakChannels: string[];
-  // Advanced: healthy watch time a streak attempt gets before it ends as not
-  // confirmed, in minutes. A safety budget, not Twitch's own threshold.
-  watchStreakBudgetMinutes: number;
-  // Advanced: how long an attempt rests after a round that never played.
-  watchStreakRetryCooldownMinutes: number;
-  // Advanced: rounds of failed playback before an attempt ends as couldn't
-  // watch. Each round can open a watch tab, so it is bounded.
-  watchStreakMaxRounds: number;
+  // Which channels' watch streaks are kept unless the user switched one by hand
+  // (#1272, packages/shared/src/watchStreaks.ts).
+  watchStreakDefault: WatchStreakDefault;
+  // Lowercase logins turned on, and off, by hand. A login is in at most one.
+  watchStreakChannels: string[];
+  watchStreakIgnoredChannels: string[];
 }
 
 export interface KickPlatformSettings extends PlatformSettings {
@@ -688,6 +706,16 @@ export interface EngineSettings {
   postClaimHandoffMaxSeconds: number;
   skipUnfinishableRewards: boolean;
   deadlineSafetyMarginMinutes: number;
+  // Display only: list a campaign as Completed (Finished) once every reward its
+  // Rewards to farm choices cover is obtained, even with other rewards left
+  // that those choices skip. Off lists it there only when every reward is
+  // claimed. Nothing that farms or claims reads it (see campaignSection).
+  completedByRewardFilter: boolean;
+  // Keep a copy of each campaign earned from once the platform stops reporting
+  // it, so Completed still lists it (SchedulerState.campaignHistory). Off keeps
+  // none, deletes the kept ones as it is saved, and Completed lists only what
+  // the platform reports. Nothing that farms or claims reads it.
+  keepFinishedCampaigns: boolean;
   // Kill switch for the critical-failure detector and its popup prompt. On by
   // default; thresholds themselves are fixed constants in core.
   criticalFailurePromptEnabled: boolean;
@@ -791,11 +819,22 @@ export interface ExtensionSettings extends EngineSettings {
 // A reward claim Lurkloot keeps after it deleted the campaign.
 export type ClaimedRewardRecord = Pick<DropReward, "id" | "claimKey" | "claimId">;
 
-// A campaign the user removed from Completed (#1238): its id, and the claims
-// that tell it is finished should the platform stop reporting them.
+// A campaign the user removed from Completed (#1238), and the claims that tell
+// it is finished should the platform stop reporting them. The id names the
+// campaign and the account it was removed on (accountCampaignKey in
+// campaignFilters.ts). A record without an account (one made before records
+// were kept per account, or while no account was known) applies to every
+// account.
 export interface RemovedCampaign {
   id: string;
   claimed: ClaimedRewardRecord[];
+}
+
+// A campaign kept after the platform stopped reporting it (campaignHistory),
+// without its channel list, and the campaign owner key (ID or login fallback).
+export interface CampaignHistoryEntry {
+  campaign: DropCampaign;
+  accountId?: string;
 }
 
 export interface SchedulerState {
@@ -838,10 +877,28 @@ export interface SchedulerState {
   // or expired it is never stored in `campaigns` again. Kept through a reset of
   // Lurkloot, and never pruned: a pruned one would come back.
   removedCampaigns?: Partial<Record<Platform, RemovedCampaign[]>>;
+  // When each reward was first stored as obtained, by platform, account, campaign id and
+  // reward id: the record DropReward.obtainedAt is filled from. Kept apart from
+  // `campaigns`, which every refresh replaces and the scheduler empties while a
+  // platform is signed out or paused. Written only by stampObtainedRewards.
+  obtainedRewardTimes?: ObtainedRewardTimes;
+  // Campaigns the platform stopped reporting after the account earned from
+  // them, so Completed still lists them: up to 100 per platform, never one that
+  // `campaigns` holds, and none while keepFinishedCampaigns is off. Written only
+  // by recordCampaignHistory and by removals from Completed; farming never
+  // reads it.
+  campaignHistory?: Partial<Record<Platform, CampaignHistoryEntry[]>>;
+  // The account the stored campaigns of each platform belong to, so a campaign
+  // that leaves for campaignHistory is kept under it. Refreshes supply the owner alongside the
+  // list. Local edits and auth checks preserve it until the next refresh.
+  campaignAccounts?: Partial<Record<Platform, string>>;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
-  // Watch-streak maintenance attempts (#897). Runtime only: never exported
-  // with the settings, pruned on every write.
+  // Watch-streak attempts and their day history (#1272), read and written only
+  // by the streak lane. Runtime only: never exported with the settings.
   watchStreaks?: Partial<Record<Platform, WatchStreakState>>;
+  // The platform's own list of the account's watch streaks, read and written
+  // only by the streak lane (#1272).
+  watchStreakLists?: Partial<Record<Platform, WatchStreakList>>;
   lastTickAt?: string;
   // ISO timestamp recorded once by the background on install; drives the
   // time-based rate/review nudge. Undefined means "unknown" (pre-feature state).
@@ -907,6 +964,9 @@ export interface WatchlistChannelStatus {
   displayName?: string;
   categoryName?: string;
   viewerCount?: number;
+  // The channel's profile picture (https), when the platform sent one. The
+  // entry keeps it as its own `imageUrl` rather than in `status`.
+  imageUrl?: string;
 }
 
 export interface WatchlistChannelStatusEntry {
@@ -918,6 +978,53 @@ export interface WatchlistChannelStatusEntry {
   status?: WatchlistChannelStatus;
   // When `status` was read.
   fetchedAt?: string;
+  // The channel's last known profile picture (https). Unlike `status` it does
+  // not go stale: it stays while the channel is in the Watchlist, and a newer
+  // answer replaces it.
+  imageUrl?: string;
+  // Whether the channel has channel points turned on, from its own lookup.
+  // Unset until one has answered. Like the picture it does not go stale: it
+  // stays until a newer answer says otherwise.
+  pointsEnabled?: boolean;
+  // When channel points were last asked about, answered or not.
+  pointsCheckedAt?: string;
+}
+
+// One of the account's watch streaks, as the platform itself reports it (#1272).
+export interface WatchStreakStream {
+  broadcastId: string;
+  startedAt?: string;
+  gameId?: string;
+  gameName?: string;
+}
+
+export interface WatchStreakEntry {
+  channelId: string;
+  // Lowercase.
+  login: string;
+  displayName?: string;
+  imageUrl?: string;
+  count: number;
+  // When the platform last counted a stream toward it.
+  countedAt?: string;
+  // The platform says it still needs a watch. Says nothing about being live.
+  due: boolean;
+  // Whether the account follows the channel. Unset when the platform did not say.
+  followed?: boolean;
+  // Present while the channel is live.
+  stream?: WatchStreakStream;
+}
+
+export interface WatchStreakList {
+  // The account the entries belong to. Entries never cross accounts.
+  accountId: string;
+  // Stamped on every attempt, so a failing read is retried on the next interval.
+  checkedAt: string;
+  // When `entries` was read. Unset until a read has worked.
+  fetchedAt?: string;
+  // When every entry's `followed` was last looked up. Unset until one worked.
+  followsCheckedAt?: string;
+  entries: WatchStreakEntry[];
 }
 
 export interface WatchlistStatusPoll {
@@ -952,62 +1059,39 @@ export interface WatchDecision {
   reasonCode: WatchReasonCode;
 }
 
-// Watch-streak maintenance (#897, packages/core/src/core/watchStreaks.ts). One
-// attempt per signed-in account, channel and broadcast. A terminal outcome
-// stays terminal for that broadcast; a new broadcast gets a new attempt.
-// "credited": the platform reported the streak payout for this broadcast.
-// "not_confirmed": the watch budget ran out without that report.
-// "playback_failed": every round ran out of healthy checks before the budget
-// was watched (#942), so the streak was never really attempted.
-// None claims anything about the user's streak count.
-export type WatchStreakOutcome = "pending" | "credited" | "not_confirmed" | "playback_failed";
+// One try at keeping a channel's watch streak (#1272,
+// packages/core/src/core/watchStreaks.ts). Only the latest one per account and
+// channel is stored.
+// "credited": the platform counted the stream.
+// "not_confirmed": every round of watch events ran out without that.
+export type WatchStreakOutcome = "pending" | "credited" | "not_confirmed";
 
 export interface WatchStreakAttempt {
   accountId: string;
   channelId: string;
   broadcastId: string;
-  // Lowercased login, for display only. Identity is the ids above.
+  // Lowercased login. Identity is the ids above.
   username: string;
   outcome: WatchStreakOutcome;
-  // Healthy watching observed by the engine, in milliseconds.
-  watchedMs: number;
-  // Ticks in the current round that found this attempt's channel selected but
-  // not healthy. Reset when the round ends.
-  unhealthyChecks: number;
-  // Rounds that ran out of healthy checks. Never reset, so merges and restarts
-  // keep the bound.
-  failedRounds: number;
-  // When a round ran out of healthy checks: the attempt rests until then.
+  // The platform's count and stamp when the attempt started: a later stamp or a
+  // higher count means it was counted.
+  startCount: number;
+  startCountedAt?: string;
+  // Watch events sent, over every round.
+  sent: number;
+  lastSentAt?: string;
+  // After a round that failed: the attempt rests until then.
   retryAt?: string;
   startedAt: string;
   updatedAt: string;
   completedAt?: string;
 }
 
-// What the popup shows beside a maintained Watchlist row.
-export type WatchStreakRowStatus =
-  | "pending"
-  | "watching"
-  | "credited"
-  | "not_confirmed"
-  | "playback_failed"
-  | "unavailable";
-
 export interface WatchStreakState {
   attempts: WatchStreakAttempt[];
-  // The attempt whose healthy watch was last observed, and when. Elapsed time
-  // is only counted from this stamp, so a suspended worker, a pause or a
-  // switch away never counts.
-  observing?: { key: string; at: string };
-  // Last status of each maintained row, written by the tick for the popup.
-  rows?: Record<string, WatchStreakRowStatus>;
-  // Whether this host can observe the streak payout at all, as of the last
-  // tick. Undefined until a tick has run.
-  observerAvailable?: boolean;
-  // What Lurkloot saw of each maintained channel, per local day, kept for
-  // WATCH_STREAK_HISTORY_DAYS after the attempts themselves are pruned. Keyed
-  // by lowercased login, then YYYY-MM-DD. A record of Lurkloot's own attempts,
-  // not the platform's streak count.
+  // What Lurkloot saw of each kept channel, per local day, kept for
+  // WATCH_STREAK_HISTORY_DAYS. Keyed by lowercased login, then YYYY-MM-DD. A
+  // record of Lurkloot's own attempts, not the platform's streak count.
   history?: Record<string, Record<string, WatchStreakDayOutcome>>;
 }
 

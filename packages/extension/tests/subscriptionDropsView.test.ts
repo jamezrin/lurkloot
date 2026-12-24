@@ -4,8 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import type { DropCampaign, DropReward, WatchSession } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { I18nContext } from "../../popup-ui/src/context";
-import { QueuePanel } from "../../popup-ui/src/queue";
+import { I18nContext } from "../../ui/src/context";
+import { QueuePanel } from "../../ui/src/queue";
 import { evaluateCampaignFarming } from "@lurkloot/shared/campaignFarming";
 import {
   campaignFilterCategories,
@@ -13,8 +13,8 @@ import {
   campaignStats,
   campaignTimeline,
   campaignViewFromCampaign,
-} from "../../popup-ui/src/viewModels";
-import type { CampaignView, TFunction } from "../../popup-ui/src/types";
+} from "../../ui/src/viewModels";
+import type { CampaignView, TFunction } from "../../ui/src/types";
 
 const idleSession: WatchSession = {
   platform: "twitch",
@@ -105,6 +105,9 @@ function renderQueueMarkup(campaigns: CampaignView[], refreshing: boolean): stri
         onUnlinkedCampaignsChange: () => {},
         onRefreshCampaign: () => {},
         onPinChange: () => {},
+        campaignMode: "all" as const,
+        onCampaignModeChange: () => undefined,
+        onTogglePick: () => undefined,
         onToggleExclude: () => {},
         onOpenGames: () => {},
         onOpenSettings: () => {},
@@ -737,6 +740,9 @@ describe("the exclude button on a campaign with nothing to watch", () => {
           onUnlinkedCampaignsChange: () => {},
           onRefreshCampaign: () => {},
           onPinChange: () => {},
+          campaignMode: "all" as const,
+          onCampaignModeChange: () => undefined,
+          onTogglePick: () => undefined,
           onToggleExclude: () => {},
           onOpenGames: () => {},
           onOpenSettings: () => {},
@@ -772,5 +778,51 @@ describe("the exclude button on a campaign with nothing to watch", () => {
     const match = button(render(view));
     expect(match?.[0]).toContain('aria-pressed="true"');
     expect(match?.[1]).toContain("campaignCategoryBlocked");
+  });
+});
+
+describe("a campaign finished by its Rewards to farm", () => {
+  // A claimed badge beside a subscriber item the filter skips.
+  const source = campaign("partly-claimed", [
+    reward({
+      id: "badge",
+      benefits: [{ type: "badge" }],
+      requiredMinutes: 60,
+      watchedMinutes: 60,
+      requirement: "watch",
+      isWatchBased: true,
+      status: "claimed",
+    }),
+    reward({ id: "sub", requirement: "subscription", requiredSubs: 1 }),
+  ]);
+  const withOption = (on: boolean) => {
+    const base = mergeSettings(undefined);
+    return {
+      ...base,
+      completedByRewardFilter: on,
+      platform: {
+        ...base.platform,
+        twitch: {
+          ...base.platform.twitch,
+          rewardFilter: { ...defaultRewardFilter("twitch"), subscriptions: "skip" as const },
+        },
+      },
+    };
+  };
+  const view = (on: boolean) =>
+    campaignViewFromCampaign(source, idleSession, false, {
+      skipUnfinishableRewards: true,
+      deadlineSafetyMarginMinutes: 0,
+      settings: withOption(on),
+    });
+
+  it("reads finished, in Completed, while the option is on", () => {
+    expect(view(true)).toMatchObject({ section: "completed", lifecycle: "finished" });
+  });
+
+  it("stays a skipped campaign with no lifecycle while it is off", () => {
+    const off = view(false);
+    expect(off.section).toBe("skipped");
+    expect(off.lifecycle).toBeUndefined();
   });
 });

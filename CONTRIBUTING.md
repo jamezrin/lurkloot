@@ -29,7 +29,7 @@ Lurkloot is a TypeScript pnpm monorepo. The packages under `packages/`:
 | `packages/extension` | `@lurkloot/extension` | The WXT WebExtension shell: entrypoints, browser adapters, and the test suite. |
 | `packages/core` | `@lurkloot/core` | The browser-free farming engine: scheduler, controller, platform adapters and parsers. |
 | `packages/cli` | `@lurkloot/cli` | The headless/Docker runtime built on the same engine. |
-| `packages/popup-ui` | `@lurkloot/popup-ui` | The shared React popup UI, used by the extension, the site demo, and the app UI. |
+| `packages/ui` | `@lurkloot/ui` | The shared React popup UI, used by the extension, the site demo, and the app UI. |
 | `packages/app-ui` | `@lurkloot/app-ui` | The full-window app UI that `lurkloot serve` serves, built from the popup's views. |
 | `packages/locales` | `@lurkloot/locales` | Localized message catalogs and the catalog loader. |
 | `packages/shared` | `@lurkloot/shared` | Framework-agnostic contracts: models, settings, messages, logging. |
@@ -102,7 +102,7 @@ adds a slow font download.
 ## Testing guidelines
 
 Tests use Vitest in a Node environment with globals enabled. Most live in `packages/extension/tests/`,
-which also covers `core`, `shared`, and `popup-ui`; the `cli`, `app-ui`, `store-sync`, and `site`
+which also covers `core`, `shared`, and `ui`; the `cli`, `app-ui`, `store-sync`, and `site`
 packages keep their own `tests/` directory. Add focused `*.test.ts` files named after the module under test, such as `scheduler.test.ts` or
 `parsers.test.ts`.
 

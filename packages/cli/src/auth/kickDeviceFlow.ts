@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { saveCredentials } from "../authStore";
 import { createTvLinkAuthenticator } from "../transport/kick";
 import { createImpersonatingClient, type ImpersonationBackend } from "../transport/impersonation";
 import type { Logger } from "../logger";
 import { waitForDeviceApproval, type DeviceLoginFlow } from "./deviceLogin";
+import { describeSignIn, type IdentifyUser, saveSignIn, type SignInTarget } from "./signIn";
 
 // Kick's smart-TV link flow, so a headless host can get a Kick session token
 // with no browser: generate a uuid + short code, show the user the activation
@@ -12,10 +12,8 @@ import { waitForDeviceApproval, type DeviceLoginFlow } from "./deviceLogin";
 // open-source KCIKTV client authenticate — the token it returns is the same
 // session Bearer the cookie export yields, so farming uses it unchanged.
 //
-// The authenticate endpoint sits behind Kick's Cloudflare WAF (a plain fetch
-// gets HTTP 403 "Request blocked by security policy."), so the request rides the
-// same impersonated Chrome fingerprint (impit, or cycletls when configured) the
-// impersonate transport uses for Kick.
+// Android uses the same TV link over native fetch, without a desktop add-on.
+export type KickSignInBackend = ImpersonationBackend | "http";
 const LOGIN_URL = "https://kick.com/tv/login";
 // The flow is push-driven in the apps (a Pusher `tv-setup-<uuid>` event), but
 // polling the authenticate endpoint until it returns a token works headlessly.
@@ -35,7 +33,11 @@ export function requestTvLink(): TvLink {
 }
 
 // Resolves the link once the user approves it (the response carries a token).
-export type TvLinkAuthenticator = (uuid: string, code: string) => Promise<{ token?: string }>;
+export type TvLinkAuthenticator = (
+  uuid: string,
+  code: string,
+  signal?: AbortSignal,
+) => Promise<{ token?: string }>;
 
 // The authenticate call and what it holds (the impersonating client, and with
 // cycletls its helper process), so the flow can release it however it ends.
@@ -44,9 +46,10 @@ export interface TvLinkClient {
   dispose(): Promise<void>;
 }
 
-async function createImpersonatedTvLinkClient(
-  backend: ImpersonationBackend,
-): Promise<TvLinkClient> {
+async function createTvLinkClient(backend: KickSignInBackend): Promise<TvLinkClient> {
+  if (backend === "http") {
+    return { authenticate: createTvLinkAuthenticator("http"), dispose: async () => {} };
+  }
   const client = await createImpersonatingClient(backend);
   return {
     authenticate: createTvLinkAuthenticator(client),
@@ -54,21 +57,20 @@ async function createImpersonatedTvLinkClient(
   };
 }
 
-// Starts a TV link and returns the flow. Kick does not document a "pending"
-// body, so any response without a token is treated as still-waiting; the only
-// terminal outcomes are a token or the deadline. The uuid and code together
+// Starts a TV link and returns the flow. A successful poll without a token
+// means approval is pending. The uuid and code together
 // let anyone collect the token once the user approves, so the link is shown to
 // the user and never logged by `serve`.
 export async function startKickDeviceLogin(
   options: {
     createClient?: () => Promise<TvLinkClient>;
     link?: TvLink;
-    backend?: ImpersonationBackend;
+    backend?: KickSignInBackend;
   } = {},
 ): Promise<DeviceLoginFlow> {
   const link = options.link ?? requestTvLink();
   const createClient =
-    options.createClient ?? (() => createImpersonatedTvLinkClient(options.backend ?? "impit"));
+    options.createClient ?? (() => createTvLinkClient(options.backend ?? "impit"));
   // Started on the first poll, so the link is shown before the client loads.
   let client: Promise<TvLinkClient> | undefined;
   return {
@@ -78,9 +80,12 @@ export async function startKickDeviceLogin(
     intervalMs: POLL_INTERVAL_SECONDS * 1000,
     expiresInMs: EXPIRES_IN_SECONDS * 1000,
     expiredMessage: "TV link code expired before approval",
-    poll: async () => {
+    poll: async (signal) => {
       client ??= createClient();
-      const { token } = await (await client).authenticate(link.uuid, link.code);
+      const { authenticate } = await client;
+      const { token } = await (signal
+        ? authenticate(link.uuid, link.code, signal)
+        : authenticate(link.uuid, link.code));
       return token ? { status: "approved", token } : { status: "pending" };
     },
     credentials: (sessionToken) => ({ kick: { sessionToken } }),
@@ -98,7 +103,9 @@ export async function startKickDeviceLogin(
 export async function kickDeviceLogin(
   authDir: string,
   logger: Logger,
-  backend: ImpersonationBackend = "impit",
+  identify: IdentifyUser,
+  target: SignInTarget,
+  backend: KickSignInBackend = "impit",
 ): Promise<void> {
   const flow = await startKickDeviceLogin({ backend });
   try {
@@ -113,8 +120,14 @@ export async function kickDeviceLogin(
       "login",
     );
     const sessionToken = await waitForDeviceApproval(flow);
-    saveCredentials(authDir, flow.credentials(sessionToken));
-    logger.info("Kick device login complete; token saved", "login");
+    const result = await saveSignIn({
+      authDir,
+      platform: "kick",
+      credentials: flow.credentials(sessionToken),
+      target,
+      identify,
+    });
+    logger.info(`Kick device login complete. ${describeSignIn(result)}`, "login");
   } finally {
     await flow.dispose();
   }

@@ -21,21 +21,11 @@ export function createStateCommit<S extends EngineSettings>(
   | "stateRevision"
   | "readSettingsAndState"
   | "commitState"
-  | "persistAndReport"
   | "persistPlatformAndReport"
   | "persistPlatformState"
-  | "saveOperationalState"
   | "settleCommitHooks"
 > {
   const { reportBestEffort } = lateBound(calls);
-
-  async function persistAndReport(
-    state: SchedulerState,
-    events: readonly EngineEvent[] = [],
-  ): Promise<void> {
-    await saveOperationalState(state);
-    await reportBestEffort(events);
-  }
 
   async function persistPlatformAndReport(
     platform: Platform,
@@ -65,10 +55,6 @@ export function createStateCommit<S extends EngineSettings>(
     return result.status !== "stale";
   }
 
-  async function saveOperationalState(state: SchedulerState): Promise<void> {
-    await transaction.commitWholeState(state);
-  }
-
   return {
     withSettingsLock: transaction.withSettingsLock,
     withPlatformLock: transaction.withPlatformLock,
@@ -78,10 +64,8 @@ export function createStateCommit<S extends EngineSettings>(
     stateRevision: transaction.stateRevision,
     readSettingsAndState: transaction.readSettingsAndState,
     commitState: transaction.commit,
-    persistAndReport,
     persistPlatformAndReport,
     persistPlatformState,
-    saveOperationalState,
     settleCommitHooks: transaction.settleCommitHooks,
   };
 }

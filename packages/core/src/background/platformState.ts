@@ -1,5 +1,4 @@
 import type { Platform, SchedulerState } from "@lurkloot/shared/models";
-import { mergeWatchStreakState } from "../core/watchStreaks";
 
 function mergeOptionalEntry<T>(
   destination: Partial<Record<Platform, T>> | undefined,
@@ -34,11 +33,8 @@ function newestTimestamp(
 // - "optionalPlatform": the same, except that an entry missing from the source
 //   deletes the stored one.
 // - "newestTimestamp": the newer of the two ISO timestamps wins.
-// - "watchStreaks": like "optionalPlatform", except that the committing
-//   platform's attempts merge with the stored ones and only move forward
-//   (mergeWatchStreakState), so a payout recorded while a tick ran survives.
 // - "global": not owned by either platform, so the stored value is kept. Its
-//   writers save it with a whole-state commit.
+//   writers change it in a commit of their own.
 export const SCHEDULER_STATE_MERGE = {
   sessions: "platform",
   authHealth: "platform",
@@ -54,20 +50,31 @@ export const SCHEDULER_STATE_MERGE = {
   watchlistStatus: "optionalPlatform",
   campaignSearchBackoffs: "optionalPlatform",
   deadlineInfeasibleRewardIds: "optionalPlatform",
-  watchStreaks: "watchStreaks",
   lastTickAt: "newestTimestamp",
   twitchExtensions: "global",
   chatPresence: "global",
   installedAt: "global",
-  // Written only by the farming-session reconcile, as a whole-state commit; a
+  // Written only by the streak lane, which commits outside the tick. A tick's
+  // copy may predate a read, a watch event or a payout.
+  watchStreaks: "global",
+  watchStreakLists: "global",
+  // Written only by the farming-session reconcile, in a commit of its own; a
   // platform tick never owns it.
   farmingSessions: "global",
   // Written by the user's removals and by dropRemovedCampaigns, which every
   // commit runs on the merged state. A tick's copy may predate a removal.
   removedCampaigns: "global",
+  // Written only by stampObtainedRewards, which every commit runs on the merged
+  // state. A tick's copy may predate a reward another commit stamped.
+  obtainedRewardTimes: "global",
+  // Written only by recordCampaignHistory, which every commit runs on the merged
+  // state, and by removals. A tick's copy may predate either.
+  campaignHistory: "global",
+  // A refreshed campaign list and its owner travel together.
+  campaignAccounts: "optionalPlatform",
 } as const satisfies Record<
   keyof SchedulerState,
-  "platform" | "optionalPlatform" | "watchStreaks" | "newestTimestamp" | "global"
+  "platform" | "optionalPlatform" | "newestTimestamp" | "global"
 >;
 
 export type SchedulerStateMergeKind = (typeof SCHEDULER_STATE_MERGE)[keyof SchedulerState];
@@ -92,15 +99,6 @@ export function mergePlatformState(
     } else if (kind === "optionalPlatform") {
       const field = key as KeysOfKind<"optionalPlatform">;
       merged[field] = mergeOptionalEntry<unknown>(destination[field], source[field], platform);
-    } else if (kind === "watchStreaks") {
-      const value = mergeWatchStreakState(
-        destination.watchStreaks?.[platform],
-        source.watchStreaks?.[platform],
-      );
-      const watchStreaks = { ...destination.watchStreaks };
-      if (value === undefined) delete watchStreaks[platform];
-      else watchStreaks[platform] = value;
-      merged.watchStreaks = watchStreaks;
     } else if (kind === "newestTimestamp") {
       const field = key as KeysOfKind<"newestTimestamp">;
       merged[field] = newestTimestamp(destination[field], source[field]);

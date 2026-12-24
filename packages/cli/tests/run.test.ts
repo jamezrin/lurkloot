@@ -1,7 +1,9 @@
+import { accountFile, accountsOn, loopStorage } from "./helpers/fakeFarming";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as scheduler from "@lurkloot/core/scheduler";
 import type { CredentialAvailability } from "@lurkloot/core/controller";
 import { resolveCompatibility } from "@lurkloot/core";
 import { heartbeatContextKey } from "@lurkloot/core/heartbeatCadence";
@@ -15,6 +17,7 @@ import {
   type PlatformAuthHealth,
   type SchedulerState,
   type WatchSession,
+  type WatchStreakEntry,
 } from "@lurkloot/shared/models";
 import type { PlatformAdapter } from "@lurkloot/core/adapter";
 import type { HeartbeatResult, TablessWatchController } from "@lurkloot/core/tablessWatch";
@@ -22,13 +25,15 @@ import type { EventEmitter } from "@lurkloot/shared/events";
 import { createTransport } from "../src/transport";
 import type { TransportHandle } from "../src/transport";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
-import { createSubscriptionWaitReporter, runLoop } from "../src/runtime/run";
+import { createSubscriptionWaitReporter } from "../src/runtime/accountEngine";
+import { runLoop } from "../src/runtime/run";
 import { createLogger } from "../src/logger";
 import type { Logger } from "../src/logger";
 import { deferred } from "./helpers/deferred";
 import { runCliBaselineCell } from "./helpers/tickBaseline";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import { saveState } from "../src/storage";
+import { settingsDocument } from "./helpers/settings";
 
 function reportBaseline(result: unknown): void {
   if (process.env.LURKLOOT_TICK_BASELINE === "1") {
@@ -60,10 +65,14 @@ function fakeAdapter(platform: Platform, health: PlatformAuthHealth): PlatformAd
 async function fakeTransport(
   health: Record<Platform, PlatformAuthHealth>,
 ): Promise<TransportHandle> {
-  const real = await createTransport("http", {}, "/tmp/lurkloot-run-compat", {
-    twitch: true,
-    kick: true,
-  });
+  const real = await createTransport(
+    "http",
+    {},
+    {
+      twitch: true,
+      kick: true,
+    },
+  );
   const build = (_emit: EventEmitter, settings: EngineSettings) => {
     const { compatibility, warnings } = real.createAdapters(() => {}, settings);
     return {
@@ -93,8 +102,11 @@ async function fakeTransport(
 const HEALTHY: PlatformAuthHealth = { status: "healthy", message: { key: "authHealthy" } };
 
 async function readAuthHealth(statePath: string): Promise<SchedulerState["authHealth"]> {
-  const state = JSON.parse(await readFile(statePath, "utf8")) as SchedulerState;
-  return state.authHealth;
+  const health = async (platform: Platform) => {
+    const text = await readFile(accountFile(statePath, platform, "state"), "utf8");
+    return (JSON.parse(text) as SchedulerState).authHealth[platform];
+  };
+  return { twitch: await health("twitch"), kick: await health("kick") };
 }
 
 let dir: string;
@@ -112,12 +124,12 @@ async function runOnce(
 ): Promise<string> {
   const statePath = join(dir, "state.json");
   await runLoop({
-    settings: DEFAULT_CLI_SETTINGS,
+    settings: settingsDocument(DEFAULT_CLI_SETTINGS),
     statePath,
-    transport: await fakeTransport(health),
+    ...accountsOn(await fakeTransport(health), PLATFORMS),
     logger: createLogger("error"),
     once: true,
-    checkCredentialAvailability: async (platform) => availability(platform),
+    checkCredentialAvailability: async ({ platform }) => availability(platform),
   });
   return statePath;
 }
@@ -170,22 +182,26 @@ describe("CLI subscription wait reporting", () => {
     const logger = createLogger("error");
     logger.info = vi.fn();
     await runLoop({
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath: join(dir, "state.json"),
-      transport: await fakeTransport({
-        twitch: { status: "healthy", checkedAt: "2026-09-01T20:00:00.000Z" },
-        kick: { status: "healthy", checkedAt: "2026-09-01T20:00:00.000Z" },
-      }),
+      ...accountsOn(
+        await fakeTransport({
+          twitch: { status: "healthy", checkedAt: "2026-09-01T20:00:00.000Z" },
+          kick: { status: "healthy", checkedAt: "2026-09-01T20:00:00.000Z" },
+        }),
+      ),
       logger,
       once: true,
       // Storage refuses every write, so no tick commits and no commit hook
       // runs; only the run's own report can log the stored wait.
-      stateStore: {
-        load: async () => stateWithSubscriptionWait("stored"),
-        save: async () => {
-          throw new Error("read-only storage");
+      storage: loopStorage({
+        state: {
+          load: async () => stateWithSubscriptionWait("stored"),
+          save: async () => {
+            throw new Error("read-only storage");
+          },
         },
-      },
+      }),
     });
     expect(logger.info).toHaveBeenCalledWith(expect.stringContaining("Reward stored"), "twitch");
   });
@@ -290,11 +306,12 @@ describe("CLI scheduler tick baseline", () => {
         // channel-points observer, as the extension's startup does. Since #590
         // the one-minute channel-points job fires in this window too. Since
         // #591 the CLI runs both tick jobs, like the extension, so the disabled
-        // platform's ticks construct its adapter as well. This watcher has no
+        // platform's ticks construct its adapter as well, except for the first
+        // one: an account starts with its own platform's only. This watcher has no
         // poll between health commits, so the watch job keeps its one-minute
         // period and adds no wake of its own. The account-progress job builds
         // the enabled platform's adapter once to learn whether it reads any.
-        adapterConstructions: platform === "twitch" ? 11 : 9,
+        adapterConstructions: platform === "twitch" ? 10 : 8,
         watcherReconciliations: 1,
       });
       expect(result.durationsMs).toEqual({
@@ -318,22 +335,16 @@ describe("CLI scheduler tick baseline", () => {
     reportBaseline(result);
 
     // The stacked controller performs five shared-engine loads in both hosts.
-    // Since #591 a one-shot run fires both tick jobs, like every poll: the
-    // disabled platform's tick adds four loads and saves its disabled state
-    // once, and the run reads the state once more to report stored
-    // subscription waits. The two ticks run concurrently, and a tick reuses
-    // its own read when nothing was saved since (`loadLatest` in tickRun.ts),
-    // so whether the other tick's save lands in between decides one load.
-    // The first reported batch also reads the state once to learn the open
-    // farming sessions it stamps (farmingSessions.ts).
-    const stateLoads = "stateLoads" in result ? result.stateLoads : undefined;
-    expect([10, 11]).toContain(stateLoads);
+    // An account's one-shot run ticks its own platform only, and reads the
+    // state once more to report stored subscription waits. The first reported
+    // batch also reads the state once to learn the open farming sessions it
+    // stamps (farmingSessions.ts).
     expect(result).toEqual({
       host: "cli",
       platform,
       scenario: "idle",
-      stateLoads,
-      stateSaves: 3,
+      stateLoads: 7,
+      stateSaves: 2,
       counts: {
         adapterOperations: 2,
         campaignDiscovery: 1,
@@ -342,8 +353,8 @@ describe("CLI scheduler tick baseline", () => {
         heartbeatAttempts: 0,
         heartbeatBlockedByDiscovery: 0,
         discoveryBlockedByHeartbeat: 0,
-        // One per tick job: the disabled platform ticks too (#591).
-        adapterConstructions: 2,
+        // One per tick job, and an account has one.
+        adapterConstructions: 1,
         watcherReconciliations: 0,
       },
       durationsMs: {
@@ -371,8 +382,8 @@ describe("CLI scheduler tick baseline", () => {
       campaignDiscovery: 1,
       candidateListings: 1,
       channelChecks: 1,
-      // One per tick job: the disabled platform ticks too (#591).
-      adapterConstructions: 2,
+      // One per tick job, and an account has one.
+      adapterConstructions: 1,
       watcherReconciliations: 1,
     });
     expect(result.outcomeCampaignId).toBe(`${platform}-campaign`);
@@ -420,8 +431,8 @@ describe("CLI scheduler tick baseline", () => {
       campaignDiscovery: 1,
       candidateListings: scenario === "higherPriorityUnavailable" ? 2 : 1,
       channelChecks: scenario === "higherPriorityUnavailable" ? 2 : 1,
-      // One per tick job: the disabled platform ticks too (#591).
-      adapterConstructions: 2,
+      // One per tick job, and an account has one.
+      adapterConstructions: 1,
       watcherReconciliations: 1,
     });
     expect(result.durationsMs).toEqual({
@@ -503,15 +514,17 @@ describe("runLoop disabled platform cleanup", () => {
     };
 
     await runLoop({
-      settings,
+      settings: settingsDocument(settings),
       statePath,
-      transport: await fakeTransport({ twitch: HEALTHY, kick: HEALTHY }),
+      ...accountsOn(await fakeTransport({ twitch: HEALTHY, kick: HEALTHY }), PLATFORMS),
       logger: createLogger("error"),
       once: true,
       checkCredentialAvailability: async () => ({ status: "available" }),
     });
 
-    const state = JSON.parse(await readFile(statePath, "utf8")) as SchedulerState;
+    const state = JSON.parse(
+      await readFile(accountFile(statePath, "kick", "state"), "utf8"),
+    ) as SchedulerState;
     expect(state.campaigns.kick).toEqual([]);
     expect(state.sessions.kick).toMatchObject({
       status: "paused",
@@ -531,22 +544,24 @@ describe("runLoop interval baseline", () => {
     };
     const transport = await fakeTransport({ twitch: HEALTHY, kick: HEALTHY });
     const running = runLoop({
-      settings: {
+      settings: settingsDocument({
         ...DEFAULT_CLI_SETTINGS,
         platform: {
           twitch: { ...DEFAULT_CLI_SETTINGS.platform.twitch, enabled: false },
           kick: { ...DEFAULT_CLI_SETTINGS.platform.kick, enabled: false },
         },
-      },
+      }),
       statePath: join(dir, "disabled-state.json"),
-      transport,
+      ...accountsOn(transport),
       logger: createLogger("error"),
-      stateStore: {
-        load: async () => state,
-        save: async (next) => {
-          state = next;
+      storage: loopStorage({
+        state: {
+          load: async () => state,
+          save: async (next) => {
+            state = next;
+          },
         },
-      },
+      }),
     });
     try {
       await vi.waitFor(() => expect(state.sessions.twitch.status).toBe("paused"));
@@ -599,15 +614,17 @@ describe("runLoop interval baseline", () => {
     };
 
     const running = runLoop({
-      settings,
+      settings: settingsDocument(settings),
       statePath: join(dir, "interval-state.json"),
-      stateStore: {
-        load: async () => state,
-        save: async (next) => {
-          state = next;
+      storage: loopStorage({
+        state: {
+          load: async () => state,
+          save: async (next) => {
+            state = next;
+          },
         },
-      },
-      transport,
+      }),
+      ...accountsOn(transport, PLATFORMS),
       logger,
       checkCredentialAvailability: async () => ({ status: "available" }),
     });
@@ -682,6 +699,9 @@ function fakeHeartbeatWatcher(
 }
 
 interface HeartbeatDriverHarnessOptions {
+  campaignSearchBackoffs?: SchedulerState["campaignSearchBackoffs"];
+  selectCandidates?: PlatformAdapter["selectCandidateChannel"];
+  listCandidates?: PlatformAdapter["listCandidateChannels"];
   checkAuthHealth?: PlatformAdapter["checkAuthHealth"];
   onStateSave?: (statePath: string, state: SchedulerState) => Promise<void>;
   refreshCampaigns?: (call: number) => Promise<DropCampaign[]>;
@@ -693,6 +713,8 @@ interface HeartbeatDriverHarnessOptions {
   once?: boolean;
   stopSignal?: AbortSignal;
   claimChannelPoints?: PlatformAdapter["claimChannelPoints"];
+  watchStreaks?: PlatformAdapter["watchStreaks"];
+  twitchSettings?: Partial<typeof DEFAULT_CLI_SETTINGS.platform.twitch>;
 }
 
 async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {}) {
@@ -717,6 +739,7 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
   // these jobs commit. File I/O would require a separate completion barrier.
   let state: SchedulerState = {
     ...structuredClone(DEFAULT_STATE),
+    campaignSearchBackoffs: options.campaignSearchBackoffs,
     authHealth: {
       ...DEFAULT_STATE.authHealth,
       twitch: HEALTHY,
@@ -739,6 +762,10 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
   twitch.createTablessWatcher = () => watcher;
   if (options.checkAuthHealth) twitch.checkAuthHealth = options.checkAuthHealth;
   if (options.claimChannelPoints) twitch.claimChannelPoints = options.claimChannelPoints;
+  if (options.watchStreaks) {
+    Object.assign(twitch, { watchStreaks: options.watchStreaks });
+    twitch.checkAuthHealth = async () => ({ ...HEALTHY, accountId: "42" });
+  }
   twitch.refreshCampaigns = vi.fn(async () => {
     refreshCalls += 1;
     discoveryStarted.resolve();
@@ -746,7 +773,9 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
   });
   // The restart reconciliation pauses the seeded watch (#593), so the first
   // tick selects it again from discovery.
-  twitch.listCandidateChannels = vi.fn(async () => [HEARTBEAT_TEST_CHANNEL]);
+  if (options.selectCandidates) twitch.selectCandidateChannel = options.selectCandidates;
+  twitch.listCandidateChannels =
+    options.listCandidates ?? vi.fn(async () => [HEARTBEAT_TEST_CHANNEL]);
   twitch.checkChannel = vi.fn(
     async (candidate: ChannelCandidate): Promise<ChannelCheck> => ({
       live: true,
@@ -775,24 +804,30 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
     ...DEFAULT_CLI_SETTINGS,
     pollIntervalMinutes: 7,
     platform: {
-      twitch: { ...DEFAULT_CLI_SETTINGS.platform.twitch, enabled: true },
+      twitch: {
+        ...DEFAULT_CLI_SETTINGS.platform.twitch,
+        ...options.twitchSettings,
+        enabled: true,
+      },
       kick: { ...DEFAULT_CLI_SETTINGS.platform.kick, enabled: false },
     },
   };
   const running = runLoop({
-    settings,
+    settings: settingsDocument(settings),
     statePath,
-    stateStore: {
-      load: async () => {
-        await options.beforeLoadState?.();
-        return state;
+    storage: loopStorage({
+      state: {
+        load: async () => {
+          await options.beforeLoadState?.();
+          return state;
+        },
+        save: async (next) => {
+          await options.onStateSave?.(statePath, next);
+          state = next;
+        },
       },
-      save: async (next) => {
-        await options.onStateSave?.(statePath, next);
-        state = next;
-      },
-    },
-    transport,
+    }),
+    ...accountsOn(transport),
     logger: options.logger ?? createLogger("error"),
     checkCredentialAvailability: async () => ({ status: "available" }),
     ...(options.once ? { once: true } : {}),
@@ -808,6 +843,200 @@ describe("runLoop heartbeat driver", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(HEARTBEAT_TEST_START);
+  });
+
+  it.each([false, true])(
+    "starts the pinned watch before lower-ranked discovery finishes (saved backoff: %s)",
+    async (saved) => {
+      const slow = deferred<ChannelCandidate[]>();
+      const calls: string[] = [];
+      const { running, readState, watcher } = await startHeartbeatDriver({
+        campaignSearchBackoffs: saved
+          ? {
+              twitch: {
+                campaignId: "pinned",
+                retryAt: new Date(Date.now() + 300_000).toISOString(),
+                fingerprint: "old",
+              },
+            }
+          : undefined,
+        twitchSettings: { campaignPins: ["pinned"] },
+        selectCandidates: async (channels) => ({ channel: channels[0], checked: channels.length }),
+        refreshCampaigns: async () => [
+          HEARTBEAT_TEST_CAMPAIGN,
+          { ...HEARTBEAT_TEST_CAMPAIGN, id: "pinned" },
+        ],
+        listCandidates: async ({ id }) => {
+          calls.push(id);
+          return id === "pinned" ? [HEARTBEAT_TEST_CHANNEL] : slow.promise;
+        },
+      });
+      try {
+        expect(calls).toEqual(["pinned", HEARTBEAT_TEST_CAMPAIGN.id]);
+        expect(readState().sessions.twitch.campaignId).toBe("pinned");
+        expect(readState().campaigns.twitch).toHaveLength(2);
+        expect(watcher.start).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(watcher.tick).toHaveBeenCalledOnce();
+        slow.resolve([]);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(watcher.start).toHaveBeenCalledOnce();
+      } finally {
+        slow.resolve([]);
+        process.emit("SIGTERM");
+        await running;
+      }
+    },
+  );
+
+  it("uses the full scan when the first watch expires after preflight", async () => {
+    const select = scheduler.selectWatchTargetFromSnapshot;
+    const spy = vi
+      .spyOn(scheduler, "selectWatchTargetFromSnapshot")
+      .mockImplementationOnce(async (input) => {
+        const result = await select(input);
+        if (result.decision.action === "watch")
+          vi.setSystemTime(HEARTBEAT_TEST_START.getTime() + 3 * 3_600_000);
+        return result;
+      });
+    const { running, readState, watcher, twitch } = await startHeartbeatDriver({
+      twitchSettings: { campaignPins: ["first"] },
+      refreshCampaigns: async () => [
+        {
+          ...HEARTBEAT_TEST_CAMPAIGN,
+          id: "first",
+          endsAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
+        },
+        HEARTBEAT_TEST_CAMPAIGN,
+      ],
+    });
+    try {
+      expect(spy).toHaveBeenCalled();
+      expect(readState().sessions.twitch.campaignId).toBe(HEARTBEAT_TEST_CAMPAIGN.id);
+      expect(watcher.start).toHaveBeenCalledOnce();
+      expect(twitch.refreshCampaigns).toHaveBeenCalledOnce();
+    } finally {
+      spy.mockRestore();
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("waits for a higher priority repeat window opening during a directory read", async () => {
+    const calls: string[] = [];
+    const { running, readState, watcher } = await startHeartbeatDriver({
+      refreshCampaigns: async () => [
+        { ...HEARTBEAT_TEST_CAMPAIGN, endsAt: new Date(Date.now() + 2 * 3_600_000).toISOString() },
+        {
+          ...HEARTBEAT_TEST_CAMPAIGN,
+          id: "daily",
+          endsAt: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+          rewards: [
+            ...HEARTBEAT_TEST_CAMPAIGN.rewards,
+            {
+              ...HEARTBEAT_TEST_CAMPAIGN.rewards[0]!,
+              id: "repeat",
+              repeat: { times: 6, grantCount: 1 },
+              availableFrom: new Date(Date.now() + 30_000).toISOString(),
+            },
+          ],
+        },
+      ],
+      listCandidates: async ({ id }) => {
+        calls.push(id);
+        if (calls.length === 1) vi.setSystemTime(Date.now() + 40_000);
+        return [HEARTBEAT_TEST_CHANNEL];
+      },
+    });
+    try {
+      expect(calls).toEqual([HEARTBEAT_TEST_CAMPAIGN.id, "daily"]);
+      expect(readState().sessions.twitch.campaignId).toBe("daily");
+      expect(watcher.start).toHaveBeenCalledOnce();
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("passes over an offline pin and keeps the first live watch if later discovery fails", async () => {
+    const calls: string[] = [];
+    const { running, readState, watcher } = await startHeartbeatDriver({
+      twitchSettings: { campaignPins: ["offline", "live", "later"] },
+      refreshCampaigns: async () =>
+        ["later", "live", "offline"].map((id) => ({
+          ...HEARTBEAT_TEST_CAMPAIGN,
+          id,
+        })),
+      listCandidates: async ({ id }) => {
+        calls.push(id);
+        if (id === "later") throw new Error("Directory unavailable");
+        return id === "live" ? [HEARTBEAT_TEST_CHANNEL] : [];
+      },
+    });
+    try {
+      expect(calls).toEqual(["offline", "live", "later"]);
+      expect(readState().sessions.twitch.campaignId).toBe("live");
+      expect(watcher.start).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(watcher.tick).toHaveBeenCalledOnce();
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("waits for Watchlist discovery when the user ranks it before Drops", async () => {
+    const slow = deferred<ChannelCandidate[]>();
+    const { running, watcher } = await startHeartbeatDriver({
+      twitchSettings: {
+        watchSourcePriority: ["watchlist", "drops"],
+        watchlistChannels: ["preferred"],
+      },
+      refreshCampaigns: async () => [
+        HEARTBEAT_TEST_CAMPAIGN,
+        { ...HEARTBEAT_TEST_CAMPAIGN, id: "later" },
+      ],
+      listCandidates: async ({ id }) => (id === "later" ? slow.promise : [HEARTBEAT_TEST_CHANNEL]),
+    });
+    try {
+      expect(watcher.start).not.toHaveBeenCalled();
+      slow.resolve([]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(watcher.channelUrl).toContain("preferred");
+    } finally {
+      slow.resolve([]);
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("cancels the remaining channel scan on shutdown without starting another watch", async () => {
+    const slow = deferred<ChannelCandidate[]>();
+    let scan: AbortSignal | undefined;
+    const { running, watcher } = await startHeartbeatDriver({
+      twitchSettings: { campaignPins: ["first"] },
+      refreshCampaigns: async () => [
+        { ...HEARTBEAT_TEST_CAMPAIGN, id: "first" },
+        HEARTBEAT_TEST_CAMPAIGN,
+      ],
+      listCandidates: async ({ id }, options) => {
+        if (id === "first") return [HEARTBEAT_TEST_CHANNEL];
+        scan = options?.signal;
+        scan?.addEventListener("abort", () => slow.resolve([]), { once: true });
+        return slow.promise;
+      },
+    });
+    try {
+      expect(watcher.start).toHaveBeenCalledOnce();
+      expect(scan?.aborted).toBe(false);
+    } finally {
+      process.emit("SIGTERM");
+      await vi.advanceTimersByTimeAsync(0);
+      slow.resolve([]);
+      await running;
+    }
+    expect(scan?.aborted).toBe(true);
+    expect(watcher.start).toHaveBeenCalledOnce();
   });
 
   it("attempts heartbeats every minute independently of the seven-minute discovery period", async () => {
@@ -992,13 +1221,13 @@ describe("runLoop heartbeat driver", () => {
     try {
       failAdapterCreation = true;
       await vi.advanceTimersByTimeAsync(60_000);
-      expect(logger.error).toHaveBeenCalledWith("heartbeat adapter failed", "heartbeat");
+      expect(logger.error).toHaveBeenCalledWith("heartbeat adapter failed", "twitch/heartbeat");
       expect(watcher.tick).not.toHaveBeenCalled();
 
       failAdapterCreation = false;
       await vi.advanceTimersByTimeAsync(6 * 60_000);
       expect(twitch.refreshCampaigns).toHaveBeenCalledTimes(2);
-      expect(logger.error).not.toHaveBeenCalledWith(expect.any(String), "tick");
+      expect(logger.error).not.toHaveBeenCalledWith(expect.any(String), "twitch/tick");
     } finally {
       process.emit("SIGTERM");
       await running;
@@ -1186,6 +1415,67 @@ describe("runLoop heartbeat driver", () => {
       process.removeListener("SIGINT", existingSigint);
       process.removeListener("SIGTERM", existingSigterm);
     }
+  });
+
+  const streakSource = (read: () => Promise<WatchStreakEntry[]>) => ({
+    limits: { creditedChannels: 2, confirmAfterEvents: 4 },
+    read: vi.fn(async () => ({ accountId: "42", entries: await read() })),
+    findStreams: vi.fn(async () => []),
+    sendEvent: vi.fn(async () => undefined),
+  });
+  const DUE_STREAK: WatchStreakEntry = {
+    channelId: "900",
+    login: "creator",
+    count: 4,
+    due: true,
+    stream: { broadcastId: "b1" },
+  };
+
+  it("keeps a watch streak while farming, beside the heartbeat", async () => {
+    const watchStreaks = streakSource(async () => [DUE_STREAK]);
+    const { running, watcher } = await startHeartbeatDriver({
+      watchStreaks,
+      twitchSettings: { watchStreakChannels: ["creator"] },
+    });
+    try {
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      expect(watchStreaks.read).toHaveBeenCalledTimes(1);
+      expect(watchStreaks.sendEvent).toHaveBeenCalledTimes(3);
+      expect(watcher.tick).toHaveBeenCalledTimes(3);
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("says nothing above debug when the streak list cannot be read", async () => {
+    const watchStreaks = streakSource(async () => {
+      throw new Error("no list");
+    });
+    const logger = createLogger("error");
+    const loud = [vi.spyOn(logger, "warn"), vi.spyOn(logger, "error")];
+    const { running, readState } = await startHeartbeatDriver({ watchStreaks, logger });
+    try {
+      await vi.advanceTimersByTimeAsync(12 * 60_000);
+      expect(watchStreaks.read.mock.calls.length).toBeGreaterThan(1);
+      for (const spy of loud) expect(spy).not.toHaveBeenCalled();
+      expect(readState().authHealth.twitch.status).toBe("healthy");
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("keeps no watch streaks in once mode", async () => {
+    const watchStreaks = streakSource(async () => [DUE_STREAK]);
+    const { running } = await startHeartbeatDriver({
+      watchStreaks,
+      twitchSettings: { watchStreakChannels: ["creator"] },
+      once: true,
+    });
+    await running;
+    expect(watchStreaks.read).not.toHaveBeenCalled();
+    expect(watchStreaks.sendEvent).not.toHaveBeenCalled();
   });
 
   it("runs one discovery tick without starting recurring drivers in once mode", async () => {

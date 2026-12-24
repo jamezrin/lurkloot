@@ -1,5 +1,5 @@
 import type { CookieApi } from "@lurkloot/core/transport";
-import type { PlatformCredentials } from "../authStore";
+import type { PlatformCredentials } from "../accountRegistry";
 
 // Backs the engine's cookie-reading fetchers (fetchTwitchInBackgroundWith /
 // fetchKickInBackgroundWith) with the CLI auth store, mapping credentials to the

@@ -1,3 +1,4 @@
+import { laneDocument } from "../src/jsonStorage";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +9,8 @@ import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { EngineSettings, SchedulerState } from "@lurkloot/shared/models";
 import { createLogger } from "../src/logger";
-import { runLoop, type FarmingController } from "../src/runtime/run";
+import type { FarmingController } from "../src/runtime/accountEngine";
+import { runLoop } from "../src/runtime/run";
 import { createCliTwitchExtensionLane } from "../src/runtime/twitchExtensions";
 import { createTwitchExtensionMemory } from "../src/runtime/twitchExtensionMemory";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
@@ -18,7 +20,8 @@ import {
   TWITCH_SMARTBOX_CLIENT_ID,
   TWITCH_WEB_CLIENT_ID,
 } from "../src/twitch";
-import { idleTransport, memoryStateStore } from "./helpers/fakeFarming";
+import { accountsOn, controllerOf, idleTransport, loopStorage } from "./helpers/fakeFarming";
+import { settingsDocument } from "./helpers/settings";
 
 const login = "sample_viewer";
 const channelId = "123";
@@ -193,13 +196,13 @@ it("farms a NoPixel lane with chat, publishes a pack, snapshots completion and r
   let controller: FarmingController | undefined;
   const done = runLoop({
     statePath,
-    settings,
-    transport,
+    settings: settingsDocument(settings),
+    ...accountsOn(transport),
     logger,
     stopSignal: stop.signal,
-    stateStore: memoryStateStore(),
+    storage: loopStorage({ lane: laneDocument(statePath) }),
     startHost: async (running) => {
-      controller = running;
+      controller = controllerOf(running);
       return { close: async () => {} };
     },
   });
@@ -221,7 +224,7 @@ it("farms a NoPixel lane with chat, publishes a pack, snapshots completion and r
   }
   expect(transport.dispose).toHaveBeenCalledOnce();
   expect(stopChat).toHaveBeenCalled();
-  const memory = await createTwitchExtensionMemory(statePath).load();
+  const memory = await createTwitchExtensionMemory(laneDocument(statePath)).load();
   expect(memory).toMatchObject({
     owner: login,
     knownComplete: { nopixel: expect.any(Number) },
@@ -231,7 +234,7 @@ it("farms a NoPixel lane with chat, publishes a pack, snapshots completion and r
   failLoginOnce = true;
   const restarted = createCliTwitchExtensionLane({
     transport,
-    statePath,
+    memoryStore: laneDocument(statePath),
     loadSettings: async () => toEngineSettings(settings),
     loadState: async () => healthyState(),
     savePatch: async () => {},
@@ -243,7 +246,7 @@ it("farms a NoPixel lane with chat, publishes a pack, snapshots completion and r
     expect(
       await restarted.select(healthyState(), toEngineSettings(settings), undefined, "nopixel"),
     ).toBeUndefined();
-    expect(await createTwitchExtensionMemory(statePath).load()).toEqual(memory);
+    expect(await createTwitchExtensionMemory(laneDocument(statePath)).load()).toEqual(memory);
     expect(
       await restarted.select(healthyState(), toEngineSettings(settings), undefined, "nopixel"),
     ).toBeUndefined();
@@ -261,7 +264,7 @@ it("saves a disabled provider setting without starting the lane", async () => {
   const savePatch = vi.fn(async () => {});
   const lane = createCliTwitchExtensionLane({
     transport,
-    statePath,
+    memoryStore: laneDocument(statePath),
     loadSettings: async () => toEngineSettings(farmingSettings()),
     loadState: async () => healthyState(),
     savePatch,
@@ -283,7 +286,7 @@ it("has no broadcast token and ignores pushed refreshes until the lane starts", 
   const transport = { ...idleTransport(), twitchExtensionAccess: vi.fn() };
   const lane = createCliTwitchExtensionLane({
     transport,
-    statePath,
+    memoryStore: laneDocument(statePath),
     loadSettings: async () => toEngineSettings(farmingSettings()),
     loadState: async () => healthyState(),
     savePatch: async () => {},
@@ -368,7 +371,7 @@ describe("non-web session refusal", () => {
       };
       const lane = createCliTwitchExtensionLane({
         transport,
-        statePath,
+        memoryStore: laneDocument(statePath),
         loadSettings: async () => settings,
         loadState: async () => state,
         publish,
@@ -444,7 +447,7 @@ describe("non-web session refusal", () => {
 
 it("keeps restart memory bounded, expiring and credential-free", async () => {
   const now = Date.now();
-  const memory = createTwitchExtensionMemory(statePath, () => now);
+  const memory = createTwitchExtensionMemory(laneDocument(statePath), () => now);
   const deadlines = Object.fromEntries(
     Array.from({ length: 100 }, (_, id) => [`nopixel:channel_${id}`, now + 10_000]),
   );
@@ -459,7 +462,7 @@ it("keeps restart memory bounded, expiring and credential-free", async () => {
   });
   const path = join(dir, "twitch-extension-lane.json");
   expect(await readFile(path, "utf8")).not.toContain("do-not-write");
-  const restarted = createTwitchExtensionMemory(statePath, () => now + 1);
+  const restarted = createTwitchExtensionMemory(laneDocument(statePath), () => now + 1);
   const loaded = (await restarted.load()) as { unavailableUntil: object; completedUntil: object };
   expect(Object.keys(loaded.unavailableUntil)).toHaveLength(64);
   expect(loaded.completedUntil).toEqual({});
@@ -471,7 +474,7 @@ it("keeps a custom state file separate from its lane memory", async () => {
   const customPath = join(dir, "twitch-extension-lane.json");
   await writeFile(customPath, "scheduler state");
   const now = Date.now();
-  await createTwitchExtensionMemory(customPath).save({
+  await createTwitchExtensionMemory(laneDocument(customPath)).save({
     version: 1,
     owner: login,
     knownComplete: { nopixel: now + 60_000 },
@@ -480,6 +483,8 @@ it("keeps a custom state file separate from its lane memory", async () => {
     identityRequiredUntil: {},
   });
   expect(await readFile(customPath, "utf8")).toBe("scheduler state");
-  expect(await createTwitchExtensionMemory(customPath).load()).toMatchObject({ owner: login });
-  expect(await createTwitchExtensionMemory(statePath).load()).toBeUndefined();
+  expect(await createTwitchExtensionMemory(laneDocument(customPath)).load()).toMatchObject({
+    owner: login,
+  });
+  expect(await createTwitchExtensionMemory(laneDocument(statePath)).load()).toBeUndefined();
 });

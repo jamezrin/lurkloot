@@ -6,20 +6,20 @@ import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import type { DropCampaign, WatchSession } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
-import { I18nContext } from "../../popup-ui/src/context";
-import type { CampaignView, TFunction } from "../../popup-ui/src/types";
-import { CAMPAIGN_TINTS } from "../../popup-ui/src/constants";
+import { I18nContext } from "../../ui/src/context";
+import type { CampaignView, TFunction } from "../../ui/src/types";
+import { CAMPAIGN_TINTS } from "../../ui/src/constants";
 import {
   campaignTint,
   campaignViewFromCampaign,
   reuseUnchangedViews,
-} from "../../popup-ui/src/viewModels";
+} from "../../ui/src/viewModels";
 
 // Count how often each campaign's card renders. Both entry points are wrapped:
 // queued rows render through SortableCampaign, the rest through CampaignCard.
 const renders = new Map<string, number>();
-vi.mock("../../popup-ui/src/drops", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../popup-ui/src/drops")>();
+vi.mock("../../ui/src/drops", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../ui/src/drops")>();
   const count = (id: string) => renders.set(id, (renders.get(id) ?? 0) + 1);
   return {
     ...original,
@@ -33,7 +33,7 @@ vi.mock("../../popup-ui/src/drops", async (importOriginal) => {
     },
   };
 });
-const { QueuePanel } = await import("../../popup-ui/src/queue");
+const { QueuePanel } = await import("../../ui/src/queue");
 
 const t: TFunction = (key) => key;
 // One value for the life of the test, as the popup memoises its own.
@@ -111,6 +111,9 @@ function mount(campaigns: CampaignView[]): {
     onUnlinkedCampaignsChange: () => undefined,
     onRefreshCampaign: () => undefined,
     onPinChange: () => undefined,
+    campaignMode: "all" as const,
+    onCampaignModeChange: () => undefined,
+    onTogglePick: () => undefined,
     onToggleExclude: () => undefined,
     onOpenGames: () => undefined,
     onOpenSettings: () => undefined,

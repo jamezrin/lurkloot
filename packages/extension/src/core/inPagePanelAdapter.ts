@@ -1,5 +1,6 @@
+import { extensionPreferences } from "./preferences";
 import { browser } from "wxt/browser";
-import { openHttpsLink, type PopupAdapter } from "@lurkloot/popup-ui";
+import { openHttpsLink, type PopupAdapter } from "@lurkloot/ui";
 import { EXTENSION_REVIEW_STORE } from "./reviewStore";
 import { createRuntimeRequestSender } from "./runtimeRequests";
 
@@ -34,8 +35,7 @@ export function createInPagePanelAdapter(): PopupAdapter {
   return {
     version: browser.runtime.getManifest().version,
     send: createRuntimeRequestSender((message) => browser.runtime.sendMessage(message)),
-    getStorage: (keys) => browser.storage.local.get(keys),
-    setStorage: (values) => browser.storage.local.set(values),
+    ...extensionPreferences,
     getMessage: (key, substitutions) => browser.i18n.getMessage(key as never, substitutions),
     // browser.i18n answers from the manifest's default_locale (en) for a key
     // the browser's locale lacks, so the popup needs no English catalog.

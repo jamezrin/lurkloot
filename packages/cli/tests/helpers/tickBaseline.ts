@@ -1,3 +1,4 @@
+import { accountFile, accountsOn, loopStorage } from "./fakeFarming";
 import { join } from "node:path";
 import { vi } from "vitest";
 import { resolveCompatibility } from "@lurkloot/core";
@@ -18,6 +19,7 @@ import type { Logger } from "../../src/logger";
 import { runLoop } from "../../src/runtime/run";
 import { loadState, saveState } from "../../src/storage";
 import type { TransportHandle } from "../../src/transport";
+import { settingsDocument } from "./settings";
 
 type Scenario =
   | "idle"
@@ -283,21 +285,26 @@ export async function runCliBaselineCell(
   }
 
   await runLoop({
-    settings,
+    settings: settingsDocument(settings),
     statePath,
-    transport,
+    ...accountsOn(transport, [platform]),
     logger: silentLogger,
     once: true,
-    stateStore: {
-      load: async () => {
-        stateLoads += 1;
-        return loadState(statePath);
+    storage: loopStorage(
+      {
+        state: {
+          load: async () => {
+            stateLoads += 1;
+            return loadState(statePath);
+          },
+          save: async (state) => {
+            stateSaves += 1;
+            await saveState(statePath, state);
+          },
+        },
       },
-      save: async (state) => {
-        stateSaves += 1;
-        await saveState(statePath, state);
-      },
-    },
+      platform,
+    ),
   });
   const finalState = await loadState(statePath);
 
@@ -535,9 +542,9 @@ async function runCliHeartbeatOverlapCell(directory: string, platform: Platform)
   });
 
   const running = runLoop({
-    settings,
+    settings: settingsDocument(settings),
     statePath,
-    transport,
+    ...accountsOn(transport, [platform]),
     logger,
     checkCredentialAvailability: async () => ({ status: "available" }),
   });
@@ -554,10 +561,11 @@ async function runCliHeartbeatOverlapCell(directory: string, platform: Platform)
   try {
     await milestones.wait("initialDiscoveryCompleted");
     await vi.waitFor(() => {
-      // The two tick jobs, the heartbeat job and the one-minute account-progress
-      // and Watchlist status jobs, plus (since #590) the one-minute channel-points job while Twitch
-      // is enabled. One additional timer can flush the diagnostics sidecar.
-      const expectedTimers = platform === "twitch" ? 6 : 5;
+      // The two tick jobs, the heartbeat job and the one-minute account-progress,
+      // Watchlist status and watch-streak jobs, plus (since #590) the one-minute
+      // channel-points job while Twitch is enabled, and the supervisor's look at
+      // the account list. One additional timer can flush the diagnostics sidecar.
+      const expectedTimers = platform === "twitch" ? 8 : 7;
       const pendingTimers = vi.getTimerCount();
       if (pendingTimers < expectedTimers || pendingTimers > expectedTimers + 1) {
         throw new Error(
@@ -588,7 +596,7 @@ async function runCliHeartbeatOverlapCell(directory: string, platform: Platform)
       "discoveryProgressed",
       "heartbeatFinished",
     );
-    const finalState = await loadState(statePath);
+    const finalState = await loadState(accountFile(statePath, platform, "state"));
     result = {
       host: "cli",
       platform,

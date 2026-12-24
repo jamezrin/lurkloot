@@ -32,6 +32,18 @@ const claimed: EngineNotification = {
 };
 
 describe("buildDiscordWebhookMessage", () => {
+  it("escapes the account name on the small line without changing the reward", () => {
+    const named = buildDiscordWebhookMessage({ ...claimed, accountName: "nightowl_alt" });
+    expect(texts(named)).toEqual([
+      "### Twitch Reward claimed",
+      "Golden Hat from Winter Drops",
+      `-# nightowl\\_alt · Some Game · Ends <t:${ENDS_UNIX}:R>`,
+    ]);
+    expect(texts(buildDiscordWebhookMessage({ ...claimed, accountName: "  " }))).toEqual(
+      texts(buildDiscordWebhookMessage(claimed)),
+    );
+  });
+
   it("builds one container: platform heading, text and details beside the image", () => {
     expect(buildDiscordWebhookMessage(claimed)).toEqual({
       flags: 32768,

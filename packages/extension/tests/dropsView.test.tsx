@@ -5,14 +5,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import type { DropCampaign, WatchSession } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import { initialExpandedIds } from "../../popup-ui/src/drops";
-import { QueuePanel } from "../../popup-ui/src/queue";
-import { CompletedPanel } from "../../popup-ui/src/completed";
-import type { PopupAdapter } from "../../popup-ui/src/types";
-import { campaignViewFromCampaign } from "../../popup-ui/src/viewModels";
-import { createDemoPopupAdapter } from "../../popup-ui/src/demo";
-import { GUIDE_SKIPPED_URL } from "../../popup-ui/src/constants";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { initialExpandedIds } from "../../ui/src/drops";
+import { QueuePanel } from "../../ui/src/queue";
+import { CompletedPanel } from "../../ui/src/completed";
+import type { PopupAdapter } from "../../ui/src/types";
+import { campaignViewFromCampaign } from "../../ui/src/viewModels";
+import { createDemoPopupAdapter } from "../../ui/src/demo";
+import { GUIDE_SKIPPED_URL } from "../../ui/src/constants";
 
 const idleSession: WatchSession = {
   platform: "kick",
@@ -99,6 +99,9 @@ function mount(
             onUnlinkedCampaignsChange={() => undefined}
             onRefreshCampaign={() => undefined}
             onPinChange={() => undefined}
+            campaignMode="all"
+            onCampaignModeChange={() => undefined}
+            onTogglePick={() => undefined}
             onToggleExclude={() => undefined}
             onOpenGames={() => undefined}
             onOpenSettings={() => undefined}
@@ -222,6 +225,9 @@ function renderDropsPanel(
           onUnlinkedCampaignsChange={() => undefined}
           onRefreshCampaign={() => undefined}
           onPinChange={() => undefined}
+          campaignMode="all"
+          onCampaignModeChange={() => undefined}
+          onTogglePick={() => undefined}
           onToggleExclude={() => undefined}
           onOpenGames={() => undefined}
           onOpenSettings={() => undefined}
@@ -286,6 +292,9 @@ function mountCampaignList(
             onUnlinkedCampaignsChange={() => undefined}
             onRefreshCampaign={() => undefined}
             onPinChange={onPinChange}
+            campaignMode="all"
+            onCampaignModeChange={() => undefined}
+            onTogglePick={() => undefined}
             onToggleExclude={() => undefined}
             onOpenGames={() => undefined}
             onOpenSettings={() => undefined}
@@ -652,6 +661,9 @@ describe("campaign rank input", () => {
               onUnlinkedCampaignsChange={() => undefined}
               onRefreshCampaign={() => undefined}
               onPinChange={onPinChange}
+              campaignMode="all"
+              onCampaignModeChange={() => undefined}
+              onTogglePick={() => undefined}
               onToggleExclude={() => undefined}
               onOpenGames={() => undefined}
               onOpenSettings={() => undefined}
@@ -737,6 +749,9 @@ describe("campaign rank input", () => {
               onUnlinkedCampaignsChange={() => undefined}
               onRefreshCampaign={() => undefined}
               onPinChange={onPinChange}
+              campaignMode="all"
+              onCampaignModeChange={() => undefined}
+              onTogglePick={() => undefined}
               onToggleExclude={() => undefined}
               onOpenGames={() => undefined}
               onOpenSettings={() => undefined}
@@ -879,6 +894,9 @@ describe("initial drops expansion", () => {
               onUnlinkedCampaignsChange={() => undefined}
               onRefreshCampaign={() => undefined}
               onPinChange={() => undefined}
+              campaignMode="all"
+              onCampaignModeChange={() => undefined}
+              onTogglePick={() => undefined}
               onToggleExclude={() => undefined}
               onOpenGames={() => undefined}
               onOpenSettings={() => undefined}
@@ -943,6 +961,9 @@ describe("initial drops expansion", () => {
               onUnlinkedCampaignsChange={() => undefined}
               onRefreshCampaign={() => undefined}
               onPinChange={() => undefined}
+              campaignMode="all"
+              onCampaignModeChange={() => undefined}
+              onTogglePick={() => undefined}
               onToggleExclude={() => undefined}
               onOpenGames={() => undefined}
               onOpenSettings={() => undefined}

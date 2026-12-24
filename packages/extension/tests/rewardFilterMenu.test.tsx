@@ -7,9 +7,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RewardFilter, RewardKind, UnlinkedCampaignMode } from "@lurkloot/shared/models";
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
-import { I18nContext } from "../../popup-ui/src/context";
-import { RewardFilterFields, RewardFilterMenu } from "../../popup-ui/src/rewardFilterMenu";
-import type { TFunction } from "../../popup-ui/src/types";
+import { I18nContext } from "../../ui/src/context";
+import { RewardFilterFields, RewardFilterMenu } from "../../ui/src/rewardFilterMenu";
+import type { TFunction } from "../../ui/src/types";
 
 // Every key the components looked up, so a test can tell which of them rendered.
 const lookedUp: string[] = [];
@@ -489,6 +489,10 @@ describe("RewardFilterMenu menu", () => {
     const unlinked = document.querySelector<HTMLElement>("[data-unlinked-mode]")!;
     const subscriptions = document.querySelector<HTMLElement>("[data-subscription-mode]")!;
     const column = (element: HTMLElement) => element.closest<HTMLElement>(".border-s");
+    // The phone layout stacks the options below the entire grid.
+    const fields = dialog().querySelector("[data-reward-filter-fields]")!;
+    expect(fields.firstElementChild?.contains(grid)).toBe(true);
+    expect(fields.lastElementChild).toBe(unlinked.closest("[data-reward-filter-options]"));
     expect(column(grid)).toBeNull();
     expect(column(unlinked)).not.toBeNull();
     expect(column(unlinked)).toBe(column(subscriptions));

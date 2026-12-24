@@ -16,9 +16,17 @@ export function fixtureClient(): ControlPlaneClient & {
       const answer = await handleFixtureRequest(method, path, body);
       if (answer.status >= 400) {
         const error = (
-          answer.body as { error: { code: string; message: string; paths?: string[] } }
+          answer.body as {
+            error: { code: string; message: string; paths?: string[]; login?: string };
+          }
         ).error;
-        throw new ControlPlaneError(answer.status, error.code, error.message, error.paths);
+        throw new ControlPlaneError(
+          answer.status,
+          error.code,
+          error.message,
+          error.paths,
+          error.login,
+        );
       }
       return answer.body as T;
     }) as ControlPlaneClient["request"],

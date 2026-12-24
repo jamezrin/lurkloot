@@ -3,17 +3,17 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import { COLLAPSED_SETTINGS_SECTIONS_KEY } from "../../popup-ui/src/constants";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import { scrollIntoPanel } from "../../popup-ui/src/primitives";
-import { SettingsView } from "../../popup-ui/src/settings";
-import type { PopupAdapter } from "../../popup-ui/src/types";
+import { COLLAPSED_SETTINGS_SECTIONS_KEY } from "../../ui/src/constants";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { scrollIntoPanel } from "../../ui/src/primitives";
+import { SettingsView } from "../../ui/src/settings";
+import type { PopupAdapter } from "../../ui/src/types";
 
 // What the page looked like each time Settings scrolled to a target.
 let scrolls: { target: string | undefined; expanded: Record<string, boolean> }[] = [];
 
-vi.mock("../../popup-ui/src/primitives", async (load) => ({
-  ...(await load<typeof import("../../popup-ui/src/primitives")>()),
+vi.mock("../../ui/src/primitives", async (load) => ({
+  ...(await load<typeof import("../../ui/src/primitives")>()),
   scrollIntoPanel: vi.fn((element?: Element | null) => {
     scrolls.push({ target: element?.id, expanded: expandedSections() });
   }),
@@ -27,10 +27,9 @@ function header(id: string): HTMLButtonElement {
 
 function expandedSections(): Record<string, boolean> {
   return Object.fromEntries(
-    ["general.drops", "twitch", "twitch.extensions", "kick"].map((id) => [
-      id,
-      header(id).getAttribute("aria-expanded") === "true",
-    ]),
+    ["general.drops", "twitch", "twitch.extensions", "kick"]
+      .filter((id) => document.getElementById(`settings-section-${id}`))
+      .map((id) => [id, header(id).getAttribute("aria-expanded") === "true"]),
   );
 }
 
@@ -47,8 +46,8 @@ beforeEach(() => {
   storage = { [COLLAPSED_SETTINGS_SECTIONS_KEY]: allFolded };
   adapter = {
     getStorage: vi.fn(async () => ({ ...storage })),
-    setStorage: vi.fn(async (values: Record<string, unknown>) => {
-      Object.assign(storage, values);
+    patchStorage: vi.fn(async (key: string, fields: Record<string, unknown>) => {
+      storage[key] = { ...(storage[key] as object), ...fields };
     }),
   } as unknown as PopupAdapter;
   root = createRoot(document.getElementById("app")!);
@@ -60,7 +59,10 @@ afterEach(() => {
   vi.mocked(scrollIntoPanel).mockClear();
 });
 
-async function render(focusGroupId?: string): Promise<void> {
+async function render(
+  focusGroupId?: string,
+  viewedAccount?: { platform: "twitch" | "kick" },
+): Promise<void> {
   await act(async () => {
     root!.render(
       <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
@@ -73,6 +75,7 @@ async function render(focusGroupId?: string): Promise<void> {
             onExtensionEnabledChange={async () => true}
             exportConfirmationResetKey={0}
             {...(focusGroupId ? { focusGroupId } : {})}
+            {...(viewedAccount ? { viewedAccount } : {})}
           />
         </I18nContext.Provider>
       </PopupRuntimeContext.Provider>,
@@ -90,7 +93,17 @@ describe("opening Settings at a group with sections folded", () => {
       },
     ]);
     // Opening it is for this visit: the stored state is the user's.
-    expect(adapter.setStorage).not.toHaveBeenCalled();
+    expect(adapter.patchStorage).not.toHaveBeenCalled();
+  });
+
+  it("does the same on the page of one account", async () => {
+    await render("twitch.watchSourcePriority", { platform: "twitch" });
+    expect(scrolls).toEqual([
+      {
+        target: "settings-group-twitch.watchSourcePriority",
+        expanded: { "general.drops": false, twitch: true, "twitch.extensions": false },
+      },
+    ]);
   });
 
   it("opens a target that is itself a section", async () => {

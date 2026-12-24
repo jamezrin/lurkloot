@@ -5,9 +5,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatPresenceStatus } from "@lurkloot/shared/models";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import { StatusStrip } from "../../popup-ui/src/statusStrip";
-import { TwitchExtensionView } from "../../popup-ui/src/twitchExtensions";
-import { I18nContext } from "../../popup-ui/src/context";
+import { StatusStrip } from "../../ui/src/statusStrip";
+import { TwitchExtensionView } from "../../ui/src/twitchExtensions";
+import { I18nContext } from "../../ui/src/context";
 
 const messages: Record<string, string> = {
   watchingLabel: "Watching",

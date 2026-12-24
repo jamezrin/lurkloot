@@ -4,9 +4,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import { SettingsView } from "../../popup-ui/src/settings";
-import type { PopupAdapter } from "../../popup-ui/src/types";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { SettingsView } from "../../ui/src/settings";
+import type { PopupAdapter } from "../../ui/src/types";
 
 // Every message key the registry resolves for a DEFAULT_SETTINGS render without
 // a compatibility registry supplied. A key missing here falls back to the raw
@@ -71,6 +71,8 @@ const labels: Record<string, string> = {
   watchSourceNoPixel: "NoPixelV",
   watchSourceFortnite: "Fortnite",
   watchSourceWatchlist: "Watchlist",
+  campaignModeTitle: "Campaigns to farm",
+  campaignModePicked: "Only ones I pick",
   unlinkedCampaignsTitle: "Campaigns without a linked account",
   unlinkedCampaignsDescription:
     "Farm, skip or farm last the campaigns that need you to link your game account.",
@@ -348,6 +350,12 @@ describe("settings search view", () => {
     });
     expect(container.textContent).toContain("Mute farming tabs");
     expect(container.textContent).not.toContain("Auto-claim drops");
+  });
+
+  it("finds the campaign mode by one of its options", () => {
+    const { container } = mountSettings();
+    act(() => setInputValue(openSearch(container), "ones i pick"));
+    expect(container.querySelectorAll("[data-campaign-mode]")).toHaveLength(2);
   });
 
   it("shows matching setting groups instead of a broad General search section", () => {

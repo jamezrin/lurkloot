@@ -16,6 +16,7 @@ import type {
   SchedulerState,
 } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
+import { TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
 import { createTabRegistry } from "@lurkloot/core/tabRegistry";
 import { runSchedulerTick } from "./helpers/schedulerTick";
@@ -293,7 +294,7 @@ describe("collectDiscoverySnapshot", () => {
                       data: [{ slug: "popular", viewer_count: 25_000, category: { id: 13 } }],
                     };
                   }
-                  const live = stream(new URL(url).pathname.split("/").at(-1)!);
+                  const live = stream(new URL(url).pathname.split("/").at(-2)!);
                   return {
                     id: 1,
                     livestream: live && {
@@ -1119,6 +1120,119 @@ function preferenceCampaign(platform: Platform, id: string, categoryId: string):
     ],
   };
 }
+
+describe("Twitch directory concurrency", () => {
+  it("stops a multi-category search on a directory rate limit", async () => {
+    const fetcher = jsonFetcher(() => ({
+      __twitchGqlError: "Too many requests",
+      __twitchGqlFailureKind: "network",
+      __twitchGqlStatus: 429,
+    }));
+    const discoveryState = new TwitchDiscoveryState();
+    discoveryState.rewardCampaigns.rememberSlug("13", "one");
+    const adapter = twitchAdapter(fetcher, undefined, { discoveryState });
+    await expect(
+      adapter.listCandidateChannels({
+        ...preferenceCampaign("twitch", "multi", "13"),
+        categories: [
+          { id: "13", name: "One" },
+          { id: "14", name: "Two" },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 429 });
+    expect(fetcher.fetchJson).toHaveBeenCalledOnce();
+  });
+
+  it("looks up the top campaign alone before overlapping remaining reads", async () => {
+    const adapter = twitchAdapter(jsonFetcher(() => ({ data: {} })));
+    const campaigns = ["first", "second", "third", "fourth"].map((id) =>
+      preferenceCampaign("twitch", id, "13"),
+    );
+    vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue(campaigns);
+    const list = vi
+      .spyOn(adapter, "listCandidateChannels")
+      .mockImplementation(async () => [
+        { platform: "twitch", username: "live", url: "https://www.twitch.tv/live" },
+      ]);
+    vi.spyOn(adapter, "selectCandidateChannel").mockImplementation(async (channels) => ({
+      channel: channels[0],
+      checked: channels.length,
+    }));
+    const offer = vi.fn(async () => {
+      expect(list).toHaveBeenCalledTimes(1);
+      return true;
+    });
+    const settings = mergeSettings(undefined);
+    settings.platform.twitch.campaignPins = ["fourth"];
+    const result = await collectDiscoverySnapshot(
+      adapter,
+      undefined,
+      new AbortController().signal,
+      Date.now,
+      false,
+      [],
+      undefined,
+      settings,
+      undefined,
+      offer,
+    );
+    expect(offer).toHaveBeenCalledOnce();
+    expect(list.mock.calls[0][0].id).toBe("fourth");
+    expect(result.campaigns.map((entry) => entry.campaign)).toEqual(campaigns);
+  });
+
+  function fixture() {
+    const adapter = twitchAdapter(jsonFetcher(() => ({ data: {} })));
+    const campaigns = Array.from({ length: 7 }, (_, i) =>
+      preferenceCampaign("twitch", String(i), "13"),
+    );
+    vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue(campaigns);
+    const pending = campaigns.map(() => deferred<ChannelCandidate[]>());
+    const list = vi
+      .spyOn(adapter, "listCandidateChannels")
+      .mockImplementation(({ id }) => pending[Number(id)].promise);
+    const abort = new AbortController();
+    const run = collectDiscoverySnapshot(adapter, undefined, abort.signal, Date.now, false);
+    return { run, pending, list, abort };
+  }
+
+  it("bounds directory reads, preserving campaign order after out-of-order replies", async () => {
+    const { run, pending, list } = fixture();
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+    pending[2].resolve([]);
+    pending[1].resolve([]);
+    await Promise.resolve();
+    expect(list).toHaveBeenCalledTimes(3);
+    for (const item of pending) item.resolve([]);
+    expect((await run).campaigns.map(({ campaign }) => campaign.id)).toEqual([
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+    ]);
+  });
+
+  it.each(["rate limit", "abort"])("drains the current group and stops on %s", async (cause) => {
+    const { run, pending, list, abort } = fixture();
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+    let settled = false;
+    const outcome = run
+      .catch((error) => error)
+      .finally(() => {
+        settled = true;
+      });
+    if (cause === "abort") abort.abort();
+    else pending[0].reject(new SafeFetchError({ kind: "http_error", status: 429 }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(settled).toBe(false);
+    for (const item of pending) item.resolve([]);
+    expect(await outcome).toBeInstanceOf(Error);
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+});
 
 describe("adapterFromDiscoverySnapshot", () => {
   it("does not perform inline provider discovery when no snapshot exists", async () => {

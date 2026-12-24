@@ -26,6 +26,7 @@ Campaigns are grouped by why they are where they are:
 | **Then by** | Everything else, sorted by the rule you pick here: **Ending soonest** or **Low availability first**. |
 | **Unlinked · farmed last** | Only when [campaigns without a linked account](/guide/choosing/linked-accounts) are set to **Farm last**. |
 | **Action required** | Campaigns that need something Lurkloot cannot do for you, such as a subscription. Pins and favourites only change their order. |
+| **Not picked** | Only when the switch at the top is set to [Only ones I pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick). Campaigns waiting for you to press **Farm**. |
 | **Skipped** | Campaigns that will not be farmed, each with the reason and, where there is one, a button that fixes it. |
 | **Upcoming** | Campaigns that have not started yet. |
 
@@ -33,9 +34,15 @@ Finished and expired campaigns move to **Completed**.
 
 Each card says why it has its place, for example *Pinned at 2*, *Rust is favourite 1*, *Ends sooner than those below*, or *Account not linked*.
 
+The campaign being farmed also says when it should be done, for example *Est. completion 4:32 PM*: the time now plus the watching it has left. It moves only when the watching left changes, so while Twitch or Kick is slow to credit watch time it holds still, then catches up. It is left out when the watching cannot fit before the campaign ends.
+
 ## Working with a campaign
 
-Click a campaign to open it. You will see each reward, its progress, and how long is left. From there you can:
+Cards of campaigns you can earn by watching have a small button to exclude the campaign without opening it. Press it again to undo, or use the button that puts the campaign back under **Skipped**. When you farm [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick), those cards also have a **Farm** button.
+
+Click a campaign to open it. You will see each reward, its progress, and how long is left. Next to its dates and watch time, **Reward types** lists the kinds of rewards it has, such as in-game items, badges or emotes. On Twitch, watch rewards appear in the order you can earn them, including the time needed for earlier rewards. Subscription and other action rewards come after them. If you mark a subscription as complete and the reward still needs watch time, it moves into the watch rewards. Unmarking it moves it back.
+
+From there you can:
 
 - **Pin** it, or drag it to a new place. You can also type a rank.
 - **Exclude** it. Choose **Only this campaign** to skip just this one, or **Category** to block the whole game, now and in the future.
@@ -52,6 +59,7 @@ The Skipped group gives each campaign its reason in plain words. **Why is a camp
 | Reason | What to do |
 | --- | --- |
 | *This campaign is excluded from farming.* | You excluded it. Use the button to put it back. |
+| *You have not picked this campaign.* | Lurkloot farms only the campaigns you pick. Press **Farm** on its card. |
 | *This game is blocked, so its campaigns are never farmed.* | Unblock the game in Games. |
 | *This campaign does not match the selected categories.* | Games is set to **Only selected** and this game is not ticked. |
 | *Account linking is required for this Twitch campaign.* / *Campaigns without a linked account are set to Skip.* | Link your game account, or change [Campaigns without a linked account](/guide/choosing/linked-accounts). |
@@ -64,14 +72,22 @@ The Skipped group gives each campaign its reason in plain words. **Why is a camp
 
 ## Tidy up Completed
 
-**Completed** has two tabs: **Finished**, for campaigns with every reward claimed, and **Expired**, for campaigns that ended before they were done. Remove the ones you no longer care about:
+**Completed** has two tabs: **Finished**, for campaigns with every reward claimed, and **Expired**, for campaigns that ended before they were done. **Finished** lists the campaign Lurkloot finished most recently first, and **Expired** the one that ended most recently. With **Finish campaigns by Rewards to farm** on, a campaign counts as finished once you have every reward you chose from it.
+
+If a campaign is finished only because of your reward choices, its place in the list depends on when you got the last reward you chose. You can remove it while it still runs. If you later change your choices so it has a reward to farm again, it comes back in the Queue. **Remove all** appears when you can remove every campaign on the tab.
+
+Remove the ones you no longer care about:
 
 - **Remove permanently**, the bin button on a campaign, removes that one.
-- **Remove all**, beside the tabs, removes every campaign on the tab you are on. It asks you to click again first.
+- **Remove all**, beside the tabs, removes every campaign on the tab you are on. Click it again to confirm. If the account, platform, tab or list changes, you’ll need to confirm again.
+
+After you switch accounts, **Completed** may still show the previous account’s campaigns until the list refreshes. Removing a campaign only affects the account whose list you see. Your other accounts keep their own copies. If the platform only supplies a username, Lurkloot keeps that history separate from history saved with an account ID.
 
 There is no undo. A removed campaign does not come back to Completed, even after Twitch or Kick lists it again or you [reset Lurkloot](/guide/settings/backup-and-reset#reset-lurkloot). Your rewards stay claimed on Twitch and Kick.
 
 The one exception is about farming: if a removed campaign gets a new reward to earn, it shows up in the Queue so you do not miss it. Once that is claimed, or the campaign ends, it is gone again.
+
+Twitch stops listing a campaign once it has ended and you have finished it. Lurkloot keeps its own copy of each campaign you got a reward from, so it stays in **Completed** after that. It keeps up to 100 campaigns per platform across accounts on this device, starting with the ones you earned rewards from most recently. Each account keeps its own copies, so another account seeing the same campaign does not replace yours. To stop this, turn off **Keep finished campaigns** in Settings; that also deletes the copies already kept.
 
 The CLI's app (`lurkloot serve`) removes campaigns the same way.
 

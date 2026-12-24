@@ -1,4 +1,4 @@
-import type { PopupWindowFrame } from "@lurkloot/popup-ui";
+import type { PopupWindowFrame } from "@lurkloot/ui";
 
 // The Lurkloot app tab: the popup's views in the window frame, as an extension
 // page of its own (entrypoints/app), for when the toolbar popup is too small.
@@ -8,10 +8,12 @@ export const APP_TAB_PATH = "/app.html";
  * page, without its Accounts view. The extension farms with the browser's own
  * sessions, so it has no accounts of its own to manage: with no `signInView`
  * the status line's Sign in opens the platform's sign-in page, as it does in
- * the toolbar popup, and with no `accountsView` the header has no account
- * chip. */
-export function appTabWindowFrame(storage: PopupWindowFrame["storage"]): PopupWindowFrame {
-  return { combineDropViews: true, storage };
+ * the toolbar popup, and with no `accounts` the sidebar has no account
+ * switcher. */
+export function appTabWindowFrame(
+  initialSidebar?: PopupWindowFrame["initialSidebar"],
+): PopupWindowFrame {
+  return { combineDropViews: true, initialSidebar };
 }
 
 interface AppTab {

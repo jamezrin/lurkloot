@@ -9,8 +9,9 @@ import type {
   SchedulerState,
   TwitchExtensionProviderId,
 } from "./models";
-import type { NotificationChannelId } from "./notificationChannels";
+import type { NotificationChannelId, StoredNotificationSecrets } from "./notificationChannels";
 import type { SettingsPatch } from "./settings";
+import type { AccountOwnSettings } from "./settingScopes";
 
 export type CoreRuntimeMessage =
   | { type: "getSnapshot" }
@@ -22,6 +23,9 @@ export type CoreRuntimeMessage =
       settingsPatch: SettingsPatch;
       tickAfterSave?: boolean;
       tickAfterSavePlatforms?: Platform[];
+      // Whose account the patch's per-account keys outside `platform` are for.
+      // Only a host with settings per account reads it, and it never reaches serve.
+      accountPlatform?: Platform;
     }
   // One channel added to or removed from an Watchlist, applied to the
   // stored list at save time. A surface that sent its copy of the whole list
@@ -29,7 +33,15 @@ export type CoreRuntimeMessage =
   | { type: "updateIdleWatchlist"; platform: Platform; channel: string; action: "add" | "remove" }
   | { type: "claimReward"; platform: Platform; campaignId: string; rewardId: string }
   // Deletes finished or expired campaigns from the stored campaigns for good (#1238).
-  | { type: "removeCompletedCampaigns"; platform: Platform; campaignIds: string[] }
+  | {
+      type: "removeCompletedCampaigns";
+      platform: Platform;
+      campaignIds: string[];
+      // The account each campaign belonged to as the popup listed it
+      // (completedCampaignOwner). A campaign whose owner has changed since is
+      // left alone. Without it, each is removed for its current owner.
+      owners?: Record<string, string>;
+    }
   // Equips one lane of a reward campaign's track (#904), as Twitch's own picker does.
   | {
       type: "selectRewardLane";
@@ -61,7 +73,9 @@ export type RuntimeMessage =
   | ({ type: "getActivity" } & ActivityQuery)
   | { type: "getActivitySessions"; platform: Platform }
   | { type: "exportDiagnostics"; platform: Platform }
-  | { type: "clearActivity" }
+  // With a platform, only the history of that one's account. The extension keeps
+  // one history for both, and never names one.
+  | { type: "clearActivity"; platform?: Platform }
   | { type: "resetExtension" }
   | { type: "exportCliCredentials" }
   // Answers with the asking tab's own id, which a content script cannot read
@@ -83,12 +97,26 @@ export interface CliCredentialBlob {
   };
 }
 
+// Which account each platform's data in a snapshot is of. A key says only
+// whether two snapshots show the same account. None is there for a platform
+// whose data is of no account.
+export type AccountKeys = Partial<Record<Platform, string>>;
+
 // Parametrized over the host's settings type so the generic background
 // controller can return its own `S`. Defaults to ExtensionSettings, the only
 // host that consumes a snapshot (the popup), so existing usages are unchanged.
 export interface RuntimeSnapshot<S extends EngineSettings = ExtensionSettings> {
   settings: S;
   state: SchedulerState;
+  // Each account's own values, where accounts have their own. The extension
+  // leaves it out.
+  accountSettings?: Record<Platform, AccountOwnSettings>;
+  // There only beside `accountSettings`.
+  accountKeys?: AccountKeys;
+  // Set by a host that keeps notification secrets to itself (the CLI's control
+  // plane, #1349): `settings` has every secret field at its default, and this
+  // names the ones that hold a value. A save that leaves a field out keeps it.
+  storedNotificationSecrets?: StoredNotificationSecrets;
 }
 
 export type NotificationTestFailure =

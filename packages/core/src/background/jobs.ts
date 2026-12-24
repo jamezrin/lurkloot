@@ -1,6 +1,7 @@
 import type { Platform } from "@lurkloot/shared/models";
 import { ACCOUNT_PROGRESS_JOBS } from "./accountProgress";
 import { WATCHLIST_STATUS_JOBS } from "./watchlistStatus";
+import { WATCH_STREAK_JOBS } from "./watchStreakLane";
 import { KICK_ALARM_NAME, TWITCH_ALARM_NAME } from "./constants";
 import { TWITCH_CHANNEL_POINTS_JOBS } from "./channelPoints";
 import { DROP_CLAIM_JOBS } from "./claimService";
@@ -54,6 +55,7 @@ export interface JobRunner {
   runKickChallengeClaims(): Promise<void>;
   runAccountProgressPolls(): Promise<void>;
   runWatchlistStatusPolls(): Promise<void>;
+  runWatchStreaks(): Promise<void>;
   runTwitchIntegrityRefresh(): Promise<void>;
   runWatchPauseBoundary(): Promise<void>;
 }
@@ -78,6 +80,7 @@ export const BACKGROUND_JOBS: Readonly<Record<string, BackgroundJob>> = {
   ...ACCOUNT_PROGRESS_JOBS,
   ...WATCH_PAUSE_JOBS,
   ...WATCHLIST_STATUS_JOBS,
+  ...WATCH_STREAK_JOBS,
 };
 
 export function jobIsInert(name: string, capabilities: HostCapabilities): boolean {

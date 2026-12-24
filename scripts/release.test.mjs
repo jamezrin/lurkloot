@@ -12,7 +12,7 @@ const workspaceManifests = [
   "packages/core/package.json",
   "packages/cli/package.json",
   "packages/locales/package.json",
-  "packages/popup-ui/package.json",
+  "packages/ui/package.json",
   "packages/shared/package.json",
 ];
 
@@ -126,6 +126,18 @@ test("prepare rejects invalid release dates", async (t) => {
   const result = run(root, "prepare", "1.5.0", "--date", "2026-02-30");
   assert.equal(result.status, 1);
   assert.match(result.stderr, /valid --date/);
+});
+
+test("check rejects an upcoming entry too long for Firefox Add-ons", async (t) => {
+  const root = await fixture(t);
+  const path = join(root, "packages/site/src/changelog.json");
+  const upcoming = { version: "2.0.0", changes: [{ kind: "new", text: "x".repeat(4000) }] };
+  await writeJson(path, [upcoming, ...(await readJson(path))]);
+  const rejected = run(root, "check");
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /2\.0\.0 notes for Firefox Add-ons are \d+ characters/);
+  await writeJson(path, [{ ...upcoming, shortDescription: "Short." }, (await readJson(path))[1]]);
+  assert.equal(run(root, "check").status, 0);
 });
 
 test("check rejects a present empty changelog date", async (t) => {

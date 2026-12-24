@@ -6,7 +6,7 @@ import {
   type NotificationSettings,
 } from "@lurkloot/shared/notificationChannels";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
-import type { SettingsStore } from "./runtime/run";
+import type { AccountsSettingsStore } from "./settingsDocument";
 import { CliSettingsStoreError } from "./settingsStore";
 
 // Notification channel fields set from the environment (#1214), such as
@@ -80,7 +80,7 @@ export function notificationEnvSecrets(env: Environment = process.env): string[]
   });
 }
 
-// The fields the environment sets, by channel, for the session view.
+// The fields the environment sets, by channel, for the list of accounts.
 export function environmentManagedFields(
   values: readonly NotificationEnvValue[],
 ): Partial<Record<NotificationChannelId, string[]>> {
@@ -110,23 +110,18 @@ export function withNotificationEnv<S extends { notifications: NotificationSetti
   return { ...settings, notifications: withFields(settings.notifications, values, (v) => v.value) };
 }
 
-// Settings with the environment's fields reset to their channel's defaults,
-// for whatever leaves the process (the control plane's answers): the session
-// view says which fields the environment sets instead.
-export function withoutNotificationEnv<S extends { notifications: NotificationSettings }>(
-  settings: S,
+// A patch that leaves the environment's fields as the config file has them.
+function withoutFields(
+  patch: SettingsPatch,
   values: readonly NotificationEnvValue[],
-): S {
-  if (values.length === 0) return settings;
-  return {
-    ...settings,
-    notifications: withFields(
-      settings.notifications,
-      values,
-      (v) =>
-        (NOTIFICATION_CHANNELS[v.channel].defaults as unknown as Record<string, unknown>)[v.field],
-    ),
-  };
+): SettingsPatch {
+  if (!patch.notifications) return patch;
+  const notifications = structuredClone(patch.notifications) as Record<
+    string,
+    Record<string, unknown> | undefined
+  >;
+  for (const { channel, field } of values) delete notifications[channel]?.[field];
+  return { ...patch, notifications: notifications as SettingsPatch["notifications"] };
 }
 
 // The value a patch sets for `value`'s field, in the channel's canonical form;
@@ -150,9 +145,9 @@ function patchedValue(
 // change or clear one is refused (the control plane answers 400
 // settings_unrepresentable).
 export function withNotificationEnvOverride(
-  store: SettingsStore,
+  store: AccountsSettingsStore,
   values: readonly NotificationEnvValue[],
-): SettingsStore {
+): AccountsSettingsStore {
   if (values.length === 0) return store;
   const refuse = (value: NotificationEnvValue) => {
     const path = `notifications.${value.channel}.${value.field}`;
@@ -163,26 +158,16 @@ export function withNotificationEnvOverride(
     );
   };
   return {
-    load: async () => withNotificationEnv(await store.load(), values),
-    save: async (settings) => {
-      const saved = (await store.load()).notifications;
-      await store.save({
-        ...settings,
-        notifications: withFields(
-          settings.notifications,
-          values,
-          (v) => (saved[v.channel] as unknown as Record<string, unknown>)[v.field],
-        ),
-      });
-    },
+    load: async (account) => withNotificationEnv(await store.load(account), values),
+    save: (account, changes) => store.save(account, withoutFields(changes, values)),
     ...(store.applyPatch
       ? {
-          applyPatch: (current, patch: SettingsPatch) => {
+          applyPatch: (account, current, patch) => {
             for (const value of values) {
               const sent = patchedValue(current, patch, value);
               if (sent !== undefined && sent !== value.value) throw refuse(value);
             }
-            return withNotificationEnv(store.applyPatch!(current, patch), values);
+            return withNotificationEnv(store.applyPatch!(account, current, patch), values);
           },
         }
       : {}),

@@ -9,10 +9,12 @@ import {
   screenshotVariant,
   type PopupAdapter,
   type PopupHostCapabilities,
-} from "@lurkloot/popup-ui";
+  type PopupWindowFrame,
+} from "@lurkloot/ui";
 import type { WatchSourceId } from "@lurkloot/shared/models";
-import { HostCapabilitiesContext } from "../../popup-ui/src/hostCapabilities";
-import { WatchSourcePriority } from "../../popup-ui/src/watchSourcePriority";
+import { HostCapabilitiesContext } from "../../ui/src/hostCapabilities";
+import { WatchSourcePriority } from "../../ui/src/watchSourcePriority";
+import { withTwitchExtensionsOn } from "./helpers/demoExtensions";
 
 // These tests drive Fortnite as a second provider, so it is un-retired here.
 // twitchExtensionRetirement.test.ts covers the retirement itself.
@@ -23,7 +25,7 @@ vi.mock("@lurkloot/shared/watchSources", async (importOriginal) => ({
 
 // What a UI over the headless CLI supports: no tabs, no Twitch Extension
 // providers, no credential export, none of the extension's own preferences and
-// no activity history, but its own language. Declared here, not in popup-ui,
+// no activity history, but its own language. Declared here, not in @lurkloot/ui,
 // because the CLI host owns that answer (packages/app-ui declares the same).
 const CLI_CAPABILITIES: PopupHostCapabilities = {
   tabs: false,
@@ -33,6 +35,7 @@ const CLI_CAPABILITIES: PopupHostCapabilities = {
   language: true,
   activityHistory: false,
   notificationChannels: true,
+  accountSettings: false,
 };
 
 // Settings that depend on a capability, by message key. Labels render as
@@ -65,10 +68,11 @@ afterEach(() => {
 async function mountPopup(
   hostCapabilities: PopupHostCapabilities | undefined,
   view: "settings" | "nopixel" | "queue" = "settings",
+  windowFrame?: PopupWindowFrame,
 ): Promise<HTMLElement> {
   document.body.innerHTML = "<div id=app></div>";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const demo = createDemoPopupAdapter();
+  const demo = withTwitchExtensionsOn(createDemoPopupAdapter());
   const adapter: PopupAdapter = {
     ...demo,
     getMessage: (key) => `[${key}]`,
@@ -83,6 +87,7 @@ async function mountPopup(
       <Popup
         adapter={adapter}
         initialState={{ preview: true, variant: screenshotVariant("settings"), view }}
+        windowFrame={windowFrame}
       />,
     );
     await Promise.resolve();
@@ -108,7 +113,34 @@ describe("popup host capabilities", () => {
       language: true,
       activityHistory: true,
       notificationChannels: false,
+      accountSettings: false,
     });
+  });
+
+  it.each([
+    ["popup", undefined],
+    ["window", {}],
+  ])("does not say whose settings they are in the extension's %s frame", async (_, frame) => {
+    const container = await mountPopup(undefined, "settings", frame);
+    const marks = "[data-settings-scope], [data-settings-scope-hint], [data-settings-scope-badge]";
+    expect(container.querySelector(marks)).toBeNull();
+    // Their reset is the factory one.
+    expect(container.textContent).not.toContain("settingsResetTitle");
+    // Both platforms' settings, and everyone's, are on the one page.
+    for (const id of ["general.drops", "general.notifications", "twitch", "kick"])
+      expect(container.querySelector(`[id="settings-section-${id}"]`), id).not.toBeNull();
+
+    const input = container.querySelector<HTMLInputElement>("input[type=search]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        input,
+        "autoClaim",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.querySelector('[id="settings-section-twitch.rows"]')).not.toBeNull();
+    expect(container.querySelector('[id="settings-section-kick.rows"]')).not.toBeNull();
+    expect(container.querySelector(marks)).toBeNull();
   });
 
   it("shows every host-dependent control when the host declares none", async () => {
@@ -129,7 +161,6 @@ describe("popup host capabilities", () => {
     expect(container.querySelector('button[data-view="fortnite"]')).not.toBeNull();
     expect(container.querySelector('button[data-view="alienware"]')).not.toBeNull();
     expect(shownSources(container)).toEqual([
-      "watch_streaks",
       "drops",
       "nopixel",
       "fortnite",
@@ -154,7 +185,7 @@ describe("popup host capabilities", () => {
     expect(container.querySelector('[data-rail-group="navExtensions"]')).toBeNull();
     expect(container.querySelector('button[data-view="nopixel"]')).toBeNull();
     expect(container.querySelector('button[data-view="fortnite"]')).toBeNull();
-    expect(shownSources(container)).toEqual(["watch_streaks", "drops", "watchlist"]);
+    expect(shownSources(container)).toEqual(["drops", "watchlist"]);
 
     // What the CLI does support is still there, the language among it.
     expect(text).toContain("[settingsLanguageTitle]");
@@ -222,7 +253,6 @@ describe("watch order with hidden sources", () => {
 
   it("keeps hidden sources in place when a listed one moves past them", () => {
     const { container, onChange } = mountOrder([
-      "watch_streaks",
       "drops",
       "nopixel",
       "fortnite",
@@ -230,13 +260,12 @@ describe("watch order with hidden sources", () => {
       "watchlist",
     ]);
 
-    expect(shownSources(container)).toEqual(["watch_streaks", "drops", "watchlist"]);
+    expect(shownSources(container)).toEqual(["drops", "watchlist"]);
     // The last listed row cannot move down, though hidden rows follow none.
     expect(moveButton(container, "watchlist", 1).disabled).toBe(true);
 
     act(() => moveButton(container, "watchlist", 0).click());
     expect(onChange).toHaveBeenCalledWith([
-      "watch_streaks",
       "watchlist",
       "nopixel",
       "fortnite",

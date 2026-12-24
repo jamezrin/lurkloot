@@ -299,6 +299,193 @@ describe("evaluateCampaignFarming", () => {
       farmable: true,
     });
   });
+
+  it("reports an earlier insufficient_time reward ahead of a downstream unmet prerequisite (#391)", () => {
+    const baseReward = campaign().rewards[0]!;
+    const source = campaign({
+      endsAt: "2026-08-15T10:30:00.000Z",
+      rewards: [
+        { ...baseReward, id: "tier-1", name: "Tier 1", requiredMinutes: 60, watchedMinutes: 10 },
+        {
+          ...baseReward,
+          id: "tier-2",
+          name: "Tier 2",
+          requiredMinutes: 120,
+          preconditionRewardIds: ["tier-1"],
+          preconditionsMet: false,
+        },
+      ],
+    });
+
+    expect(evaluateCampaignFarming(source, settings(), { now: NOW })).toEqual({
+      farmable: false,
+      code: "insufficient_time",
+      rewardId: "tier-1",
+      rewardName: "Tier 1",
+      deadline: "2026-08-15T10:30:00.000Z",
+      remainingMinutes: 50,
+      availableMinutes: 30,
+      marginMinutes: 5,
+    });
+    expect(
+      campaignFarmingBlockers(source, settings({ skipUnfinishableRewards: true }), {
+        now: NOW,
+      }).map((blocker) => blocker.code),
+    ).toEqual(["insufficient_time"]);
+  });
+
+  it("reports the root insufficient_time reward even when a dependent tier appears first (#391)", () => {
+    const baseReward = campaign().rewards[0]!;
+    const source = campaign({
+      endsAt: "2026-08-15T10:30:00.000Z",
+      rewards: [
+        {
+          ...baseReward,
+          id: "tier-2",
+          name: "Tier 2",
+          requiredMinutes: 120,
+          preconditionRewardIds: ["tier-1"],
+          preconditionsMet: false,
+        },
+        { ...baseReward, id: "tier-1", name: "Tier 1", requiredMinutes: 60, watchedMinutes: 10 },
+      ],
+    });
+
+    expect(evaluateCampaignFarming(source, settings(), { now: NOW })).toMatchObject({
+      farmable: false,
+      code: "insufficient_time",
+      rewardId: "tier-1",
+      rewardName: "Tier 1",
+    });
+  });
+
+  it("preserves platform reward order across immediate and upcoming blockers (#391)", () => {
+    const baseReward = campaign().rewards[0]!;
+    const insufficient = {
+      ...baseReward,
+      id: "tight",
+      name: "Tight",
+      requiredMinutes: 60,
+      watchedMinutes: 10,
+      availableUntil: "2026-08-15T10:30:00.000Z",
+    };
+    const notStarted = {
+      ...baseReward,
+      id: "later",
+      name: "Later",
+      availableFrom: "2026-08-15T11:00:00.000Z",
+    };
+    const subOnly = {
+      ...baseReward,
+      id: "sub",
+      name: "Sub",
+      requiredMinutes: 0,
+      requiredSubs: 1,
+      requirement: "subscription" as const,
+      isWatchBased: false,
+    };
+    const locked = {
+      ...baseReward,
+      id: "locked",
+      name: "Locked",
+      preconditionsMet: false,
+    };
+
+    expect(
+      evaluateCampaignFarming(campaign({ rewards: [insufficient, notStarted] }), settings(), {
+        now: NOW,
+      }),
+    ).toMatchObject({ farmable: false, code: "insufficient_time", rewardId: "tight" });
+
+    expect(
+      evaluateCampaignFarming(campaign({ rewards: [notStarted, insufficient] }), settings(), {
+        now: NOW,
+      }),
+    ).toMatchObject({ farmable: false, code: "reward_not_started", rewardId: "later" });
+
+    expect(
+      evaluateCampaignFarming(campaign({ rewards: [subOnly, locked] }), settings(), {
+        now: NOW,
+      }),
+    ).toMatchObject({ farmable: false, code: "subscription_required", rewardId: "sub" });
+  });
+
+  it("prefers an upcoming blocker over an ended window, and an ended window over unmet prerequisites (#391)", () => {
+    const baseReward = campaign().rewards[0]!;
+    const ended = {
+      ...baseReward,
+      id: "day-1",
+      name: "Day 1",
+      availableUntil: "2026-08-15T09:00:00.000Z",
+    };
+    const upcoming = {
+      ...baseReward,
+      id: "day-2",
+      name: "Day 2",
+      availableFrom: "2026-08-15T11:00:00.000Z",
+    };
+    const locked = {
+      ...baseReward,
+      id: "tier-2",
+      name: "Tier 2",
+      preconditionRewardIds: ["day-1"],
+      preconditionsMet: false,
+    };
+
+    expect(
+      evaluateCampaignFarming(campaign({ rewards: [ended, upcoming] }), settings(), {
+        now: NOW,
+      }),
+    ).toMatchObject({ farmable: false, code: "reward_not_started", rewardId: "day-2" });
+
+    expect(
+      evaluateCampaignFarming(campaign({ rewards: [ended, locked] }), settings(), {
+        now: NOW,
+      }),
+    ).toMatchObject({ farmable: false, code: "reward_window_ended", rewardId: "day-1" });
+  });
+
+  it("still returns farmable when any reward can be earned or claimed alongside blocked rewards (#391)", () => {
+    const baseReward = campaign().rewards[0]!;
+    const tight = {
+      ...baseReward,
+      id: "tight",
+      name: "Tight",
+      requiredMinutes: 60,
+      availableUntil: "2026-08-15T10:30:00.000Z",
+    };
+    const locked = {
+      ...baseReward,
+      id: "locked",
+      name: "Locked",
+      preconditionsMet: false,
+    };
+    const earnable = {
+      ...baseReward,
+      id: "earnable",
+      name: "Earnable",
+      requiredMinutes: 15,
+    };
+    const claimable = {
+      ...baseReward,
+      id: "claimable",
+      name: "Claimable",
+      status: "claimable" as const,
+      watchedMinutes: 60,
+    };
+
+    expect(
+      evaluateCampaignFarming(campaign({ rewards: [tight, locked, earnable] }), settings(), {
+        now: NOW,
+      }),
+    ).toEqual({ farmable: true });
+
+    expect(
+      evaluateCampaignFarming(campaign({ rewards: [tight, locked, claimable] }), settings(), {
+        now: NOW,
+      }),
+    ).toEqual({ farmable: true });
+  });
 });
 
 describe("campaignFarmingBlockers (#677)", () => {
@@ -475,5 +662,72 @@ describe("rewardFilter", () => {
       favouriteKinds: ["badge"],
     });
     expect(platform.kick.rewardFilter).toEqual(defaultRewardFilter("kick"));
+  });
+});
+
+describe("only the campaigns the user picks", () => {
+  const picked: Partial<PlatformSettings> = { campaignMode: "picked" };
+  const code = (source: DropCampaign, twitch: Partial<PlatformSettings>): string => {
+    const result = evaluateCampaignFarming(source, settings({}, twitch), { now: NOW });
+    return result.farmable ? "farmable" : result.code;
+  };
+
+  it("farms a campaign only once it is picked", () => {
+    expect(code(campaign(), picked)).toBe("not_picked");
+    expect(code(campaign(), { ...picked, pickedCampaignIds: ["campaign"] })).toBe("farmable");
+    expect(code(campaign(), { campaignMode: "all" })).toBe("farmable");
+  });
+
+  it("lets an exclusion win over a pick", () => {
+    expect(
+      code(campaign(), {
+        ...picked,
+        pickedCampaignIds: ["campaign"],
+        excludedCampaignIds: ["campaign"],
+      }),
+    ).toBe("excluded");
+  });
+
+  it("does not farm an unpicked campaign for a pin", () => {
+    expect(code(campaign(), { ...picked, campaignPins: ["campaign"] })).toBe("not_picked");
+  });
+
+  it("holds back an unpicked campaign whose reward is ready", () => {
+    const [reward] = campaign().rewards;
+    const ready = campaign({
+      rewards: [{ ...reward!, status: "claimable", watchedMinutes: 60 }],
+    });
+    expect(code(ready, picked)).toBe("not_picked");
+  });
+
+  it("gives any other reason first, then the missing pick", () => {
+    const blockers = campaignFarmingBlockers(
+      campaign(),
+      settings({}, { ...picked, ...pinsOnly() }),
+      { now: NOW },
+    );
+    expect(blockers.map((blocker) => blocker.code)).toEqual(["not_pinned", "not_picked"]);
+  });
+
+  it("keeps a blocked game's reason after its campaign is picked", () => {
+    expect(
+      code(campaign({ gameName: "Rust" }), {
+        ...picked,
+        pickedCampaignIds: ["campaign"],
+        blockedCategories: [{ id: "1", name: "Rust" }],
+      }),
+    ).toBe("category_blocked");
+  });
+
+  it("names what a pick would not fix", () => {
+    const [reward] = campaign().rewards;
+    const subscription = campaign({
+      rewards: [
+        { ...reward!, requiredMinutes: 0, requirement: "subscription", isWatchBased: false },
+      ],
+    });
+    expect(code(subscription, picked)).toBe("subscription_required");
+    const hopeless = campaign({ endsAt: new Date(NOW + 10 * 60_000).toISOString() });
+    expect(code(hopeless, picked)).toBe("insufficient_time");
   });
 });

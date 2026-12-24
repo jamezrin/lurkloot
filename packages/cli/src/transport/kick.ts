@@ -2,7 +2,7 @@ import WebSocket, { type ClientOptions } from "ws";
 import { kickHttpError, needsKickSessionBearer } from "@lurkloot/core/kick/transport";
 import type { PageFetcher } from "@lurkloot/core/adapter";
 import type { WebSocketFactory, WebSocketLike } from "@lurkloot/core/webSocket";
-import type { PlatformCredentials } from "../authStore";
+import type { PlatformCredentials } from "../accountRegistry";
 import { CHROME_UA, hasHeader, headersToObject } from "./common";
 import type { ImpersonatingClient } from "./impersonation";
 
@@ -64,32 +64,49 @@ export function createImpersonatedKickFetcher(
   };
 }
 
-// The TV-link device-login authenticate endpoint (kick.com/api/tv/link/
-// authenticate/<uuid>) sits behind Cloudflare's WAF, handled by the
-// impersonated browser fingerprint. Kick no longer issues an XSRF-TOKEN from
-// its /sanctum/csrf-cookie endpoint, and this TV endpoint accepts the POST
-// without that cookie.
-// Returns the token only once the user has approved the link; before that Kick
-// answers 403 "Invalid setup UUID and Key" (token-less), which we surface as "no
-// token yet" so the caller keeps polling rather than treating it as a failure.
+// The APK bundles only ordinary HTTP. Keep the choice at build time so an
+// environment variable cannot silently change the desktop CLI's transport.
+declare const __LURKLOOT_ANDROID__: boolean;
+export const androidHttp = typeof __LURKLOOT_ANDROID__ !== "undefined" && __LURKLOOT_ANDROID__;
+
 const TV_LINK_AUTHENTICATE = "https://kick.com/api/tv/link/authenticate";
 
 export function createTvLinkAuthenticator(
-  client: ImpersonatingClient,
-): (uuid: string, code: string) => Promise<{ token?: string }> {
-  return async (uuid: string, code: string) => {
-    const response = await client.request(`${TV_LINK_AUTHENTICATE}/${encodeURIComponent(uuid)}`, {
-      method: "post",
-      userAgent: CHROME_UA,
-      headers: {
-        "content-type": "application/json",
-        accept: "application/json",
-        Origin: "https://kick.com",
-        Referer: "https://kick.com/",
-      },
-      body: JSON.stringify({ key: code }),
-    });
-    const parsed = safeJsonParse(response.body);
+  client: ImpersonatingClient | "http",
+): (uuid: string, code: string, signal?: AbortSignal) => Promise<{ token?: string }> {
+  return async (uuid, code, signal) => {
+    const url = `${TV_LINK_AUTHENTICATE}/${encodeURIComponent(uuid)}`;
+    const headers = { "content-type": "application/json", accept: "application/json" };
+    const body = JSON.stringify({ key: code });
+    let text: string;
+    if (client === "http") {
+      const timeout = AbortSignal.timeout(15000);
+      const response = await fetch(url, {
+        method: "POST",
+        headers,
+        body,
+        redirect: "error",
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      });
+      text = await response.text();
+      // Only the known unapproved link is pending. Never retry a policy
+      // rejection as a pending login or surface a response body in the UI.
+      if (!response.ok) {
+        const pending = safeJsonParse(text) as { message?: unknown } | null;
+        if (response.status === 403 && pending?.message === "Invalid setup UUID and Key") return {};
+        throw new Error(`Kick sign-in failed (HTTP ${response.status})`);
+      }
+    } else {
+      const response = await client.request(url, {
+        method: "post",
+        userAgent: CHROME_UA,
+        headers: { ...headers, Origin: "https://kick.com", Referer: "https://kick.com/" },
+        body,
+        signal,
+      });
+      text = response.body;
+    }
+    const parsed = safeJsonParse(text);
     const token =
       parsed && typeof parsed === "object" ? (parsed as { token?: string }).token : undefined;
     return { token: typeof token === "string" && token ? token : undefined };
@@ -116,7 +133,9 @@ export function createNodeKickWebSocketFactory(
 ): WebSocketFactory {
   return (url) =>
     createSocket(url, {
-      headers: { ...kickHeaders(url, undefined, creds), "User-Agent": CHROME_UA },
+      headers: androidHttp
+        ? kickHeaders(url, undefined, creds)
+        : { ...kickHeaders(url, undefined, creds), "User-Agent": CHROME_UA },
       handshakeTimeout: 10_000,
     });
 }

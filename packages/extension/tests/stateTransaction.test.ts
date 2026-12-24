@@ -412,6 +412,13 @@ describe("state transaction", () => {
       expect(
         settingsPatchEffects({ platform: { twitch: { watchlistChannels: [] } } }, off),
       ).toEqual({ twitch: "discovery" });
+      // A newly picked campaign needs its channels found.
+      expect(
+        settingsPatchEffects({ platform: { twitch: { campaignMode: "picked" } } }, off),
+      ).toEqual({ twitch: "discovery" });
+      expect(
+        settingsPatchEffects({ platform: { twitch: { pickedCampaignIds: ["a"] } } }, off),
+      ).toEqual({ twitch: "discovery" });
       // A pin touches only its own platform.
       expect(settingsPatchEffects({ platform: { kick: { campaignPins: ["a"] } } }, off)).toEqual({
         kick: "selection",
@@ -455,6 +462,50 @@ describe("state transaction", () => {
         twitch: "discovery",
         kick: "discovery",
       });
+    });
+  });
+
+  describe("kept campaigns", () => {
+    const kept = {
+      twitch: [
+        {
+          campaign: {
+            id: "done",
+            platform: "twitch" as const,
+            name: "done",
+            status: "completed" as const,
+            rewards: [],
+          },
+        },
+      ],
+    };
+
+    it("does not let a commit bring back a deleted history", async () => {
+      const { transaction, state } = store({ ...DEFAULT_SETTINGS, keepFinishedCampaigns: false });
+
+      await transaction.commit(["twitch", "kick"], undefined, (latest) => ({
+        ...latest,
+        campaignHistory: kept,
+      }));
+
+      expect(state().campaignHistory).toBeUndefined();
+    });
+
+    it("reads the settings only for a history the stored state does not hold", async () => {
+      const { transaction, ports, state } = store();
+
+      await transaction.commit(["twitch"], undefined, (latest) => ({
+        ...latest,
+        campaignHistory: kept,
+      }));
+      expect(state().campaignHistory).toEqual(kept);
+      expect(ports.loadSettings).toHaveBeenCalledTimes(1);
+
+      await transaction.commit(["twitch"], undefined, (latest) => ({
+        ...structuredClone(latest),
+        lastTickAt: "2026-12-15T00:00:00.000Z",
+      }));
+      expect(ports.loadSettings).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -10,6 +10,9 @@ interface Change {
 export interface ChangelogEntry {
   version: string;
   date?: string;
+  description?: string;
+  // Replaces the full notes on Firefox Add-ons, which caps them (scripts/amo.mjs).
+  shortDescription?: string;
   changes: Change[];
 }
 

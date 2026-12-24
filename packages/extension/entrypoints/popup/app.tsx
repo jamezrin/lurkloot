@@ -1,12 +1,8 @@
+import { readStoredSettings } from "../../src/core/storedSettings";
 import { browser } from "wxt/browser";
 import type React from "react";
 import { lazy, Suspense } from "react";
-import {
-  Popup,
-  createDemoPopupAdapter,
-  screenshotVariant,
-  type PopupAdapter,
-} from "@lurkloot/popup-ui";
+import { Popup, createDemoPopupAdapter, screenshotVariant, type PopupAdapter } from "@lurkloot/ui";
 import { SUPPORTED_LOCALES } from "@lurkloot/shared/settings";
 import type { SupportedLocale } from "@lurkloot/shared/models";
 import { type AppTabBrowserApi, openAppTab } from "../../src/core/appTab";
@@ -34,6 +30,10 @@ export function createExtensionPopupAdapter(): PopupAdapter {
   return {
     ...createExtensionPageAdapter(),
     getPendingOnboarding: loadPendingOnboarding,
+    async getOnboardingLanguage() {
+      const { settings } = await browser.storage.local.get("settings");
+      return readStoredSettings(settings).settings.languageOverride;
+    },
     dismissPendingOnboarding,
     // A tab already active in this window would leave the popup open over it.
     openInTab: () => void openAppTab(browser as AppTabBrowserApi).then(() => window.close()),
@@ -51,10 +51,10 @@ export const POPUP_ADAPTER: PopupAdapter =
 // The store artwork and its copy in every locale are only drawn by the
 // listing capture scripts, so they load on demand instead of with every popup.
 const StoreArtwork = lazy(() =>
-  import("@lurkloot/popup-ui/storeArtwork").then((module) => ({ default: module.StoreArtwork })),
+  import("@lurkloot/ui/storeArtwork").then((module) => ({ default: module.StoreArtwork })),
 );
 const StorePromo = lazy(() =>
-  import("@lurkloot/popup-ui/storeArtwork").then((module) => ({ default: module.StorePromo })),
+  import("@lurkloot/ui/storeArtwork").then((module) => ({ default: module.StorePromo })),
 );
 
 export function PopupApp(): React.ReactElement {

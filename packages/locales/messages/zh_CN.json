@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "未找到与“$1”匹配的设置。"
   },
+  "settingsScopeAll": {
+    "message": "所有账号"
+  },
+  "settingsScopeLabel": {
+    "message": "设置对象"
+  },
+  "settingsScopeAccountHint": {
+    "message": "仅对 $2 上的 $1 生效。"
+  },
+  "settingsScopePlatformHint": {
+    "message": "仅对你的 $1 账号生效。"
+  },
+  "settingsScopeAllHint": {
+    "message": "对所有账号生效。"
+  },
   "settingsSectionAdvancedActions": {
     "message": "高级操作"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "观看已暂停。打开开关即可恢复挂机。"
   },
+  "platformSwitchTitle": {
+    "message": "显示 Twitch 和 Kick 切换"
+  },
+  "platformSwitchDescription": {
+    "message": "除账户菜单外，也在侧边栏顶部显示 Twitch 与 Kick 之间的切换。"
+  },
   "hideTipsTitle": {
     "message": "隐藏提示"
   },
@@ -327,10 +348,10 @@
     "message": "无标签页模式占用更少资源，必要时会改用静音标签页。"
   },
   "tipCli": {
-    "message": "不想使用扩展？Lurkloot 也提供基于 Docker 的 CLI。"
+    "message": "不想使用扩展？Lurkloot 也提供桌面应用，以及面向服务器的 CLI。"
   },
   "tipCliAction": {
-    "message": "阅读 CLI 指南"
+    "message": "比较各种方式"
   },
   "tipFeedback": {
     "message": "发现错误或有建议？"
@@ -340,6 +361,9 @@
   },
   "tipExcludedCampaigns": {
     "message": "误排除了某个活动？它在队列的“已跳过”里，有按钮可以放回。"
+  },
+  "tipCampaignMode": {
+    "message": "想选择要挂机哪些活动吗？把上方的开关切换到“仅所选”。"
   },
   "tipTranslations": {
     "message": "翻译由 AI 自动维护。欢迎在 GitHub 上帮助改进。"
@@ -420,7 +444,7 @@
     "message": "Twitch 扩展"
   },
   "tourExtensionsBody": {
-    "message": "一些游戏通过 Twitch 扩展发放奖励，例如 NoPixel。开启每一项，即可也挂机获取这些奖励。"
+    "message": "一些游戏通过 Twitch 扩展发放奖励，例如 NoPixel。请前往设置 → Twitch 扩展开启提供商。只有开启的项目会保留在侧边栏中。"
   },
   "tourKickProgressTitle": {
     "message": "你的 Kick 等级"
@@ -608,6 +632,12 @@
   "watchToGo": {
     "message": "还需看 $1"
   },
+  "estimatedCompletion": {
+    "message": "预计完成 $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "如果不间断地继续观看，剩余观看时长将在此时用完。每次剩余观看时长变化时都会更新。"
+  },
   "left": {
     "message": "剩余"
   },
@@ -688,6 +718,12 @@
   },
   "themeAlwaysDark": {
     "message": "始终深色"
+  },
+  "popupSizeTitle": {
+    "message": "弹窗大小"
+  },
+  "popupSizeDescription": {
+    "message": "放大弹窗及其文字，以及 Twitch 和 Kick 上的面板。尺寸越大，同时显示的内容越少。"
   },
   "settingsGroupAppearance": {
     "message": "外观和行为"
@@ -782,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "当某个掉宝可在多个频道获取时，优先选择你已关注或已加入观看列表的频道，而非陌生频道。"
   },
+  "completedByRewardFilterTitle": {
+    "message": "按要挂机的奖励完成活动"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "当你获得“要挂机的奖励”中所选的全部奖励后，即使活动还包含你不挂机的其他奖励，也会将其列入“已完成”。不影响挂机。"
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "保留已结束的活动"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "分别针对 Twitch 和 Kick，对于对应平台不再列出的活动，即使你只获得了部分奖励，也会将最近 100 个活动保留在“已完成”中。关闭此选项会删除保存在本设备上的副本。"
+  },
   "farmingTabsDescription": {
     "message": "视频标签页挂机相关设置。启用无标签页低资源模式时，标签页专用设置将不可用。"
   },
@@ -864,10 +912,10 @@
     "message": "高级与兼容性"
   },
   "twitchSectionDescription": {
-    "message": "观看来源优先级、频道点数、分类、排除的频道及 Twitch 兼容性。"
+    "message": "观看来源优先级、频道点数、分类、已屏蔽的频道及 Twitch 兼容性。"
   },
   "kickSectionDescription": {
-    "message": "观看来源优先级、每日挑战、分类、排除的频道及 Kick 兼容性。"
+    "message": "观看来源优先级、每日挑战、分类、已屏蔽的频道及 Kick 兼容性。"
   },
   "twitchAdvancedDescription": {
     "message": "活动可用性，以及 Lurkloot 使用的心跳和库存传输方式。仅在 Twitch 无法正常工作时才更改。"
@@ -949,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "其所在队列分组不挂机任何奖励类型。置顶后即可挂机。"
+  },
+  "campaignRejectionNotPicked": {
+    "message": "你尚未选择此活动。"
   },
   "campaignRejectionGroupOff": {
     "message": "其所在队列分组不挂机任何奖励类型。"
@@ -1034,27 +1085,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "只在 Twitch 为该掉宝活动列出的频道中挂机。Twitch 经常漏列实际可挂机的活动，启用后可能因此错过掉宝。"
   },
-  "watchStreakBudgetTitle": {
-    "message": "观看连续记录时长上限"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "如果 Twitch 未确认连续记录，每行连续记录观看的时长上限，超时后 LurkLoot 将继续下一项。"
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "观看连续记录重试延迟"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "视频无法播放后，每行连续记录再次尝试前的等待时长。"
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "观看连续记录尝试次数"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "视频无法播放时，每行连续记录的尝试次数，超过后显示为“无法观看”。"
-  },
-  "roundsSuffix": {
-    "message": "次"
-  },
   "autoClaimChallengesTitle": {
     "message": "自动领取每日挑战"
   },
@@ -1062,16 +1092,16 @@
     "message": "达到观看时长目标后自动领取 Kick 每日挑战奖励。"
   },
   "settingsGroupExcludedChannels": {
-    "message": "排除的频道"
+    "message": "已屏蔽的频道"
   },
   "excludedChannelsTitle": {
-    "message": "排除的掉宝频道"
+    "message": "已屏蔽的频道"
   },
   "excludedChannelsDescription": {
-    "message": "挂机获取掉宝时会跳过这些主播。"
+    "message": "Lurkloot 永远不会观看这些频道，无论是为了掉宝还是其他任何用途，因此它们不会计入您的观看量。您自己打开的直播仍会正常播放。"
   },
   "excludedChannelsEmpty": {
-    "message": "没有排除的掉宝频道。"
+    "message": "没有已屏蔽的频道。"
   },
   "settingsGroupCategories": {
     "message": "分类"
@@ -1154,6 +1184,15 @@
   "rewardKindEmote": {
     "message": "表情"
   },
+  "rewardKindItemOne": {
+    "message": "游戏内物品"
+  },
+  "rewardKindBadgeOne": {
+    "message": "徽章"
+  },
+  "rewardKindEmoteOne": {
+    "message": "表情"
+  },
   "rewardKindOrderTitle": {
     "message": "按奖励类型排序"
   },
@@ -1201,6 +1240,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "选择挂机、跳过或最后挂机需要关联游戏账号的活动。平台要求仍可能需要先关联账号才能领取奖励。"
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "将即将结束的活动优先于每日奖励"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "每天只能获得一次的奖励会在当天时间窗口开放期间优先处理。开启此选项后，如果等待会导致剩余时间不足以完成某个奖励，即将结束的活动将优先于每日奖励进行。"
   },
   "unlinkedModeInclude": {
     "message": "包含"
@@ -1541,6 +1586,18 @@
   "factoryResetRetry": {
     "message": "重新尝试重置"
   },
+  "settingsResetTitle": {
+    "message": "重置设置"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "将 $1 的所有设置恢复为默认值，包括它的观看列表、游戏列表，以及置顶和排除的活动。挂机保持开启或关闭状态不变。"
+  },
+  "settingsResetAllConfirm": {
+    "message": "将所有账号的共享设置恢复为默认值，包括通知渠道。每个账号自己的设置保持不变。"
+  },
+  "settingsResetFailed": {
+    "message": "无法重置设置，请重试。"
+  },
   "diagnosticLoggingTitle": {
     "message": "包含诊断日志"
   },
@@ -1734,7 +1791,7 @@
     "message": "掉宝活动已不再符合条件"
   },
   "activityReasonChannelExcluded": {
-    "message": "频道已被排除"
+    "message": "频道已被屏蔽"
   },
   "activityReasonChannelOffline": {
     "message": "频道已离线"
@@ -2141,9 +2198,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "观看连续记录"
-  },
   "gamesStarHint": {
     "message": "★ 让游戏排在策略之上"
   },
@@ -2240,11 +2294,56 @@
   "campaignFactWhyRank": {
     "message": "为何排在这里"
   },
+  "campaignFactRewardType": {
+    "message": "奖励类型"
+  },
+  "campaignFactRewardTypes": {
+    "message": "奖励类型"
+  },
   "campaignMoreChannels": {
     "message": "另有 $1 个"
   },
   "campaignFewerChannels": {
     "message": "收起"
+  },
+  "campaignModeTitle": {
+    "message": "要挂机的活动"
+  },
+  "campaignModeDescription": {
+    "message": "挂机 Lurkloot 找到的每个活动，或只挂机你在队列中选择的活动。"
+  },
+  "campaignModeAll": {
+    "message": "全部"
+  },
+  "campaignModePicked": {
+    "message": "仅所选"
+  },
+  "campaignModeAllHint": {
+    "message": "除非你将其排除，否则会挂机每个活动。"
+  },
+  "campaignModePickedHint": {
+    "message": "只会挂机你所选的活动。要选择一个活动，请在队列中按下它的“挂机”。开启此项会选中你已置顶的活动和你已开始的活动。"
+  },
+  "campaignFarm": {
+    "message": "挂机"
+  },
+  "campaignFarmHint": {
+    "message": "挂机此活动"
+  },
+  "campaignFarmUndo": {
+    "message": "已选择。点击即可停止挂机"
+  },
+  "campaignExcludeQuick": {
+    "message": "排除此活动"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "已排除。点击撤销"
+  },
+  "queueNotPicked": {
+    "message": "尚未选择"
+  },
+  "queueEmptyNotPicked": {
+    "message": "没有可挂机的所选活动。请在下方活动上按下“挂机”。"
   },
   "campaignExclude": {
     "message": "排除"
@@ -2297,8 +2396,14 @@
   "rankReasonAvailability": {
     "message": "频道比下方的更少"
   },
-  "rankReasonRewardOrder": {
-    "message": "奖励类型：$1"
+  "rankReasonRewardType": {
+    "message": "奖励类型优先"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "今天的奖励仍可获得"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "等待今天的每日奖励会留下太少时间"
   },
   "queueEditFavourites": {
     "message": "编辑"
@@ -2369,29 +2474,71 @@
   "watchlistOrderHint": {
     "message": "观看第一个正在直播的频道"
   },
-  "watchlistStreakHint": {
-    "message": "连续记录行会在观看顺序中的“观看连续记录”位置处理，每行直到 Twitch 确认连续记录或过去 $1 分钟。"
+  "blockedChannel": {
+    "message": "已屏蔽"
+  },
+  "blockedChannelHint": {
+    "message": "位于您已屏蔽的频道中，因此 Lurkloot 永远不会观看它。"
+  },
+  "channelPointsOff": {
+    "message": "积分已关闭"
+  },
+  "channelPointsOffHint": {
+    "message": "该频道已关闭频道积分，因此观看它不会获得积分。频道开播时，Lurkloot 仍会通过观看列表监看它。"
   },
   "watchlistStreakToggle": {
-    "message": "维持 $1 的观看连续记录"
+    "message": "保持 $1 的观看连续记录开启"
   },
-  "watchStreakPending": {
-    "message": "等待连续记录"
+  "watchStreakDefaultTitle": {
+    "message": "在以下频道保持连续记录"
   },
-  "watchStreakWatching": {
-    "message": "保持连续记录"
+  "watchStreakDefaultPicked": {
+    "message": "我选择的频道"
   },
-  "watchStreakCredited": {
-    "message": "连续记录已确认"
+  "watchStreakDefaultWatchlist": {
+    "message": "观看列表中的频道"
+  },
+  "watchStreakDefaultAll": {
+    "message": "所有频道"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "哪些火焰按钮默认开启。你自己切换过的频道会保持你设定的状态。"
+  },
+  "watchStreakKeeping": {
+    "message": "正在保持"
+  },
+  "watchStreakDue": {
+    "message": "待处理"
+  },
+  "watchStreakCounted": {
+    "message": "已计入"
+  },
+  "watchStreakOffline": {
+    "message": "离线"
+  },
+  "watchStreakNew": {
+    "message": "暂无连续记录"
+  },
+  "watchStreaksNotPossible": {
+    "message": "此频道无法记录观看连续记录。"
+  },
+  "watchStreaksOff": {
+    "message": "频道已关闭连续记录 · 仍可获得奖励。"
+  },
+  "watchStreaksOffHint": {
+    "message": "此频道已关闭观看连续记录，因此 Twitch 不会为其保留连续记录次数。观看仍会获得观看连续奖励的频道积分奖励，该奖励显示在观看连续奖励追踪器中。"
+  },
+  "watchStreaksUnavailable": {
+    "message": "现在无法读取 Twitch 的连续记录列表，因此连续记录已暂停。"
+  },
+  "watchStreaksHint": {
+    "message": "连续记录在后台保持。你的 Drops 照常挂机获取。"
+  },
+  "watchStreaksEmpty": {
+    "message": "你还没有连续记录。添加一个频道即可开始。"
   },
   "watchStreakNotConfirmed": {
     "message": "未确认"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "无法观看"
-  },
-  "watchStreakUnavailable": {
-    "message": "连续记录不可用"
   },
   "watchlistTabChannels": {
     "message": "频道"
@@ -2399,20 +2546,32 @@
   "watchlistTabStreaks": {
     "message": "连续记录"
   },
-  "watchStreaksNone": {
-    "message": "暂无频道保持连续记录。请在下方选择。"
-  },
-  "watchStreaksNoChannels": {
-    "message": "连续记录保存在观看列表的频道上。请先添加频道。"
-  },
   "watchStreaksAddChannels": {
     "message": "添加频道"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "保持连续记录于"
+  "watchStreaksFollowedOnly": {
+    "message": "仅显示我关注的频道"
+  },
+  "watchStreaksSort": {
+    "message": "排序连续记录"
+  },
+  "watchStreaksSortDue": {
+    "message": "待处理优先"
+  },
+  "watchStreaksSortCount": {
+    "message": "连续记录最多优先"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "你没有关注这些频道中的任何一个。"
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot 无法确定你是否关注了其中部分频道，因此这些频道已被隐藏。要查看它们，请关闭“仅显示我关注的频道”。"
+  },
+  "watchStreakCount": {
+    "message": "Twitch 连续记录：$1"
   },
   "watchStreakHistoryTitle": {
-    "message": "观看连续奖励"
+    "message": "观看连续奖励追踪器"
   },
   "watchStreakHistoryWindow": {
     "message": "最近 12 周"
@@ -2428,6 +2587,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "频道 · $1 天"
+  },
+  "watchStreakHistorySort": {
+    "message": "排序频道"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "连续记录最多优先"
+  },
+  "watchStreakHistorySortName": {
+    "message": "名称"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1：已确认 $2"
@@ -2448,7 +2616,7 @@
     "message": "最近一次连续奖励未确认。之前已连续确认 $1 次"
   },
   "watchStreakHistoryNote": {
-    "message": "这是 Lurkloot 确认的数据，而非 Twitch 自己的连续计数。"
+    "message": "此日历显示 Lurkloot 已确认的内容。上面的次数是 Twitch 自己的数据。"
   },
   "watchStreakHistoryEmpty": {
     "message": "随着 Lurkloot 保持你的连续记录，这里会逐步填充。"
@@ -2573,29 +2741,98 @@
   "windowAccountManage": {
     "message": "管理账号"
   },
+  "accountFarming": {
+    "message": "挂机中"
+  },
+  "accountNothingToFarm": {
+    "message": "没有可挂机的内容"
+  },
+  "accountSignInAgain": {
+    "message": "请重新登录"
+  },
+  "accountRepeats": {
+    "message": "与 $1 为同一用户"
+  },
+  "accountAddFirst": {
+    "message": "添加账号"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch 或 Kick"
+  },
+  "accountAdd": {
+    "message": "添加账号"
+  },
+  "accountAddSettings": {
+    "message": "设置"
+  },
+  "accountAddDefaults": {
+    "message": "使用默认设置"
+  },
+  "accountAddCopy": {
+    "message": "从 $1 复制"
+  },
+  "accountAddWarning": {
+    "message": "你这里已有一个 $1 账号。$1 可以看到你的账号通过同一连接挂机，并可能对这些账号采取措施。Lurkloot 不会为此做任何隐瞒。"
+  },
+  "accountAlreadyHere": {
+    "message": "这是 $1，已经在这里了。"
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "要添加其他账号，请在隐私浏览窗口中登录。"
+  },
+  "accountAdded": {
+    "message": "已添加 $1。"
+  },
+  "accountNeedsYou": {
+    "message": "另一个账号需要你处理"
+  },
+  "accountsPauseAll": {
+    "message": "全部暂停"
+  },
+  "accountsResumeAll": {
+    "message": "全部恢复"
+  },
+  "accountsSomeFailed": {
+    "message": "无法更改：$1。请重试。"
+  },
+  "accountViewDrops": {
+    "message": "查看掉宝"
+  },
+  "accountSettingsAction": {
+    "message": "账号设置"
+  },
+  "accountRemove": {
+    "message": "移除"
+  },
+  "accountRemoveConfirm": {
+    "message": "将从 Lurkloot 中移除 $1，包括其登录信息、设置和挂机记录。此操作无法撤销。"
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 已移除并已从 Lurkloot 退出登录，但其部分数据无法删除。Lurkloot 的日志会说明残留内容。"
+  },
+  "accountRejectedDetail": {
+    "message": "$1 不再接受此次登录，因此该账号已停止挂机。其设置和记录会被保留。"
+  },
+  "accountRepeatsDetail": {
+    "message": "这与 $1 是同一用户，因此该账号不会挂机。你可以移除它。"
+  },
+  "accountOtherUser": {
+    "message": "你登录的是 $1，不是此账号。未做任何更改。"
+  },
+  "accountOtherUserUnnamed": {
+    "message": "你登录的是其他人，而不是此账号。未做任何更改。"
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot 无法确认登录的是谁，因此未做任何更改。请重试。"
+  },
   "appAccountsIntro": {
     "message": "让 Lurkloot 登录 Twitch 和 Kick。你的登录信息保存在运行 Lurkloot 的机器上 Lurkloot 自己的私有存储中。此页面从不显示或保存令牌。"
-  },
-  "appAccountSignedIn": {
-    "message": "已登录"
-  },
-  "appAccountChecking": {
-    "message": "正在检查…"
   },
   "appAccountSignedOut": {
     "message": "未登录"
   },
-  "appAccountRejected": {
-    "message": "登录已失效"
-  },
   "appAccountUnavailable": {
     "message": "暂时无法检查"
-  },
-  "appAccountSourceStored": {
-    "message": "由 Lurkloot 保存"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "来自环境变量"
   },
   "appAccountEnvironmentNote": {
     "message": "一个 SA_* 环境变量仍在提供此登录，因此无论你在此处登录还是退出，Lurkloot 都会继续使用它。请移除该变量并重启 Lurkloot，才能使用此页面的登录。"
@@ -2690,6 +2927,18 @@
   "appKickDeviceLoginScan": {
     "message": "用手机相机扫描此码。链接会在 Kick 应用中打开，而不会在电脑浏览器中打开。"
   },
+  "appImportCredentialsTitle": {
+    "message": "从扩展导入"
+  },
+  "appImportCredentialsDescription": {
+    "message": "使用安装了 Lurkloot 扩展的浏览器中的登录信息。在那里打开设置，选择导出登录凭据，然后在这里选择该文件。"
+  },
+  "appImportCredentialsChoose": {
+    "message": "选择文件"
+  },
+  "appImportCredentialsDone": {
+    "message": "已导入。用完后请立即删除该文件：拿到它的人都可以使用你的账号。"
+  },
   "appDeviceLoginCode": {
     "message": "代码"
   },
@@ -2716,6 +2965,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch 拒绝了此次登录。请从登录页面重新开始。"
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "这不是 Lurkloot 扩展导出的登录凭据文件，或者文件中没有登录信息。"
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "文件中没有 $1 的登录信息。请在该浏览器中登录 $1，然后重新导出。"
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "文件中的 Twitch 登录信息不完整。请重新导出，并允许浏览器询问的网站访问。"
   },
   "appErrorUpstreamUnavailable": {
     "message": "无法连接到 Twitch 或 Kick。请稍后再试。"
@@ -2788,6 +3046,126 @@
   },
   "appTokenSubmit": {
     "message": "继续"
+  },
+  "appSignInTitle": {
+    "message": "登录 Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "请输入此 Lurkloot 的密码。在您退出登录之前，此浏览器将保持登录状态。"
+  },
+  "appPasswordLabel": {
+    "message": "密码"
+  },
+  "appSignInSubmit": {
+    "message": "登录"
+  },
+  "appSignInWrongPassword": {
+    "message": "密码不正确。"
+  },
+  "appSignInTooManyAttempts": {
+    "message": "输错密码次数过多。请在 $1 秒后重试。"
+  },
+  "appSignInUseToken": {
+    "message": "改用访问令牌"
+  },
+  "appSignInUsePassword": {
+    "message": "使用密码登录"
+  },
+  "appSetupTitle": {
+    "message": "设置密码"
+  },
+  "appSetupBody": {
+    "message": "请粘贴一次访问令牌（.env 中的 LURKLOOT_SERVE_TOKEN），并设置一个密码。之后，此页面将要求输入密码，并且此浏览器将保持登录状态。"
+  },
+  "appNewPasswordLabel": {
+    "message": "新密码"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "重复密码"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "当前密码"
+  },
+  "appPasswordLength": {
+    "message": "请使用 $1 到 $2 个字符。"
+  },
+  "appPasswordMismatch": {
+    "message": "两次输入的密码不一致。"
+  },
+  "appSetupSubmit": {
+    "message": "设置密码"
+  },
+  "appWebSignInTitle": {
+    "message": "此页面的登录"
+  },
+  "appChangePasswordSubmit": {
+    "message": "更改密码"
+  },
+  "appPasswordChanged": {
+    "message": "密码已更改。所有其他浏览器已退出登录。"
+  },
+  "appPasswordCreated": {
+    "message": "密码已设置。今后请使用密码登录。"
+  },
+  "appWebSignOut": {
+    "message": "退出登录"
+  },
+  "appChooseTitle": {
+    "message": "您想如何登录？"
+  },
+  "appChooseBody": {
+    "message": "为此 Lurkloot 选择一次即可。之后可以在设置中更改。"
+  },
+  "appChoosePassword": {
+    "message": "创建登录密码"
+  },
+  "appChoosePasswordHint": {
+    "message": "粘贴一次访问令牌，之后使用密码登录。每个浏览器将保持登录状态，直到退出登录。"
+  },
+  "appChooseToken": {
+    "message": "登录时使用访问令牌"
+  },
+  "appChooseTokenHint": {
+    "message": "和以前一样，在每个新标签页中粘贴访问令牌。"
+  },
+  "appSignInSettingsDescription": {
+    "message": "浏览器如何进入此页面。访问令牌（.env 中的 LURKLOOT_SERVE_TOKEN）始终可用。"
+  },
+  "appSignInMethodTitle": {
+    "message": "登录方式"
+  },
+  "appSignInMethodDescription": {
+    "message": "使用密码时，每个浏览器只需登录一次并保持登录状态。使用访问令牌时，每个新标签页都会要求输入。"
+  },
+  "appSignInMethodPassword": {
+    "message": "密码"
+  },
+  "appSignInMethodToken": {
+    "message": "访问令牌"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "请设置一个密码。此浏览器将保持登录状态，其他浏览器只需用它登录一次。"
+  },
+  "appSwitchToTokenBody": {
+    "message": "这将删除密码，并让所有浏览器退出登录。之后页面将要求输入访问令牌（.env 中的 LURKLOOT_SERVE_TOKEN）。"
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "切换为访问令牌"
+  },
+  "appSignInCancel": {
+    "message": "取消"
+  },
+  "appChangePasswordTitle": {
+    "message": "更改密码"
+  },
+  "appChangePasswordDescription": {
+    "message": "更改后将使所有其他浏览器退出登录。使用访问令牌登录？请将当前密码留空。"
+  },
+  "appSignOutTitle": {
+    "message": "退出此浏览器的登录"
+  },
+  "appSignOutDescription": {
+    "message": "页面将再次要求输入密码或访问令牌。"
   },
   "watchPauseTitle": {
     "message": "每日观看暂停"

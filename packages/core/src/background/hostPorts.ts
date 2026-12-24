@@ -78,6 +78,10 @@ export interface StoragePort<S extends EngineSettings> {
   // nothing (the CLI's SettingsStore seam).
   saveSettings(settings: S): Promise<void>;
   loadState(): Promise<SchedulerState>;
+  // Hosts with a state cache can answer control queries without cloning campaigns.
+  loadPlaybackSession?(
+    platform: Platform,
+  ): Promise<Pick<SchedulerState["sessions"][Platform], "status" | "tabId">>;
   saveState(state: SchedulerState): Promise<void>;
   // Applies a settings patch (from the popup, or the CLI control plane) to the
   // host's full settings. A host that leaves it out cannot change settings.
@@ -86,7 +90,7 @@ export interface StoragePort<S extends EngineSettings> {
 
 export interface EventsPort {
   report: EventReporter;
-  notify(notification: { title: string; message: string }): Promise<void>;
+  notify(notification: { title: string; message: string; accountName?: string }): Promise<void>;
   // Localizes notification copy. Without it the engine uses the message key.
   translate?(key: string, substitutions?: string | string[]): string | Promise<string>;
 }
@@ -96,6 +100,8 @@ export interface EventsPort {
 // channel's adapter builds the URL and every request option; the host only
 // performs the request.
 export interface NotificationsPort {
+  // A single-account host can identify the sender without changing the localized copy.
+  accountName?(): string | undefined;
   fetch(url: string, init: RequestInit): Promise<Response>;
 }
 
@@ -161,8 +167,12 @@ export interface WatchTabPort {
     emit: EventEmitter,
   ): Promise<WatchTabStopOutcome>;
   // Closes the managed watch tabs a state held; `origin` is recorded against
-  // each tab it closes, so its removal event is not read as the user's.
-  closeManaged(tabs: ManagedWatchTab[], origin: Exclude<TabClosureOrigin, "user">): Promise<void>;
+  // each tab it closes, so its removal event is not read as the user's. Returns
+  // the tabs that are still open because the close failed.
+  closeManaged(
+    tabs: ManagedWatchTab[],
+    origin: Exclude<TabClosureOrigin, "user">,
+  ): Promise<ManagedWatchTab[]>;
   // Tab-mode ad focus. The host owns the focus policy (adFocusMode), so the
   // engine only reports whether an ad is active for a given watch tab.
   applyAdFocus(
@@ -262,6 +272,8 @@ export interface BackgroundHostPorts<S extends EngineSettings = EngineSettings> 
   storage: StoragePort<S>;
   events: EventsPort;
   jobs: JobSchedulerPort;
+  // A continuous host can start the watch before the first channel scan ends.
+  startingAccount?(platform: Platform): boolean;
   adapters: AdaptersPort<S>;
   credentials?: CredentialsPort;
   tabs?: BrowserTabsPort;

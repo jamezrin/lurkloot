@@ -375,6 +375,8 @@ describe("settings", () => {
           categories: [{ id: "cat-1", name: "Category" }],
           campaignPins: [" campaign ", "campaign", ""],
           excludedCampaignIds: [" Abc ", "abc", "Abc"],
+          campaignMode: "some",
+          pickedCampaignIds: [" Abc ", "abc", "Abc"],
         },
       },
     } as unknown as Parameters<typeof mergeSettings>[0]);
@@ -395,6 +397,11 @@ describe("settings", () => {
     // Campaign ids are trimmed and deduped but kept case-sensitive so they match
     // campaign.id verbatim in the scheduler (unlike channel/game lists).
     expect(settings.platform.kick.excludedCampaignIds).toEqual(["Abc", "abc"]);
+    expect(settings.platform.kick.pickedCampaignIds).toEqual(["Abc", "abc"]);
+    expect(settings.platform.kick.campaignMode).toBe("all");
+    // Settings stored before these keys existed keep farming every campaign.
+    expect(settings.platform.twitch.campaignMode).toBe("all");
+    expect(settings.platform.twitch.pickedCampaignIds).toEqual([]);
   });
 
   it("validates the ad focus mode", () => {

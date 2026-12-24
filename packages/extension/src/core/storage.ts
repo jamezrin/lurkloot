@@ -1,5 +1,5 @@
 import { browser } from "wxt/browser";
-import type { ExtensionSettings, SchedulerState } from "@lurkloot/shared/models";
+import type { ExtensionSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
 import type { LegacyEventLogEntry, StoredLegacyEvent } from "@lurkloot/shared/events";
 import type { TwitchIntegrity } from "@lurkloot/core/twitchIntegrity";
 import { DEFAULT_STATE, mergeSchedulerState } from "@lurkloot/core/defaults";
@@ -166,47 +166,59 @@ export async function saveSettings(settings: ExtensionSettings): Promise<void> {
   });
 }
 
-export async function loadState(): Promise<SchedulerState> {
+// Read under the same lock as writes. Only scalars leave the cache, and a
+// cold read still goes through the normal migration and normalization path.
+export async function loadPlaybackSession(platform: Platform) {
   return withStateStorageLock(async () => {
-    const hit = cached(stateCache);
-    if (hit) return hit;
-    installChangeListener();
-    const data = await browser.storage.local.get(STATE_KEY);
-    const stored = data[STATE_KEY] as LegacyStoredSchedulerState | undefined;
-    const state = mergeSchedulerState(stored);
-    const legacyEvents = stored?.events ?? [];
-    if (legacyEvents.length === 0) legacyEventsMayRemain = false;
-    // One-time migration from the former rolling array embedded in operational
-    // scheduler state. A failed import is harmless and retried on the next load.
-    if (legacyEvents.length > 0) {
-      try {
-        const normalized = legacyEvents.map(
-          (event): StoredLegacyEvent => ({
-            ...event,
-            category: event.category ?? "diagnostic",
-            legacy: true,
-          }),
-        );
-        await importLegacyActivityEvents(normalized);
-        const latest = await browser.storage.local.get(STATE_KEY);
-        const latestStored = ((latest[STATE_KEY] as LegacyStoredSchedulerState | undefined)
-          ?? state) as LegacyStoredSchedulerState;
-        const { events: _events, ...operationalState } = latestStored;
-        // Written behind the cache, which stays empty: the next load reads the
-        // migrated document back.
-        await browser.storage.local.set({ [STATE_KEY]: operationalState });
-        legacyEventsMayRemain = false;
-      } catch {
-        // Activity history is best-effort; a database failure must not prevent
-        // the scheduler from loading its operational state.
-      }
-      return state;
-    }
-    // Only a document that was stored is cached: a missing one stays a miss so
-    // the defaults are never mistaken for what storage holds.
-    if (stored) stateCache.value = structuredClone(state);
-    return state;
+    const state = stateCache.value ?? (await loadStateUnlocked());
+    const { status, tabId } = state.sessions[platform];
+    return { status, tabId };
   });
+}
+
+export async function loadState(): Promise<SchedulerState> {
+  return withStateStorageLock(loadStateUnlocked);
+}
+
+async function loadStateUnlocked(): Promise<SchedulerState> {
+  const hit = cached(stateCache);
+  if (hit) return hit;
+  installChangeListener();
+  const data = await browser.storage.local.get(STATE_KEY);
+  const stored = data[STATE_KEY] as LegacyStoredSchedulerState | undefined;
+  const state = mergeSchedulerState(stored);
+  const legacyEvents = stored?.events ?? [];
+  if (legacyEvents.length === 0) legacyEventsMayRemain = false;
+  // One-time migration from the former rolling array embedded in operational
+  // scheduler state. A failed import is harmless and retried on the next load.
+  if (legacyEvents.length > 0) {
+    try {
+      const normalized = legacyEvents.map(
+        (event): StoredLegacyEvent => ({
+          ...event,
+          category: event.category ?? "diagnostic",
+          legacy: true,
+        }),
+      );
+      await importLegacyActivityEvents(normalized);
+      const latest = await browser.storage.local.get(STATE_KEY);
+      const latestStored = ((latest[STATE_KEY] as LegacyStoredSchedulerState | undefined)
+        ?? state) as LegacyStoredSchedulerState;
+      const { events: _events, ...operationalState } = latestStored;
+      // Written behind the cache, which stays empty: the next load reads the
+      // migrated document back.
+      await browser.storage.local.set({ [STATE_KEY]: operationalState });
+      legacyEventsMayRemain = false;
+    } catch {
+      // Activity history is best-effort; a database failure must not prevent
+      // the scheduler from loading its operational state.
+    }
+    return state;
+  }
+  // Only a document that was stored is cached: a missing one stays a miss so
+  // the defaults are never mistaken for what storage holds.
+  if (stored) stateCache.value = structuredClone(state);
+  return state;
 }
 
 export async function saveState(state: SchedulerState): Promise<void> {

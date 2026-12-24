@@ -3,9 +3,11 @@ import { createHmac } from "node:crypto";
 import test from "node:test";
 import {
   AddonsClient,
+  addonReleaseNotes,
   addonsToken,
   plainReleaseNotes,
   publishVersion,
+  releaseNotesLimit,
   uploadState,
   validationErrors,
   versionAction,
@@ -81,6 +83,43 @@ test("turns changelog Markdown headings into plain lines", () => {
   assert.equal(
     plainReleaseNotes("## New\n- One\n\n## Fixed\n- Two\n"),
     "New\n- One\n\nFixed\n- Two",
+  );
+});
+
+test("sends the short description and a changelog link when an entry has one", () => {
+  const entry = {
+    version: "2.0.0",
+    description: "Long introduction.",
+    shortDescription: "  Short.  ",
+    changes: [{ kind: "new", text: "x".repeat(releaseNotesLimit) }],
+  };
+  assert.equal(
+    addonReleaseNotes([entry], "2.0.0"),
+    "Short.\n\nFull changelog: https://lurkloot.jamezrin.com/changelog#v2.0.0",
+  );
+});
+
+test("sends the full notes without a short description, up to the limit", () => {
+  const entry = (length) => ({
+    version: "1.6.0",
+    changes: [{ kind: "new", text: "x".repeat(length) }],
+  });
+  const overhead = "New\n- ".length;
+  assert.equal(
+    addonReleaseNotes([entry(releaseNotesLimit - overhead)], "1.6.0").length,
+    releaseNotesLimit,
+  );
+  assert.throws(
+    () => addonReleaseNotes([entry(releaseNotesLimit)], "1.6.0"),
+    /over its limit of 3000; add the changelog entry's shortDescription/,
+  );
+  assert.throws(
+    () =>
+      addonReleaseNotes(
+        [{ ...entry(1), shortDescription: "x".repeat(releaseNotesLimit) }],
+        "1.6.0",
+      ),
+    /shorten the changelog entry's shortDescription/,
   );
 });
 

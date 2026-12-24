@@ -673,7 +673,7 @@ describe("KickAdapter", () => {
           },
         };
       }
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           id: 10,
           livestream: { id: 20, is_live: true, categories: [{ id: 8, name: "Different Game" }] },
@@ -733,7 +733,7 @@ describe("KickAdapter", () => {
           },
         };
       }
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           id: 10,
           livestream: { id: 20, is_live: true, categories: [{ id: 100, name: "Wrong Game" }] },
@@ -773,7 +773,7 @@ describe("KickAdapter", () => {
 
   it("checks channel category and claims rewards through the page-context API", async () => {
     const fetcher = jsonFetcher((url, init) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           livestream: {
             is_live: true,
@@ -1167,7 +1167,7 @@ describe("KickAdapter", () => {
 
   it("reads category and viewer count from the new `categories` array shape", async () => {
     const fetcher = jsonFetcher((url) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           livestream: {
             is_live: true,
@@ -1189,10 +1189,32 @@ describe("KickAdapter", () => {
     expect(check.candidate.categoryName).toBe("Rust");
   });
 
+  it("reads channel state from the uncached info route the tabless watcher uses", async () => {
+    // Kick answers like this for a stream that is geo-blocked for the viewer.
+    const fetcher = jsonFetcher((url, init) => {
+      if (url === "https://kick.com/api/v2/channels/creator") {
+        return { id: 10, livestream: { id: 20, is_live: true } };
+      }
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
+        expect(init?.cache).toBe("no-store");
+        return { id: 10, livestream: null };
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    });
+
+    await expect(
+      kickAdapter(fetcher).checkChannel({
+        platform: "kick",
+        username: "creator",
+        url: "https://kick.com/creator",
+      }),
+    ).resolves.toMatchObject({ live: false, reason: "Kick channel is offline" });
+  });
+
   it("falls back to Kick channel page data when the channel API fails", async () => {
     const abort = new AbortController();
     const fetcher = jsonFetcher((url, init) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         throw new Error("Kick API unavailable");
       }
       if (url === "https://kick.com/creator") {
@@ -1218,7 +1240,7 @@ describe("KickAdapter", () => {
 
   it("treats Kick channel validation as invalid when API and page fallback both fail", async () => {
     const fetcher = jsonFetcher((url) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         throw new Error("Kick API unavailable");
       }
       if (url === "https://kick.com/creator") {
@@ -2281,7 +2303,7 @@ describe("TwitchAdapter", () => {
     const ensureIntegrity = vi.fn(async () => true);
     const fetcher = jsonFetcher((_url, init) => {
       expect(operation(init)).toBe("CurrentUser");
-      expect(requestBody(init).query).toContain("currentUser { id }");
+      expect(requestBody(init).query).toContain("query CurrentUser { currentUser { id login } }");
       return { data: { currentUser: { id: "private-user-id" } } };
     });
 
@@ -2301,6 +2323,61 @@ describe("TwitchAdapter", () => {
       checkedAt: expect.any(String),
       message: { key: "authHealthy" },
       accountId: "78020132",
+    });
+  });
+
+  it("reports the signed-in username on a healthy probe", async () => {
+    const fetcher = jsonFetcher(() => ({ data: { currentUser: { id: "42", login: "nightowl" } } }));
+
+    await expect(twitchAdapter(fetcher).checkAuthHealth()).resolves.toMatchObject({
+      status: "healthy",
+      accountId: "42",
+      login: "nightowl",
+    });
+  });
+
+  it.each(["", "two words", "a".repeat(65), 42])(
+    "leaves an unusable Twitch username out of the health: %j",
+    async (login) => {
+      const fetcher = jsonFetcher(() => ({ data: { currentUser: { id: "42", login } } }));
+
+      const health = await twitchAdapter(fetcher).checkAuthHealth();
+
+      expect(health).toMatchObject({ status: "healthy", accountId: "42" });
+      expect(health).not.toHaveProperty("login");
+    },
+  );
+
+  it.each([
+    [
+      { id: 7, username: "NightOwl", slug: "nightowl" },
+      { accountId: "7", login: "NightOwl" },
+    ],
+    [{ user: { id: "7", username: "NightOwl" } }, { accountId: "7", login: "NightOwl" }],
+    [{ slug: "nightowl" }, { login: "nightowl" }],
+    [
+      { id: 7, username: "two words", slug: "nightowl" },
+      { accountId: "7", login: "nightowl" },
+    ],
+    [{ id: 7 }, { accountId: "7" }],
+  ])("reports the signed-in Kick account from %j", async (response, identity) => {
+    const fetcher = jsonFetcher(() => response);
+
+    await expect(kickAdapter(fetcher).checkAuthHealth()).resolves.toEqual({
+      status: "healthy",
+      checkedAt: expect.any(String),
+      ...identity,
+    });
+  });
+
+  it("keeps an anonymous Kick identity answer unavailable", async () => {
+    const fetcher = jsonFetcher(() => ({}));
+
+    await expect(kickAdapter(fetcher).checkAuthHealth()).resolves.toEqual({
+      status: "unavailable",
+      checkedAt: expect.any(String),
+      reasonCode: "platform_unavailable",
+      message: { key: "authPlatformUnavailable" },
     });
   });
 
