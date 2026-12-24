@@ -8,8 +8,10 @@ import type { DropCampaign, ExtensionSettings, Platform } from "@lurkloot/shared
 import type { WebSocketLike, WebSocketMessageEventLike } from "@lurkloot/core/webSocket";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { createBackgroundController } = vi.hoisted(() => ({
+const { createBackgroundController, tabsCreate, tabsQuery } = vi.hoisted(() => ({
   createBackgroundController: vi.fn(),
+  tabsCreate: vi.fn(async () => ({ id: 9 })),
+  tabsQuery: vi.fn(async () => []),
 }));
 
 vi.mock("@lurkloot/core/controller", async (importOriginal) => ({
@@ -34,6 +36,7 @@ vi.mock("wxt/browser", () => ({
     },
     permissions: { contains: vi.fn(async () => true) },
     webRequest: { onBeforeSendHeaders: { addListener: vi.fn() } },
+    tabs: { query: tabsQuery, create: tabsCreate },
   },
 }));
 
@@ -82,6 +85,8 @@ interface BackgroundAdapterDependencies {
 
 afterEach(() => {
   createBackgroundController.mockReset();
+  tabsCreate.mockClear();
+  tabsQuery.mockClear();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.resetModules();
@@ -119,6 +124,49 @@ describe("background Twitch Extensions wiring", () => {
   });
 });
 
+describe("background Kick channel points wiring (#1455)", () => {
+  async function kickAdapter(fetch: (url: string, init?: RequestInit) => Promise<Response>) {
+    let deps: BackgroundAdapterDependencies | undefined;
+    createBackgroundController.mockImplementation((nextDeps) => {
+      deps = nextDeps;
+      return { onCommit: vi.fn() };
+    });
+    vi.stubGlobal("fetch", vi.fn(fetch));
+    vi.stubGlobal("defineBackground", vi.fn());
+    await import("../entrypoints/background");
+    return deps!.adapters!.createAdapter!("kick", () => undefined, DEFAULT_SETTINGS).adapter;
+  }
+
+  it("reads a balance from the worker with the session's own sign-in", async () => {
+    const requests: Array<[string, string | null]> = [];
+    const adapter = await kickAdapter(async (url, init) => {
+      requests.push([url, new Headers(init?.headers).get("authorization")]);
+      return Response.json({ data: { points: 5 } });
+    });
+
+    await expect(adapter.fetchChannelPointsBalance?.("someone")).resolves.toEqual({
+      outcome: "balance",
+      points: 5,
+    });
+
+    expect(requests).toEqual([["https://kick.com/api/v2/channels/someone/points", "Bearer token"]]);
+    expect(tabsQuery).not.toHaveBeenCalled();
+  });
+
+  it("looks for an open Kick page when blocked, and opens none", async () => {
+    const adapter = await kickAdapter(
+      async () => new Response("<html>Just a moment...</html>", { status: 403 }),
+    );
+
+    await expect(adapter.fetchChannelPointsBalance?.("someone")).resolves.toMatchObject({
+      outcome: "refused",
+    });
+
+    expect(tabsQuery).toHaveBeenCalledWith({ url: "https://kick.com/*" });
+    expect(tabsCreate).not.toHaveBeenCalled();
+  });
+});
+
 describe("background integrity alarm wiring", () => {
   const source = readFileSync(new URL("../entrypoints/background.ts", import.meta.url), "utf8");
   const alarmListener = source.slice(
@@ -150,6 +198,7 @@ describe("background integrity alarm wiring", () => {
       runAccountProgressPolls: vi.fn(async () => undefined),
       runWatchPauseBoundary: vi.fn(async () => undefined),
       runWatchlistStatusPolls: vi.fn(async () => undefined),
+      runChannelPointsBalanceReads: vi.fn(async () => undefined),
       runWatchStreaks: vi.fn(async () => undefined),
       runRewardCodes: vi.fn(async () => undefined),
     };
@@ -170,6 +219,7 @@ describe("background integrity alarm wiring", () => {
     listener({ name: "lurkloot.twitch-channel-points" });
     listener({ name: "lurkloot.account-progress" });
     listener({ name: "lurkloot.watchlist-status" });
+    listener({ name: "lurkloot.channel-points-balances" });
     listener({ name: "lurkloot.watch-streaks" });
     listener({ name: "lurkloot.reward-codes" });
     listener({ name: "unrelated.alarm" });
@@ -178,6 +228,7 @@ describe("background integrity alarm wiring", () => {
     expect(runner.runTwitchChannelPointsClaim).toHaveBeenCalledOnce();
     expect(runner.runAccountProgressPolls).toHaveBeenCalledOnce();
     expect(runner.runWatchlistStatusPolls).toHaveBeenCalledOnce();
+    expect(runner.runChannelPointsBalanceReads).toHaveBeenCalledOnce();
     expect(runner.runWatchStreaks).toHaveBeenCalledOnce();
     expect(runner.runRewardCodes).toHaveBeenCalledOnce();
     expect(runner.tickAndHandOff).toHaveBeenNthCalledWith(1, ["twitch"], "alarm");

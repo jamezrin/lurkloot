@@ -2684,6 +2684,21 @@
   "channelPointsOffHint": {
     "message": "Tento kanál vypnul body kanálu, takže sledováním se žádné nezískávají. Lurkloot ho i tak sleduje ze seznamu sledování, když je živě."
   },
+  "channelPointsBalance": {
+    "message": "Body kanálu: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Body kanálu: $1, naposled zkontrolováno $2"
+  },
+  "channelPointsUnread": {
+    "message": "Body kanálu ještě nezkontrolovány"
+  },
+  "channelPointsNone": {
+    "message": "Žádné body"
+  },
+  "channelPointsNoneHint": {
+    "message": "Tento kanál nemá body kanálu."
+  },
   "watchlistStreakToggle": {
     "message": "Udržovat sérii sledování na kanálu $1"
   },

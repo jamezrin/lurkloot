@@ -19,6 +19,7 @@ import {
   type ChannelPointsClaimNotice,
   type ChannelPointsPushController,
   type PlaybackNotice,
+  type PointsBalanceNotice,
   type PointsEarnedNotice,
   RaidJoinUnsupportedError,
   type RaidNotice,
@@ -152,13 +153,17 @@ export class ChannelPointsClaimGate {
 export function registerChannelPointsClaimEffect(
   executor: TickEffectExecutor,
   gate: ChannelPointsClaimGate,
+  balanceReceiver?: ControllerCalls<EngineSettings>["channelPointsBalanceReceiver"],
 ): TickEffectExecutor {
   return executor.register("claimChannelPoints", async ({ platform, channel }, context) => {
     const adapter = context.adapters[platform];
     if (!adapter) throw new Error(`No ${platform} adapter for the scheduler effect`);
     return await gate.unlessRunning(
       async () =>
-        (await adapter.claimChannelPoints?.(channel, { signal: context.signal })) ?? false,
+        (await adapter.claimChannelPoints?.(channel, {
+          signal: context.signal,
+          onBalance: balanceReceiver?.(platform),
+        })) ?? false,
     );
   });
 }
@@ -185,6 +190,7 @@ export function createChannelPoints<S extends EngineSettings>(
     | "trackBackgroundWork"
     | "tickInBackground"
     | "recordWatchStreakPayout"
+    | "channelPointsBalanceReceiver"
   >,
 ): Pick<
   ControllerCalls<S>,
@@ -208,6 +214,7 @@ export function createChannelPoints<S extends EngineSettings>(
     trackBackgroundWork,
     tickInBackground,
     recordWatchStreakPayout,
+    channelPointsBalanceReceiver,
   } = lateBound(calls);
   // The Hermes observer: the channel-points topic and, since #759, the watched
   // channel's playback topic. A failed start stops and clears it, so the next
@@ -735,6 +742,14 @@ export function createChannelPoints<S extends EngineSettings>(
                   handlePointsEarned(controller, notice),
               }
             : {}),
+          onBalance: ({ userId, channelId: on, balance }: PointsBalanceNotice) => {
+            if (push.current !== controller) return;
+            channelPointsBalanceReceiver("twitch")({
+              accountId: userId,
+              channelId: on,
+              points: balance,
+            });
+          },
           ...(channelId !== undefined
             ? {
                 playback: {
@@ -1010,6 +1025,7 @@ export function createChannelPoints<S extends EngineSettings>(
               ...(announced ? { claimId: announced.claimId } : {}),
               channelId,
               bestEffort: true,
+              onBalance: channelPointsBalanceReceiver(platform),
               signal: AbortSignal.any([
                 operation.signal,
                 AbortSignal.timeout(SECOND_CHANNEL_CLAIM_TIMEOUT_MS),
@@ -1066,7 +1082,11 @@ export function createChannelPoints<S extends EngineSettings>(
         await runClaimOperation(emit, channel, async (signal) => {
           const adapter = createAdapter("twitch", settings, emit, true);
           return await claims.unlessRunning(
-            async () => (await adapter.claimChannelPoints?.(channel, { signal })) ?? false,
+            async () =>
+              (await adapter.claimChannelPoints?.(channel, {
+                signal,
+                onBalance: channelPointsBalanceReceiver("twitch"),
+              })) ?? false,
           );
         });
       } finally {
@@ -1076,7 +1096,7 @@ export function createChannelPoints<S extends EngineSettings>(
   }
 
   function registerTwitchChannelPointsEffects(executor: TickEffectExecutor): TickEffectExecutor {
-    return registerChannelPointsClaimEffect(executor, claims);
+    return registerChannelPointsClaimEffect(executor, claims, channelPointsBalanceReceiver);
   }
 
   return {

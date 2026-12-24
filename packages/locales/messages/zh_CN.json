@@ -2684,6 +2684,21 @@
   "channelPointsOffHint": {
     "message": "该频道已关闭频道积分，因此观看它不会获得积分。频道开播时，Lurkloot 仍会通过观看列表监看它。"
   },
+  "channelPointsBalance": {
+    "message": "频道积分：$1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "频道积分：$1，上次检查 $2"
+  },
+  "channelPointsUnread": {
+    "message": "频道积分尚未检查"
+  },
+  "channelPointsNone": {
+    "message": "无积分"
+  },
+  "channelPointsNoneHint": {
+    "message": "该频道没有频道积分。"
+  },
   "watchlistStreakToggle": {
     "message": "保持 $1 的观看连续记录开启"
   },

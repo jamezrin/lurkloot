@@ -2684,6 +2684,21 @@
   "channelPointsOffHint": {
     "message": "このチャンネルはチャンネルポイントをオフにしているため、視聴してもポイントは貯まりません。配信中であれば、Lurkloot はウォッチリストからこのチャンネルを引き続き監視します。"
   },
+  "channelPointsBalance": {
+    "message": "チャンネルポイント: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "チャンネルポイント: $1、最終確認 $2"
+  },
+  "channelPointsUnread": {
+    "message": "チャンネルポイントは未確認です"
+  },
+  "channelPointsNone": {
+    "message": "ポイントなし"
+  },
+  "channelPointsNoneHint": {
+    "message": "このチャンネルにはチャンネルポイントがありません。"
+  },
   "watchlistStreakToggle": {
     "message": "$1 の視聴ストリークを維持"
   },

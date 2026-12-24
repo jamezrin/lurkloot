@@ -13,6 +13,7 @@ import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
 import { useCampaignHistoryClock } from "./campaignHistoryClock";
+import { useChannelPointsBalanceClock } from "./channelPointsBalanceClock";
 import { shownCampaignHolds, useCampaignHoldClock } from "./campaignHoldClock";
 import { RotateCcw } from "lucide-react";
 import type {
@@ -62,6 +63,7 @@ import {
   togglePickPatch,
   type CampaignChoicePatch,
 } from "@lurkloot/shared/campaignPicks";
+import { signedInAccountOnly } from "@lurkloot/shared/platformState";
 import { signedInRewardCodes } from "@lurkloot/shared/rewardCodes";
 import {
   applySubscriptionMarks,
@@ -140,6 +142,7 @@ import {
   replacePlatformPins,
   unpinCampaign,
   streamerItemFromFallback,
+  watchlistPointsView,
   withWatchlistPictures,
 } from "./viewModels";
 import { IconButton, cn, scrollIntoPanel } from "./primitives";
@@ -178,7 +181,6 @@ import { CriticalFailurePanel } from "./criticalFailure";
 import { openHttpsLink } from "./links";
 import { RunSwitch } from "./controls";
 import { IdleWatchlistPanel } from "./idleWatchlist";
-import { signedInStreakList } from "./watchStreakHistory";
 import { AccountProgressSlot } from "./accountProgress";
 import { CombinedDropsPage } from "./combinedDrops";
 import { canSwitchChannel } from "./channelSwitch";
@@ -1653,6 +1655,7 @@ export function PopupFrame({
     snapshot?.state.secondChannels?.[platform],
   );
   useCampaignHistoryClock(snapshot?.state.campaignHistory?.[platform]);
+  useChannelPointsBalanceClock(snapshot?.state.channelPointsBalances?.[platform]);
   useCampaignHoldClock(snapshot, platform);
 
   if (!snapshot) {
@@ -1927,6 +1930,13 @@ export function PopupFrame({
       snapshot.state.watchlistStatus?.[platform],
       watchlistStatusNow,
       secondChannel,
+      watchlistPointsView(
+        snapshot.state.channelPointsBalances?.[platform],
+        snapshot.state.authHealth[platform],
+        settings.platform[platform].enabled,
+        username,
+        watchlistStatusNow,
+      ),
     ),
   );
   const screenshotWatchlist = watchlistShot
@@ -2449,7 +2459,7 @@ export function PopupFrame({
                 choice: streakChoice,
                 rows: withWatchlistPictures(
                   watchStreakRows(
-                    signedInStreakList(
+                    signedInAccountOnly(
                       snapshot.state.watchStreakLists?.[platform],
                       snapshot.state.authHealth[platform],
                     ),

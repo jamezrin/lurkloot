@@ -24,7 +24,7 @@ Kick runs drop campaigns too: watch a game's streams for a while and earn an in-
 - **Linking your game account.** Most Kick drops need your game account connected to Kick before you can claim them. The campaign shows **Link your account** when it does. See [Linked game accounts](/guide/choosing/linked-accounts).
 - **Kick sometimes blocks the extension.** Kick's security checks can refuse requests from the extension. When that happens, Lurkloot opens a Kick page in a tab and works through it. The tab closes again once things work normally for a few minutes. If Kick refuses your browser profile completely, the popup says *Kick rejected this browser profile*, and signing in again may not help. See [Sign-in and access problems](/guide/troubleshooting/sign-in).
 - **Watch time also counts toward your Kick level.** Anything Lurkloot watches on Kick counts toward your viewer level and the daily reward that keeps your streak. See [Kick daily challenges and level](/guide/farming/kick-challenges).
-- **Kick channel points stay on Kick.** Kick channels can have channel points of their own. Lurkloot does not show or manage them, and Kick has no bonus chest to claim as Twitch does.
+- **Kick channel points are only shown.** Kick channels can have channel points of their own. Your [Watchlist](/guide/farming/watchlist#your-channel-points-balance) shows how many you have on each channel, but Lurkloot does not manage them, and Kick has no bonus chest to claim as Twitch does.
 
 ## In the CLI
 

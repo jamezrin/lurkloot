@@ -18,6 +18,7 @@ export const KICK_DROP_CLAIMS_ALARM_NAME = "lurkloot.kick-drop-claims";
 export const KICK_CHALLENGES_ALARM_NAME = "lurkloot.kick-challenges";
 export const ACCOUNT_PROGRESS_ALARM_NAME = "lurkloot.account-progress";
 export const WATCHLIST_STATUS_ALARM_NAME = "lurkloot.watchlist-status";
+export const CHANNEL_POINTS_BALANCE_ALARM_NAME = "lurkloot.channel-points-balances";
 export const WATCH_STREAK_ALARM_NAME = "lurkloot.watch-streaks";
 export const REWARD_CODES_ALARM_NAME = "lurkloot.reward-codes";
 export const TWITCH_INTEGRITY_ALARM_NAME = "lurkloot.twitch-integrity";

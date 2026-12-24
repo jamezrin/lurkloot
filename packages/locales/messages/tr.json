@@ -2684,6 +2684,21 @@
   "channelPointsOffHint": {
     "message": "Bu kanal kanal puanlarını kapatmış, bu yüzden izlemek puan kazandırmaz. Yayındayken Lurkloot yine de onu İzleme listesi üzerinden takip eder."
   },
+  "channelPointsBalance": {
+    "message": "Kanal puanları: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Kanal puanları: $1, son kontrol $2"
+  },
+  "channelPointsUnread": {
+    "message": "Kanal puanları henüz kontrol edilmedi"
+  },
+  "channelPointsNone": {
+    "message": "Puan yok"
+  },
+  "channelPointsNoneHint": {
+    "message": "Bu kanalda kanal puanı yok."
+  },
   "watchlistStreakToggle": {
     "message": "$1 için izleme serisini açık tut"
   },

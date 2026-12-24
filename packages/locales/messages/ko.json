@@ -2684,6 +2684,21 @@
   "channelPointsOffHint": {
     "message": "이 채널은 채널 포인트를 꺼두어서 시청해도 포인트가 쌓이지 않아요. 방송 중이면 Lurkloot이 시청 목록에서 여전히 지켜봐요."
   },
+  "channelPointsBalance": {
+    "message": "채널 포인트: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "채널 포인트: $1, 마지막 확인 $2"
+  },
+  "channelPointsUnread": {
+    "message": "채널 포인트를 아직 확인하지 않았어요"
+  },
+  "channelPointsNone": {
+    "message": "포인트 없음"
+  },
+  "channelPointsNoneHint": {
+    "message": "이 채널에는 채널 포인트가 없어요."
+  },
   "watchlistStreakToggle": {
     "message": "$1 연속 시청 기록 유지"
   },

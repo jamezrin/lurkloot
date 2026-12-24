@@ -25,7 +25,7 @@ import type { SettingsPatch } from "@lurkloot/shared/settings";
 import type { EngineNotification, NotificationStillWanted } from "../notifications/types";
 import type { SnapshotSelectionResult } from "../core/scheduler";
 import type { IntegrityHeader } from "../core/twitchIntegrity";
-import type { PlatformAdapter } from "../platforms/adapter";
+import type { ChannelPointsBalanceSeen, PlatformAdapter } from "../platforms/adapter";
 import type { WatchStreakNotice } from "../core/channelPointsPush";
 import type { TablessWatchController } from "../core/tablessWatch";
 import type { DiscoverySignalController } from "../core/discoverySignals";
@@ -490,6 +490,15 @@ export interface ControllerCalls<S extends EngineSettings> {
   abortWatchlistStatusPolls(reason: string): void;
   ensureWatchlistStatusJob(): Promise<void>;
   runWatchlistStatusPolls(): Promise<void>;
+
+  // channelPointsBalances.ts
+  abortChannelPointsBalanceReads(reason: string): void;
+  ensureChannelPointsBalanceJob(): Promise<void>;
+  runChannelPointsBalanceReads(): Promise<void>;
+  // For a balance that comes with something else. Call it before asking for that:
+  // the balance counts as being as old as this call. What it returns takes the
+  // balance and returns at once; the commit is background work.
+  channelPointsBalanceReceiver(platform: Platform): (seen: ChannelPointsBalanceSeen) => void;
 
   // watchStreakLane.ts
   abortWatchStreaks(reason: string): void;

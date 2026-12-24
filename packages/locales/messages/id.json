@@ -2684,6 +2684,21 @@
   "channelPointsOffHint": {
     "message": "Kanal ini mematikan poin saluran, jadi menontonnya tidak menghasilkan poin. Lurkloot tetap memantaunya dari daftar pantau saat sedang live."
   },
+  "channelPointsBalance": {
+    "message": "Poin saluran: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Poin saluran: $1, terakhir diperiksa $2"
+  },
+  "channelPointsUnread": {
+    "message": "Poin saluran belum diperiksa"
+  },
+  "channelPointsNone": {
+    "message": "Tanpa poin"
+  },
+  "channelPointsNoneHint": {
+    "message": "Kanal ini tidak memiliki poin saluran."
+  },
   "watchlistStreakToggle": {
     "message": "Pertahankan streak tonton di $1"
   },

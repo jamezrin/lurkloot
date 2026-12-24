@@ -36,6 +36,7 @@ import {
   type AdapterOperationOptions,
   type CandidateChannelSelection,
   type CandidateSelectionOptions,
+  type ChannelPointsBalanceRead,
   type ChannelPointsClaimOptions,
   type KnownChannelChecks,
   type PageFetcher,
@@ -117,6 +118,12 @@ import {
   WATCH_STREAKS_OPERATION,
   WATCH_STREAKS_QUERY,
 } from "./watchStreaks";
+import {
+  CHANNEL_POINTS_BALANCE_OPERATION,
+  CHANNEL_POINTS_BALANCE_QUERY,
+  parseTwitchChannelPointsBalance,
+  twitchPointsBalance,
+} from "./channelPointsBalance";
 import {
   CHANNEL_POINTS_SETTINGS_BATCH,
   CHANNEL_POINTS_SETTINGS_OPERATION,
@@ -485,6 +492,20 @@ class TwitchGqlFailure extends Error {
   }
 }
 
+// Whether Twitch turned the request itself away: for the sign-in, for integrity
+// or for too many requests. Asking again soon would only be refused again.
+function refusesRequest(error: unknown): boolean {
+  if (authHealthFromError(error) || isIntegrityRejection(error)) return true;
+  if (error instanceof TwitchGqlFailure && error.kind === "credentials") return true;
+  const status =
+    error instanceof TwitchGqlFailure
+      ? error.status
+      : isSafeFetchError(error)
+        ? error.failure.status
+        : undefined;
+  return status === 401 || status === 403 || status === 429;
+}
+
 // The token a failed request carried, when the failure knows. Undefined means
 // unknown, which makes a forced refresh mint unconditionally.
 function sentIntegrityToken(error: unknown): string | undefined {
@@ -660,11 +681,13 @@ class StreamObservations {
 }
 
 interface TwitchChannelPointsData {
+  currentUser?: { id?: string } | null;
   community?: {
     channel?: {
       id?: string;
       self?: {
         communityPoints?: {
+          balance?: unknown;
           availableClaim?: { id?: string };
         };
       };
@@ -2905,6 +2928,30 @@ export class TwitchAdapter implements PlatformAdapter {
       ),
   });
 
+  // A plain attempt, not gqlWithIntegrityRetry: nobody is waiting for a balance,
+  // and a new integrity token could take a twitch.tv tab.
+  async fetchChannelPointsBalance(
+    login: string,
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<ChannelPointsBalanceRead> {
+    let response: TwitchGqlResponse<unknown>;
+    try {
+      response = await this.gql<unknown>(
+        CHANNEL_POINTS_BALANCE_OPERATION,
+        "",
+        { login },
+        CHANNEL_POINTS_BALANCE_QUERY,
+        undefined,
+        this.emit,
+        signal,
+      );
+    } catch (error) {
+      if (!refusesRequest(error)) throw error;
+      return { outcome: "refused", reason: errorMessage(error) };
+    }
+    return parseTwitchChannelPointsBalance(response.data);
+  }
+
   readonly watchStreaks: WatchStreakSource = {
     // Measured live: docs/spikes/twitch-watch-crediting.md, "Watch streaks".
     limits: { creditedChannels: 2, confirmAfterEvents: 4 },
@@ -4213,6 +4260,7 @@ export class TwitchAdapter implements PlatformAdapter {
       signal,
       claimId: providedClaimId,
       channelId: providedChannelId,
+      onBalance,
       bestEffort,
     }: ChannelPointsClaimOptions = {},
   ): Promise<boolean> {
@@ -4232,6 +4280,7 @@ export class TwitchAdapter implements PlatformAdapter {
         ? await this.gql<TwitchChannelPointsData>(...lookup)
         : await this.gqlWithIntegrityRetry<TwitchChannelPointsData>(...lookup);
       channelId = context.data?.community?.channel?.id;
+      if (onBalance) this.handOverBalance(channel, context.data, onBalance);
       claimId = context.data?.community?.channel?.self?.communityPoints?.availableClaim?.id;
       if (!channelId || !claimId) return false;
       if (providedChannelId && channelId !== providedChannelId) return false;
@@ -4259,6 +4308,34 @@ export class TwitchAdapter implements PlatformAdapter {
       const retry = await refreshIntegrityForRetry(this.ensureIntegrity, rejectedToken, signal);
       if (!retry.refreshed) throw error;
       return await this.runChannelPointsClaim(claimId, channelId, signal, retry.integrity);
+    }
+  }
+
+  // The claim check's answer carries the balance too. Showing it must never cost
+  // the claim, so whatever its owner throws ends here.
+  private handOverBalance(
+    channel: ChannelCandidate,
+    context: TwitchChannelPointsData | undefined,
+    onBalance: NonNullable<ChannelPointsClaimOptions["onBalance"]>,
+  ): void {
+    const answered = context?.community?.channel;
+    const points = twitchPointsBalance(answered?.self?.communityPoints?.balance);
+    const accountId = context?.currentUser?.id;
+    if (points === undefined || !accountId) return;
+    try {
+      onBalance({
+        points,
+        accountId,
+        login: channel.username.trim().toLowerCase(),
+        ...(answered?.id ? { channelId: answered.id } : {}),
+      });
+    } catch (error) {
+      diagnostic(
+        this.emit,
+        "debug",
+        `Channel points balance could not be noted: ${errorMessage(error)}`,
+        "twitch",
+      );
     }
   }
 

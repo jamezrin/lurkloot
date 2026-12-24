@@ -2684,6 +2684,21 @@
   "channelPointsOffHint": {
     "message": "Dieser Kanal hat Kanalpunkte deaktiviert, daher bringt das Zuschauen keine. Lurkloot beobachtet ihn trotzdem über die Watchlist, wenn er live ist."
   },
+  "channelPointsBalance": {
+    "message": "Kanalpunkte: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Kanalpunkte: $1, zuletzt geprüft $2"
+  },
+  "channelPointsUnread": {
+    "message": "Kanalpunkte noch nicht abgerufen"
+  },
+  "channelPointsNone": {
+    "message": "Keine Punkte"
+  },
+  "channelPointsNoneHint": {
+    "message": "Dieser Kanal hat keine Kanalpunkte."
+  },
   "watchlistStreakToggle": {
     "message": "Watch-Streak für $1 aktiv halten"
   },

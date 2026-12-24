@@ -23,6 +23,7 @@ import {
   diagnostic,
   ignoreEvent,
   type AdapterOperationOptions,
+  type ChannelPointsBalanceRead,
   type ChannelCheckBatch,
   type ChannelCheckRequest,
   type ClaimedChallenge,
@@ -47,6 +48,11 @@ import type { ChatPresenceClient } from "../../core/chatPresence";
 import type { ResolvedCompatibility } from "../../compatibility/types";
 import { createKickClaimCapability } from "./claim/factory";
 import { fetchKickAccountProgress } from "./accountProgress";
+import {
+  kickChannelPointsFailure,
+  kickChannelPointsUrl,
+  parseKickChannelPoints,
+} from "./channelPoints";
 import type { KickClaimCapability } from "./claim/types";
 import { safeHttpsUrl } from "./claim/types";
 import type { KickClaimState } from "./claim/v2";
@@ -93,6 +99,10 @@ export interface KickAdapterOptions {
   // Kick farm (#755). Without it, the adapter's own fetcher is used, which is
   // right for a host whose fetcher has no tab fallback (the CLI).
   realtimeFetcher?: PageFetcher;
+  // Channel points balances are read through this when given. It must never open
+  // a page-context tab, since they are read only to be shown (#1455). Without
+  // it, the adapter's own fetcher is used, as for `realtimeFetcher`.
+  balanceFetcher?: PageFetcher;
 }
 
 interface KickLivestreamsResponse {
@@ -459,6 +469,7 @@ export class KickAdapter implements PlatformAdapter {
   readonly compatibility?: ResolvedCompatibility["kick"];
   private readonly claimCapability: KickClaimCapability;
   private readonly discoveryState: KickDiscoveryState;
+  private readonly balanceFetcher: PageFetcher;
   // Never falls back to a page-context tab where the host has one.
   private readonly tablessFetcher: PageFetcher;
   // One unit-drift line per adapter lifetime: a persistent mismatch would
@@ -469,6 +480,7 @@ export class KickAdapter implements PlatformAdapter {
 
   flushRouteDiagnostics(emit: EventEmitter): void {
     this.fetcher.flushRouteDiagnostics?.(emit);
+    if (this.balanceFetcher !== this.fetcher) this.balanceFetcher.flushRouteDiagnostics?.(emit);
   }
 
   async checkAuthHealth(signal?: AbortSignal): Promise<PlatformAuthHealth> {
@@ -586,6 +598,7 @@ export class KickAdapter implements PlatformAdapter {
   ) {
     this.compatibility = options.compatibility;
     this.discoveryState = options.discoveryState ?? new KickDiscoveryState();
+    this.balanceFetcher = options.balanceFetcher ?? this.fetcher;
     // Realtime and presence calls never fall back to a page-context tab:
     // discovery negotiates on every Kick farm, and presence is tabless.
     const realtimeFetcher = options.realtimeFetcher ?? this.fetcher;
@@ -868,6 +881,25 @@ export class KickAdapter implements PlatformAdapter {
           : [],
       ),
     );
+  }
+
+  async fetchChannelPointsBalance(
+    login: string,
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<ChannelPointsBalanceRead> {
+    let response: unknown;
+    try {
+      response = await this.balanceFetcher.fetchJson<unknown>(
+        kickChannelPointsUrl(login),
+        { cache: "no-store", ...(signal ? { signal } : {}) },
+        this.emit,
+      );
+    } catch (error) {
+      const answer = kickChannelPointsFailure(error);
+      if (answer) return answer;
+      throw error;
+    }
+    return parseKickChannelPoints(response);
   }
 
   async checkChannels(

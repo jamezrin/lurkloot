@@ -2684,6 +2684,21 @@
   "channelPointsOffHint": {
     "message": "На цьому каналі вимкнено бали каналу, тож перегляд не приносить балів. Lurkloot усе одно стежить за ним зі списку перегляду, коли канал у мережі."
   },
+  "channelPointsBalance": {
+    "message": "Бали каналу: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Бали каналу: $1, остання перевірка $2"
+  },
+  "channelPointsUnread": {
+    "message": "Бали каналу ще не перевірено"
+  },
+  "channelPointsNone": {
+    "message": "Немає балів"
+  },
+  "channelPointsNoneHint": {
+    "message": "На цьому каналі немає балів каналу."
+  },
   "watchlistStreakToggle": {
     "message": "Підтримувати серію перегляду на $1"
   },

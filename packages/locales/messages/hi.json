@@ -2684,6 +2684,21 @@
   "channelPointsOffHint": {
     "message": "इस चैनल ने चैनल पॉइंट बंद कर दिए हैं, इसलिए इसे देखने पर कोई पॉइंट नहीं मिलता। जब यह लाइव होता है, तब भी Lurkloot इसे वॉचलिस्ट से देखता है।"
   },
+  "channelPointsBalance": {
+    "message": "चैनल पॉइंट: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "चैनल पॉइंट: $1, आखिरी बार जाँचा गया $2"
+  },
+  "channelPointsUnread": {
+    "message": "चैनल पॉइंट अभी तक जाँचे नहीं गए"
+  },
+  "channelPointsNone": {
+    "message": "कोई पॉइंट नहीं"
+  },
+  "channelPointsNoneHint": {
+    "message": "इस चैनल में कोई चैनल पॉइंट नहीं हैं।"
+  },
   "watchlistStreakToggle": {
     "message": "$1 पर वॉच स्ट्रीक चालू रखें"
   },

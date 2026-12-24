@@ -87,6 +87,7 @@ export function createLifecycle<S extends EngineSettings>(
     | "abortClaimOnlyOperations"
     | "abortAccountProgressPolls"
     | "abortNotificationDeliveries"
+    | "abortChannelPointsBalanceReads"
     | "abortWatchlistStatusPolls"
     | "abortWatchStreaks"
     | "abortRewardCodes"
@@ -95,6 +96,7 @@ export function createLifecycle<S extends EngineSettings>(
     | "reconcileFarmingSessions"
     | "cancelHeartbeatPublicationLeases"
     | "ensureAccountProgressJob"
+    | "ensureChannelPointsBalanceJob"
     | "ensureWatchlistStatusJob"
     | "ensureWatchStreakJob"
     | "ensureRewardCodesJob"
@@ -153,6 +155,7 @@ export function createLifecycle<S extends EngineSettings>(
     abortClaimOnlyOperations,
     abortAccountProgressPolls,
     abortNotificationDeliveries,
+    abortChannelPointsBalanceReads,
     abortWatchlistStatusPolls,
     abortWatchStreaks,
     abortRewardCodes,
@@ -160,6 +163,7 @@ export function createLifecycle<S extends EngineSettings>(
     abortTwitchChannelPointsClaims,
     cancelHeartbeatPublicationLeases,
     ensureAccountProgressJob,
+    ensureChannelPointsBalanceJob,
     ensureWatchlistStatusJob,
     ensureWatchStreakJob,
     ensureRewardCodesJob,
@@ -234,6 +238,7 @@ export function createLifecycle<S extends EngineSettings>(
     await ensureHeartbeatJob();
     await ensureAccountProgressJob();
     await ensureWatchlistStatusJob();
+    await ensureChannelPointsBalanceJob();
     await ensureWatchStreakJob();
     await ensureRewardCodesJob();
   }
@@ -406,6 +411,7 @@ export function createLifecycle<S extends EngineSettings>(
     abortKickChallengeClaims("Controller shutdown");
     abortAccountProgressPolls("Controller shutdown");
     abortWatchlistStatusPolls("Controller shutdown");
+    abortChannelPointsBalanceReads("Controller shutdown");
     abortWatchStreaks("Controller shutdown");
     abortRewardCodes("Controller shutdown");
     abortTwitchChannelPointsClaims("Controller shutdown");
@@ -439,6 +445,7 @@ export function createLifecycle<S extends EngineSettings>(
       abortKickChallengeClaims("Host reset");
       abortAccountProgressPolls("Host reset");
       abortWatchlistStatusPolls("Host reset");
+      abortChannelPointsBalanceReads("Host reset");
       abortWatchStreaks("Host reset");
       abortRewardCodes("Host reset");
       abortTwitchChannelPointsClaims("Host reset");

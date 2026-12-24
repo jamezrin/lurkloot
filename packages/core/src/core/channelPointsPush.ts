@@ -33,6 +33,14 @@ export interface PointsEarnedNotice {
   at: number;
 }
 
+// The viewer's balance on one channel after a gain or a spend, which the points
+// events carry with them (#1455).
+export interface PointsBalanceNotice {
+  userId: string;
+  channelId: string;
+  balance: number;
+}
+
 export type PlaybackNoticeType = "stream-up" | "stream-down";
 
 export interface PlaybackNotice {
@@ -69,6 +77,9 @@ export interface ChannelPointsPushOwners {
   // Every points gain on the same topic, for the activity summary. Subscribes
   // the topic on its own, like streaks.
   onPointsEarned?: (notice: PointsEarnedNotice) => void;
+  // Balances carried by the same topic's events. Never subscribes the topic: a
+  // balance is only shown, and is read on its own job when no event brings it.
+  onBalance?: (notice: PointsBalanceNotice) => void;
   // The watched channel's playback topic (#759).
   playback?: { channelId: string; onNotice: (notice: PlaybackNotice) => void };
   // The watched channel's raid topic (#1457).

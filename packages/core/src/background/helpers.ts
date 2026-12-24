@@ -3,6 +3,7 @@ import {
   PLATFORMS,
   type DropCampaign,
   type DropReward,
+  type EngineSettings,
   type Platform,
   type SchedulerState,
   type WatchReasonCode,
@@ -185,4 +186,15 @@ function isFarmingStopReason(code: WatchReasonCode): code is FarmingStopReason {
 
 export function platformLabel(platform: Platform): string {
   return platform === "twitch" ? "Twitch" : "Kick";
+}
+
+// The platform's Watchlist as lowercase logins, each once and in its order.
+export function watchlistLogins(settings: EngineSettings, platform: Platform): string[] {
+  return [
+    ...new Set(
+      settings.platform[platform].watchlistChannels
+        .map((username) => username.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
 }
