@@ -514,6 +514,28 @@ describe("scheduler tick decisions from plain inputs", () => {
     },
   );
 
+  it("retries a failed handoff without taking ownership of the user's tab", async () => {
+    const creator = channel("creator");
+    const first = await decide(input([campaign("drops", [reward("first")])], creator), {
+      openWatchTab: () => ({ tabId: 7, managedByExtension: false }),
+    });
+    const refused = await decide(input([], creator, { state: first.tick.state }), {
+      stopWatchTab: () => "still_open",
+    });
+    expect(refused.tick.state.managedWatchTabs?.twitch).toBeUndefined();
+    expect(refused.tick.state.sessions.twitch).toMatchObject({
+      tabId: 7,
+      tabManagedByExtension: false,
+    });
+    const retry = await decide(input([], creator, { state: refused.tick.state }), {
+      stopWatchTab: () => "stopped",
+    });
+    expect(retry.effects.find((effect) => effect.type === "stopWatchTab")).toMatchObject({
+      session: { tabId: 7, tabManagedByExtension: false },
+    });
+    expect(retry.tick.state.sessions.twitch.tabId).toBeUndefined();
+  });
+
   describe("a watch tab that did not show the channel page (#794)", () => {
     const blocked = {
       kind: "security_policy_blocked" as const,
