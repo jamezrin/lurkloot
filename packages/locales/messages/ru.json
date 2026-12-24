@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Просмотр"
   },
+  "switchChannel": {
+    "message": "Сменить канал"
+  },
+  "switchChannelSearching": {
+    "message": "Ищем другой канал…"
+  },
+  "switchChannelDone": {
+    "message": "Сейчас просматривается: $1"
+  },
+  "switchChannelNone": {
+    "message": "Сейчас нет другого канала для переключения"
+  },
+  "switchChannelLimited": {
+    "message": "Слишком часто. Попробуйте через несколько минут."
+  },
+  "switchChannelFailed": {
+    "message": "Не удалось переключить канал. Попробуйте ещё раз."
+  },
   "farmingLabel": {
     "message": "Фарм"
   },

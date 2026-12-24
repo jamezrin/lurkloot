@@ -1,11 +1,22 @@
 import type React from "react";
-import { Clock3, Eye, Gift, MessageSquare, Pause, Power, Sparkles } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Clock3,
+  Eye,
+  Gift,
+  LoaderCircle,
+  MessageSquare,
+  Pause,
+  Power,
+  Sparkles,
+} from "lucide-react";
 import type { ChatPresenceStatus, Platform } from "@lurkloot/shared/models";
 import { AutomationStatusLine, LINK_CLASS } from "./automation";
 import type { AutomationPresentation } from "./automationStatus";
+import { type ChannelSwitchOffer, useChannelSwitch } from "./channelSwitch";
 import { useT } from "./context";
 import { formatMinutes, formatViewers } from "./format";
-import { ImageWithFallback, cn } from "./primitives";
+import { IconButton, ImageWithFallback, cn } from "./primitives";
 import type { CampaignView, FarmingChannelView } from "./types";
 import { campaignStats } from "./viewModels";
 import { Tip } from "./tooltip";
@@ -28,6 +39,7 @@ export function StatusStrip({
   chatPresence,
   onCampaignClick,
   onResume,
+  channelSwitch,
   accountProgress,
   enabled,
   inHeader = false,
@@ -43,6 +55,8 @@ export function StatusStrip({
   chatPresence?: ChatPresenceStatus;
   onCampaignClick?(): void;
   onResume?(): void;
+  // Set while the drop being watched can be moved to another channel.
+  channelSwitch?: ChannelSwitchOffer;
   // The platform's own account progress (Kick: level and streak), if any.
   accountProgress?: React.ReactNode;
   enabled: boolean;
@@ -53,6 +67,10 @@ export function StatusStrip({
   runSwitch?: React.ReactNode;
 }): React.ReactElement {
   const watching = presentation.state === "running" && farmingChannel ? farmingChannel : undefined;
+  const t = useT();
+  const { line, searching, start } = useChannelSwitch(channelSwitch);
+  const switchable = Boolean(watching && channelSwitch);
+  const message = line && t(...line.text);
 
   return (
     <div
@@ -71,7 +89,9 @@ export function StatusStrip({
         watching={Boolean(watching)}
         supplemental={Boolean(supplementalName)}
       />
-      <div className="min-w-0 flex-1">
+      {/* The width has a limit so that the button stays near the channel in
+          a wide window, and does not move when the lines change. */}
+      <div className={cn("min-w-0 flex-1", switchable && "max-w-[26rem]")}>
         {watching ? (
           <WatchingLines
             campaign={campaign}
@@ -79,6 +99,7 @@ export function StatusStrip({
             supplementalName={supplementalName}
             chatPresence={chatPresence}
             onCampaignClick={onCampaignClick}
+            message={line?.done ? undefined : message}
           />
         ) : (
           <div className="[&>div]:mt-0">
@@ -90,6 +111,21 @@ export function StatusStrip({
           </div>
         )}
       </div>
+      {switchable ? (
+        <span className="me-auto flex shrink-0">
+          <IconButton label={t("switchChannel")} busy={searching} onClick={start}>
+            {searching ? (
+              <LoaderCircle size={15} aria-hidden className="animate-spin" />
+            ) : (
+              <ArrowLeftRight size={15} aria-hidden />
+            )}
+          </IconButton>
+        </span>
+      ) : null}
+      {/* Always there, so a screen reader hears what is put in it. */}
+      <span role="status" data-channel-switch-status className="sr-only">
+        {message}
+      </span>
       {accountProgress}
       {runSwitch}
     </div>
@@ -160,12 +196,15 @@ function WatchingLines({
   supplementalName,
   chatPresence,
   onCampaignClick,
+  message,
 }: {
   campaign?: CampaignView;
   channel: FarmingChannelView;
   supplementalName?: string;
   chatPresence?: ChatPresenceStatus;
   onCampaignClick?(): void;
+  // What a channel switch is doing or came to, in the place of the channel.
+  message?: string;
 }): React.ReactElement {
   const t = useT();
   const stats = campaign ? campaignStats(campaign) : undefined;
@@ -190,75 +229,88 @@ function WatchingLines({
           <span className="min-w-0 truncate">{title}</span>
         )}
       </div>
-      <div className="mt-0.5 flex min-w-0 items-center gap-1 text-body text-zinc-500 dark:text-zinc-400">
-        <span className="shrink-0">{t("watchingLabel")}</span>
-        {channel.url ? (
-          <a
-            data-watching-channel
-            href={channel.url}
-            target="_blank"
-            rel="noreferrer"
-            className={cn(
-              LINK_CLASS,
-              "max-w-[9rem] shrink-0 text-[var(--accent-text)] dark:text-[var(--accent-text)]",
+      {message ? (
+        // The strip's status region reads it out.
+        <p
+          aria-hidden
+          data-channel-switch-message
+          className="mt-0.5 line-clamp-2 min-h-[24px] text-body leading-[1.1] text-zinc-500 dark:text-zinc-400"
+        >
+          {message}
+        </p>
+      ) : (
+        <>
+          <div className="mt-0.5 flex min-w-0 items-center gap-1 overflow-hidden text-body text-zinc-500 dark:text-zinc-400">
+            <span className="shrink-0">{t("watchingLabel")}</span>
+            {channel.url ? (
+              <a
+                data-watching-channel
+                href={channel.url}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(
+                  LINK_CLASS,
+                  "max-w-[9rem] shrink-0 text-[var(--accent-text)] dark:text-[var(--accent-text)]",
+                )}
+              >
+                {channel.name}
+              </a>
+            ) : (
+              <span
+                data-watching-channel
+                className="max-w-[9rem] shrink-0 truncate font-semibold text-zinc-800 dark:text-zinc-100"
+              >
+                {channel.name}
+              </span>
             )}
-          >
-            {channel.name}
-          </a>
-        ) : (
-          <span
-            data-watching-channel
-            className="max-w-[9rem] shrink-0 truncate font-semibold text-zinc-800 dark:text-zinc-100"
-          >
-            {channel.name}
-          </span>
-        )}
-        {channel.viewers != null ? (
-          <Tip label={t("viewerCount", formatViewers(channel.viewers))}>
-            <span
-              data-watching-viewers
-              role="img"
-              aria-label={t("viewerCount", formatViewers(channel.viewers))}
-              className="shrink-0"
-            >
-              · {formatViewers(channel.viewers)}
-            </span>
-          </Tip>
-        ) : null}
-        {chatPresence && chatPresence.state !== "left" ? (
-          <ChatPresenceBadge status={chatPresence} />
-        ) : null}
-        {reward ? (
-          <span data-watching-reward className="flex min-w-0 items-center gap-1">
-            <span aria-hidden>·</span>
-            <Gift
-              size={10}
-              aria-hidden
-              className="shrink-0"
-              style={{ color: "var(--accent-text)" }}
-            />
-            <span className="truncate">{reward.name}</span>
-            {rewardProgress != null ? (
-              <span className="shrink-0 tabular">
-                · {formatMinutes((reward.requiredMinutes * rewardProgress) / 100)} /{" "}
-                {formatMinutes(reward.requiredMinutes)}
+            {channel.viewers != null ? (
+              <Tip label={t("viewerCount", formatViewers(channel.viewers))}>
+                <span
+                  data-watching-viewers
+                  role="img"
+                  aria-label={t("viewerCount", formatViewers(channel.viewers))}
+                  className="shrink-0"
+                >
+                  · {formatViewers(channel.viewers)}
+                </span>
+              </Tip>
+            ) : null}
+            {chatPresence && chatPresence.state !== "left" ? (
+              <ChatPresenceBadge status={chatPresence} />
+            ) : null}
+            {reward ? (
+              <span data-watching-reward className="flex min-w-0 items-center gap-1">
+                <span aria-hidden>·</span>
+                <Gift
+                  size={10}
+                  aria-hidden
+                  className="shrink-0"
+                  style={{ color: "var(--accent-text)" }}
+                />
+                <span className="truncate">{reward.name}</span>
+                {rewardProgress != null ? (
+                  <span className="shrink-0 tabular">
+                    · {formatMinutes((reward.requiredMinutes * rewardProgress) / 100)} /{" "}
+                    {formatMinutes(reward.requiredMinutes)}
+                  </span>
+                ) : null}
               </span>
             ) : null}
-          </span>
-        ) : null}
-      </div>
-      {rewardProgress != null ? (
-        <div
-          data-ui="progress-track"
-          className="mt-1 h-[3px] max-w-[260px] overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
-        >
-          <div
-            data-ui="progress-fill"
-            className="h-full rounded-full bg-[var(--accent)]"
-            style={{ width: `${Math.min(100, rewardProgress)}%` }}
-          />
-        </div>
-      ) : null}
+          </div>
+          {rewardProgress != null ? (
+            <div
+              data-ui="progress-track"
+              className="mt-1 h-[3px] max-w-[260px] overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+            >
+              <div
+                data-ui="progress-fill"
+                className="h-full rounded-full bg-[var(--accent)]"
+                style={{ width: `${Math.min(100, rewardProgress)}%` }}
+              />
+            </div>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

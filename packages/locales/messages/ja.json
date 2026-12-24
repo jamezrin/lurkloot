@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "視聴中"
   },
+  "switchChannel": {
+    "message": "チャンネルを切り替え"
+  },
+  "switchChannelSearching": {
+    "message": "別のチャンネルを探しています…"
+  },
+  "switchChannelDone": {
+    "message": "現在 $1 を視聴中"
+  },
+  "switchChannelNone": {
+    "message": "現在、切り替え先のチャンネルはありません"
+  },
+  "switchChannelLimited": {
+    "message": "切り替えが多すぎます。数分後にお試しください。"
+  },
+  "switchChannelFailed": {
+    "message": "チャンネルを切り替えられませんでした。もう一度お試しください。"
+  },
   "farmingLabel": {
     "message": "ファーム中"
   },

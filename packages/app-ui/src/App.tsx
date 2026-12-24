@@ -57,6 +57,7 @@ const ACCOUNTS_POLL_MS = 5000;
 const CHANGES_FARMING: ReadonlySet<RuntimeMessage["type"]> = new Set([
   "setAutomation",
   "tickNow",
+  "switchChannel",
   "dismissCriticalFailure",
 ]);
 

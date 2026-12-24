@@ -1,12 +1,12 @@
 ---
 title: Channels and chat
-description: Prefer channels you know, block channels you don't want to support, and choose whether to appear in chat.
+description: Prefer channels you know, move a drop to another channel, block channels you don't want to support, and choose whether to appear in chat.
 sidebar:
   order: 6
 support:
   extension: "yes"
   cli: "yes"
-  note: Joining Kick chat from the CLI needs its default connection setting.
+  note: The CLI has Switch channel in its app (lurkloot serve). Joining Kick chat from the CLI needs its default connection setting.
 ---
 
 ## Prefer followed and Watchlist channels
@@ -18,6 +18,16 @@ This also applies while a drop is being farmed. If a Watchlist channel, or a cha
 There is one exception. If the drop stopped making progress on one of your channels and Lurkloot moved it elsewhere, that channel waits 30 minutes before it can take the drop back. Each time it fails again on the same reward, the wait doubles, up to 4 hours. Once the drop makes progress on it again, or Lurkloot moves on to the next reward, the wait is cleared. If no other channel is live for the drop, Lurkloot still uses your channel.
 
 Turn it off to always go by viewer count.
+
+## Switch to another channel
+
+If you don't want a drop farmed on the channel Lurkloot picked, press **Switch channel** in the status strip, beside the channel being watched. Lurkloot looks for another live channel that counts for the drop and moves there. The drop keeps its progress and its place in the Queue.
+
+- The channel you leave waits 30 minutes before Lurkloot picks it again for that reward, unless it becomes the only one live. The wait does not get longer when you switch more than once.
+- If no other channel is live for the drop, or the others are still waiting, Lurkloot says so and stays where it is.
+- You can switch the same reward four times in ten minutes. After that, wait a few minutes.
+
+The button shows only while a drop is being farmed, not for a Watchlist channel, a watch streak or a Twitch extension. It is also hidden when the campaign counts on one channel only.
 
 ## Blocked channels
 
@@ -39,7 +49,7 @@ Off by default. Turn on **Always enter channel chat** to join the chat of each c
 
 ## In the CLI
 
-The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.json`](/guide/headless/config) instead:
+The CLI's app (`lurkloot serve`) has the same controls, **Switch channel** included. To set the options in [`config.json`](/guide/headless/config) instead:
 
 ```jsonc title="config.json"
 {

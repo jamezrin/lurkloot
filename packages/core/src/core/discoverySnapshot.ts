@@ -55,6 +55,10 @@ export interface DiscoverySnapshot {
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
+  // The channel the user asked to leave (WatchSession.channelSwitch) when this
+  // refresh began, so it looked past that channel for another one. Without it,
+  // the snapshot cannot say that there is no other.
+  switchFrom?: string;
   // Only a tick-local startup view can have channel work outstanding.
   complete: boolean;
   metrics: DiscoveryRefreshMetrics;
@@ -84,6 +88,7 @@ export interface DiscoveryRefreshResult {
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
+  switchFrom?: string;
   complete: boolean;
   failure?: string;
   metrics: DiscoveryRefreshMetrics;
@@ -140,6 +145,7 @@ export async function collectDiscoverySnapshot(
   const campaigns = reconcileCampaigns(campaignResult.value);
   const followedChannels = followedResult.value;
   const excluded = new Set(settings?.platform[adapter.platform].excludedChannels);
+  const switchFrom = session?.channelSwitch?.from;
   const knownChannels = new Map<string, ChannelCandidate>();
   if (preferKnownChannels) {
     const limit = adapter.knownChannelLimit ?? 100;
@@ -259,7 +265,8 @@ export async function collectDiscoverySnapshot(
     // first. Once a progress reading came back flat, the no-progress rotation
     // may need an alternative, so the current channel no longer stops the
     // chain: it is still checked (its liveness is what offline detection
-    // reads), and the rest are checked after it. Channels on hold for this
+    // reads), and the rest are checked after it. A channel the user asked to
+    // leave does not stop the chain either (#1456). Channels on hold for this
     // campaign go last, reached only when nothing else is live. The selection
     // ranks both last too (selectWatchTarget).
     const stalling =
@@ -288,7 +295,7 @@ export async function collectDiscoverySnapshot(
           campaign: watchCampaign,
           ...(includeKnown && knownChannels.has(login)
             ? { alwaysCheck: true, bestEffort: true }
-            : login === stalling
+            : login === stalling || login === switchFrom
               ? { alwaysCheck: true }
               : {}),
         });
@@ -335,7 +342,12 @@ export async function collectDiscoverySnapshot(
         candidatesChecked += 1;
         checkedLogins.add(login);
         observed.push(observe(check, watchCampaign));
-        if (!(includeKnown && knownChannels.has(login)) && login !== stalling && passes(check))
+        if (
+          !(includeKnown && knownChannels.has(login))
+          && login !== stalling
+          && login !== switchFrom
+          && passes(check)
+        )
           break;
       }
     }
@@ -439,6 +451,7 @@ export async function collectDiscoverySnapshot(
     campaigns: observations,
     idleCandidates: observedIdleCandidates,
     followedChannels,
+    ...(switchFrom ? { switchFrom } : {}),
     complete: true,
     metrics: {
       campaigns: campaigns.length,
@@ -680,6 +693,7 @@ export class DiscoverySnapshotLane<TRequest = undefined> {
             campaigns: result.campaigns,
             idleCandidates: result.idleCandidates,
             followedChannels: result.followedChannels,
+            ...(result.switchFrom ? { switchFrom: result.switchFrom } : {}),
             complete: true,
             metrics: result.metrics,
           },

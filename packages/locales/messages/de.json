@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Schaut"
   },
+  "switchChannel": {
+    "message": "Kanal wechseln"
+  },
+  "switchChannelSearching": {
+    "message": "Suche nach einem anderen Kanal…"
+  },
+  "switchChannelDone": {
+    "message": "Schaut jetzt $1"
+  },
+  "switchChannelNone": {
+    "message": "Gerade gibt es keinen anderen Kanal zum Wechseln"
+  },
+  "switchChannelLimited": {
+    "message": "Zu oft gewechselt. Versuche es in ein paar Minuten erneut."
+  },
+  "switchChannelFailed": {
+    "message": "Kanal konnte nicht gewechselt werden. Versuche es erneut."
+  },
   "farmingLabel": {
     "message": "Farmt"
   },

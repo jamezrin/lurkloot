@@ -866,7 +866,7 @@ codes; a failed device login has the same ones in `errorCode`:
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,
 `removeCompletedCampaigns` (`platform` and a list of `campaignIds`), `selectRewardLane`,
-`searchCategories`, `dismissCriticalFailure`, the settings
+`switchChannel` (`platform` and the `channel` login to leave), `searchCategories`, `dismissCriticalFailure`, the settings
 messages `saveSettings`, `updateIdleWatchlist`, `setPlatformEnabled`, `setAutomation`
 and `setTwitchExtensionEnabled`, and the activity messages `getActivity`,
 `getActivitySessions` and `clearActivity`. The provider toggle takes

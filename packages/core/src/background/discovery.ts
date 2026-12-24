@@ -284,6 +284,7 @@ export function createDiscovery<S extends EngineSettings>(
         lastHeartbeatOk: session.lastHeartbeatOk,
         noProgressChecks: session.noProgressChecks,
         lastWatchedMinutes: session.lastWatchedMinutes,
+        channelSwitch: session.channelSwitch,
       },
     });
   }

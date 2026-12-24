@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "正在观看"
   },
+  "switchChannel": {
+    "message": "切换频道"
+  },
+  "switchChannelSearching": {
+    "message": "正在查找其他频道…"
+  },
+  "switchChannelDone": {
+    "message": "正在观看 $1"
+  },
+  "switchChannelNone": {
+    "message": "目前没有可切换的其他频道"
+  },
+  "switchChannelLimited": {
+    "message": "切换太频繁。请几分钟后再试。"
+  },
+  "switchChannelFailed": {
+    "message": "无法切换频道，请重试。"
+  },
   "farmingLabel": {
     "message": "挂机中"
   },

@@ -50,6 +50,10 @@ export type CoreRuntimeMessage =
       track: string;
       lane: string;
     }
+  // Moves the drop being watched to another channel that counts for it (#1456).
+  // `channel` is the login the user saw when they asked: if the watch has left
+  // it meanwhile, nothing more is done. Answers ChannelSwitchResult.
+  | { type: "switchChannel"; platform: Platform; channel: string }
   | { type: "searchCategories"; platform: Platform; query: string }
   | { type: "tickNow" }
   | { type: "resumeAfterManualClose"; platform: Platform }
@@ -151,6 +155,20 @@ export type NotificationTestResult =
 export interface RewardLaneSelection {
   selected: boolean;
 }
+
+// The reply to `switchChannel` (#1456), given once the tick that looked for
+// another channel has finished.
+export type ChannelSwitchResult =
+  // The drop is on this channel now.
+  | { outcome: "switched"; channel: string }
+  // The search finished, and no other channel can be watched for it now.
+  | { outcome: "no_other_channel" }
+  // Nobody knows whether there is another channel: the search did not finish.
+  | { outcome: "failed" }
+  // Several switches in a few minutes. Nothing was looked for.
+  | { outcome: "limited" }
+  // No drop is being watched, or it stopped meanwhile.
+  | { outcome: "not_watching" };
 
 export interface CategorySearchResult {
   categories: CategorySelection[];

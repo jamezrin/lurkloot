@@ -294,11 +294,17 @@ export interface WatchSession {
   // new hold; an entry outlives its hold for that, and goes once the channel
   // earns. Kept while nothing is farmed, and cleared once a different campaign
   // or reward is farmed.
+  // A channel the user switched away from is held here too (#1456). `switchedAt`
+  // says when; it is not a stall, so it leaves `stalls` alone.
   noProgressChannels?: {
     campaignId: string;
     rewardId: string;
-    channels: Array<{ login: string; until: string; stalls: number }>;
+    channels: Array<{ login: string; until: string; stalls: number; switchedAt?: string }>;
   };
+  // The user asked to move this drop off the channel `from` (a lowercased
+  // login). The next tick that looked for another channel answers it and
+  // removes it, whether or not it found one (#1456).
+  channelSwitch?: { from: string };
   errorChecks?: number;
   retryAfter?: string;
   status: "idle" | "starting" | "watching" | "paused" | "error";
@@ -361,6 +367,8 @@ export type WatchReasonCode =
   | "watch_requirement_completed"
   | "runtime_restart"
   | "target_changed"
+  // The user asked for another channel (#1456).
+  | "channel_switched"
   | "critical_failure"
   | "permission_missing";
 

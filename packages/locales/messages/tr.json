@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "İzleniyor"
   },
+  "switchChannel": {
+    "message": "Kanal değiştir"
+  },
+  "switchChannelSearching": {
+    "message": "Başka bir kanal aranıyor…"
+  },
+  "switchChannelDone": {
+    "message": "Şu an $1 izleniyor"
+  },
+  "switchChannelNone": {
+    "message": "Şu an geçilecek başka bir kanal yok"
+  },
+  "switchChannelLimited": {
+    "message": "Çok sık değiştirdiniz. Birkaç dakika sonra deneyin."
+  },
+  "switchChannelFailed": {
+    "message": "Kanal değiştirilemedi. Tekrar deneyin."
+  },
   "farmingLabel": {
     "message": "Toplanıyor"
   },
