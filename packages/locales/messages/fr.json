@@ -747,7 +747,7 @@
     "message": "Commence le farm dès que l’extension se charge."
   },
   "notificationsDescription": {
-    "message": "Alertes lorsque les récompenses sont prêtes ou que les campagnes se terminent."
+    "message": "Alertes sur les récompenses, les campagnes terminées et les problèmes qui nécessitent votre attention."
   },
   "settingsGroupNotifications": {
     "message": "Notifications"
@@ -763,6 +763,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Avertir lorsque toutes les campagnes actives sont épuisées."
+  },
+  "notifyProblemsTitle": {
+    "message": "Problèmes"
+  },
+  "notifyProblemsDescription": {
+    "message": "Avertir lorsqu’un compte doit se reconnecter ou que le farm cesse de fonctionner."
   },
   "notificationChannelDiscordTitle": {
     "message": "Webhook Discord"
@@ -1067,6 +1073,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Réclame le bonus dès que Twitch le rend disponible. Désactivez pour ne vérifier qu'une fois par minute."
   },
+  "joinRaidsTitle": {
+    "message": "Rejoindre les raids"
+  },
+  "joinRaidsDescription": {
+    "message": "Quand la chaîne regardée lance un raid vers une autre chaîne, rejoint le raid. Twitch décide si cela rapporte des points bonus. Lurkloot ne passe pas sur l'autre chaîne pour autant."
+  },
   "alwaysEnterChatTitle": {
     "message": "Toujours rejoindre le chat de la chaîne"
   },
@@ -1328,11 +1340,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 n’a aucun drop éligible à farmer."
   },
+  "notificationSignInNeeded": {
+    "message": "Connexion requise"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Votre compte $1 est déconnecté. Reconnectez-vous à $1 pour continuer à farmer."
+  },
+  "notificationFarmingStopped": {
+    "message": "Le farm ne fonctionne plus"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Le farm sur $1 échoue toujours. Ouvrez Lurkloot pour voir ce qui s’est passé."
+  },
   "notificationTestTitle": {
     "message": "Message de test Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Les alertes de récompense et de fin de drops seront publiées ici."
+    "message": "Lurkloot publiera ses alertes ici."
   },
   "notificationCampaignEnds": {
     "message": "Se termine $1"
@@ -3028,6 +3052,12 @@
   },
   "appDismiss": {
     "message": "Ignorer"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 est disponible."
+  },
+  "appUpdateHow": {
+    "message": "Comment mettre à jour"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 est prêt à être installé."

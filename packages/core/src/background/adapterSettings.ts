@@ -84,6 +84,7 @@ export const ADAPTER_BACKED_SETTINGS: readonly AdapterBackedSetting[] = [
     // Push claiming only speeds up claims that autoClaimChannelPoints makes.
     requested: (value, settings) => value === true && settings.autoClaimChannelPoints === true,
   },
+  { field: "joinRaids", feature: "channelPointsPush", requested: isTrue },
   { field: "watchStreakDefault", feature: "watchStreaks" },
   { field: "watchStreakChannels", feature: "watchStreaks", requested: isNonEmptyList },
 ];

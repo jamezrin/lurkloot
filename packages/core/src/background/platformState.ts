@@ -59,12 +59,16 @@ export const SCHEDULER_STATE_MERGE = {
   // copy may predate a read, a watch event or a payout.
   watchStreaks: "global",
   watchStreakLists: "global",
+  // Written only by the channel-points service, which commits outside the tick.
+  raidJoins: "global",
   // Written only by the farming-session reconcile, in a commit of its own; a
   // platform tick never owns it.
   farmingSessions: "global",
   // Written by the user's removals and by dropRemovedCampaigns, which every
   // commit runs on the merged state. A tick's copy may predate a removal.
   removedCampaigns: "global",
+  // Written only by problemAlerts.ts, from the commits it observes.
+  problemAlerts: "global",
   // Written only by stampObtainedRewards, which every commit runs on the merged
   // state. A tick's copy may predate a reward another commit stamped.
   obtainedRewardTimes: "global",

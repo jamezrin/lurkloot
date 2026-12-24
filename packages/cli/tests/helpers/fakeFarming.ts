@@ -206,6 +206,7 @@ export function memoryRuntimeStorage(): RuntimeStorage & { stored: Map<string, s
     diagnostics: document("diagnostics"),
     preferences: document("preferences"),
     pausedAccounts: document("paused-accounts"),
+    updateCheck: document("update-check"),
     lane: document("twitch-extension-lane"),
     account: (id) => ({
       state: schedulerStore(document(`account/${id}/state`)),

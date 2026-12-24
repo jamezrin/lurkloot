@@ -747,7 +747,7 @@
     "message": "Начинает фарм, как только расширение загрузится."
   },
   "notificationsDescription": {
-    "message": "Оповещения, когда награды готовы или кампании завершаются."
+    "message": "Оповещения о наградах, завершённых кампаниях и проблемах, требующих вашего внимания."
   },
   "settingsGroupNotifications": {
     "message": "Уведомления"
@@ -763,6 +763,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Уведомлять, когда все активные кампании исчерпаны."
+  },
+  "notifyProblemsTitle": {
+    "message": "Проблемы"
+  },
+  "notifyProblemsDescription": {
+    "message": "Уведомлять, когда аккаунту нужно войти снова или фарм перестаёт работать."
   },
   "notificationChannelDiscordTitle": {
     "message": "Вебхук Discord"
@@ -1067,6 +1073,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Получает бонус, как только Twitch делает его доступным. Отключите, чтобы проверять только раз в минуту."
   },
+  "joinRaidsTitle": {
+    "message": "Присоединяться к рейдам"
+  },
+  "joinRaidsDescription": {
+    "message": "Когда просматриваемый канал делает рейд на другой канал, присоединяется к рейду. Twitch решает, даёт ли это бонусные баллы. Lurkloot из-за этого на другой канал не переходит."
+  },
   "alwaysEnterChatTitle": {
     "message": "Всегда заходить в чат канала"
   },
@@ -1328,11 +1340,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "На $1 нет подходящих drops для фарма."
   },
+  "notificationSignInNeeded": {
+    "message": "Нужен вход"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Ваш аккаунт $1 вышел из системы. Войдите в $1 снова, чтобы продолжить фарм."
+  },
+  "notificationFarmingStopped": {
+    "message": "Фарм перестал работать"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Фарм на $1 продолжает выдавать ошибки. Откройте Lurkloot, чтобы узнать причину."
+  },
   "notificationTestTitle": {
     "message": "Тестовое сообщение Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Оповещения о наградах и о том, что drops закончились, будут публиковаться здесь."
+    "message": "Lurkloot будет публиковать здесь свои оповещения."
   },
   "notificationCampaignEnds": {
     "message": "Закончится $1"
@@ -3028,6 +3052,12 @@
   },
   "appDismiss": {
     "message": "Закрыть"
+  },
+  "appUpdateAvailable": {
+    "message": "Вышел Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Как обновить"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 готов к установке."

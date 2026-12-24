@@ -747,7 +747,7 @@
     "message": "扩展加载后立即开始挂机。"
   },
   "notificationsDescription": {
-    "message": "奖励可领取或掉宝活动结束时提醒你。"
+    "message": "关于奖励、已结束的掉宝活动以及需要你处理的问题的提醒。"
   },
   "settingsGroupNotifications": {
     "message": "通知"
@@ -763,6 +763,12 @@
   },
   "noDropsLeftDescription": {
     "message": "所有进行中的掉宝活动都已无奖励可挂机时通知你。"
+  },
+  "notifyProblemsTitle": {
+    "message": "问题"
+  },
+  "notifyProblemsDescription": {
+    "message": "当账号需要重新登录或挂机停止工作时通知你。"
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord Webhook"
@@ -1067,6 +1073,12 @@
   "channelPointsPushClaimDescription": {
     "message": "一旦 Twitch 提供奖励即领取。关闭后每分钟只检查一次。"
   },
+  "joinRaidsTitle": {
+    "message": "加入突袭"
+  },
+  "joinRaidsDescription": {
+    "message": "当正在观看的频道突袭另一个频道时，加入该突袭。是否获得奖励点数由 Twitch 决定。Lurkloot 不会因此切换到另一个频道。"
+  },
   "alwaysEnterChatTitle": {
     "message": "始终进入频道聊天室"
   },
@@ -1328,11 +1340,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 没有符合条件的掉宝可供挂机。"
   },
+  "notificationSignInNeeded": {
+    "message": "需要登录"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "你的 $1 账号已退出登录。请重新登录 $1 以继续挂机。"
+  },
+  "notificationFarmingStopped": {
+    "message": "挂机停止工作"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1 上的挂机持续失败。打开 Lurkloot 查看问题所在。"
+  },
   "notificationTestTitle": {
     "message": "Lurkloot 测试消息"
   },
   "notificationTestMessage": {
-    "message": "奖励和没有剩余掉宝的提醒将发送到这里。"
+    "message": "Lurkloot 会将提醒发送到这里。"
   },
   "notificationCampaignEnds": {
     "message": "$1结束"
@@ -3028,6 +3052,12 @@
   },
   "appDismiss": {
     "message": "关闭"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 已发布。"
+  },
+  "appUpdateHow": {
+    "message": "如何更新"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 已准备好安装。"

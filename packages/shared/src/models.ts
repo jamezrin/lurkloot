@@ -55,6 +55,26 @@ export interface PlatformAuthHealth {
   login?: string;
 }
 
+// What the problem alerts remember about one platform (core/problemAlerts.ts),
+// so an alert goes out once per problem, across restarts.
+export interface PlatformProblemAlerts {
+  // The last account a check found signed in. Absent: none ever was, so there
+  // is no sign-in to lose. Empty when the platform did not say which.
+  account?: { id?: string; login?: string };
+  // The first refusal since the last accepted check, once a second check did
+  // not contradict it. Until then auth health holds it.
+  refusedSince?: string;
+  // The check that settled the sign-out the user was last told about.
+  signInToldAt?: string;
+  // The first accepted check since then, the same way.
+  acceptedSince?: string;
+  // The flaggedAt of the critical failure the user was told about.
+  toldFailure?: string;
+  // The alerts still to be delivered, by key, each with the notification
+  // channels that failed to. Kept so that a restart does not lose them.
+  undelivered?: Record<string, string[]>;
+}
+
 export type CampaignStatus = "active" | "upcoming" | "expired" | "completed";
 
 export type RewardStatus = "locked" | "in_progress" | "claimable" | "claimed";
@@ -631,6 +651,10 @@ export interface TwitchPlatformSettings extends PlatformSettings {
   // notification. On by default. Off restores the one-minute ChannelPointsContext
   // alarm as the only dedicated claim trigger. See #529.
   channelPointsPushClaim: boolean;
+  // Join the raids of the channel LurkLoot is watching, once each, from the same
+  // live connection (#1457). Off by default: nobody has confirmed that Twitch
+  // pays the bonus without a player on the raided channel.
+  joinRaids: boolean;
   // Which channels' watch streaks are kept unless the user switched one by hand
   // (#1272, packages/shared/src/watchStreaks.ts).
   watchStreakDefault: WatchStreakDefault;
@@ -684,6 +708,9 @@ export interface EngineSettings {
   pauseOnManualWatch: boolean;
   notifyRewardEarned: boolean;
   notifyNoDropsLeft: boolean;
+  // An account that has to sign in again, and a platform whose farming the
+  // critical failure detector flagged.
+  notifyProblems: boolean;
   autoStartDropFarming: boolean;
   /** @deprecated Compatibility input for profiles without watchSourcePriority. */
   idleWatchlistFallbackOnly: boolean;
@@ -812,11 +839,7 @@ export interface ExtensionSettings extends EngineSettings {
   // recorded; this opt-in adds lower-level technical diagnostics.
   diagnosticLogging: boolean;
   // Shows a Lurkloot button on twitch.tv/kick.com that opens the popup in a
-  // draggable panel on the page. On by default, despite injecting UI into a
-  // site the user did not ask us to change: the feature exists for people who
-  // do not pin the extension and find the toolbar popup awkward to reach, and
-  // gating it behind a toggle *inside that popup* would only ever reach the
-  // people who already open it comfortably.
+  // draggable panel on the page. Requires opt-in on new installations.
   showInPagePanel: boolean;
 }
 
@@ -853,6 +876,7 @@ export interface SchedulerState {
   // Per-platform critical-failure detection. Persisted so the flag survives an
   // MV3 service-worker restart; its counters are reset on restore.
   criticalHealth?: Partial<Record<Platform, CriticalHealthState>>;
+  problemAlerts?: Partial<Record<Platform, PlatformProblemAlerts>>;
   managedWatchTabs?: Partial<Record<Platform, ManagedWatchTab>>;
   managedPageContextTabs?: Partial<Record<Platform, ManagedPageContextTab>>;
   manualWatch?: Partial<Record<Platform, ManualWatchState>>;
@@ -906,6 +930,10 @@ export interface SchedulerState {
   // The platform's own list of the account's watch streaks, read and written
   // only by the streak lane (#1272).
   watchStreakLists?: Partial<Record<Platform, WatchStreakList>>;
+  // The last raids LurkLoot asked to join, newest last, so a raid is never
+  // joined twice across a reconnect or a restart (#1457). Written only by the
+  // channel-points service, before it sends the request.
+  raidJoins?: Partial<Record<Platform, string[]>>;
   lastTickAt?: string;
   // ISO timestamp recorded once by the background on install; drives the
   // time-based rate/review nudge. Undefined means "unknown" (pre-feature state).

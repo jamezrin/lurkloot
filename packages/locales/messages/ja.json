@@ -747,7 +747,7 @@
     "message": "拡張機能の読み込み直後からファームを開始します。"
   },
   "notificationsDescription": {
-    "message": "報酬の準備ができたときやキャンペーンが終了したときに通知します。"
+    "message": "報酬、終了したキャンペーン、対応が必要な問題についてのアラート。"
   },
   "settingsGroupNotifications": {
     "message": "通知"
@@ -763,6 +763,12 @@
   },
   "noDropsLeftDescription": {
     "message": "有効なキャンペーンがすべて終了したら通知します。"
+  },
+  "notifyProblemsTitle": {
+    "message": "問題"
+  },
+  "notifyProblemsDescription": {
+    "message": "アカウントの再サインインが必要になったとき、またはファームが機能しなくなったときに通知します。"
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord Webhook"
@@ -1067,6 +1073,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Twitch が利用可能にしたらすぐボーナスを受け取ります。オフにすると1分に1回だけチェックします。"
   },
+  "joinRaidsTitle": {
+    "message": "レイドに参加"
+  },
+  "joinRaidsDescription": {
+    "message": "視聴中のチャンネルが別のチャンネルにレイドを送ったとき、そのレイドに参加します。ボーナスポイントが付くかどうかは Twitch が決めます。Lurkloot はそのために別のチャンネルへ移動することはありません。"
+  },
   "alwaysEnterChatTitle": {
     "message": "常にチャンネルチャットに参加"
   },
@@ -1328,11 +1340,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 にはファームできる対象ドロップがありません。"
   },
+  "notificationSignInNeeded": {
+    "message": "サインインが必要"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "$1 のアカウントからサインアウトされています。ファームを続けるには、$1 に再サインインしてください。"
+  },
+  "notificationFarmingStopped": {
+    "message": "ファームが機能しなくなりました"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1 でのファームが失敗し続けています。Lurkloot を開いて原因を確認してください。"
+  },
   "notificationTestTitle": {
     "message": "Lurkloot テストメッセージ"
   },
   "notificationTestMessage": {
-    "message": "報酬とドロップなしのアラートがここに投稿されます。"
+    "message": "Lurkloot のアラートがここに投稿されます。"
   },
   "notificationCampaignEnds": {
     "message": "$1に終了予定"
@@ -3028,6 +3052,12 @@
   },
   "appDismiss": {
     "message": "閉じる"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 が公開されました。"
+  },
+  "appUpdateHow": {
+    "message": "更新方法"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 をインストールできます。"

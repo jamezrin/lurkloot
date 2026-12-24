@@ -1081,6 +1081,113 @@ describe("Twitch playback push", () => {
     expect(onEvent).not.toHaveBeenCalled();
   });
 
+  // #1457: the watched channel's raids.
+  describe("raid topic", () => {
+    const raidMessage = (type: string, raid: unknown) => ({ type, raid });
+    const raid = { id: "raid-1", source_id: "123", target_id: "456", target_login: "other" };
+
+    it("subscribes no raid topic without a raid owner", async () => {
+      const { socket } = await connected({
+        onClaimAvailable: () => undefined,
+        playback: { channelId: "123", onNotice: () => undefined },
+      });
+      expect(topics(socket).filter((topic) => topic?.startsWith("raid."))).toEqual([]);
+    });
+
+    it("follows the topic on a running connection and leaves it again", async () => {
+      const playback = { channelId: "123", onNotice: () => undefined };
+      const { socket, controller } = await connected({ playback });
+      await controller.start({ playback, raid: { channelId: "123", onNotice: () => undefined } });
+      expect(topics(socket)).toEqual(["video-playback-by-id.123", "raid.123"]);
+      const id = confirm(socket, "raid.123");
+      await controller.start({ playback });
+      expect(parsedSent(socket).at(-1)).toMatchObject({ type: "unsubscribe", unsubscribe: { id } });
+      expect(socket.closed).toBe(false);
+    });
+
+    it("reports every update and the end of a raid", async () => {
+      const onNotice = vi.fn();
+      const { socket } = await connected({ raid: { channelId: "123", onNotice } });
+      const id = confirm(socket, "raid.123");
+      socket.message(pubsubNotification(id, raidMessage("raid_update_v2", raid)));
+      socket.message(pubsubNotification(id, raidMessage("raid_update_v2", raid)));
+      socket.message(pubsubNotification(id, raidMessage("raid_cancel_v2", raid)));
+      socket.message(pubsubNotification(id, raidMessage("raid_go_v2", raid)));
+      expect(onNotice.mock.calls).toEqual([
+        [{ type: "raid-update", raidId: "raid-1", channelId: "123" }],
+        [{ type: "raid-update", raidId: "raid-1", channelId: "123" }],
+        [{ type: "raid-over", raidId: "raid-1", channelId: "123" }],
+        [{ type: "raid-over", raidId: "raid-1", channelId: "123" }],
+      ]);
+    });
+
+    it.each([
+      ["another source channel", raidMessage("raid_update_v2", { ...raid, source_id: "999" })],
+      [
+        "a source that cannot become text",
+        raidMessage("raid_update_v2", { ...raid, source_id: { toString: null } }),
+      ],
+      ["a list as its source", raidMessage("raid_update_v2", { ...raid, source_id: ["123"] })],
+      ["no raid", { type: "raid_update_v2" }],
+      ["no id", raidMessage("raid_update_v2", { source_id: "123" })],
+      ["an empty id", raidMessage("raid_update_v2", { ...raid, id: "" })],
+      ["an id that is not an id", raidMessage("raid_update_v2", { ...raid, id: "a b\n" })],
+      ["a numeric id", raidMessage("raid_update_v2", { ...raid, id: 12 })],
+      ["an unknown type", raidMessage("raid_other", raid)],
+      ["no JSON", "{not json"],
+    ])("ignores a message with %s", async (_name, message) => {
+      const onNotice = vi.fn();
+      const { socket } = await connected({ raid: { channelId: "123", onNotice } });
+      const id = confirm(socket, "raid.123");
+      socket.message(pubsubNotification(id, message));
+      expect(onNotice).not.toHaveBeenCalled();
+      expect(socket.closed).toBe(false);
+    });
+
+    it.each([
+      ["a number", 123],
+      ["left out", undefined],
+    ])("accepts a source that is %s", async (_name, source_id) => {
+      const onNotice = vi.fn();
+      const { socket } = await connected({ raid: { channelId: "123", onNotice } });
+      const id = confirm(socket, "raid.123");
+      socket.message(pubsubNotification(id, raidMessage("raid_update_v2", { ...raid, source_id })));
+      expect(onNotice).toHaveBeenCalledOnce();
+    });
+
+    it("drops a message for a channel it has left", async () => {
+      const onNotice = vi.fn();
+      const { socket, controller } = await connected({ raid: { channelId: "123", onNotice } });
+      const old = confirm(socket, "raid.123");
+      await controller.start({ raid: { channelId: "456", onNotice } });
+      socket.message(pubsubNotification(old, raidMessage("raid_update_v2", raid)));
+      expect(onNotice).not.toHaveBeenCalled();
+    });
+
+    it("keeps the connection when Hermes refuses the topic, and does not retry it", async () => {
+      const owners = {
+        onClaimAvailable: () => undefined,
+        raid: { channelId: "123", onNotice: () => undefined },
+      };
+      const { socket, controller, reconnect } = await connected(owners);
+      confirm(socket, "community-points-user-v1.78020132");
+      confirm(socket, "raid.123", "error");
+      await controller.start(owners);
+      expect(topics(socket).filter((topic) => topic === "raid.123")).toHaveLength(1);
+      // Told once, however many channels are refused.
+      await controller.start({ ...owners, raid: { ...owners.raid, channelId: "456" } });
+      confirm(socket, "raid.456", "error");
+      expect(controller.drainEvents().filter(({ level }) => level === "warn")).toEqual([
+        expect.objectContaining({
+          message: "Twitch refused its raid events, so raids are not joined",
+        }),
+      ]);
+      expect(controller.claimsSubscribed).toBe(true);
+      expect(socket.closed).toBe(false);
+      expect(reconnect.scheduled).toEqual([]);
+    });
+  });
+
   it("follows playback when the viewer id lookup fails", async () => {
     const socket = new FakeSocket();
     const controller = createPushController({

@@ -747,7 +747,7 @@
     "message": "Begin farming as soon as the extension loads."
   },
   "notificationsDescription": {
-    "message": "Alerts when rewards are ready or campaigns finish."
+    "message": "Alerts about rewards, finished campaigns, and problems that need you."
   },
   "settingsGroupNotifications": {
     "message": "Notifications"
@@ -763,6 +763,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Notify when all active campaigns are exhausted."
+  },
+  "notifyProblemsTitle": {
+    "message": "Problems"
+  },
+  "notifyProblemsDescription": {
+    "message": "Notify when an account needs to sign in again or farming stops working."
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
@@ -1067,6 +1073,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Claim the bonus as soon as Twitch makes it available. Turn off to only check once a minute."
   },
+  "joinRaidsTitle": {
+    "message": "Join raids"
+  },
+  "joinRaidsDescription": {
+    "message": "When the channel being watched raids another one, join the raid. Twitch decides whether that gives bonus points. Lurkloot does not move to the other channel because of it."
+  },
   "alwaysEnterChatTitle": {
     "message": "Always enter channel chat"
   },
@@ -1328,11 +1340,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 has no eligible drops to farm."
   },
+  "notificationSignInNeeded": {
+    "message": "Sign-in needed"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Your $1 account is signed out. Sign in to $1 again to keep farming."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farming stopped working"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Farming on $1 keeps failing. Open Lurkloot to see what went wrong."
+  },
   "notificationTestTitle": {
     "message": "Lurkloot test message"
   },
   "notificationTestMessage": {
-    "message": "Reward and no-drops alerts will be posted here."
+    "message": "Lurkloot will post its alerts here."
   },
   "notificationCampaignEnds": {
     "message": "Ends $1"
@@ -3028,6 +3052,12 @@
   },
   "appDismiss": {
     "message": "Dismiss"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 is out."
+  },
+  "appUpdateHow": {
+    "message": "How to update"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 is ready to install."
