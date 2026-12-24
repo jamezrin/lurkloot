@@ -46,7 +46,11 @@ import {
   type WatchStreakSource,
   watchlistStatusFromCheck,
 } from "../adapter";
-import type { ChannelPointsPushController, PlaybackNotice } from "../../core/channelPointsPush";
+import {
+  type ChannelPointsPushController,
+  type PlaybackNotice,
+  RaidJoinUnsupportedError,
+} from "../../core/channelPointsPush";
 import { TwitchChannelPointsPushController } from "./channelPointsPush";
 import {
   campaignHasClaimableReward,
@@ -272,6 +276,7 @@ const TWITCH_QUERIES = {
   availableDropsHash: "782dad0f032942260171d2d80a654f88bdd0c5a9dddc392e9bc92218a0f42d20",
   channelPointsHash: "374314de591e69925fce3ddc2bcf085796f56ebb8cad67a0daa3165c03adc345",
   claimCommunityPointsHash: "46aaeebe02c99afdf4fc97c7c0cba964124bf6b0af229395f1f6d1feed05b3d0",
+  joinRaidHash: "c6a332a86d1087fbbb1a8623aa01bd1313d2386e7c63be60fdb2d1901f01a4ae",
   claimHash: "a455deea71bdc9015b78eb49f4acfbce8baa7ccbedd28e549bb025bd0f751930",
 };
 
@@ -4203,6 +4208,37 @@ export class TwitchAdapter implements PlatformAdapter {
       integrityOverride,
     );
     return result.data?.claimCommunityPoints?.status !== "CLAIM_NOT_AVAILABLE";
+  }
+
+  // One plain attempt with the integrity token already held (#1457). It never
+  // calls ensureIntegrity: minting can open a twitch.tv page, and tokens refused
+  // for raids would put minting on hold for drop claims too. Only the web client
+  // needs a token.
+  async joinRaid(raidId: string, { signal }: AdapterOperationOptions = {}): Promise<void> {
+    if (
+      (this.options.clientId ?? TWITCH_CLIENT_ID) === TWITCH_CLIENT_ID
+      && !this.options.currentIntegrity?.()
+    )
+      throw new Error("no Twitch integrity token is held");
+    let answer: { error?: { code?: string } | null } | null | undefined;
+    try {
+      const result = await this.gql<{ joinRaid?: typeof answer }>(
+        "JoinRaid",
+        TWITCH_QUERIES.joinRaidHash,
+        { input: { raidID: raidId } },
+        undefined,
+        undefined,
+        this.emit,
+        signal,
+      );
+      answer = result.data?.joinRaid;
+    } catch (error) {
+      if (/PersistedQueryNotFound/i.test(errorMessage(error)))
+        throw new RaidJoinUnsupportedError("Twitch no longer knows the JoinRaid request");
+      throw error;
+    }
+    if (!answer || answer.error)
+      throw new Error(`Twitch refused the raid: ${answer?.error?.code ?? "no reason given"}`);
   }
 
   // Tabless farming: send Twitch's minute-watched telemetry instead of opening a

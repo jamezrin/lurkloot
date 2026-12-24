@@ -5,6 +5,7 @@ import type {
   ChannelPointsPushOwners,
   PlaybackNotice,
   PointsEarnedNotice,
+  RaidNotice,
   WatchStreakNotice,
 } from "../../core/channelPointsPush";
 import { PendingDiscoverySignalDiagnostics } from "../../core/discoverySignals";
@@ -17,6 +18,8 @@ export const TWITCH_CHANNEL_POINTS_TOPIC_PREFIX = "community-points-user-v1.";
 // The playback topic Twitch's web client follows for the channel it plays.
 // Anonymous; it carries stream-up, stream-down, viewcount and commercial (#759).
 export const TWITCH_PLAYBACK_TOPIC_PREFIX = "video-playback-by-id.";
+// The raids a channel starts (#1457).
+const TWITCH_RAID_TOPIC_PREFIX = "raid.";
 // An installed Twitch Extension's broadcast topic, which Twitch's web client
 // follows for each extension on the channel it plays (#757). Named
 // `channel-ext-v1.<channelId>-<extensionId>-broadcast`.
@@ -55,7 +58,7 @@ interface TopicSubscription {
 
 // The viewer's one authenticated Hermes connection, as Twitch's web client
 // keeps one. It carries the channel-points topic and the watched channel's
-// playback topic, each while its owner wants it.
+// playback, raid and extension topics, each while its owner wants it.
 export class TwitchChannelPointsPushController implements ChannelPointsPushController {
   private ws?: WebSocketLike;
   private closing?: Promise<void>;
@@ -66,9 +69,10 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
   private authenticated = false;
   // This socket's subscriptions, by topic.
   private readonly subscriptions = new Map<string, TopicSubscription>();
-  // Playback topics Hermes refused on this socket; not retried until the
+  // The watched channel's topics Hermes refused on this socket; not retried until the
   // watched channel changes or the socket reconnects.
   private readonly refusedTopics = new Set<string>();
+  private raidRefusalReported = false;
   private reconnectAttempt = 0;
   private pointsSuspended = false;
   private readonly extendedReconnectBackoff: boolean;
@@ -126,6 +130,7 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     const next = typeof owners === "function" ? { onClaimAvailable: owners } : owners;
     if (
       next.playback?.channelId !== this.owners.playback?.channelId
+      || next.raid?.channelId !== this.owners.raid?.channelId
       || extensionBroadcastTopic(next) !== extensionBroadcastTopic(this.owners)
       // A renewed extension JWT may be accepted where an expired one was not.
       || next.extensionBroadcast?.token !== this.owners.extensionBroadcast?.token
@@ -190,7 +195,10 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
         `Failed to resolve the Twitch channel-points user id: ${errorMessage(error)}`,
       );
       // Only the channel-points topic needs the id; the channel topics go on without it.
-      if (this.wantsPointsTopic() || (!this.owners.playback && !this.owners.extensionBroadcast)) {
+      if (
+        this.wantsPointsTopic()
+        || (!this.owners.playback && !this.owners.raid && !this.owners.extensionBroadcast)
+      ) {
         this.scheduleNextReconnect();
         return;
       }
@@ -329,6 +337,11 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
       const topic = `${TWITCH_PLAYBACK_TOPIC_PREFIX}${playback.channelId}`;
       if (!this.refusedTopics.has(topic)) topics.push(topic);
     }
+    const raid = this.owners.raid;
+    if (raid && TWITCH_ID.test(raid.channelId)) {
+      const topic = `${TWITCH_RAID_TOPIC_PREFIX}${raid.channelId}`;
+      if (!this.refusedTopics.has(topic)) topics.push(topic);
+    }
     const broadcast = extensionBroadcastTopic(this.owners);
     if (broadcast && !this.refusedTopics.has(broadcast)) topics.push(broadcast);
     return topics;
@@ -387,10 +400,8 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
       || !isRecord(confirmed)
       || confirmed.id !== subscription.id
     ) {
-      if (
-        subscription.topic.startsWith(TWITCH_PLAYBACK_TOPIC_PREFIX)
-        || subscription.topic.startsWith(TWITCH_EXTENSION_BROADCAST_TOPIC_PREFIX)
-      ) {
+      const label = watchedChannelTopicLabel(subscription.topic);
+      if (label) {
         // The watched channel's topics are a bonus: a refusal leaves their
         // work to the periodic checks and keeps the claims topic up.
         this.subscriptions.delete(subscription.topic);
@@ -401,12 +412,13 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
           && /^[A-Z0-9_]{1,16}$/.test(response.errorCode)
             ? ` (${response.errorCode})`
             : "";
-        this.log(
-          "debug",
-          subscription.topic.startsWith(TWITCH_PLAYBACK_TOPIC_PREFIX)
-            ? `Twitch playback push subscribe was not ok${code}`
-            : `Twitch Extension broadcast subscribe was not ok${code}`,
-        );
+        // Joining raids is opt-in and has no other source, so it is told once.
+        if (subscription.topic.startsWith(TWITCH_RAID_TOPIC_PREFIX) && !this.raidRefusalReported) {
+          this.raidRefusalReported = true;
+          this.log("warn", `Twitch refused its raid events${code}, so raids are not joined`);
+          return;
+        }
+        this.log("debug", `${label} subscribe was not ok${code}`);
         return;
       }
       this.log("debug", "Twitch channel-points push subscribe was not ok");
@@ -419,13 +431,8 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     if (pointsConfirmed) this.pointsSuspended = false;
     if (pointsConfirmed || !this.extendedReconnectBackoff || !this.wantsPointsTopic())
       this.reconnectAttempt = 0;
-    if (subscription.topic.startsWith(TWITCH_PLAYBACK_TOPIC_PREFIX)) {
-      this.log("debug", `Twitch playback push subscribed to ${subscription.topic}`);
-    } else if (subscription.topic.startsWith(TWITCH_EXTENSION_BROADCAST_TOPIC_PREFIX)) {
-      this.log("debug", `Twitch Extension broadcast subscribed to ${subscription.topic}`);
-    } else {
-      this.log("debug", `Twitch channel-points push subscribed to ${subscription.topic}`);
-    }
+    const label = watchedChannelTopicLabel(subscription.topic) ?? "Twitch channel-points push";
+    this.log("debug", `${label} subscribed to ${subscription.topic}`);
   }
 
   // Hermes revokes a subscription it no longer honours, such as an extension
@@ -462,6 +469,13 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     if (subscription.topic.startsWith(TWITCH_PLAYBACK_TOPIC_PREFIX)) {
       this.handlePlaybackNotification(
         subscription.topic.slice(TWITCH_PLAYBACK_TOPIC_PREFIX.length),
+        notification.pubsub,
+      );
+      return;
+    }
+    if (subscription.topic.startsWith(TWITCH_RAID_TOPIC_PREFIX)) {
+      this.handleRaidNotification(
+        subscription.topic.slice(TWITCH_RAID_TOPIC_PREFIX.length),
         notification.pubsub,
       );
       return;
@@ -531,6 +545,20 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
       playback.onNotice({ type, channelId });
     } catch (error) {
       this.log("warn", `Twitch playback push callback failed: ${errorMessage(error)}`);
+    }
+  }
+
+  // An update repeats about once a second through the countdown, so it leaves no
+  // diagnostic. A message that is malformed, or names another channel, is dropped.
+  private handleRaidNotification(channelId: string, pubsub: unknown): void {
+    const owner = this.owners.raid;
+    if (!owner || owner.channelId !== channelId) return;
+    const notice = raidNotice(parsePubsub(pubsub), channelId);
+    if (!notice) return;
+    try {
+      owner.onNotice(notice);
+    } catch (error) {
+      this.log("warn", `Twitch raid push callback failed: ${errorMessage(error)}`);
     }
   }
 
@@ -680,6 +708,16 @@ function readKeepaliveSec(welcome: unknown): number {
     : TWITCH_HERMES_KEEPALIVE_DEFAULT_SEC;
 }
 
+// The name a watched channel's topic has in the log, undefined for the viewer's
+// channel-points topic.
+function watchedChannelTopicLabel(topic: string): string | undefined {
+  if (topic.startsWith(TWITCH_PLAYBACK_TOPIC_PREFIX)) return "Twitch playback push";
+  if (topic.startsWith(TWITCH_RAID_TOPIC_PREFIX)) return "Twitch raid push";
+  if (topic.startsWith(TWITCH_EXTENSION_BROADCAST_TOPIC_PREFIX))
+    return "Twitch Extension broadcast";
+  return undefined;
+}
+
 function extensionBroadcastTopic(owners: ChannelPointsPushOwners): string | undefined {
   const broadcast = owners.extensionBroadcast;
   if (
@@ -709,6 +747,29 @@ function extensionBroadcastEvents(pubsub: unknown): string[] {
 }
 
 const TWITCH_ID = /^\d{1,20}$/;
+const RAID_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const RAID_NOTICES: Readonly<Record<string, RaidNotice["type"]>> = {
+  raid_update_v2: "raid-update",
+  raid_go_v2: "raid-over",
+  raid_cancel_v2: "raid-over",
+};
+
+// The topic already names the channel that raids, so a payload that names one
+// too has to agree with it.
+function raidNotice(
+  message: Record<string, unknown> | undefined,
+  channelId: string,
+): RaidNotice | undefined {
+  const type =
+    typeof message?.type === "string" && Object.hasOwn(RAID_NOTICES, message.type)
+      ? RAID_NOTICES[message.type]
+      : undefined;
+  const raid = message?.raid;
+  if (!type || !isRecord(raid)) return undefined;
+  if (typeof raid.id !== "string" || !RAID_ID.test(raid.id)) return undefined;
+  if (raid.source_id !== undefined && String(raid.source_id) !== channelId) return undefined;
+  return { type, raidId: raid.id, channelId };
+}
 
 // A points-earned event for WATCH_STREAK on `userId`'s topic. The channel must
 // be a Twitch id, named consistently where the payload names it twice, and a

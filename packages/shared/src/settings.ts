@@ -116,6 +116,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       strictCampaignAvailability: false,
       endingBeforeDailyRewards: false,
       channelPointsPushClaim: true,
+      joinRaids: false,
       watchStreakDefault: "picked",
       watchStreakChannels: [],
       watchStreakIgnoredChannels: [],
@@ -287,6 +288,10 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         channelPointsPushClaim: booleanOr(
           platform?.twitch?.channelPointsPushClaim,
           DEFAULT_ENGINE_SETTINGS.platform.twitch.channelPointsPushClaim,
+        ),
+        joinRaids: booleanOr(
+          platform?.twitch?.joinRaids,
+          DEFAULT_ENGINE_SETTINGS.platform.twitch.joinRaids,
         ),
         ...normalizeWatchStreakSettings(platform?.twitch),
       },

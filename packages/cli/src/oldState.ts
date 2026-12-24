@@ -163,6 +163,7 @@ const ENTRIES: Record<
       }),
     ),
   }),
+  raidJoins: listOf(text),
   chatPresence: shape({ state: text }),
 };
 

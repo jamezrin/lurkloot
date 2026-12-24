@@ -627,6 +627,10 @@ export interface TwitchPlatformSettings extends PlatformSettings {
   // notification. On by default. Off restores the one-minute ChannelPointsContext
   // alarm as the only dedicated claim trigger. See #529.
   channelPointsPushClaim: boolean;
+  // Join the raids of the channel LurkLoot is watching, once each, from the same
+  // live connection (#1457). Off by default: nobody has confirmed that Twitch
+  // pays the bonus without a player on the raided channel.
+  joinRaids: boolean;
   // Which channels' watch streaks are kept unless the user switched one by hand
   // (#1272, packages/shared/src/watchStreaks.ts).
   watchStreakDefault: WatchStreakDefault;
@@ -899,6 +903,10 @@ export interface SchedulerState {
   // The platform's own list of the account's watch streaks, read and written
   // only by the streak lane (#1272).
   watchStreakLists?: Partial<Record<Platform, WatchStreakList>>;
+  // The last raids LurkLoot asked to join, newest last, so a raid is never
+  // joined twice across a reconnect or a restart (#1457). Written only by the
+  // channel-points service, before it sends the request.
+  raidJoins?: Partial<Record<Platform, string[]>>;
   lastTickAt?: string;
   // ISO timestamp recorded once by the background on install; drives the
   // time-based rate/review nudge. Undefined means "unknown" (pre-feature state).

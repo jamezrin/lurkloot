@@ -1061,6 +1061,12 @@
   "channelPointsPushClaimDescription": {
     "message": "استلم المكافأة فور إتاحتها من Twitch. عطّل الخيار للتحقق مرة واحدة فقط كل دقيقة."
   },
+  "joinRaidsTitle": {
+    "message": "الانضمام إلى الغارات"
+  },
+  "joinRaidsDescription": {
+    "message": "عندما تشن القناة التي تتم مشاهدتها غارة على قناة أخرى، انضم إلى الغارة. تقرر Twitch ما إذا كان ذلك يمنح نقاط مكافأة. لا ينتقل Lurkloot إلى القناة الأخرى بسبب ذلك."
+  },
   "alwaysEnterChatTitle": {
     "message": "الدخول دائمًا إلى دردشة القناة"
   },

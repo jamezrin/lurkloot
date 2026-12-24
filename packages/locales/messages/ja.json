@@ -1061,6 +1061,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Twitch が利用可能にしたらすぐボーナスを受け取ります。オフにすると1分に1回だけチェックします。"
   },
+  "joinRaidsTitle": {
+    "message": "レイドに参加"
+  },
+  "joinRaidsDescription": {
+    "message": "視聴中のチャンネルが別のチャンネルにレイドを送ったとき、そのレイドに参加します。ボーナスポイントが付くかどうかは Twitch が決めます。Lurkloot はそのために別のチャンネルへ移動することはありません。"
+  },
   "alwaysEnterChatTitle": {
     "message": "常にチャンネルチャットに参加"
   },

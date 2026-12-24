@@ -105,6 +105,7 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.twitch.strictCampaignAvailability": true,
   "platform.twitch.endingBeforeDailyRewards": true,
   "platform.twitch.channelPointsPushClaim": false,
+  "platform.twitch.joinRaids": true,
   "platform.twitch.watchStreakDefault": "watchlist",
   "platform.twitch.watchStreakChannels": ["alpha"],
   "platform.twitch.watchStreakIgnoredChannels": ["gamma"],

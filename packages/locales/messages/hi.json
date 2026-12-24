@@ -1061,6 +1061,12 @@
   "channelPointsPushClaimDescription": {
     "message": "जैसे ही Twitch बोनस उपलब्ध कराए, उसे क्लेम करें। बंद करने पर जाँच केवल एक बार प्रति मिनट होगी।"
   },
+  "joinRaidsTitle": {
+    "message": "रेड में शामिल हों"
+  },
+  "joinRaidsDescription": {
+    "message": "जब देखा जा रहा चैनल किसी दूसरे चैनल पर रेड करे, तो उस रेड में शामिल हों। बोनस पॉइंट मिलेंगे या नहीं, यह Twitch तय करता है। इसकी वजह से Lurkloot दूसरे चैनल पर नहीं जाता।"
+  },
   "alwaysEnterChatTitle": {
     "message": "हमेशा चैनल चैट में शामिल हों"
   },

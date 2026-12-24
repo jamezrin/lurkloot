@@ -229,6 +229,10 @@ export function defaultConfigJsonc(): string {
       // notifications on any sign-in. The one-minute check claims bonuses
       // while the points subscription is unavailable.
       "channelPointsPushClaim": ${json(twitch.channelPointsPushClaim)},
+      // When the channel being watched raids another one, join the raid. Twitch
+      // decides whether that gives bonus points. The watch does not move because
+      // of it. Needs Twitch's live Hermes connection.
+      "joinRaids": ${json(twitch.joinRaids)},
       // Advanced: only farm a campaign on channels Twitch's AvailableDrops
       // query lists it for. Twitch often omits farmable campaigns there, so
       // enabling this can leave drops unfarmed.

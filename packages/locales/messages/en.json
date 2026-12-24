@@ -1061,6 +1061,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Claim the bonus as soon as Twitch makes it available. Turn off to only check once a minute."
   },
+  "joinRaidsTitle": {
+    "message": "Join raids"
+  },
+  "joinRaidsDescription": {
+    "message": "When the channel being watched raids another one, join the raid. Twitch decides whether that gives bonus points. Lurkloot does not move to the other channel because of it."
+  },
   "alwaysEnterChatTitle": {
     "message": "Always enter channel chat"
   },

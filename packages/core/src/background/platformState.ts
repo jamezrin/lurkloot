@@ -58,6 +58,8 @@ export const SCHEDULER_STATE_MERGE = {
   // copy may predate a read, a watch event or a payout.
   watchStreaks: "global",
   watchStreakLists: "global",
+  // Written only by the channel-points service, which commits outside the tick.
+  raidJoins: "global",
   // Written only by the farming-session reconcile, in a commit of its own; a
   // platform tick never owns it.
   farmingSessions: "global",

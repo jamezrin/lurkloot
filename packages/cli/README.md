@@ -195,7 +195,7 @@ account:
   `unlinkedCampaigns`,
   `categories`, `favouriteCategories`,
   `blockedCategories`, `subscribedRewardMarks` and `alwaysEnterChat`. A Twitch account also has
-  `autoClaimChannelPoints`, `channelPointsPushClaim`, `strictCampaignAvailability`,
+  `autoClaimChannelPoints`, `channelPointsPushClaim`, `joinRaids`, `strictCampaignAvailability`,
   `endingBeforeDailyRewards`, `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has
   `autoClaimChallenges`.
 
@@ -657,6 +657,8 @@ the CLI can do the following.
 
 - claims channel-point bonuses as Twitch announces them
   (`channelPointsPushClaim`), with the one-minute claim job as the fallback;
+- joins the raids of the channel being watched when `joinRaids` is on. Twitch
+  decides whether that gives bonus points;
 - sees watch-streak payouts, which confirm a streak before the next read of
   Twitch's streak list does;
 - hears when the watched stream ends, checks it 60 s later and switches
