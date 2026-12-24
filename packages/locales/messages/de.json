@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "Keine"
   },
+  "streamLanguageAse": {
+    "message": "Amerikanische Gebärdensprache"
+  },
   "completedByRewardFilterTitle": {
     "message": "Kampagnen anhand der zu farmenden Belohnungen abschließen"
   },

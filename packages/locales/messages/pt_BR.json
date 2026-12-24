@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "Nenhum"
   },
+  "streamLanguageAse": {
+    "message": "Língua de Sinais Americana"
+  },
   "completedByRewardFilterTitle": {
     "message": "Concluir campanhas por Recompensas para farmar"
   },

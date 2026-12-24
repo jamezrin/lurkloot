@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "Немає"
   },
+  "streamLanguageAse": {
+    "message": "Американська жестова мова"
+  },
   "completedByRewardFilterTitle": {
     "message": "Завершувати кампанії за Нагородами для фарму"
   },

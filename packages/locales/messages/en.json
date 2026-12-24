@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "None"
   },
+  "streamLanguageAse": {
+    "message": "American Sign Language"
+  },
   "completedByRewardFilterTitle": {
     "message": "Finish campaigns by Rewards to farm"
   },

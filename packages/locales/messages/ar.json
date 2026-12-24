@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "لا شيء"
   },
+  "streamLanguageAse": {
+    "message": "لغة الإشارة الأمريكية"
+  },
   "completedByRewardFilterTitle": {
     "message": "إنهاء الحملات حسب المكافآت للفارم"
   },

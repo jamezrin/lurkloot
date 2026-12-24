@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "Brak"
   },
+  "streamLanguageAse": {
+    "message": "Amerykański język migowy"
+  },
   "completedByRewardFilterTitle": {
     "message": "Kończ kampanie według Nagród do farmienia"
   },

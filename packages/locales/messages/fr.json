@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "Aucune"
   },
+  "streamLanguageAse": {
+    "message": "Langue des signes américaine"
+  },
   "completedByRewardFilterTitle": {
     "message": "Terminer les campagnes selon les Récompenses à farmer"
   },

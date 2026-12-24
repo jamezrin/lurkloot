@@ -11,16 +11,20 @@ type Choice = StreamLanguage | "none";
 
 // Chrome's trimmed language data has no name for this one in any language, and
 // Intl then hands back the code itself.
-const UNNAMED: Partial<Record<StreamLanguage, string>> = { ase: "American Sign Language" };
+const UNNAMED: Partial<Record<StreamLanguage, string>> = { ase: "streamLanguageAse" };
 
 // The languages named in the UI's own language, in its alphabetical order.
-function languageOptions(locale: string): Array<{ value: StreamLanguage; label: string }> {
+function languageOptions(
+  locale: string,
+  t: (key: string) => string,
+): Array<{ value: StreamLanguage; label: string }> {
   const tag = locale.replace(/_/g, "-");
   const names = new Intl.DisplayNames([tag, "en"], { type: "language" });
   const collator = new Intl.Collator(tag);
   return STREAM_LANGUAGES.map((value) => {
     const localized = names.of(value);
-    const name = localized && localized !== value ? localized : (UNNAMED[value] ?? value);
+    const unnamed = UNNAMED[value];
+    const name = localized && localized !== value ? localized : unnamed ? t(unnamed) : value;
     // A menu entry, not a word in a sentence: several languages write their
     // language names in lowercase.
     return { value, label: name.charAt(0).toLocaleUpperCase(tag) + name.slice(1) };
@@ -41,7 +45,7 @@ export function PreferredStreamLanguagesRow({
   const options = React.useMemo(
     (): Array<{ value: Choice; label: string }> => [
       { value: "none", label: t("preferredStreamLanguageNone") },
-      ...languageOptions(locale),
+      ...languageOptions(locale, t),
     ],
     [t, locale],
   );

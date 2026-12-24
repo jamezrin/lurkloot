@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "Yok"
   },
+  "streamLanguageAse": {
+    "message": "Amerikan İşaret Dili"
+  },
   "completedByRewardFilterTitle": {
     "message": "Kampanyaları Farmlanacak ödüllere göre tamamla"
   },

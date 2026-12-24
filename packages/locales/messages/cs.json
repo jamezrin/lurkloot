@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "Žádný"
   },
+  "streamLanguageAse": {
+    "message": "Americký znakový jazyk"
+  },
   "completedByRewardFilterTitle": {
     "message": "Dokončit kampaně podle Odměn k farmení"
   },

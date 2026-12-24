@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "कोई नहीं"
   },
+  "streamLanguageAse": {
+    "message": "अमेरिकी सांकेतिक भाषा"
+  },
   "completedByRewardFilterTitle": {
     "message": "फ़ार्म करने वाले रिवॉर्ड के अनुसार अभियान पूरे करें"
   },

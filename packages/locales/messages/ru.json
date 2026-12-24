@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "Нет"
   },
+  "streamLanguageAse": {
+    "message": "Американский жестовый язык"
+  },
   "completedByRewardFilterTitle": {
     "message": "Завершать кампании по Наградам для фарма"
   },

@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "Tidak ada"
   },
+  "streamLanguageAse": {
+    "message": "Bahasa Isyarat Amerika"
+  },
   "completedByRewardFilterTitle": {
     "message": "Selesaikan kampanye berdasarkan Hadiah untuk di-farm"
   },

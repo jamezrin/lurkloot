@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "Nessuna"
   },
+  "streamLanguageAse": {
+    "message": "Lingua dei segni americana"
+  },
   "completedByRewardFilterTitle": {
     "message": "Completa le campagne in base alle Ricompense da farmare"
   },

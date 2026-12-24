@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "없음"
   },
+  "streamLanguageAse": {
+    "message": "미국 수화"
+  },
   "completedByRewardFilterTitle": {
     "message": "파밍할 보상 기준으로 캠페인 완료 처리"
   },

@@ -7,9 +7,10 @@ import type { StreamLanguage } from "@lurkloot/shared/streamLanguages";
 import { I18nContext } from "../../ui/src/context";
 import { PreferredStreamLanguagesRow } from "../../ui/src/streamLanguageSettings";
 import en from "../../locales/messages/en.json";
+import zhCN from "../../locales/messages/zh_CN.json";
 
-const messages = en as Record<string, { message: string }>;
-const t = (key: string, value?: string | string[]) =>
+type Messages = Record<string, { message: string }>;
+const translator = (messages: Messages) => (key: string, value?: string | string[]) =>
   (messages[key]?.message ?? key).replace("$1", String(value));
 let root: Root | undefined;
 
@@ -19,10 +20,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(languages: StreamLanguage[], locale = "en") {
+function mount(languages: StreamLanguage[], locale = "en", messages: Messages = en) {
   document.body.innerHTML = "<div id=app></div>";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const onChange = vi.fn();
+  const t = translator(messages);
   act(() => {
     root = createRoot(document.getElementById("app")!);
     root.render(
@@ -75,7 +77,7 @@ describe("preferred stream languages control", () => {
   });
 
   it("names American Sign Language where the browser cannot", () => {
-    expect(mount(["ase"], "zh_CN").menus()[0]!.textContent).toBe("American Sign Language");
+    expect(mount(["ase"], "zh_CN", zhCN).menus()[0]!.textContent).toBe("美国手语");
   });
 
   it.each([

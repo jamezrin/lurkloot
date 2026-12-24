@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "なし"
   },
+  "streamLanguageAse": {
+    "message": "アメリカ手話"
+  },
   "completedByRewardFilterTitle": {
     "message": "ファームする報酬でキャンペーンを完了扱いにする"
   },

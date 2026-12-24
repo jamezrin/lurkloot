@@ -830,6 +830,9 @@
   "preferredStreamLanguageNone": {
     "message": "هیچ"
   },
+  "streamLanguageAse": {
+    "message": "زبان اشاره آمریکایی"
+  },
   "completedByRewardFilterTitle": {
     "message": "تکمیل کمپین‌ها با پاداش‌های قابل فارم"
   },
