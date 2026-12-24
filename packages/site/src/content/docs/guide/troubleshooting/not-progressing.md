@@ -27,11 +27,17 @@ A drop only counts on channels taking part in the campaign. By default, Lurkloot
 
 ## Does the campaign count at all?
 
-Sometimes a campaign counts no watch time on any channel. When about 15 minutes of watching on a few of its channels, or on the only one that is live, earn nothing, Lurkloot sets the campaign aside and farms the next one. Its card in the Queue says until when, and Activity gets an entry.
+Sometimes a campaign counts no watch time on any channel. Lurkloot sets it aside and farms the next one when both of these are true:
+
+- At least 15 minutes of watching earned nothing.
+- That was on at least three of its channels, or on all of its live channels if there are fewer than three.
+
+Its card in the Queue says until when, and Activity gets an entry. A problem on Twitch's or Kick's side can cause this too, even for a campaign that normally counts.
 
 - The first wait is 30 minutes. Then Lurkloot tries the campaign again, starting with channels it has not tried yet. Each time that earns nothing, the wait doubles, up to 4 hours. It never gives up on a campaign.
 - As soon as the campaign earns a minute, it is back in its usual place.
-- If nothing else can be farmed, Lurkloot keeps trying it instead of waiting.
+- If several campaigns were set aside in a row, Lurkloot tries them again early as soon as any campaign earns a minute, because Twitch or Kick was probably the problem.
+- If nothing else can be farmed, Lurkloot keeps trying it instead of waiting, and its card says so.
 - To try it again right away, pin it, or drag its pin above another one.
 
 If you see this on a campaign that counts when you watch it yourself, please [report it](/guide/troubleshooting/report-a-problem).

@@ -2365,12 +2365,23 @@ The scheduler therefore keeps a *campaign hold* per campaign
   gap can hide a computer that slept. Watchlist sessions, supplemental sources
   and rewards that watching does not advance have no reading, so they never
   have a record. This is not a failure: `criticalHealth` does not read it.
+- **Readings that say nothing.** An adapter that could not read the farmed
+  campaign's progress says so with `DropCampaign.progressUnread`: on Twitch when
+  the read of the running session fails or has no minutes, and for a reward
+  campaign when no drops tray listed it in that refresh; on Kick when the
+  progress request fails (a refresh that has to be complete fails instead).
+  Such a check adds no evidence, and neither does a reading below the highest
+  one so far (`CampaignHold.watched`, per reward), which comes from the slower
+  inventory. Twitch answering that no drop is being earned does count: that is
+  what it has to say on a channel that credits nothing.
 - **Setting aside.** `selectWatchTarget` decides it when a channel stalls, so
   the same tick moves on. It takes 15 minutes of evidence
   (`CAMPAIGN_HOLD_MIN_UNCREDITED_MS`), well past the few minutes by which
   platforms report late, and three channels tried, or every live one if there
-  are fewer. For that, a stall is also looked for when the farmed campaign is
-  not at the top of the ranking, as when the one above it has no live channel.
+  are fewer. When the farmed campaign is not at the top of the ranking, as when
+  the one above it has no live channel, a full selection runs every tick and
+  passes over a stalled channel only once the 15 minutes are there or the
+  campaign was set aside before. Until then late progress changes nothing.
 - **Length.** Like a channel's hold: 30 minutes, then twice as long each time,
   up to four hours. The campaign is never skipped for good.
 - **Selection.** `rankForWatching` puts campaigns set aside after all the
@@ -2378,21 +2389,38 @@ The scheduler therefore keeps a *campaign hold* per campaign
   still watched, as before, and Drops never yields to a source below it because
   of a hold. The startup search, which selects from the first campaigns it has
   read, leaves them out until every campaign was read.
-- **Next round.** The channels already tried go last in selection and in
-  discovery, the one tried longest ago first, so a campaign with many channels
-  goes on where it stopped instead of starting over.
-- **Release.** `currentCampaignHolds` drops a record when the reading rises
-  above the highest one seen, which is a credited minute, and when that reward
-  is no longer the one being earned (claimed, expired, excluded). A lower
-  reading is not credit: once the watch leaves, the reading comes from the
-  slower inventory. The user pinning the campaign, or moving its pin above
+- **Next round.** Once a campaign was set aside, the channels already tried go
+  last in selection and in discovery (`triedChannels`), the one tried longest
+  ago first, so a campaign with many channels goes on where it stopped instead
+  of starting over.
+- **Release.** `currentCampaignHolds` drops a record when the reading of any
+  reward of the campaign rises above the highest one seen, which is a credited
+  minute, and when its reward is no longer the one being earned (claimed,
+  expired, excluded). The user pinning the campaign, or moving its pin above
   another, ends the hold too.
-- **Reporting.** Each hold emits one `campaign_set_aside` activity event, and
-  the campaign's Queue card says until when it is set aside.
+- **Outages.** When a platform credits nobody, campaigns are set aside one
+  after another. A hold is marked `maybeOutage` until a campaign on that
+  platform is credited. If two or more are marked when that happens, their
+  holds end at once, so the user's order is back within minutes. That happens
+  once per campaign (`retriedEarly`) until it is credited itself, and its count
+  of holds stays, so campaigns that really credit nothing do not keep ending
+  each other's holds. A single campaign set aside waits its hold out, because
+  that looks the same as a campaign that credits nothing. So does a campaign
+  that used up its early retry, as when a minute is credited in the middle of
+  an outage.
+- **Limit.** Progress that a platform reported in jumps of 20 minutes or more
+  would look like no credit, and the campaign would be set aside again and
+  again while others can be farmed. No reward has been seen to report that
+  slowly.
+- **Reporting.** Each hold emits one `campaign_set_aside` activity event. The
+  campaign's Queue card says until when it is set aside, or, while it is farmed
+  because nothing else can be, that watching it earns nothing.
 
 A managed tab is reused across these switches, so holds never open tabs in a
-loop. `campaignHolds.test.ts` drives this for up to 48 hours of ticks, and
-`backgroundController/campaignHolds.test.ts` through the whole tick.
+loop. `campaignHolds.test.ts` drives this for up to 48 hours of ticks,
+`campaignHoldProgressReads.test.ts` does it with the real adapters reading the
+progress, and `backgroundController/campaignHolds.test.ts` through the whole
+tick.
 
 For exactly how a campaign's farmability (`campaignFarmable`, feeding `isEligible`) and the popup list it lands in (`campaignSection`) are decided — and why they deliberately diverge on reward timing — see [`campaign-farmability-visibility.md`](campaign-farmability-visibility.md).
 
