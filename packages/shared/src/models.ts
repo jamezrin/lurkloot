@@ -236,6 +236,10 @@ export interface ChannelCandidate {
   title?: string;
   // Undefined until something has read it.
   language?: ChannelLanguage;
+  // Kick: what the channel's own page said when it was last checked. It can
+  // differ from `language`, which the stream lists decide; a change of it tells
+  // that the streamer changed their language.
+  pageLanguage?: ChannelLanguage;
   live?: boolean;
   profileImageUrl?: string;
   // Identifiers the tabless watcher needs to send watch heartbeats without a
@@ -295,12 +299,18 @@ export interface WatchSession {
   // platforms report progress late, so a stall can also mark a channel that
   // earns. `stalls` counts this reward's stalls on the channel and doubles each
   // new hold; an entry outlives its hold for that, and goes once the channel
-  // earns. Kept while nothing is farmed, and cleared once a different campaign
-  // or reward is farmed.
+  // earns. `language` is the one the channel had when it stalled: enough stalls
+  // in preferred languages set that preference aside for the reward. Kept while
+  // nothing is farmed, and cleared once a different campaign or reward is farmed.
   noProgressChannels?: {
     campaignId: string;
     rewardId: string;
-    channels: Array<{ login: string; until: string; stalls: number }>;
+    channels: Array<{
+      login: string;
+      until: string;
+      stalls: number;
+      language?: ChannelLanguage;
+    }>;
   };
   errorChecks?: number;
   retryAfter?: string;

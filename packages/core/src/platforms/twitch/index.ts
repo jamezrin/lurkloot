@@ -27,7 +27,7 @@ import {
   type TablessWatchController,
   type WatchContext,
 } from "../../core/tablessWatch";
-import { LanguageLookupStreak } from "../languageLookupStreak";
+import { LanguageLookupState } from "../languageLookupState";
 import {
   STREAM_LANGUAGES_OPERATION,
   twitchLanguageLookup,
@@ -225,6 +225,9 @@ export interface TwitchAdapterOptions {
   // candidate and left drops unfarmed (#400). When off, live/category
   // validation alone decides, matching TwitchDropsMiner's default.
   strictCampaignAvailability?: boolean;
+  // Whether stream checks also ask for the channel's language. Set while
+  // preferred stream languages are: nobody else depends on that field.
+  readStreamLanguages?: boolean;
   // Supplies the integrity bundle each request should carry. The transport
   // attaches it itself rather than letting the fetcher pick one up from a global,
   // so the token a rejection reports is provably the token that was sent: the
@@ -287,15 +290,16 @@ const TWITCH_QUERIES = {
 // Persisted query hashes for stream info rotate and eventually return
 // PersistedQueryNotFound. The viewer-count check sends this inline query instead
 // so it keeps working without depending on a server-side registered hash.
-const STREAM_INFO_QUERY = `query StreamInfo($channel: String!) {
+const streamInfoQuery = (language: string) => `query StreamInfo($channel: String!) {
   user(login: $channel) {
     id
     displayName
     profileImageURL(width: 70)
-    broadcastSettings { language }
-    stream { id type viewersCount game { id name } }
+${language}    stream { id type viewersCount game { id name } }
   }
 }`;
+const STREAM_INFO_QUERY = streamInfoQuery("");
+const STREAM_INFO_LANGUAGE_QUERY = streamInfoQuery("    broadcastSettings { language }\n");
 
 // Inline query for the signed-in account's live followed channels. Sent inline
 // because the web client resolves the follow directory from its sidebar cache,
@@ -818,7 +822,7 @@ export class TwitchDiscoveryState {
   // self-contained value object. Not readonly only so setAuthenticatedUser can
   // swap it wholesale — see there for why replacing beats clearing in place.
   followedChannels = new FollowedChannelsCache("twitch", "Twitch");
-  readonly languageLookup = new LanguageLookupStreak("twitch", "Twitch");
+  readonly languageLookup = new LanguageLookupState<TwitchStreamLanguagesData>("twitch", "Twitch");
   // Reward campaigns (#904): replaced whole on an account switch, like the
   // follow list, so a read in flight for the old account cannot write into it.
   rewardCampaigns = new TwitchRewardCampaignCache();
@@ -2649,12 +2653,11 @@ export class TwitchAdapter implements PlatformAdapter {
     languages: readonly StreamLanguage[],
     current?: ChannelCandidate,
   ): ChannelLanguageLookup {
-    return twitchLanguageLookup(
-      languages,
-      current,
-      async (variables, query, signal) =>
-        (
-          await this.gql<TwitchStreamLanguagesData>(
+    return twitchLanguageLookup(languages, current, (key, variables, query, signal) =>
+      this.discoveryState.languageLookup.read(
+        key,
+        async () => {
+          const { data } = await this.gql<TwitchStreamLanguagesData>(
             STREAM_LANGUAGES_OPERATION,
             "",
             variables,
@@ -2662,9 +2665,13 @@ export class TwitchAdapter implements PlatformAdapter {
             "omit",
             this.emit,
             signal,
-          )
-        ).data,
-      this.discoveryState.languageLookup.reporter(this.emit),
+          );
+          if (!data) throw new Error("Twitch returned no stream languages");
+          return data;
+        },
+        this.emit,
+        signal,
+      ),
     );
   }
 
@@ -3557,6 +3564,10 @@ export class TwitchAdapter implements PlatformAdapter {
     };
   }
 
+  private streamInfoQuery(): string {
+    return this.options.readStreamLanguages ? STREAM_INFO_LANGUAGE_QUERY : STREAM_INFO_QUERY;
+  }
+
   private async batchStreamInfoChunk(
     candidates: readonly ChannelCandidate[],
     campaign: DropCampaign | undefined,
@@ -3585,7 +3596,7 @@ export class TwitchAdapter implements PlatformAdapter {
             candidates.map((candidate) => ({
               operationName: "StreamInfo",
               variables: { channel: candidate.username },
-              query: STREAM_INFO_QUERY,
+              query: this.streamInfoQuery(),
             })),
           ),
         },
@@ -3670,7 +3681,7 @@ export class TwitchAdapter implements PlatformAdapter {
         "StreamInfo",
         TWITCH_QUERIES.streamInfoHash,
         { channel: channel.username },
-        STREAM_INFO_QUERY,
+        this.streamInfoQuery(),
         // Anonymous: this is public data, and logged-in GQL calls without an
         // integrity token are rejected (which would mask the channel as live).
         "omit",

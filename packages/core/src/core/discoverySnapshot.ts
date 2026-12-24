@@ -9,16 +9,17 @@ import type {
 import { evaluateCampaignFarming } from "@lurkloot/shared/campaignFarming";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
 import { campaignForWatching } from "@lurkloot/shared/categories";
-import { streamLanguageRank, type ChannelLanguage } from "@lurkloot/shared/streamLanguages";
+import { streamLanguageRank } from "@lurkloot/shared/streamLanguages";
 import {
   channelCandidateForLogin,
   type CandidateChannelSelection,
   type ChannelCheckRequest,
+  type FoundChannelLanguages,
   type KnownChannelChecks,
   type PlatformAdapter,
 } from "../platforms/adapter";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { heldLogins, noProgressEntries } from "./noProgressHold";
+import { heldLogins, languagesForReward, noProgressEntries } from "./noProgressHold";
 
 // Categories "Preferred stream languages" may ask the platform about in one
 // refresh: the campaign being farmed, then the highest ranked ones. Selection
@@ -217,20 +218,26 @@ export async function collectDiscoverySnapshot(
     offer && settings ? rankCampaigns(campaigns, settings, eligibilityTime) : campaigns;
   const farmable = (campaign: DropCampaign) =>
     !settings || evaluateCampaignFarming(campaign, settings, { now: eligibilityTime }).farmable;
-  const heldFor = (campaign: DropCampaign): ReadonlySet<string> => {
+  const stallsFor = (campaign: DropCampaign) => {
     const record = session?.noProgressChannels;
-    return new Set(
-      record?.campaignId === campaign.id
-        ? heldLogins(noProgressEntries(record, record), eligibilityTime)
-        : [],
-    );
+    return record?.campaignId === campaign.id ? noProgressEntries(record, record) : [];
   };
+  const heldFor = (campaign: DropCampaign): ReadonlySet<string> =>
+    new Set(heldLogins(stallsFor(campaign), eligibilityTime));
   const currentFor = (campaign: DropCampaign) =>
     session?.campaignId === campaign.id ? session.channel : undefined;
   // The current channel, once a progress reading came back flat.
   const stallingFor = (campaign: DropCampaign) =>
     (session?.noProgressChecks ?? 0) > 0 ? currentFor(campaign)?.username.toLowerCase() : undefined;
   const languages = settings?.preferredStreamLanguages ?? [];
+  // A stall in progress counts too, so the refresh before the rotation already
+  // has the channels it would pick without the languages.
+  const languagesFor = (campaign: DropCampaign) =>
+    languagesForReward(
+      languages,
+      stallsFor(campaign),
+      stallingFor(campaign) ? currentFor(campaign) : undefined,
+    );
   const languageCampaigns =
     settings && languages.length > 0 && adapter.prepareLanguageLookup
       ? campaignsForLanguageLookup(
@@ -238,6 +245,7 @@ export async function collectDiscoverySnapshot(
             campaigns.filter(
               (campaign) =>
                 farmable(campaign)
+                && languagesFor(campaign).length > 0
                 && (!campaign.allowedChannels?.length || adapter.allowListLanguageLookup),
             ),
             settings,
@@ -269,21 +277,29 @@ export async function collectDiscoverySnapshot(
     if (!languageLookup || !languageCampaigns.has(campaign.id))
       return { campaign, watchCampaign, listedCandidates };
     const stalling = stallingFor(campaign);
+    const current = currentFor(campaign);
+    const login = current?.username.toLowerCase();
+    // While the watch goes well, only a better language than its own matters.
+    const settled =
+      login !== undefined && !stalling && !session?.offlineChecks && !excluded.has(login);
     const found = await languageLookup.find(watchCampaign, listedCandidates, {
       signal,
       skip: new Set([...excluded, ...heldFor(campaign), ...(stalling ? [stalling] : [])]),
+      limit: settled ? streamLanguageRank(current?.language, languages) : languages.length,
     });
     signal.throwIfAborted();
     if (!found) return { campaign, watchCampaign, listedCandidates };
     const listedLogins = new Set(listedCandidates.map(({ username }) => username.toLowerCase()));
+    // The session knows more about the current channel than a held answer does.
+    if (login !== undefined && !found.fresh) listedLogins.add(login);
     return {
       campaign,
       watchCampaign,
       listedCandidates: [
-        ...listedCandidates.map((candidate) => withLanguage(candidate, found.languages)),
+        ...listedCandidates.map((candidate) => withLanguage(candidate, found)),
         ...found.channels.filter(({ username }) => !listedLogins.has(username.toLowerCase())),
       ],
-      channelLanguages: found.languages,
+      found,
     };
   };
   // Do not put lower-ranked reads on the critical path to the first watch.
@@ -305,7 +321,7 @@ export async function collectDiscoverySnapshot(
     retained,
     watchCampaign,
     listedCandidates,
-    channelLanguages,
+    found,
   } of channelLists()) {
     signal.throwIfAborted();
     if (retained) {
@@ -316,10 +332,16 @@ export async function collectDiscoverySnapshot(
     const listed = new Map<string, ChannelCandidate>();
     const watched = currentFor(campaign);
     // Only the lookup finds a channel below the busiest ones, so one that is
-    // in neither list has nothing left saying it is live: have it checked.
+    // in neither list has nothing left saying it is live: have it checked. A
+    // held answer says nothing new, so then only a watch in trouble is checked.
     const current =
-      watched && channelLanguages
-        ? { ...withLanguage(watched, channelLanguages), live: undefined }
+      watched && found
+        ? {
+            ...withLanguage(watched, found),
+            ...(found.fresh || session?.offlineChecks || session?.noProgressChecks
+              ? { live: undefined }
+              : {}),
+          }
         : watched;
     for (const candidate of current ? [current, ...listedCandidates] : listedCandidates) {
       const login = candidate.username.toLowerCase();
@@ -338,16 +360,17 @@ export async function collectDiscoverySnapshot(
     // A chain also has to reach a channel in a better preferred language than
     // the current one, so those come right after it and it does not stop the
     // chain. With no such channel listed, nothing changes.
-    if (languages.length > 0) {
+    const ranking = languagesFor(campaign);
+    if (ranking.length > 0) {
       const login = current?.username.toLowerCase();
       const rankOf = (entry: [string, ChannelCandidate]) =>
-        entry[0] === login ? -1 : streamLanguageRank(entry[1].language, languages);
+        entry[0] === login ? -1 : streamLanguageRank(entry[1].language, ranking);
       const ordered = [...listed].sort((left, right) => rankOf(left) - rankOf(right));
       listed.clear();
       for (const [key, candidate] of ordered) listed.set(key, candidate);
       const currentRank = streamLanguageRank(
         login ? listed.get(login)?.language : undefined,
-        languages,
+        ranking,
       );
       const outranked = ordered.some(
         (entry) => entry[0] !== login && !held.has(entry[0]) && rankOf(entry) < currentRank,
@@ -539,10 +562,10 @@ export async function collectDiscoverySnapshot(
 
 function withLanguage(
   candidate: ChannelCandidate,
-  languages: ReadonlyMap<string, ChannelLanguage>,
+  { languages, fresh }: FoundChannelLanguages,
 ): ChannelCandidate {
   const language = languages.get(candidate.username.toLowerCase());
-  return language ? { ...candidate, language } : candidate;
+  return language && (fresh || !candidate.language) ? { ...candidate, language } : candidate;
 }
 
 // The ids of the campaigns whose channels may be looked up by language, given

@@ -2,10 +2,12 @@ import type { ChannelCandidate, DropCampaign } from "@lurkloot/shared/models";
 import {
   STREAM_LANGUAGES,
   type ChannelLanguage,
+  streamLanguageRank,
   type StreamLanguage,
 } from "@lurkloot/shared/streamLanguages";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { ChannelLanguageLookup, FoundChannelLanguages } from "../adapter";
+import type { LanguageAnswer } from "../languageLookupState";
 
 // Twitch's `Language` enum, checked against the live schema. An unknown value
 // fails the whole request, so the languages only Kick has are never sent.
@@ -129,68 +131,67 @@ fragment LanguageStreams on StreamConnection {
 }`;
 }
 
-// One request per category of the refresh, however many languages there are.
+// One request per category, however many languages there are. It is made even
+// while the watched channel is in the best language: it also tells when that
+// channel changed its language or left the directory.
 export function twitchLanguageLookup(
   languages: readonly StreamLanguage[],
   current: ChannelCandidate | undefined,
   request: (
+    key: string,
     variables: Record<string, unknown>,
     query: string,
     signal?: AbortSignal,
-  ) => Promise<TwitchStreamLanguagesData | undefined>,
-  report: (error: unknown) => void,
+  ) => Promise<LanguageAnswer<TwitchStreamLanguagesData> | undefined>,
 ): ChannelLanguageLookup {
   const wanted = languages.flatMap((language) => {
     const code = TWITCH_CODES[language];
     return code ? [{ language, code }] : [];
   });
-  const answers = new Map<string, Promise<TwitchStreamLanguagesData | undefined>>();
-  let failed = false;
   return {
-    async find(campaign, listed, { signal, skip }) {
+    async find(campaign, listed, { signal, skip, limit }) {
       // Checking the channels of an allow list tells their language, and one
       // Drops-enabled stream in the whole directory leaves nothing to choose.
       if (wanted.length === 0 || campaign.allowedChannels?.length || listed.length < 2)
         return undefined;
       const games = campaignGames(campaign, listed);
       if (games.length === 0) return undefined;
-      const key = games.map(({ id }) => id).join(",");
-      let answer = answers.get(key);
-      if (!answer) {
-        if (failed) return undefined;
-        const logins = new Set(listed.map(({ username }) => username.toLowerCase()));
-        if (current) logins.add(current.username.toLowerCase());
-        answer = request(
-          {
-            logins: [...logins],
-            ...Object.fromEntries(games.map(({ id }, index) => [`g${index}`, id])),
-            ...Object.fromEntries(
-              wanted.map(({ code }, index) => [
-                `o${index}`,
-                {
-                  sort: "VIEWER_COUNT",
-                  broadcasterLanguages: [code],
-                  systemFilters: ["DROPS_ENABLED"],
-                },
-              ]),
-            ),
-          },
-          twitchStreamLanguagesQuery(games.length, wanted.length),
-          signal,
-        );
-        answers.set(key, answer);
-      }
-      let data: TwitchStreamLanguagesData | undefined;
-      try {
-        data = await answer;
-        if (!data) throw new Error("Twitch returned no stream languages");
-      } catch (error) {
-        signal?.throwIfAborted();
-        if (!failed) report(error);
-        failed = true;
-        return undefined;
-      }
-      return parseTwitchStreamLanguages(data, campaign, games, wanted, skip);
+      const logins = new Set(listed.map(({ username }) => username.toLowerCase()));
+      if (current) logins.add(current.username.toLowerCase());
+      const answer = await request(
+        [...games.map(({ id }) => id), ...wanted.map(({ code }) => code)].join(","),
+        {
+          logins: [...logins],
+          ...Object.fromEntries(games.map(({ id }, index) => [`g${index}`, id])),
+          ...Object.fromEntries(
+            wanted.map(({ code }, index) => [
+              `o${index}`,
+              {
+                sort: "VIEWER_COUNT",
+                broadcasterLanguages: [code],
+                systemFilters: ["DROPS_ENABLED"],
+              },
+            ]),
+          ),
+        },
+        twitchStreamLanguagesQuery(games.length, wanted.length),
+        signal,
+      );
+      if (!answer) return undefined;
+      const found = parseTwitchStreamLanguages(answer.value, campaign, games, wanted, skip);
+      const better = found.channels.filter(
+        ({ language }) => streamLanguageRank(language, languages) < limit,
+      );
+      if (answer.fresh) return { ...found, channels: better, fresh: true };
+      // An older answer no longer says the found channels are live, so they
+      // need a stream check. Only the campaign being farmed is worth one every
+      // refresh; the others get theirs once the watch comes to them.
+      const elsewhere = current?.campaignId !== undefined && current.campaignId !== campaign.id;
+      return {
+        ...found,
+        channels: elsewhere ? [] : better.map((channel) => ({ ...channel, live: undefined })),
+        fresh: false,
+      };
     },
   };
 }
@@ -216,7 +217,7 @@ function parseTwitchStreamLanguages(
   games: ReadonlyArray<{ id: string; name?: string }>,
   wanted: ReadonlyArray<{ language: StreamLanguage }>,
   skip: ReadonlySet<string>,
-): FoundChannelLanguages {
+): Omit<FoundChannelLanguages, "fresh"> {
   const languages = new Map<string, ChannelLanguage>();
   const read = (login: string, settings?: { language?: string | null } | null) => {
     const language = twitchStreamLanguage(settings?.language);

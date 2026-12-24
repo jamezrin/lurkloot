@@ -24,7 +24,7 @@ import {
   type WatchTabStopOutcome,
 } from "@lurkloot/shared/models";
 import { campaignForWatching, campaignPassesCategoryFilter } from "@lurkloot/shared/categories";
-import { streamLanguageRank } from "@lurkloot/shared/streamLanguages";
+import { streamLanguageRank, type StreamLanguage } from "@lurkloot/shared/streamLanguages";
 import { pinIndex, rankCampaigns } from "@lurkloot/shared/ranking";
 import {
   campaignFilterMiss,
@@ -89,7 +89,7 @@ import { pausedForManualWatch } from "./manualWatch";
 import { pausedBySchedule } from "./watchPause";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "./heartbeatCadence";
 import { selectionAdapterFromDiscoverySnapshot, type DiscoverySnapshot } from "./discoverySnapshot";
-import { heldLogins, noProgressEntries } from "./noProgressHold";
+import { heldLogins, languagesForReward, noProgressEntries } from "./noProgressHold";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 const MAX_PLATFORM_BACKOFF_MINUTES = 30;
@@ -316,15 +316,14 @@ function preferredChannelRanking(
   const currentLogin = previous.channel?.username.toLowerCase();
   // A preferred channel the no-progress rotation just moved away from does not
   // get the watch back while its hold lasts.
-  const stalled = new Set(
-    heldLogins(noProgressEntries(previous.noProgressChannels, previous), Date.now()),
-  );
+  const stalls = noProgressEntries(previous.noProgressChannels, previous);
+  const stalled = new Set(heldLogins(stalls, Date.now()));
   let followed: Promise<ReadonlySet<string>> | undefined;
   const followedLogins = () => {
     followed ??= preferredFollowedChannels(settings, adapter, signal);
     return followed;
   };
-  const preferred = settings.preferredStreamLanguages;
+  const preferred = languagesForReward(settings.preferredStreamLanguages, stalls);
   const languageRank = (channel: ChannelCandidate | undefined) =>
     streamLanguageRank(channel?.language, preferred);
   // A current channel whose language nobody has read yet may well be in the
@@ -397,6 +396,8 @@ export async function chooseCampaignDecision(
   includeIdleWatchlist = true,
   // The caller already tried the Watchlist when it is ordered ahead of Drops.
   watchlistAheadChecked = false,
+  languagesFor: (campaign: DropCampaign, reward: DropReward) => readonly StreamLanguage[] = () =>
+    settings.preferredStreamLanguages,
 ): Promise<WatchDecision> {
   const sorted = rankCampaigns(
     campaigns.filter((campaign) => isEligible(campaign, settings)),
@@ -492,6 +493,7 @@ export async function chooseCampaignDecision(
       deduplicated.length > 1
         ? await resolveFollowedChannels()
         : (followedChannels ?? new Set<string>());
+    const languages = languagesFor(campaign, reward);
     const rank = (list: ChannelCandidate[]) =>
       list.sort((left, right) => {
         // ACL stays the strongest key: for an ACL-restricted campaign a followed
@@ -503,8 +505,8 @@ export async function chooseCampaignDecision(
           - channelPreferenceScore(right, idleWatchlist, followed);
         if (preference !== 0) return preference;
         const language =
-          streamLanguageRank(left.language, settings.preferredStreamLanguages)
-          - streamLanguageRank(right.language, settings.preferredStreamLanguages);
+          streamLanguageRank(left.language, languages)
+          - streamLanguageRank(right.language, languages);
         if (language !== 0) return language;
         return (right.viewerCount ?? 0) - (left.viewerCount ?? 0);
       });
@@ -801,6 +803,7 @@ function channelFromCheck(
     viewerCount: check.candidate.viewerCount ?? candidate.viewerCount,
     title: check.candidate.title ?? candidate.title,
     language: check.candidate.language ?? candidate.language,
+    pageLanguage: check.candidate.pageLanguage ?? candidate.pageLanguage,
     profileImageUrl: check.candidate.profileImageUrl ?? candidate.profileImageUrl,
     broadcastId: check.candidate.broadcastId ?? candidate.broadcastId,
     channelId: check.candidate.channelId ?? candidate.channelId,
@@ -915,6 +918,7 @@ function nextNoProgressChannels(
       login: leaving,
       until: new Date(now + hold).toISOString(),
       stalls,
+      ...(previous.channel?.language ? { language: previous.channel.language } : {}),
     });
   }
   // lastWatchedMinutes is only carried while the channel stays the same, so
@@ -1018,7 +1022,17 @@ async function selectWatchTarget(
         : undefined;
     // Scoped by the record itself, which outlives an idle stretch.
     const record = previous.noProgressChannels;
-    const held = heldLogins(noProgressEntries(record, record ?? {}), Date.now());
+    const entries = noProgressEntries(record, record ?? {});
+    const held = heldLogins(entries, Date.now());
+    const languagesFor = (campaign: DropCampaign, reward: DropReward) => {
+      const inScope = (scope?: { campaignId?: string; rewardId?: string }) =>
+        campaign.id === scope?.campaignId && reward.id === scope.rewardId;
+      return languagesForReward(
+        settings.preferredStreamLanguages,
+        inScope(record) ? entries : [],
+        justStalled && inScope(previous) ? previous.channel : undefined,
+      );
+    };
     const stalled = (campaign: DropCampaign, reward: DropReward) => {
       const logins = new Set(justStalled ? [justStalled] : []);
       if (campaign.id === record?.campaignId && reward.id === record.rewardId)
@@ -1038,6 +1052,7 @@ async function selectWatchTarget(
       stalled,
       includeIdleWatchlist,
       true,
+      languagesFor,
     );
     retention =
       currentWatch?.keep

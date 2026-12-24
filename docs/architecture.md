@@ -153,28 +153,44 @@ The busiest-channel listing can miss every channel in a preferred language, so
 an adapter may offer `prepareLanguageLookup`. The collector starts one per
 refresh, only with languages set, and asks it about three categories at most:
 the farmed campaign's, then those of the highest ranked farmable campaigns.
-Campaigns of one category share its answer.
+Campaigns of one category share its answer. `LanguageLookupState`, on each
+platform's discovery state, holds every answer for ten minutes, "nobody live"
+included, and makes the requests one at a time. A failure pauses all lookups of
+the platform for ten minutes, doubling up to an hour, and warns once per
+streak. It never fails the refresh. Like the other discovery caches it lives in
+memory, so a restarted worker asks again.
 
-- **Twitch** makes one anonymous request per category for all languages, so
-  three per refresh at most. The game directory does not say which language a
-  stream has, so the same request reads it for the listed channels and the
-  current one. A channel in neither list is no longer taken to be live and gets
-  an ordinary stream check. Campaigns with an allow list need no lookup: the
-  stream checks they already make read the language.
+- **Twitch** makes one anonymous request per category for all languages: 18 an
+  hour at most. The game directory does not say which language a stream has, so
+  the same request reads it for the listed channels and the current one. A
+  current channel in neither list is no longer taken to be live and gets an
+  ordinary stream check. A held answer cannot say that a found channel is still
+  live: the farmed campaign's then get a stream check, the other campaigns' are
+  left out. Campaigns with an allow list need no lookup: the stream checks they
+  already make read the language. Those checks ask for it only while languages
+  are set (`readStreamLanguages`).
 - **Kick** filters by one language per request. It goes down the user's order
-  and stops at the first language with a usable channel, so one to three
-  requests per category and nine per refresh at most. A listing that is not
-  full, or that already has a channel in the best language, needs none. For an
-  allow list the same requests tell which allowed channels to check first
-  (`allowListLanguageLookup`). They add no channel to it.
+  and stops at the first language with a usable channel or at the one being
+  watched, so nothing is asked while the watch is in the best language: 54
+  requests an hour at most. A listing that is not full, or that already has a
+  channel in the best language, needs none either. For an allow list the same
+  requests tell which allowed channels to check first
+  (`allowListLanguageLookup`). They add no channel to it. A lookup never opens
+  a page-context tab. It uses one only while Kick is being read through it.
 
-A found channel is an ordinary candidate afterwards, with the same checks. A
-failed lookup ends the lookups of that refresh, warns once per streak
-(`LanguageLookupStreak`) and leaves the ranking to what is known: it never
-fails the refresh. Kick's channel page and its stream lists can name different
-languages for one stream. What the list said wins, or two such channels would
-take the watch from each other. `streamLanguages.test.ts` covers the budgets
-and drives six hours of refreshes.
+A found channel is an ordinary candidate afterwards, with the same checks.
+Kick's channel page and its stream lists can name different languages for one
+stream. What the list said wins, or two such channels would take the watch from
+each other. `ChannelCandidate.pageLanguage` keeps what the page said, and when
+that changes, the streamer changed their language: the new one counts and the
+held answers go.
+
+Two stalls on channels in preferred languages set the preference aside for that
+reward (`languagesForReward` in `noProgressHold.ts`). The count comes from the
+entries of the no-progress hold below, so it survives a restart and ends with
+the reward. Earning on another channel does not end it, or the next channel in
+the language would take the watch at once and stall too.
+`streamLanguages.test.ts` covers the budgets and drives hours of ticks.
 
 Kick's `checkChannels` batch runs ordinary candidates in directory order and
 stops that chain at the first valid match. Known directory candidates receive

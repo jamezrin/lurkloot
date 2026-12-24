@@ -55,7 +55,7 @@ import { isSafeFetchError } from "../../core/fetchError";
 import { KickRouteCounts, KickRouteState, safeKickRouteHost } from "./routeDiagnostics";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { isAuthIdentityValue } from "../../core/defaults";
-import { LanguageLookupStreak } from "../languageLookupStreak";
+import { LanguageLookupState } from "../languageLookupState";
 import { KICK_DIRECTORY_LIMIT, kickLanguageLookup, kickStreamLanguage } from "./streamLanguages";
 import { FollowedChannelsCache, followedChannelFailureCause } from "../followedChannels";
 
@@ -72,7 +72,7 @@ export { KickClaimState } from "./claim/v2";
 export class KickDiscoveryState {
   readonly followedChannels = new FollowedChannelsCache("kick", "Kick");
   readonly routeDiagnostics = new KickRouteState();
-  readonly languageLookup = new LanguageLookupStreak("kick", "Kick");
+  readonly languageLookup = new LanguageLookupState<ChannelCandidate[]>("kick", "Kick");
 }
 
 export interface KickAdapterOptions {
@@ -94,8 +94,9 @@ export interface KickAdapterOptions {
   createChatPresenceConnection?: () => KickRealtimeConnection;
   // Kick realtime negotiation goes through this when given. It must never
   // fall back to a page-context tab: discovery signals negotiate on every
-  // Kick farm (#755). Without it, the adapter's own fetcher is used, which is
-  // right for a host whose fetcher has no tab fallback (the CLI).
+  // Kick farm (#755). Stream-language lookups use it too, unless Kick is being
+  // read through such a tab already. Without it, the adapter's own fetcher is
+  // used, which is right for a host whose fetcher has no tab fallback (the CLI).
   realtimeFetcher?: PageFetcher;
 }
 
@@ -453,6 +454,7 @@ export class KickAdapter implements PlatformAdapter {
   readonly compatibility?: ResolvedCompatibility["kick"];
   private readonly claimCapability: KickClaimCapability;
   private readonly discoveryState: KickDiscoveryState;
+  private readonly realtimeFetcher: PageFetcher;
   // One unit-drift line per adapter lifetime: a persistent mismatch would
   // otherwise repeat on every progress refresh.
   private reportedUnitMismatch = false;
@@ -556,6 +558,7 @@ export class KickAdapter implements PlatformAdapter {
     // Realtime and presence calls never fall back to a page-context tab:
     // discovery negotiates on every Kick farm, and presence is tabless.
     const realtimeFetcher = options.realtimeFetcher ?? this.fetcher;
+    this.realtimeFetcher = realtimeFetcher;
     const postJson = kickRealtimePost((url, init) =>
       realtimeFetcher.fetchJson<unknown>(url, init, this.emit),
     );
@@ -763,11 +766,23 @@ export class KickAdapter implements PlatformAdapter {
   readonly allowListLanguageLookup = true as const;
 
   prepareLanguageLookup(languages: readonly StreamLanguage[]): ChannelLanguageLookup {
-    return kickLanguageLookup(
-      languages,
-      (campaign, language, signal) => this.readDirectory(campaign, language, { signal }),
-      this.discoveryState.languageLookup.reporter(this.emit),
+    return kickLanguageLookup(languages, (key, campaign, language, signal) =>
+      this.discoveryState.languageLookup.read(
+        key,
+        () => this.readDirectory(campaign, language, { signal }, this.languageFetcher()),
+        this.emit,
+        signal,
+      ),
     );
+  }
+
+  // A preference must not open a page-context tab. Discovery reads the campaign
+  // list from the same host first, so when that went through a tab, one is held
+  // and serves the lookup too.
+  private languageFetcher(): PageFetcher {
+    return this.discoveryState.routeDiagnostics.usesPage("web.kick.com")
+      ? this.fetcher
+      : this.realtimeFetcher;
   }
 
   // The category's busiest live channels, in one language when given.
@@ -775,6 +790,7 @@ export class KickAdapter implements PlatformAdapter {
     campaign: DropCampaign,
     language: string | undefined,
     { signal, requireComplete }: AdapterOperationOptions,
+    fetcher: PageFetcher = this.fetcher,
   ): Promise<ChannelCandidate[]> {
     const url = new URL("https://web.kick.com/api/v1/livestreams");
     url.searchParams.set("limit", String(KICK_DIRECTORY_LIMIT));
@@ -782,7 +798,7 @@ export class KickAdapter implements PlatformAdapter {
     if (campaign.categoryId) url.searchParams.set("category_id", campaign.categoryId);
     if (language) url.searchParams.set("language", language);
 
-    const response = await this.fetcher.fetchJson<KickLivestreamsResponse>(
+    const response = await fetcher.fetchJson<KickLivestreamsResponse>(
       url.toString(),
       { signal },
       this.emit,
@@ -986,8 +1002,13 @@ export class KickAdapter implements PlatformAdapter {
       const live = livestream !== null && Boolean(livestream?.is_live ?? true);
       // The stream lists and the channel page can disagree. The lists pick the
       // channel, so what they said stands, or two channels could take the
-      // watch from each other in turns.
-      const language = channel.language ?? kickStreamLanguage(livestream?.language);
+      // watch from each other in turns. A page that names another language than
+      // it did before is different: the streamer changed it, and the lists are
+      // asked again.
+      const pageLanguage = kickStreamLanguage(livestream?.language) ?? channel.pageLanguage;
+      const changed = channel.pageLanguage !== undefined && pageLanguage !== channel.pageLanguage;
+      if (changed) this.discoveryState.languageLookup.forget();
+      const language = changed ? pageLanguage : (channel.language ?? pageLanguage);
       if (requireComplete && live && expectedCategoryId && actualCategoryId == null) {
         throw new Error("Kick discovery channel category evidence was incomplete");
       }
@@ -1002,6 +1023,7 @@ export class KickAdapter implements PlatformAdapter {
           viewerCount: livestream?.viewer_count ?? channel.viewerCount,
           title: livestream?.session_title ?? channel.title,
           ...(language ? { language } : {}),
+          ...(pageLanguage ? { pageLanguage } : {}),
           profileImageUrl: safeHttpsUrl(data.user?.profile_pic) ?? channel.profileImageUrl,
           channelId: data.id == null ? channel.channelId : String(data.id),
           broadcastId: livestream?.id == null ? channel.broadcastId : String(livestream.id),
