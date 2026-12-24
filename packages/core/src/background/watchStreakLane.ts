@@ -3,12 +3,15 @@ import {
   type EngineSettings,
   type Platform,
   type SchedulerState,
+  type SecondChannelWatch,
   type WatchStreakAttempt,
   type WatchStreakEntry,
   type WatchStreakList,
 } from "@lurkloot/shared/models";
 import { errorMessage } from "@lurkloot/shared/errors";
 import type { EventEmitter } from "@lurkloot/shared/events";
+import { secondChannelWanted } from "@lurkloot/shared/secondChannel";
+import { channelPointsOff } from "@lurkloot/shared/watchlistStatus";
 import {
   keepsWatchStreak,
   WATCH_STREAK_LIST_MAX_AGE_MS,
@@ -19,8 +22,14 @@ import type { WatchStreakNotice } from "../core/channelPointsPush";
 import { pausedForManualWatch } from "../core/manualWatch";
 import { isPlaybackHealthy } from "../core/scheduler";
 import {
+  currentSecondChannel,
+  nextSecondChannel,
+  recordSecondChannelEvent,
+} from "../core/secondChannel";
+import {
   WATCH_CREDIT_MIN_GAP_MS,
   WATCH_CREDIT_RESERVATION_MS,
+  WATCH_CREDIT_SETTLE_MS,
   WatchCreditSlots,
 } from "../core/watchCreditSlots";
 import { pausedBySchedule } from "../core/watchPause";
@@ -33,9 +42,14 @@ import {
   streaksInRound,
   watchStreakStateFor,
 } from "../core/watchStreaks";
-import type { PlatformAdapter, WatchStreakSource } from "../platforms/adapter";
+import type {
+  PlatformAdapter,
+  WatchStreakLiveChannel,
+  WatchStreakSource,
+} from "../platforms/adapter";
 import { WATCH_STREAK_ALARM_NAME } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
+import { olderThan, signedInAccount } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type { BackgroundJob } from "./jobs";
 import type { ControllerCalls } from "./types";
@@ -45,10 +59,15 @@ import type { ControllerCalls } from "./types";
 // sends watch events for the streaks that need them, on its own job and never
 // inside a tick, so farming goes on as if it were not there.
 //
-// It is the only writer of `watchStreakLists` and `watchStreaks`, and it owns
-// the platform's credited channels, which the tabless heartbeat asks for through
-// watchCreditGate. A failure here is never an auth status, a platform error or a
-// backoff, and nothing here opens a tab.
+// Where a credited place is still free beside the watched channel, it can give
+// it to the next live Watchlist channel for its channel points (#1458,
+// core/secondChannel.ts). Streaks go first, and one that becomes due takes the
+// place at once.
+//
+// It is the only writer of `watchStreakLists`, `watchStreaks` and
+// `secondChannels`, and it owns the platform's credited channels, which the
+// tabless heartbeat asks for through watchCreditGate. A failure here is never an
+// auth status, a platform error or a backoff, and nothing here opens a tab.
 
 const WATCH_STREAK_JOB_PERIOD_MINUTES = 1;
 const WATCH_STREAK_READ_INTERVAL_MS = 5 * 60 * 1000;
@@ -61,23 +80,13 @@ const WATCH_STREAK_FOLLOWS_INTERVAL_MS = 15 * 60 * 1000;
 // A playing tab reports every few seconds, but a background tab's timers can be
 // held to one a minute.
 const USER_WATCH_TTL_MS = 90 * 1000;
+// A second channel whose events keep failing is left alone for a while.
+const SECOND_CHANNEL_MAX_FAILURES = 3;
+const SECOND_CHANNEL_REST_MS = 30 * 60 * 1000;
 
 export const WATCH_STREAK_JOBS: Readonly<Record<string, BackgroundJob>> = {
   [WATCH_STREAK_ALARM_NAME]: { run: (runner) => runner.runWatchStreaks() },
 };
-
-// Only a healthy sign-in names its account, and a list is worth nothing without
-// knowing whose it is.
-function signedInAccount(state: SchedulerState, platform: Platform): string | undefined {
-  const health = state.authHealth[platform];
-  return health.status === "healthy" ? health.accountId : undefined;
-}
-
-// Whether a stamp is missing, in the future (the clock moved back) or this old.
-function olderThan(stamp: string | undefined, ms: number, now: number): boolean {
-  const at = Date.parse(stamp ?? "");
-  return !Number.isFinite(at) || at > now || now - at >= ms;
-}
 
 function farmingPaused(
   settings: EngineSettings,
@@ -119,6 +128,7 @@ export function createWatchStreakLane<S extends EngineSettings>(
   { lifecycleSlice }: Pick<ControllerSlices<S>, "lifecycleSlice">,
   calls: Pick<
     ControllerCalls<S>,
+    | "claimSecondChannelPoints"
     | "commitState"
     | "createAdapter"
     | "reportBestEffort"
@@ -136,6 +146,7 @@ export function createWatchStreakLane<S extends EngineSettings>(
   | "watchCreditGate"
 > {
   const {
+    claimSecondChannelPoints,
     commitState,
     createAdapter,
     reportBestEffort,
@@ -155,6 +166,12 @@ export function createWatchStreakLane<S extends EngineSettings>(
   >();
   // When the user was last seen playing each channel, by lowercase login.
   const userWatches = new Map<Platform, Map<string, number>>();
+  // What the user plays is only known in memory, so it is unknown at first.
+  const startedAt = Date.now();
+  // Failed second-channel events in a row, and when the last one failed. In
+  // memory: a restart ends the rest, after which the lane is silent for
+  // WATCH_CREDIT_SETTLE_MS and fails at most as often again.
+  const secondFailures = new Map<Platform, { count: number; at: number }>();
   // Moved by every abort (shutdown, host reset), and captured before a run
   // loads anything, so one that straddles an abort never reads or commits.
   let abortGeneration = 0;
@@ -196,6 +213,8 @@ export function createWatchStreakLane<S extends EngineSettings>(
       slots.seed([
         { channelId: session.channel.channelId, at: Date.parse(session.lastHeartbeatAt) },
       ]);
+    const second = state.secondChannels?.[platform];
+    if (second) slots.seedSpare(second.channelId, Date.parse(second.lastSentAt));
     const accountId = signedInAccount(state, platform);
     const kept = accountId
       ? streaksInRound(attempts, accountId, WATCH_CREDIT_RESERVATION_MS, now)
@@ -222,11 +241,14 @@ export function createWatchStreakLane<S extends EngineSettings>(
     userWatches.set(platform, watches);
   }
 
-  function userWatched(platform: Platform, now: number): Set<string> {
+  function userWatched(platform: Platform, now: number, ms = USER_WATCH_TTL_MS): Set<string> {
     const watches = userWatches.get(platform);
-    for (const [login, at] of watches ?? [])
-      if (at > now || now - at >= USER_WATCH_TTL_MS) watches?.delete(login);
-    return new Set(watches?.keys());
+    const recent = new Set<string>();
+    for (const [login, at] of watches ?? []) {
+      if (at <= now && now - at < ms) recent.add(login);
+      else if (at > now || now - at >= WATCH_CREDIT_SETTLE_MS) watches?.delete(login);
+    }
+    return recent;
   }
 
   async function runWatchStreaks(): Promise<void> {
@@ -293,6 +315,9 @@ export function createWatchStreakLane<S extends EngineSettings>(
         if (readDue) await readList(run, source, list);
         else await settle(run);
         if (isCurrent()) await keepStreaks(run, source, shared.slots, shared.limits);
+        // After the streaks, which have reserved their places by now.
+        if (isCurrent() && secondChannelWanted(settings, platform))
+          await watchSecondChannel(run, source, shared.slots);
         adapter.flushRouteDiagnostics?.(emit);
       } catch (error) {
         if (!operation.signal.aborted)
@@ -311,8 +336,8 @@ export function createWatchStreakLane<S extends EngineSettings>(
     AbortSignal.any([signal, AbortSignal.timeout(WATCH_STREAK_REQUEST_TIMEOUT_MS)]);
 
   // Applies `change` to the latest state while the account is still signed in.
-  // The platform lock is held for the write alone: a whole-state commit builds
-  // on a copy it loaded under every lock, and would otherwise undo this one.
+  // The platform lock is held for the write alone: it orders this
+  // change with the operations that hold the lock across more than one step.
   async function commit(
     { platform, accountId, isCurrent }: Pick<LaneRun, "platform" | "accountId" | "isCurrent">,
     change: (latest: SchedulerState) => SchedulerState | undefined,
@@ -504,6 +529,15 @@ export function createWatchStreakLane<S extends EngineSettings>(
       && !olderThan(list.fetchedAt, WATCH_STREAK_LIST_MAX_AGE_MS, now)
       && !farmingPaused(settings, state, platform, now)
         ? dueWatchStreaks(list, choice, watchStreakStateFor(state, platform).attempts, now)
+            // A channel with channel points off pays no streak bonus.
+            .filter(
+              ({ login }) =>
+                !channelPointsOff(
+                  state.watchlistStatus?.[platform],
+                  login,
+                  choice.watchlistChannels,
+                ),
+            )
         : [];
     const watchedInTab = tab?.channel?.username.toLowerCase();
     const picked = due
@@ -571,6 +605,80 @@ export function createWatchStreakLane<S extends EngineSettings>(
       if (!run.signal.aborted)
         debug(run, `Watch streak event for ${entry.login} failed: ${errorMessage(error)}`);
     }
+  }
+
+  // Sends this minute's event for the second channel, when it is certain that
+  // nothing else needs the place. Whatever cannot be known leaves it empty: the
+  // watched channel must stay among the channels the platform credits.
+  async function watchSecondChannel(
+    run: LaneRun,
+    source: WatchStreakSource,
+    slots: WatchCreditSlots,
+  ): Promise<void> {
+    const { platform, accountId, emit } = run;
+    const settled = (since: number) => Date.now() - since >= WATCH_CREDIT_SETTLE_MS;
+    if (!settled(startedAt) || restsSecondChannel(platform)) return;
+    const settings = await ports.storage.loadSettings();
+    if (!run.isCurrent() || !secondChannelWanted(settings, platform)) return;
+    let next: { channel: WatchStreakLiveChannel; watch: SecondChannelWatch } | undefined;
+    let changed = false;
+    // Decided on the state it is written to, so a farmed channel that changed a
+    // moment ago counts. Stored before it is sent, like a streak's event.
+    const accepted = await commit(run, (latest) => {
+      const now = Date.now();
+      const { status, channel: farmed, startedAt: farmedSince } = latest.sessions[platform];
+      if (status !== "watching" || !farmed || !settled(Date.parse(farmedSince ?? "")))
+        return undefined;
+      if (farmingPaused(settings, latest, platform, now)) return undefined;
+      const farmedLogin = farmed.username.toLowerCase();
+      const played = userWatched(platform, now, WATCH_CREDIT_SETTLE_MS);
+      played.delete(farmedLogin);
+      const current = currentSecondChannel(latest.secondChannels?.[platform], accountId, now);
+      const channel = nextSecondChannel(
+        latest.watchlistStatus?.[platform],
+        settings.platform[platform],
+        new Set([farmedLogin, ...played]),
+        current,
+        now,
+      );
+      if (!channel) return undefined;
+      if (!slots.claimSpare(channel.channelId, [farmed.channelId ?? farmedLogin, ...played], now))
+        return undefined;
+      const watch = recordSecondChannelEvent(current, channel, accountId, now);
+      next = { channel, watch };
+      changed = watch.sent === 1;
+      return { ...latest, secondChannels: { ...latest.secondChannels, [platform]: watch } };
+    });
+    if (!accepted || !next || !run.isCurrent()) return;
+    const { channel, watch } = next;
+    if (changed)
+      emit({
+        category: "diagnostic",
+        platform,
+        level: "info",
+        message: `Also watching ${channel.displayName ?? channel.login} for channel points`,
+      });
+    try {
+      await source.sendEvent(channel, accountId, { signal: requestSignal(run.signal) });
+      secondFailures.delete(platform);
+      claimSecondChannelPoints(platform, watch);
+    } catch (error) {
+      if (run.signal.aborted) return;
+      secondFailures.set(platform, {
+        count: (secondFailures.get(platform)?.count ?? 0) + 1,
+        at: Date.now(),
+      });
+      debug(run, `Second channel event for ${channel.login} failed: ${errorMessage(error)}`);
+    }
+  }
+
+  function restsSecondChannel(platform: Platform): boolean {
+    const failures = secondFailures.get(platform);
+    if (!failures || failures.count < SECOND_CHANNEL_MAX_FAILURES) return false;
+    const rested = Date.now() - failures.at;
+    if (rested >= 0 && rested < SECOND_CHANNEL_REST_MS) return true;
+    secondFailures.delete(platform);
+    return false;
   }
 
   // Ends the attempt a payout belongs to, checked against the latest stored

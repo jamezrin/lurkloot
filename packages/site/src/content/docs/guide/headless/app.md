@@ -11,6 +11,8 @@ On a phone, the bottom bar opens **Queue**, **Games**, **Watchlist** and **Setti
 
 Changes you make there are saved to the CLI's `config.json` straight away, and apply without a restart.
 
+When a newer version is out, a small notice says so. See [New versions](/guide/headless/overview#new-versions).
+
 ## Opening it
 
 Start `lurkloot serve`, or the Docker Compose setup in [Run the CLI with Docker](/guide/headless/docker), and open `http://127.0.0.1:8420/` on the same machine.
@@ -58,7 +60,7 @@ Each Twitch or Kick account has its own settings. At the top of Settings, choose
 
 Searching looks in both, and each result says whose setting it is.
 
-**Reset settings**, at the bottom of the page, puts back the defaults of what you chose at the top: one account, or what all accounts share. Resetting an account clears its Watchlist, game lists, and pinned and excluded campaigns, but leaves its farming on or off. Resetting **All accounts** clears your Discord webhook too, but leaves each account's own settings, the language and the theme alone.
+**Reset settings**, at the bottom of the page, puts back the defaults of what you chose at the top: one account, or what all accounts share. Resetting an account clears its Watchlist, game lists, and pinned and excluded campaigns, but leaves its farming on or off. Resetting **All accounts** clears where your alerts are sent too, such as a Discord webhook, but leaves each account's own settings, the language and the theme alone.
 
 ## What is different from the popup
 
@@ -75,7 +77,7 @@ By default the app only answers on the machine it runs on. To reach it from else
 - Put it behind a reverse proxy that serves HTTPS, such as Caddy or Traefik, so the token and your password are never sent in the clear. With nginx, add `proxy_set_header Host $http_host;`.
 - Keep the plain HTTP port itself closed to other machines, for example with a firewall, so the only way in is through the proxy.
 
-Do not expose it to the internet without HTTPS and a token. Anyone who can use it can change your settings and sign-ins.
+Do not expose it to the internet without HTTPS and a token. Anyone who can use it can change your settings and sign-ins, and see your Twitch reward codes.
 
 ## Skipping the token on your own network
 
@@ -87,13 +89,20 @@ LURKLOOT_SERVE_TRUSTED_NETWORKS="192.168.1.0/24" lurkloot serve --host 0.0.0.0
 
 Then open the app by the machine's IP address, such as `http://192.168.1.10:8420/`.
 
-Every device in that range can change your settings and sign you in or out, so only list a network where you trust everyone.
+Every device in that range can change your settings, sign you in or out, and see and redeem your Twitch [reward codes](/guide/farming/twitch-reward-campaigns#code-rewards), so only list a network where you trust everyone. Over plain `http://`, a code you show also crosses the network unencrypted. To see codes from another device, use a reverse proxy with HTTPS.
 
 - Use the IP address, not a name such as `nas.local`. Under a name the app still needs the token.
 - Through a reverse proxy the app still needs the token. Do not list the proxy's own address.
 - Set a token as well if you also open the app from elsewhere. Devices outside the list are asked for it, or turned away if there is none.
 
-With Docker Compose, download the current `compose.yaml`, add the variable as a line in `.env` next to the token, and change `"127.0.0.1:8420:8420"` to `"8420:8420"` under `ports:`. Then run `docker compose up -d` again. If the app still asks for the token, Docker is hiding your devices' addresses, which Docker Desktop and rootless Docker can do. Keep using the token there: listing Docker's own address would let in everyone who can reach the port.
+With Docker Compose, add the variable as a line in `.env` next to the token. Your `compose.yaml` passes it on only if `environment:` has this line, so add it there if it is missing:
+
+```yaml
+    environment:
+      LURKLOOT_SERVE_TRUSTED_NETWORKS: ${LURKLOOT_SERVE_TRUSTED_NETWORKS:-}
+```
+
+You can download the current `compose.yaml` instead, which has the line, but keep a copy of yours first: downloading replaces the file and loses edits such as ports, volumes or a pinned version. Either way, change `"127.0.0.1:8420:8420"` to `"8420:8420"` under `ports:`, then run `docker compose up -d` again. If the app still asks for the token, Docker is hiding your devices' addresses, which Docker Desktop and rootless Docker can do. Keep using the token there: listing Docker's own address would let in everyone who can reach the port.
 
 ## Turning the check off
 
@@ -105,6 +114,6 @@ LURKLOOT_SERVE_INSECURE=1 lurkloot serve --host 0.0.0.0
 
 The app then also opens under a name such as `nas.local`, and through a reverse proxy. Any token or list of trusted devices you set is ignored.
 
-Anyone who can reach that address can change your settings and sign you in or out, and a harmful web page you visit may be able to as well. List your own network instead if you can. Use this only when something else controls who gets in, such as a proxy with its own sign-in, and never open the port to the internet.
+Anyone who can reach that address can change your settings, sign you in or out, and see and redeem your Twitch reward codes, and a harmful web page you visit may be able to as well. List your own network instead if you can. Use this only when something else controls who gets in, such as a proxy with its own sign-in, and never open the port to the internet.
 
 With Docker Compose, add the line to `.env` and change the port as described above.

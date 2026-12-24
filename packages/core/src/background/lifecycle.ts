@@ -63,6 +63,7 @@ function pausedStartupSession(session: WatchSession): WatchSession {
     channel: undefined,
     campaignId: undefined,
     rewardId: undefined,
+    channelSwitch: undefined,
     tabId: undefined,
     tabManagedByExtension: undefined,
     playback: undefined,
@@ -86,15 +87,19 @@ export function createLifecycle<S extends EngineSettings>(
     | "abortClaimOnlyOperations"
     | "abortAccountProgressPolls"
     | "abortNotificationDeliveries"
+    | "abortChannelPointsBalanceReads"
     | "abortWatchlistStatusPolls"
     | "abortWatchStreaks"
+    | "abortRewardCodes"
     | "abortKickChallengeClaims"
     | "abortTwitchChannelPointsClaims"
     | "reconcileFarmingSessions"
     | "cancelHeartbeatPublicationLeases"
     | "ensureAccountProgressJob"
+    | "ensureChannelPointsBalanceJob"
     | "ensureWatchlistStatusJob"
     | "ensureWatchStreakJob"
+    | "ensureRewardCodesJob"
     | "ensureHeartbeatJob"
     | "clearHeartbeatOwnership"
     | "clearHeartbeatOwnershipInBackground"
@@ -107,14 +112,13 @@ export function createLifecycle<S extends EngineSettings>(
     | "invalidateSelection"
     | "markPlatformsStarting"
     | "normalizeStartupSettings"
-    | "persistAndReport"
+    | "commitState"
     | "reconcileKickChallengeJob"
     | "reconcileDropClaimJobs"
     | "reconcileWatchPauseJob"
     | "reconcileTwitchChannelPointsAlarm"
     | "refreshAuthHealth"
     | "reportBestEffort"
-    | "saveOperationalState"
     | "stopDiscoverySignalControllersAndReport"
     | "stopDiscoverySignalControllersInBackground"
     | "stopTwitchChannelPointsPushAndReport"
@@ -151,14 +155,18 @@ export function createLifecycle<S extends EngineSettings>(
     abortClaimOnlyOperations,
     abortAccountProgressPolls,
     abortNotificationDeliveries,
+    abortChannelPointsBalanceReads,
     abortWatchlistStatusPolls,
     abortWatchStreaks,
+    abortRewardCodes,
     abortKickChallengeClaims,
     abortTwitchChannelPointsClaims,
     cancelHeartbeatPublicationLeases,
     ensureAccountProgressJob,
+    ensureChannelPointsBalanceJob,
     ensureWatchlistStatusJob,
     ensureWatchStreakJob,
+    ensureRewardCodesJob,
     ensureHeartbeatJob,
     clearHeartbeatOwnership,
     clearHeartbeatOwnershipInBackground,
@@ -171,14 +179,13 @@ export function createLifecycle<S extends EngineSettings>(
     invalidateSelection,
     markPlatformsStarting,
     normalizeStartupSettings,
-    persistAndReport,
+    commitState,
     reconcileKickChallengeJob,
     reconcileDropClaimJobs,
     reconcileWatchPauseJob,
     reconcileTwitchChannelPointsAlarm,
     refreshAuthHealth,
     reportBestEffort,
-    saveOperationalState,
     stopDiscoverySignalControllersAndReport,
     stopDiscoverySignalControllersInBackground,
     stopTwitchChannelPointsPushAndReport,
@@ -231,7 +238,9 @@ export function createLifecycle<S extends EngineSettings>(
     await ensureHeartbeatJob();
     await ensureAccountProgressJob();
     await ensureWatchlistStatusJob();
+    await ensureChannelPointsBalanceJob();
     await ensureWatchStreakJob();
+    await ensureRewardCodesJob();
   }
 
   // Re-anchors the tick jobs after a settings commit, with no lock held.
@@ -250,10 +259,57 @@ export function createLifecycle<S extends EngineSettings>(
 
   async function ensureInstalledAt(installedAt = new Date().toISOString()): Promise<void> {
     await withStateLock(async () => {
-      const state = await ports.storage.loadState();
-      if (state.installedAt) return;
-      await saveOperationalState({ ...state, installedAt });
+      await commitState(PLATFORMS, undefined, (state) =>
+        state.installedAt ? undefined : { ...state, installedAt },
+      );
     });
+  }
+
+  // A leftover watch tab the browser would not close stays owned, so the next
+  // tick reuses it or closes it instead of opening a second one beside it. The
+  // cleanup above has already forgotten every tab, and only the ones confirmed
+  // open come back: a tab id from before a browser restart may now belong to a
+  // tab of the user's. A failed save is reported and does not stop the rest of
+  // the reconciliation.
+  async function keepOwningStartupTabs(stillOpen: readonly ManagedWatchTab[]): Promise<void> {
+    await withStateLock(() =>
+      withEventCollector(async (emit, events) => {
+        try {
+          const kept = new Set<number>();
+          await commitState(PLATFORMS, undefined, (state) => {
+            const sessions = { ...state.sessions };
+            const managedWatchTabs = { ...state.managedWatchTabs };
+            for (const tab of stillOpen) {
+              const session = sessions[tab.platform];
+              // Another tick may have taken a tab since; it owns that one.
+              if (managedWatchTabs[tab.platform] || session.tabId !== undefined) continue;
+              kept.add(tab.tabId);
+              managedWatchTabs[tab.platform] = tab;
+              sessions[tab.platform] = {
+                ...session,
+                tabId: tab.tabId,
+                tabManagedByExtension: true,
+              };
+            }
+            return kept.size > 0 ? { ...state, sessions, managedWatchTabs } : undefined;
+          });
+          for (const { platform, tabId } of stillOpen) {
+            emit({
+              category: "diagnostic",
+              platform,
+              level: "warn",
+              message: kept.has(tabId)
+                ? `Could not close watch tab ${tabId} left from before the restart; still managing it`
+                : `Could not close watch tab ${tabId} left from before the restart, and another watch tab is already open`,
+            });
+          }
+        } catch (error) {
+          for (const { platform } of stillOpen)
+            emitHostCallbackError(emit, platform, error, "Could not keep managing a watch tab");
+        }
+        await reportBestEffort(events);
+      }),
+    );
   }
 
   // The restart reconciliation every host runs when its process starts
@@ -277,16 +333,19 @@ export function createLifecycle<S extends EngineSettings>(
 
     const preservePageContexts = isFarmingActive(settings) && settings.autoStartDropFarming;
     const { state, cleanup } = await withStateLock(async () => {
-      const state = await ports.storage.loadState();
-      registerManagedPageContextTabs(
-        tabRegistry,
-        preservePageContexts ? (state.managedPageContextTabs ?? {}) : {},
-      );
-      const cleanup = staleStartupCleanup(state, preservePageContexts);
-      if (cleanup.hasStaleSession) {
-        const restartEvents = farmingLifecycleEvents(state, cleanup.state);
-        await persistAndReport(cleanup.state, restartEvents);
-      }
+      let read: { state: SchedulerState; cleanup: ReturnType<typeof staleStartupCleanup> };
+      await commitState(PLATFORMS, undefined, (state) => {
+        registerManagedPageContextTabs(
+          tabRegistry,
+          preservePageContexts ? (state.managedPageContextTabs ?? {}) : {},
+        );
+        const cleanup = staleStartupCleanup(state, preservePageContexts);
+        read = { state, cleanup };
+        return cleanup.hasStaleSession ? cleanup.state : undefined;
+      });
+      const { state, cleanup } = read!;
+      if (cleanup.hasStaleSession)
+        await reportBestEffort(farmingLifecycleEvents(state, cleanup.state));
       return { state, cleanup };
     });
     if (!cleanup.hasStaleSession) return normalizeStartupSettings();
@@ -294,7 +353,8 @@ export function createLifecycle<S extends EngineSettings>(
     const { tabs } = ports;
     if (tabs && cleanup.managedTabs.length > 0) {
       // Tabs left over from before the host restarted.
-      await tabs.watch.closeManaged(cleanup.managedTabs, "host-restart");
+      const stillOpen = await tabs.watch.closeManaged(cleanup.managedTabs, "host-restart");
+      if (stillOpen.length > 0) await keepOwningStartupTabs(stillOpen);
     }
     if (
       !preservePageContexts
@@ -351,7 +411,9 @@ export function createLifecycle<S extends EngineSettings>(
     abortKickChallengeClaims("Controller shutdown");
     abortAccountProgressPolls("Controller shutdown");
     abortWatchlistStatusPolls("Controller shutdown");
+    abortChannelPointsBalanceReads("Controller shutdown");
     abortWatchStreaks("Controller shutdown");
+    abortRewardCodes("Controller shutdown");
     abortTwitchChannelPointsClaims("Controller shutdown");
     abortNotificationDeliveries("Controller shutdown");
     void clearTwitchIntegrityAlarmBestEffort();
@@ -383,7 +445,9 @@ export function createLifecycle<S extends EngineSettings>(
       abortKickChallengeClaims("Host reset");
       abortAccountProgressPolls("Host reset");
       abortWatchlistStatusPolls("Host reset");
+      abortChannelPointsBalanceReads("Host reset");
       abortWatchStreaks("Host reset");
+      abortRewardCodes("Host reset");
       abortTwitchChannelPointsClaims("Host reset");
       await stopDiscoverySignalControllersAndReport(PLATFORMS);
       await stopTwitchChannelPointsPushAndReport();

@@ -3,6 +3,8 @@ import type {
   CoreRuntimeMessage,
   NotificationTestResult,
   PlaybackControl,
+  RewardCodeReveal,
+  ChannelSwitchResult,
   RewardLaneSelection,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
@@ -14,15 +16,16 @@ import type {
   Platform,
   PlaybackTelemetry,
   SchedulerState,
+  SecondChannelWatch,
   TablessHeartbeatCadence,
   WatchSession,
 } from "@lurkloot/shared/models";
 import type { DiagnosticEvent, EngineEvent, EventEmitter } from "@lurkloot/shared/events";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
-import type { EngineNotification } from "../notifications/types";
+import type { EngineNotification, NotificationStillWanted } from "../notifications/types";
 import type { SnapshotSelectionResult } from "../core/scheduler";
 import type { IntegrityHeader } from "../core/twitchIntegrity";
-import type { PlatformAdapter } from "../platforms/adapter";
+import type { ChannelPointsBalanceSeen, PlatformAdapter } from "../platforms/adapter";
 import type { WatchStreakNotice } from "../core/channelPointsPush";
 import type { TablessWatchController } from "../core/tablessWatch";
 import type { DiscoverySignalController } from "../core/discoverySignals";
@@ -64,6 +67,8 @@ export type TickTrigger =
   | "tabless_fallback"
   // The watched Twitch channel's playback topic said its stream ended (#759).
   | "stream_offline"
+  // The user asked to move the drop to another channel (#1456).
+  | "channel_switch"
   // A daily watch pause window started or ended (#1162).
   | "watch_pause"
   | "claim_handoff"
@@ -348,7 +353,6 @@ export interface ControllerCalls<S extends EngineSettings> {
     mutate: (latest: SchedulerState) => SchedulerState | undefined,
     options?: CommitOptions,
   ): Promise<CommitResult>;
-  persistAndReport(state: SchedulerState, events?: readonly EngineEvent[]): Promise<void>;
   persistPlatformAndReport(
     platform: Platform,
     state: SchedulerState,
@@ -362,7 +366,6 @@ export interface ControllerCalls<S extends EngineSettings> {
     isCurrent?: () => boolean,
     onPersisted?: (state: SchedulerState) => void,
   ): Promise<boolean>;
-  saveOperationalState(state: SchedulerState): Promise<void>;
   // Resolves once every after-commit hook for the commits made so far to
   // `platforms` (by default, every platform) has run.
   settleCommitHooks(platforms?: readonly Platform[]): Promise<void>;
@@ -432,6 +435,9 @@ export interface ControllerCalls<S extends EngineSettings> {
   twitchChannelPointsPushEpoch(): number;
   registerTwitchChannelPointsEffects(executor: TickEffectExecutor): TickEffectExecutor;
   runTwitchChannelPointsClaim(): Promise<void>;
+  // After an event for the second channel: claims its bonus when it is time to
+  // look for one. Returns at once; the claim is background work.
+  claimSecondChannelPoints(platform: Platform, watch: SecondChannelWatch): void;
 
   // chatPresence.ts
   chatPresenceEpochs(platforms: readonly Platform[]): Partial<Record<Platform, number>>;
@@ -446,8 +452,26 @@ export interface ControllerCalls<S extends EngineSettings> {
   // notifications.ts
   // The OS notification, then every notification channel's queue. Queuing is
   // synchronous and sends nothing: flushNotifications, with no lock held, does.
-  notify(settings: EngineSettings, notification: EngineNotification): Promise<void>;
+  // An alert with `stillWanted` is a standing one (notifications.ts).
+  notify(
+    settings: EngineSettings,
+    notification: EngineNotification,
+    stillWanted?: NotificationStillWanted,
+  ): Promise<void>;
   flushNotifications(): void;
+  // The channels that still owe the standing alert with this key, and whether
+  // one of them may be tried again now.
+  undeliveredNotification(key: string): { channels: string[]; due: boolean };
+  // Queues the alert again for the channels that are due, never the OS
+  // notification.
+  resendNotification(
+    settings: EngineSettings,
+    notification: EngineNotification,
+    stillWanted: NotificationStillWanted,
+  ): void;
+  // Takes over what an earlier run still owed.
+  restoreUndelivered(key: string, channels: readonly string[]): void;
+  forgetUndelivered(key: string): void;
   // Takes the message's channel as sent; an unknown one is not_configured.
   testNotificationChannel(channel: unknown): Promise<NotificationTestResult>;
   abortNotificationDeliveries(reason: string): void;
@@ -467,10 +491,32 @@ export interface ControllerCalls<S extends EngineSettings> {
   ensureWatchlistStatusJob(): Promise<void>;
   runWatchlistStatusPolls(): Promise<void>;
 
+  // channelPointsBalances.ts
+  abortChannelPointsBalanceReads(reason: string): void;
+  ensureChannelPointsBalanceJob(): Promise<void>;
+  runChannelPointsBalanceReads(): Promise<void>;
+  // For a balance that comes with something else. Call it before asking for that:
+  // the balance counts as being as old as this call. What it returns takes the
+  // balance and returns at once; the commit is background work.
+  channelPointsBalanceReceiver(platform: Platform): (seen: ChannelPointsBalanceSeen) => void;
+
   // watchStreakLane.ts
   abortWatchStreaks(reason: string): void;
   ensureWatchStreakJob(): Promise<void>;
   runWatchStreaks(): Promise<void>;
+
+  // rewardCodes.ts
+  abortRewardCodes(reason: string): void;
+  ensureRewardCodesJob(): Promise<void>;
+  runRewardCodes(): Promise<void>;
+  // The only answer that carries a code.
+  revealRewardCode(
+    message: Extract<CoreRuntimeMessage, { type: "revealRewardCode" }>,
+  ): Promise<RewardCodeReveal>;
+  markRewardCodeRedeemed(
+    message: Extract<CoreRuntimeMessage, { type: "markRewardCodeRedeemed" }>,
+  ): Promise<RuntimeSnapshot<S>>;
+
   // A payout the platform announced. Returns at once; the commit is background
   // work.
   recordWatchStreakPayout(platform: Platform, notice: WatchStreakNotice): void;
@@ -582,6 +628,11 @@ export interface ControllerCalls<S extends EngineSettings> {
   selectRewardLane(
     message: Extract<CoreRuntimeMessage, { type: "selectRewardLane" }>,
   ): Promise<boolean>;
+  // channelSwitch.ts
+  switchChannel(
+    message: Extract<CoreRuntimeMessage, { type: "switchChannel" }>,
+  ): Promise<ChannelSwitchResult>;
+  runningSwitchId(platform: Platform): string | undefined;
   tickNow(): Promise<RuntimeSnapshot<S>>;
   runDropClaims(platform: Platform): Promise<void>;
 
@@ -698,7 +749,9 @@ export interface ControllerCalls<S extends EngineSettings> {
     | RuntimeSnapshot<S>
     | PlaybackControl
     | CategorySearchResult
+    | RewardCodeReveal
     | RewardLaneSelection
+    | ChannelSwitchResult
     | NotificationTestResult
     | void
   >;

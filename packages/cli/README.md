@@ -38,7 +38,8 @@ Farming settings stay editable in `config.json` and credentials stay in their pr
 
 - `"json"` (the default) uses the existing scheduler state, activity, diagnostics and provider
   cooldown files. The accounts **Pause all** paused are in `<state file>.paused-accounts.json`
-  (with SQLite, in the same database).
+  (with SQLite, in the same database), and the last [check for a newer
+  version](#checking-for-a-newer-version) in `<state file>.update-check.json`.
   Server preferences go in `config.json.preferences.json` beside the config.
 - `"sqlite"` stores the documents in one SQLite database. Its name appends `.sqlite`
   to the state path, so the default is `state.json.sqlite` and `--state /data/team` uses
@@ -120,7 +121,8 @@ On Windows, unzip the archive and run `.\lurkloot.exe serve` from PowerShell
 in that folder. Every command below works the same with `lurkloot` in place of
 `node dist/index.mjs` or `pnpm cli`. Config, state and credentials go where
 `--config` points (`config.json` in the current directory by default), not
-beside the executable, so an upgrade is unpacking the new archive.
+beside the executable, so an upgrade is unpacking the new archive and running
+it from the same directory.
 
 - **macOS:** the binaries are signed ad hoc, not notarized. A browser download
   is quarantined, so Gatekeeper blocks the first start; clear the flag with
@@ -186,16 +188,18 @@ account:
 ```
 
 - In `settings`: `offlineRetryLimit`, `pollIntervalMinutes`, `postClaimHandoff` and its two timings,
-  `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`,
-  `watchPauseSchedule` and `compatibility`.
+  `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyNoDropsLeft`, `notifyProblems`,
+  `notifications`, `watchPauseSchedule` and `compatibility`.
 - In an account's entry: `enabled`, `autoClaim`, `priorityMode`, `preferKnownChannels`,
+  `preferredStreamLanguages`,
   `completedByRewardFilter`, `keepFinishedCampaigns`, `skipUnfinishableRewards`,
   `deadlineSafetyMarginMinutes`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`,
-  `categoryMode`, `rewardFilter`, `campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
+  `categoryMode`, `rewardFilter`, `campaignPins`, `excludedCampaignIds`, `campaignMode`, `pickedCampaignIds`,
+  `unlinkedCampaigns`,
   `categories`, `favouriteCategories`,
-  `blockedCategories`, `subscribedRewardMarks` and `alwaysEnterChat`. A Twitch account also has
-  `autoClaimChannelPoints`, `channelPointsPushClaim`, `strictCampaignAvailability`,
-  `endingBeforeDailyRewards`, `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has
+  `blockedCategories`, `subscribedRewardMarks`, `skippedRewards` and `alwaysEnterChat`. A Twitch account also has
+  `autoClaimChannelPoints`, `channelPointsPushClaim`, `joinRaids`, `strictCampaignAvailability`,
+  `endingBeforeDailyRewards`, `watchlistSecondChannel`, `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has
   `autoClaimChallenges`.
 
 A setting left out has its default, never another account's value, and an account without an entry
@@ -257,6 +261,12 @@ followed channels, then other directory channels. Campaign allow lists and
 `excludedChannels` still apply to Drops. Setting `preferKnownChannels` to
 `false` skips the follow lookup and uses viewer count to rank campaign channels
 within the same allow-list priority.
+
+`preferredStreamLanguages` is an ordered list of up to three stream languages, such as
+`["fr", "es"]`, empty by default. Among the channels a campaign can be farmed on, one that
+streams in these languages comes after Watchlist and followed channels and before viewer
+count. It never leaves a campaign unfarmed. An unknown code is an error that lists the
+accepted ones.
 
 `watchSourcePriority` selects the first eligible watch source independently for
 each account. Twitch defaults to
@@ -326,6 +336,31 @@ Rejected (extension-only, no effect headlessly): `muteFarmingTabs`, `keepFarming
 The retired `dropsListFilter` is no longer rejected: it is migrated away for
 every host, with a deprecation warning.
 
+### Checking for a newer version
+
+`run` and `serve` ask GitHub for the latest stable release
+(`GET https://api.github.com/repos/jamezrin/lurkloot/releases/latest`) a minute
+after they start and then every 8 hours, once per process however many accounts
+it farms. The 8 hours count across restarts as long as the state directory is
+kept; a container recreated without a volume asks again after each start. When it is newer than the version that
+runs, the log gets one line, once per version, and [the app](#the-app) shows a
+notice until it is dismissed in that browser (in all of them with
+`"uiPreferences": "server"`). Nothing is downloaded or installed. The request
+carries no version, account, setting or identifier, follows no redirect and
+gives up after 10 seconds; a failure is a `--log debug` line.
+
+The check is a plain Node request, so it uses the proxy in `HTTPS_PROXY` only
+with `NODE_USE_ENV_PROXY=1` set as well. Kick requests through impit use
+`HTTPS_PROXY` by themselves. On a network that allows only the proxy, set both or
+turn the check off; otherwise it fails each time.
+
+`"updateCheck": false` at the top level of the config, or
+`LURKLOOT_UPDATE_CHECK=0` in the environment, turns it off, and then no request
+is sent. Either is enough: the variable set to `1` does not turn on what the
+config turned off. Another value of the variable is an error. `run --once` and
+the other commands never check. A build that only repeats the number of the last
+release, such as the `develop` image, is told of the next one.
+
 ### Exporting and importing settings
 
 ```bash
@@ -355,7 +390,7 @@ Without `--account`, both commands also work before the first sign-in: a platfor
 uses the settings its first account will have, and `--account` also takes that account's id.
 
 An import keeps the comments of `config.json`, as any [save](#config) does, and the entries of other
-accounts. Neither command handles [notification channels](#discord-notifications): an export leaves
+accounts. Neither command handles [notification channels](#notification-channels): an export leaves
 them out, and an import keeps the local ones.
 
 ### Settings with limited CLI support
@@ -391,6 +426,17 @@ Reading the account's streak list was verified live with all three Twitch sign-i
 watch events that keep a streak was verified with a browser session only, not yet with a CLI
 sign-in. `lurkloot run --once` does not keep streaks. Configs that still use `watchlistStreakChannels`
 or the `watchStreak*` tuning load with a warning.
+
+### A second Watchlist channel
+
+Twitch pays channel points on two channels at once. With `"watchlistSecondChannel": true` in the
+Twitch account's entry (off by default), the CLI also watches the next live Watchlist channel while it
+watches another one, and claims its bonus when `autoClaimChannelPoints` is on. It never opens a video
+stream there and never slows Drops down. A watch streak that is due takes the place first.
+
+The CLI cannot see what you watch yourself. While you watch Twitch elsewhere on the same account, one
+of the channels may earn nothing. Not yet verified with a CLI sign-in, like the watch events for
+streaks, and `lurkloot run --once` does not do it.
 
 ## Twitch Extensions
 
@@ -656,6 +702,8 @@ the CLI can do the following.
 
 - claims channel-point bonuses as Twitch announces them
   (`channelPointsPushClaim`), with the one-minute claim job as the fallback;
+- joins the raids of the channel being watched when `joinRaids` is on. Twitch
+  decides whether that gives bonus points;
 - sees watch-streak payouts, which confirm a streak before the next read of
   Twitch's streak list does;
 - hears when the watched stream ends, checks it 60 s later and switches
@@ -687,7 +735,8 @@ Hermes socket to close. The socket is dropped if the peer takes more than
 ## Commands
 
 - `validate-config` — load + normalize the config; print the effective settings: `settings` for every
-  account, and `accounts` with each account and each entry of the config.
+  account, and `accounts` with each account and each entry of the config. `updateCheck` says whether
+  `run` and `serve` would [check for a newer version](#checking-for-a-newer-version).
 - `config export [--out <file>] [--account <id>]` and `config import <file> [--account <id>]` — see
   [Exporting and importing settings](#exporting-and-importing-settings).
 - `discover [--account <id>]` — one discovery pass per account that is on, or for one account.
@@ -778,7 +827,7 @@ server. On SIGINT/SIGTERM the server closes first, then the loop shuts down as
 | Endpoint | Answer |
 | --- | --- |
 | `GET /v1/health` | `{ "status": "ok" }`, for liveness checks. |
-| `GET /v1/accounts` | `{ version, accounts, deviceLogins, … }`. Each account has `id`, `platform`, `login` (when known), `enabled`, `running` (false while its engine could not start or is not there yet) and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. `farming` is what its engine is doing: the watch `session`'s `status` and `reasonCode`, `manualClosePaused` and `failing` (a critical failure) when true, and `watching: { channel, title, reward? }`, where the optional `reward` gives the active timed reward’s name, watchedMinutes and requiredMinutes, and `title` is the campaign or the id of the Twitch Extension, if it watches for one. An account without an engine has no `farming`, nor has one that does not answer within 2 seconds, whose `auth.status` is then `unavailable`. `deviceLogin` is the last device login to that account, or null, and `deviceLogins` has the one that adds an account per platform. `placeholder: true` marks the stand-in of a platform with no account, and `repeats` names the account whose user this one has too, which is why it does not farm. Never a token, cookie or platform user id. |
+| `GET /v1/accounts` | `{ version, accounts, deviceLogins, … }`. Each account has `id`, `platform`, `login` (when known), `enabled`, `running` (false while its engine could not start or is not there yet) and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. `farming` is what its engine is doing: the watch `session`'s `status` and `reasonCode`, `manualClosePaused` and `failing` (a critical failure) when true, and `watching: { channel, title, reward? }`, where the optional `reward` gives the active timed reward’s name, watchedMinutes and requiredMinutes, and `title` is the campaign or the id of the Twitch Extension, if it watches for one. An account without an engine has no `farming`, nor has one that does not answer within 2 seconds, whose `auth.status` is then `unavailable`. `deviceLogin` is the last device login to that account, or null, and `deviceLogins` has the one that adds an account per platform. `update: { version, notesUrl }` is there while a [newer version](#checking-for-a-newer-version) is known. `placeholder: true` marks the stand-in of a platform with no account, and `repeats` names the account whose user this one has too, which is why it does not farm. Never a token, cookie or platform user id. |
 | `POST /v1/accounts/pause-all` | Pauses every account that is on, and remembers which, also across a restart. Body: `{}`. Answers `{ changed, failed }`, two lists of account ids. The log says why an account failed. |
 | `POST /v1/accounts/resume-all` | Resumes the accounts `pause-all` paused, except those switched on since. If the last remembered account was switched on manually, the next call clears the selection without changing any accounts. With no selection, it resumes every signed-in account. Same body and answer. |
 | `POST /v1/accounts/:id/messages` | Body: one `RuntimeMessage` (`@lurkloot/shared/messages`), the popup's own contract, with `Content-Type: application/json`. Answers `{ "result": … }`: the CLI host or controller result (a snapshot for most messages), or `null`. |
@@ -865,6 +914,11 @@ codes; a failed device login has the same ones in `errorCode`:
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,
 `removeCompletedCampaigns` (`platform` and a list of `campaignIds`), `selectRewardLane`,
+`switchChannel` (`platform` and the `channel` login to leave),
+`revealRewardCode` (`platform`, the `accountId` of the list in `state.rewardCodes`,
+`campaignId` and `rewardId`; answers `{ ok: true, code }` with a reward's code, which is
+stored nowhere, or `{ ok: false }`), `markRewardCodeRedeemed` (the same plus a boolean
+`redeemed`),
 `searchCategories`, `dismissCriticalFailure`, the settings
 messages `saveSettings`, `updateIdleWatchlist`, `setPlatformEnabled`, `setAutomation`
 and `setTwitchExtensionEnabled`, and the activity messages `getActivity`,
@@ -980,7 +1034,10 @@ LURKLOOT_SERVE_TRUSTED_NETWORKS="192.168.1.0/24" lurkloot serve --host 0.0.0.0
 ```
 
 Any device in those ranges can do everything the app can: change settings, sign
-in and log out. Anyone else needs the token, or is refused with a 403 if none is
+in and log out, and read your Twitch reward codes, which whoever has them can
+redeem. This example is plain HTTP, so anyone who can watch the network can read
+a code shown to another machine: put an HTTPS proxy in front of it to read codes
+from there. Anyone else needs the token, or is refused with a 403 if none is
 set. This machine keeps access when there is no token; when there is one, add
 `127.0.0.1` to skip it here too. `serve` refuses to start on an entry it cannot
 read, and on a `/0` range.
@@ -1009,7 +1066,8 @@ address of each client refused access without a token.
 `LURKLOOT_SERVE_INSECURE=1` turns the check off: `serve` binds any address with no
 token, and lets in everyone who can reach it, by host name and through a proxy
 too. It wins over `LURKLOOT_SERVE_TOKEN` and `LURKLOOT_SERVE_TRUSTED_NETWORKS`,
-and `serve` logs a warning when it starts.
+and `serve` logs a warning when it starts. Whoever is let in can change settings,
+sign in and log out, and read your Twitch reward codes.
 
 ```bash
 LURKLOOT_SERVE_INSECURE=1 lurkloot serve --host 0.0.0.0
@@ -1057,6 +1115,10 @@ With either option, output is best effort: a launcher may stop reading stdout
 and stderr before it closes stdin, and the lines `serve` then cannot write are
 dropped instead of stopping it, so the shutdown still runs to the end.
 
+A launcher that updates Lurkloot itself sets `LURKLOOT_UPDATE_CHECK=0`, as the
+desktop and Android apps do, so that `serve` neither
+[checks for a newer version](#checking-for-a-newer-version) nor shows its notice.
+
 To keep other programs on the machine out of the API, the launcher sets a fresh
 `LURKLOOT_SERVE_TOKEN` for each launch. A token applies to a loopback bind too
 (see [Security model](#security-model)).
@@ -1074,35 +1136,62 @@ different user to add one. In Docker, reuse the same volume and container. Use
 Twitch and Kick can see accounts sharing a connection and may take action against them.
 See the [multi-account guide](https://lurkloot.jamezrin.com/guide/accounts/multiple-accounts).
 
-## Discord notifications
+## Notification channels
 
-The CLI has no desktop notifications, but it can post the alerts that
-`notifyRewardEarned` and `notifyNoDropsLeft` turn on (reward earned or claimed,
-Kick challenge rewards, no drops left) to a Discord channel webhook. Anyone in the
-channel can see the account username when it is known. Set
-`settings.notifications.discord.webhookUrl` in `config.json`, or the
-`LURKLOOT_DISCORD_WEBHOOK_URL` environment variable, which takes precedence, is
-never written to `config.json`, and makes the field read-only in the app
-(compose.yaml passes it through from `.env`). An empty value leaves it off.
+The CLI has no desktop notifications, but it can send the alerts that
+`notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` turn on (reward earned
+or claimed, Kick challenge rewards, a reward code about to
+expire, no drops left, an account that needs to sign in
+again, farming that keeps failing) to Discord, ntfy, Telegram and a JSON webhook.
+Anyone who can read them there can see the account username when it is known. Each
+channel is off while its settings are empty. Set them in `config.json`, in the app,
+or with environment variables:
 
-- Only `https://discord.com/api/webhooks/<id>/<token>` URLs (also
-  `discordapp.com`, `canary.` and `ptb.`, and an optional `thread_id`) are
-  accepted. A config or variable that is not one stops the CLI with a message
-  naming the setting, never the URL.
-- The URL is a credential for the channel: `config export` leaves it out,
-  `config import` keeps the local one, `validate-config` masks it, and
-  diagnostic exports redact it.
-- `serve` answers `{ "type": "testNotificationChannel", "channel": "discord" }`
-  (the app's **Send test**) with `{ ok: true }` or `{ ok: false, reason }`, and
-  its session view lists the fields the environment sets, per channel
-  (`notificationChannels.discord.environmentFields`), never a value.
-- Delivery limits apply per account. Each can send 30 messages per 10 minutes, with a queue of
-  10, the same alert at most once per 10 minutes, and an 8 s timeout. A 429
-  asking for 5 s or less is retried once after that wait; any other 429
-  pauses posting for Discord's Retry-After, at least 60 s and at most an
-  hour. A network failure, 403 or 5xx is retried once, then pauses posting
-  for 60 s, doubling up to an hour while it keeps failing, and posting
-  resumes on its own afterwards. A 401 or 404 stops posting until the URL
+| `settings.notifications` | Variable | Value |
+| --- | --- | --- |
+| `discord.webhookUrl` | `LURKLOOT_DISCORD_WEBHOOK_URL` | `https://discord.com/api/webhooks/<id>/<token>`, also on `discordapp.com`, `canary.` and `ptb.`, with an optional `thread_id`. |
+| `ntfy.topicUrl` | `LURKLOOT_NTFY_TOPIC_URL` | `https://ntfy.sh/<topic>`, or the same on any `http` or `https` server. |
+| `ntfy.accessToken` | `LURKLOOT_NTFY_ACCESS_TOKEN` | An access token (`tk_…`), for a topic that needs one. |
+| `telegram.botToken` | `LURKLOOT_TELEGRAM_BOT_TOKEN` | The bot's token from @BotFather. |
+| `telegram.chatId` | `LURKLOOT_TELEGRAM_CHAT_ID` | The chat's numeric ID, or the `@name` of a public channel or group. |
+| `webhook.url` | `LURKLOOT_WEBHOOK_URL` | Any `http` or `https` address, without a user name, password or fragment. |
+
+A variable takes precedence over `config.json`, is never written to it, and makes
+the field read-only in the app (compose.yaml passes them through from `.env`). The
+[user guide](https://lurkloot.jamezrin.com/guide/settings/notifications) explains
+how to set each channel up, and documents the webhook's JSON body.
+
+- A value that is not valid stops the CLI with a message naming the setting or the
+  variable, never the value. A channel that is only partly set up, such as a bot
+  token without a chat ID, logs a warning at startup and in `validate-config`.
+- The addresses and tokens are credentials: `config export` leaves them out,
+  `config import` keeps the local ones, `validate-config` masks them, and
+  diagnostic exports redact them. `serve` never sends one back; its snapshot names
+  the ones that are set (`storedNotificationSecrets`).
+- An ntfy access token only goes to the server it was saved for. `serve` removes it
+  when a change through the control plane moves `topicUrl` to another scheme, host
+  or port and does not set a token itself. For the same reason both variables go
+  together: `LURKLOOT_NTFY_ACCESS_TOKEN` alone is an error, and with
+  `LURKLOOT_NTFY_TOPIC_URL` alone a token in `config.json` is not used.
+- Redirects are never followed, on any channel: enter the final address.
+- An older version refuses a config with a channel it does not know, even an empty
+  one. Before you go back to one, remove the `ntfy`, `telegram` and `webhook` blocks.
+- `serve` answers `{ "type": "testNotificationChannel", "channel": "discord" }` (or
+  `ntfy`, `telegram`, `webhook`; the app's **Send test**) with `{ ok: true }` or
+  `{ ok: false, reason }`, plus the `status` the service answered with and, when the
+  answer says it, the `problem` to fix: `access`, `destination` or `redirect`. It
+  never returns the service's answer itself. The list of accounts names the fields
+  the environment sets, per channel (`notificationChannels.<id>.environmentFields`),
+  never a value.
+- Delivery limits apply per account and channel. Each can send 30 messages per 10
+  minutes, with a queue of 10, the same alert at most once per 10 minutes, and an 8 s
+  timeout. A 429 asking for 5 s or less is retried once after that wait; any other
+  429 pauses the channel for the time it asks for, at least 60 s and at most an
+  hour. A network failure, a 5xx, a redirect, or an answer that may pass by itself
+  (such as Discord's 403, or a 404 from a webhook) is retried once, then pauses the
+  channel for 60 s, doubling up to an hour while it keeps failing, and sending
+  resumes on its own afterwards. A setup the service refuses (a deleted Discord
+  webhook, a wrong token, an unknown Telegram chat) is not used again until it
   changes or a test succeeds. The log says when alerts are dropped.
 
 ## Event logging

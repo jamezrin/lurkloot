@@ -12,6 +12,9 @@ on:
       version:
         type: string
         required: true
+      release_label:
+        type: string
+        required: true
       pr_number:
         type: number
         required: true
@@ -22,6 +25,12 @@ on:
         type: boolean
         default: false
     secrets:
+      ANDROID_ALPHA_KEYSTORE:
+        required: false
+      ANDROID_ALPHA_PASSWORD:
+        required: false
+      CRX_PRIVATE_KEY:
+        required: false
       CLOUDFLARE_API_TOKEN:
         required: false
       CLOUDFLARE_ACCOUNT_ID:
@@ -32,7 +41,9 @@ permissions:
 
 concurrency:
   group: release-candidate-${{ inputs.version }}
-  cancel-in-progress: true
+  # Only the calling PR controller may supersede its own preview. Preserve queued
+  # release cuts even when several other PRs select this version.
+  queue: max
 
 jobs:
   pending:
@@ -43,6 +54,7 @@ jobs:
     permissions:
       contents: read
       statuses: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -51,11 +63,27 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
+      # A queued preview may have lost the version to a generated PR. Check
+      # again at publication because failed-job reruns can reuse this job.
+      - &check-release-owner
+        name: Reserve the version for its generated release PR
+        if: ${{ !inputs.release_branch }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          owner=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f head="$GITHUB_REPOSITORY_OWNER:release/$VERSION" -f base=main -f state=all \
+            --jq '[.[] | select(.state == "open" or .merged_at != null)][0].number // empty')
+          if [[ -n "$owner" ]]; then
+            echo "::error::Release $VERSION is reserved by #$owner."
+            exit 1
+          fi
       - name: Mark the candidate head as pending
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.ref }}
-          TARGET_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TARGET_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#native-${{ inputs.pr_number }}-${{ github.event.before }}-${{ inputs.release_label }}
         run: >-
           node scripts/release/cli.mjs candidate-checks
           --sha "$SHA" --state pending --target-url "$TARGET_URL"
@@ -78,6 +106,8 @@ jobs:
 
   verify:
     needs: pending
+    outputs:
+      macos_in_desktop: ${{ steps.packaging.outputs.shared }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -91,6 +121,12 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # Older hotfix trees can have the standalone CLI without a desktop sidecar.
+      - id: packaging
+        run: |
+          if test -f packages/desktop/scripts/collectInstallers.mjs && grep -q -- --skip-build packages/desktop/scripts/prepareSidecar.mjs; then
+            echo "shared=true" >> "$GITHUB_OUTPUT"
+          fi
       # Run the candidate's assertion only here, without publish credentials.
       - name: Require the release branch to accept the trusted asset set
         if: inputs.release_branch
@@ -124,6 +160,8 @@ jobs:
       version: ${{ inputs.version }}
       artifact_name: candidate-extension-${{ inputs.version }}
       sign_crx: true
+    secrets:
+      CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
 
   docker:
     needs: verify
@@ -142,10 +180,12 @@ jobs:
     needs: verify
     permissions:
       contents: read
+      statuses: read
     uses: ./.github/workflows/build-cli-executables.yml
     with:
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
+      macos_in_desktop: ${{ needs.verify.outputs.macos_in_desktop == 'true' }}
       artifact_prefix: candidate-cli-${{ inputs.version }}
 
   android:
@@ -157,15 +197,20 @@ jobs:
       omit_apk: ${{ needs.pending.outputs.include_android == 'false' }}
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
+    secrets:
+      ANDROID_ALPHA_KEYSTORE: ${{ secrets.ANDROID_ALPHA_KEYSTORE }}
+      ANDROID_ALPHA_PASSWORD: ${{ secrets.ANDROID_ALPHA_PASSWORD }}
 
   desktop:
     needs: verify
     permissions:
       contents: read
+      statuses: read
     uses: ./.github/workflows/build-desktop-installers.yml
     with:
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
+      cli_prefix: ${{ needs.verify.outputs.macos_in_desktop == 'true' && format('candidate-cli-{0}', inputs.version) || '' }}
       artifact_prefix: candidate-desktop-${{ inputs.version }}
 
   # Provenance is emitted where the bits are produced, not where they are promoted: the stable
@@ -289,6 +334,9 @@ jobs:
     # Do not expose candidate bytes until their build provenance exists.
     # The attest job already omits Android for legacy asset lists.
     needs: [verify, extension, docker, cli, desktop, android, attest]
+    # Keep an in-flight write alive during cancellation. Attestation already
+    # requires every build. Earlier steps still stop on failure or cancellation.
+    if: always() && needs.attest.result == 'success'
     runs-on: ubuntu-latest
     environment: preview
     permissions:
@@ -388,7 +436,12 @@ jobs:
               echo "Open \`lurkloot-android-$VERSION.apk\` on Android 10+ to install or update LurkLoot Alpha. [Setup guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/packages/site/src/content/docs/guide/android/install.md)."
             fi
           } >> notes.md
+      - *check-release-owner
+      - name: Confirm publication inputs are complete
+        id: ready
+        run: test -s notes.md && test -s release-assets/SHA256SUMS
       - name: Create or refresh the owned GitHub prerelease
+        if: always() && steps.ready.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr_number }}
@@ -441,6 +494,7 @@ jobs:
           --pr "$PR" --version "$VERSION" --sha "$SHA" --state ready --url "$URL"
 
   gate:
+    name: gate PR ${{ inputs.pr_number }} at ${{ inputs.ref }} for ${{ inputs.release_label }} v${{ inputs.version }}
     if: always()
     needs: [verify, extension, docker, cli, desktop, android, attest, publish, site, status]
     runs-on: ubuntu-latest

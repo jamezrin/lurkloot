@@ -16,6 +16,8 @@ import {
   POLL_INTERVAL_MIN_MINUTES,
   IDLE_WATCHLIST_LIMIT,
 } from "@lurkloot/shared/settings";
+import { CAMPAIGN_MODES, normalizeCampaignMode } from "@lurkloot/shared/campaignPicks";
+import { normalizeSkippedRewards } from "@lurkloot/shared/skippedRewards";
 import { WATCH_STREAK_DEFAULTS } from "@lurkloot/shared/watchStreaks";
 import {
   normalizeRewardFilter,
@@ -44,6 +46,13 @@ import {
   type WatchPauseSchedule,
 } from "@lurkloot/shared/watchPauseSchedule";
 import {
+  PREFERRED_STREAM_LANGUAGE_LIMIT,
+  STREAM_LANGUAGES,
+  isStreamLanguage,
+  normalizePreferredStreamLanguages,
+  type StreamLanguage,
+} from "@lurkloot/shared/streamLanguages";
+import {
   PLATFORMS,
   type CompatibilitySettings,
   type EngineSettings,
@@ -71,6 +80,8 @@ export interface CliSettings {
   // See EngineSettings.preferKnownChannels. Applies to campaign channel
   // selection the same way headless as in the extension.
   preferKnownChannels: boolean;
+  // See EngineSettings.preferredStreamLanguages.
+  preferredStreamLanguages: StreamLanguage[];
   // See EngineSettings.completedByRewardFilter. Display only: the app UI's
   // Completed list reads it; nothing headless does.
   completedByRewardFilter: boolean;
@@ -88,10 +99,11 @@ export interface CliSettings {
   // Kill switch for the critical-failure detector, which runs in the shared
   // scheduler/controller regardless of host. See EngineSettings.criticalFailurePromptEnabled.
   criticalFailurePromptEnabled: boolean;
-  // Gate the controller's reward/no-drops notifications, which the CLI renders
+  // Gate the controller's reward, no-drops and problem notifications, which the CLI renders
   // as log lines (see runtime/run.ts createNotification).
   notifyRewardEarned: boolean;
   notifyNoDropsLeft: boolean;
+  notifyProblems: boolean;
   // The daily watch pause window (#1162), run by the shared engine.
   watchPauseSchedule: WatchPauseSchedule;
   // The notification channels the alerts above are also posted to (#1214),
@@ -112,6 +124,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   priorityMode: DEFAULT_SETTINGS.priorityMode,
   idleWatchlistFallbackOnly: DEFAULT_SETTINGS.idleWatchlistFallbackOnly,
   preferKnownChannels: DEFAULT_SETTINGS.preferKnownChannels,
+  preferredStreamLanguages: [...DEFAULT_SETTINGS.preferredStreamLanguages],
   completedByRewardFilter: DEFAULT_SETTINGS.completedByRewardFilter,
   keepFinishedCampaigns: DEFAULT_SETTINGS.keepFinishedCampaigns,
   offlineRetryLimit: DEFAULT_SETTINGS.offlineRetryLimit,
@@ -124,6 +137,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   criticalFailurePromptEnabled: DEFAULT_SETTINGS.criticalFailurePromptEnabled,
   notifyRewardEarned: DEFAULT_SETTINGS.notifyRewardEarned,
   notifyNoDropsLeft: DEFAULT_SETTINGS.notifyNoDropsLeft,
+  notifyProblems: DEFAULT_SETTINGS.notifyProblems,
   watchPauseSchedule: { ...DEFAULT_WATCH_PAUSE_SCHEDULE },
   notifications: structuredClone(DEFAULT_NOTIFICATION_SETTINGS),
   // Both platforms on by default. The extension ships them off so a fresh
@@ -146,6 +160,7 @@ const CLI_SETTING_KEYS = new Set<string>([
   "priorityMode",
   "idleWatchlistFallbackOnly",
   "preferKnownChannels",
+  "preferredStreamLanguages",
   "completedByRewardFilter",
   "keepFinishedCampaigns",
   "offlineRetryLimit",
@@ -161,6 +176,7 @@ const CLI_SETTING_KEYS = new Set<string>([
   "enabledLogLevels",
   "notifyRewardEarned",
   "notifyNoDropsLeft",
+  "notifyProblems",
   "watchPauseSchedule",
   "notifications",
   "platform",
@@ -178,18 +194,23 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "rewardFilter",
     "campaignPins",
     "excludedCampaignIds",
+    "campaignMode",
+    "pickedCampaignIds",
     "unlinkedCampaigns",
     "categories",
     "favouriteCategories",
     "blockedCategories",
     "subscribedRewardMarks",
+    "skippedRewards",
     "autoClaimChannelPoints",
     "strictCampaignAvailability",
     "endingBeforeDailyRewards",
     "channelPointsPushClaim",
+    "joinRaids",
     "watchStreakDefault",
     "watchStreakChannels",
     "watchStreakIgnoredChannels",
+    "watchlistSecondChannel",
     "alwaysEnterChat",
   ]),
   kick: new Set([
@@ -201,11 +222,14 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "rewardFilter",
     "campaignPins",
     "excludedCampaignIds",
+    "campaignMode",
+    "pickedCampaignIds",
     "unlinkedCampaigns",
     "categories",
     "favouriteCategories",
     "blockedCategories",
     "subscribedRewardMarks",
+    "skippedRewards",
     "autoClaimChallenges",
     "alwaysEnterChat",
   ]),
@@ -374,6 +398,20 @@ export function redactCliSettingsForDisplay<S extends Pick<CliSettings, "notific
   return { ...settings, notifications };
 }
 
+// A code Lurkloot does not know would be dropped and prefer nothing.
+function streamLanguageOffenders(raw: unknown): CliSettingsOffender[] {
+  const path = "preferredStreamLanguages";
+  if (!Array.isArray(raw) || !raw.every(isStreamLanguage)) {
+    return [{ path, message: `"${path}" must be an array of: ${STREAM_LANGUAGES.join(", ")}` }];
+  }
+  if (raw.length > PREFERRED_STREAM_LANGUAGE_LIMIT) {
+    return [
+      { path, message: `"${path}" takes at most ${PREFERRED_STREAM_LANGUAGE_LIMIT} languages` },
+    ];
+  }
+  return [];
+}
+
 // A kind the platform does not support is accepted on purpose: the v8 migration
 // can produce one, and normalizeRewardFilter drops it. Only values that name
 // nothing at all are errors.
@@ -525,6 +563,17 @@ function parseMigratedCliSettings(
               message: `"platform.${name}.categoryMode" must be one of: ${CATEGORY_MODES.join(", ")}`,
             });
           }
+          // Likewise: a typo would fall back to "all" and farm campaigns the
+          // user never picked.
+          if (
+            Object.hasOwn(block, "campaignMode")
+            && !CAMPAIGN_MODES.includes(block.campaignMode as never)
+          ) {
+            offenders.push({
+              path: `platform.${name}.campaignMode`,
+              message: `"platform.${name}.campaignMode" must be one of: ${CAMPAIGN_MODES.join(", ")}`,
+            });
+          }
           if (
             Object.hasOwn(block, "watchStreakDefault")
             && !WATCH_STREAK_DEFAULTS.includes(block.watchStreakDefault as never)
@@ -600,6 +649,8 @@ function parseMigratedCliSettings(
     offenders.push(...twitchExtensionOffenders(value.twitchExtensions));
   if (value.watchPauseSchedule !== undefined)
     offenders.push(...watchPauseScheduleOffenders(value.watchPauseSchedule));
+  if (value.preferredStreamLanguages !== undefined)
+    offenders.push(...streamLanguageOffenders(value.preferredStreamLanguages));
   // Strict for the same reason: a typo would silently send nothing. The
   // channel's messages never quote the value, which is a credential.
   const notifications = parseNotificationSettings(value.notifications);
@@ -623,6 +674,7 @@ function parseMigratedCliSettings(
       DEFAULT_CLI_SETTINGS.idleWatchlistFallbackOnly,
     ),
     preferKnownChannels: booleanOr(v.preferKnownChannels, DEFAULT_CLI_SETTINGS.preferKnownChannels),
+    preferredStreamLanguages: normalizePreferredStreamLanguages(v.preferredStreamLanguages),
     completedByRewardFilter: booleanOr(
       v.completedByRewardFilter,
       DEFAULT_CLI_SETTINGS.completedByRewardFilter,
@@ -672,6 +724,7 @@ function parseMigratedCliSettings(
     ),
     notifyRewardEarned: booleanOr(v.notifyRewardEarned, DEFAULT_CLI_SETTINGS.notifyRewardEarned),
     notifyNoDropsLeft: booleanOr(v.notifyNoDropsLeft, DEFAULT_CLI_SETTINGS.notifyNoDropsLeft),
+    notifyProblems: booleanOr(v.notifyProblems, DEFAULT_CLI_SETTINGS.notifyProblems),
     watchPauseSchedule: normalizeWatchPauseSchedule(v.watchPauseSchedule),
     notifications: normalizeNotificationSettings(v.notifications),
     platform: normalizePlatform(v.platform, v.idleWatchlistFallbackOnly, diagnostics),
@@ -729,11 +782,14 @@ function normalizePlatform(
         // Hand-edited headless, so order is the data.
         campaignPins: normalizeIdList(ps.campaignPins),
         excludedCampaignIds: normalizeIdList(ps.excludedCampaignIds),
+        campaignMode: normalizeCampaignMode(ps.campaignMode),
+        pickedCampaignIds: normalizeIdList(ps.pickedCampaignIds),
         unlinkedCampaigns: normalizeUnlinkedCampaignMode(ps.unlinkedCampaigns),
         categories: normalizeCategorySelections(ps.categories),
         favouriteCategories: normalizeCategorySelections(ps.favouriteCategories),
         blockedCategories: normalizeCategorySelections(ps.blockedCategories),
         subscribedRewardMarks: normalizeSubscriptionMarks(ps.subscribedRewardMarks),
+        skippedRewards: normalizeSkippedRewards(ps.skippedRewards),
         alwaysEnterChat: booleanOr(ps.alwaysEnterChat, false),
       },
     };
@@ -759,7 +815,12 @@ function normalizePlatform(
         twitch.ps.channelPointsPushClaim,
         DEFAULT_CLI_SETTINGS.platform.twitch.channelPointsPushClaim,
       ),
+      joinRaids: booleanOr(twitch.ps.joinRaids, DEFAULT_CLI_SETTINGS.platform.twitch.joinRaids),
       ...normalizeWatchStreakSettings(twitch.ps),
+      watchlistSecondChannel: booleanOr(
+        twitch.ps.watchlistSecondChannel,
+        DEFAULT_CLI_SETTINGS.platform.twitch.watchlistSecondChannel,
+      ),
     },
     kick: {
       ...kick.base,

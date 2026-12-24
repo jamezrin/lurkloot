@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BACKGROUND_JOBS,
   ACCOUNT_PROGRESS_ALARM_NAME,
+  CHANNEL_POINTS_BALANCE_ALARM_NAME,
   WATCHLIST_STATUS_ALARM_NAME,
   WATCH_STREAK_ALARM_NAME,
+  REWARD_CODES_ALARM_NAME,
   KICK_ALARM_NAME,
   KICK_CHALLENGES_ALARM_NAME,
   KICK_DROP_CLAIMS_ALARM_NAME,
@@ -399,7 +401,9 @@ describe.each(CAPABILITY_SETS)("background controller contract: $name host", (ca
       WATCH_ALARM_NAME,
       ACCOUNT_PROGRESS_ALARM_NAME,
       WATCHLIST_STATUS_ALARM_NAME,
+      CHANNEL_POINTS_BALANCE_ALARM_NAME,
       WATCH_STREAK_ALARM_NAME,
+      REWARD_CODES_ALARM_NAME,
     ];
 
     // Behavior change (#590): the CLI registers the one-minute channel-points
@@ -431,6 +435,9 @@ describe.each(CAPABILITY_SETS)("background controller contract: $name host", (ca
           periodInMinutes: 1,
         });
         expect(host.jobs.scheduled.get(WATCHLIST_STATUS_ALARM_NAME)).toEqual({
+          periodInMinutes: 1,
+        });
+        expect(host.jobs.scheduled.get(CHANNEL_POINTS_BALANCE_ALARM_NAME)).toEqual({
           periodInMinutes: 1,
         });
         expect(host.jobs.scheduled.get(WATCH_STREAK_ALARM_NAME)).toEqual({
@@ -928,6 +935,81 @@ describe.each(CAPABILITY_SETS)("background controller contract: $name host", (ca
       });
       expect(host.storage.state.manualClosePause?.twitch).toBeUndefined();
       host.controller.shutdown();
+    });
+
+    describe("a watch tab left over from before a restart", () => {
+      const twitchTabs = (host: ContractHost) =>
+        [...host.browser!.tabList.values()].filter((tab) => tab.url.includes("twitch.tv"));
+      const refuseCloses = (host: ContractHost) =>
+        vi
+          .spyOn(host.browser!.tabs, "remove")
+          .mockRejectedValue(new Error("Tabs cannot be edited right now"));
+
+      it("is reused, with no second tab beside it, while the browser will not close it", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          const previous = contractHost(capabilities, {
+            settings: twitchOnly({ tablessMode: false, autoStartDropFarming: true }),
+          });
+          const tabId = await watchInTab(previous);
+          const host = previous.restart();
+          refuseCloses(host);
+
+          await host.controller.handleStartup();
+          await host.controller.settleBackgroundWork();
+          for (let tick = 0; tick < 48; tick += 1) {
+            expect(twitchTabs(host).map((tab) => tab.id)).toEqual([tabId]);
+            vi.setSystemTime(Date.now() + 5 * 60_000);
+            await host.controller.tickAndHandOff(["twitch"], "alarm");
+          }
+
+          expect(twitchTabs(host).map((tab) => tab.id)).toEqual([tabId]);
+          expect(host.storage.state.managedWatchTabs?.twitch?.tabId).toBe(tabId);
+          host.controller.shutdown();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("stays owned when farming does not resume, and closes on a later tick", async () => {
+        const previous = contractHost(capabilities, {
+          settings: twitchOnly({ tablessMode: false, autoStartDropFarming: false }),
+        });
+        const tabId = await watchInTab(previous);
+        const host = previous.restart();
+        const remove = refuseCloses(host);
+
+        await host.controller.handleStartup();
+        expect(host.storage.state.managedWatchTabs?.twitch?.tabId).toBe(tabId);
+        expect(host.storage.state.sessions.twitch).toMatchObject({
+          status: "paused",
+          tabId,
+          tabManagedByExtension: true,
+        });
+
+        remove.mockRestore();
+        await host.controller.tickAndHandOff(["twitch"], "alarm");
+        expect(host.browser!.has(tabId)).toBe(false);
+        expect(host.storage.state.managedWatchTabs?.twitch).toBeUndefined();
+        host.controller.shutdown();
+      });
+
+      it("is not owned again when its id now belongs to another page", async () => {
+        const previous = contractHost(capabilities, {
+          settings: twitchOnly({ tablessMode: false, autoStartDropFarming: false }),
+        });
+        const tabId = await watchInTab(previous);
+        const host = previous.restart();
+        host.browser!.tabList.get(tabId)!.url = "https://example.com/";
+        const remove = refuseCloses(host);
+
+        await host.controller.handleStartup();
+
+        expect(remove).not.toHaveBeenCalled();
+        expect(host.storage.state.managedWatchTabs?.twitch).toBeUndefined();
+        expect(host.storage.state.sessions.twitch.tabId).toBeUndefined();
+        host.controller.shutdown();
+      });
     });
 
     it("ignores late playback from a watch tab it closed", async () => {

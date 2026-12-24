@@ -84,7 +84,7 @@ export function createManualWatch<S extends EngineSettings>(
   calls: Pick<
     ControllerCalls<S>,
     | "invalidateSelection"
-    | "persistAndReport"
+    | "commitState"
     | "persistPlatformAndReport"
     | "persistPlatformState"
     | "playbackEvents"
@@ -113,7 +113,7 @@ export function createManualWatch<S extends EngineSettings>(
 > {
   const {
     invalidateSelection,
-    persistAndReport,
+    commitState,
     persistPlatformAndReport,
     persistPlatformState,
     playbackEvents,
@@ -154,97 +154,99 @@ export function createManualWatch<S extends EngineSettings>(
     let committed = false;
     await withStateLock(() =>
       withEventCollector(async (emit, events) => {
-        const state = await ports.storage.loadState();
-        let nextState = state;
-        for (const platform of PLATFORMS) {
-          if (
-            state.manualWatch?.[platform]?.tabId !== tabId
-            && !state.manualWatchTabs?.[platform]?.[tabId]
-          )
-            continue;
-          nextState = updateManualWatchTab(nextState, platform, tabId);
-        }
+        // Decided from the state the commit itself loads: a heartbeat commits
+        // without the platform locks held here.
+        const result = await commitState(PLATFORMS, undefined, (state) => {
+          let nextState = state;
+          for (const platform of PLATFORMS) {
+            if (
+              state.manualWatch?.[platform]?.tabId !== tabId
+              && !state.manualWatchTabs?.[platform]?.[tabId]
+            )
+              continue;
+            nextState = updateManualWatchTab(nextState, platform, tabId);
+          }
 
-        const closedManagedPlatforms: Platform[] = [];
-        for (const platform of PLATFORMS) {
-          const session = state.sessions[platform];
-          if (
-            session.status === "watching"
-            && session.tabManagedByExtension
-            && session.tabId === tabId
-          ) {
-            // Only the user's own close is a gesture to pause for (#598). The
-            // engine closing its tab, e.g. a tick that stopped watching with the
-            // tab not yet committed away, is its own decision to publish.
-            if (origin !== "user") {
+          const closedManagedPlatforms: Platform[] = [];
+          for (const platform of PLATFORMS) {
+            const session = state.sessions[platform];
+            if (
+              session.status === "watching"
+              && session.tabManagedByExtension
+              && session.tabId === tabId
+            ) {
+              // Only the user's own close is a gesture to pause for (#598). The
+              // engine closing its tab, e.g. a tick that stopped watching with the
+              // tab not yet committed away, is its own decision to publish.
+              if (origin !== "user") {
+                emit({
+                  category: "diagnostic",
+                  platform,
+                  level: "debug",
+                  message: `Managed watch tab ${tabId} was closed by the extension (${origin}); not pausing farming`,
+                });
+                continue;
+              }
+              closedManagedPlatforms.push(platform);
               emit({
                 category: "diagnostic",
                 platform,
-                level: "debug",
-                message: `Managed watch tab ${tabId} was closed by the extension (${origin}); not pausing farming`,
+                level: "info",
+                message:
+                  "Managed watch tab was closed manually; pausing farming for this platform until the user resumes",
               });
-              continue;
             }
-            closedManagedPlatforms.push(platform);
+          }
+
+          if (closedManagedPlatforms.length > 0) {
+            const closedAt = new Date().toISOString();
+            const sessions = { ...nextState.sessions };
+            const managedWatchTabs = { ...nextState.managedWatchTabs };
+            const manualClosePause = { ...nextState.manualClosePause };
+            for (const platform of closedManagedPlatforms) {
+              sessions[platform] = {
+                platform,
+                status: "paused",
+                offlineChecks: 0,
+                message: "Farming tab closed",
+                reasonCode: "manual_tab_close",
+              };
+              delete managedWatchTabs[platform];
+              const channelUrl =
+                state.managedWatchTabs?.[platform]?.channelUrl
+                ?? state.sessions[platform].channel?.url;
+              manualClosePause[platform] = {
+                platform,
+                closedAt,
+                ...(channelUrl ? { channelUrl } : {}),
+              };
+            }
+            nextState = { ...nextState, sessions, managedWatchTabs, manualClosePause };
+          }
+
+          // A retained page context whose tab is gone is forgotten (#588), so the
+          // next page fallback opens a fresh one instead of probing a missing tab.
+          // It is not a watch tab, so even the user's close pauses nothing.
+          const forgotten = forgetRemovedPageContextTab(
+            tabRegistry,
+            nextState.managedPageContextTabs ?? {},
+            tabId,
+          );
+          for (const platform of forgotten.platforms) {
             emit({
               category: "diagnostic",
               platform,
-              level: "info",
-              message:
-                "Managed watch tab was closed manually; pausing farming for this platform until the user resumes",
+              level: "debug",
+              message: `Forgot managed page context in tab ${tabId} because the tab was closed (${origin})`,
             });
           }
-        }
+          if (forgotten.platforms.length > 0)
+            nextState = { ...nextState, managedPageContextTabs: forgotten.contexts };
 
-        if (closedManagedPlatforms.length > 0) {
-          const closedAt = new Date().toISOString();
-          const sessions = { ...nextState.sessions };
-          const managedWatchTabs = { ...nextState.managedWatchTabs };
-          const manualClosePause = { ...nextState.manualClosePause };
-          for (const platform of closedManagedPlatforms) {
-            sessions[platform] = {
-              platform,
-              status: "paused",
-              offlineChecks: 0,
-              message: "Farming tab closed",
-              reasonCode: "manual_tab_close",
-            };
-            delete managedWatchTabs[platform];
-            const channelUrl =
-              state.managedWatchTabs?.[platform]?.channelUrl
-              ?? state.sessions[platform].channel?.url;
-            manualClosePause[platform] = {
-              platform,
-              closedAt,
-              ...(channelUrl ? { channelUrl } : {}),
-            };
-          }
-          nextState = { ...nextState, sessions, managedWatchTabs, manualClosePause };
-        }
-
-        // A retained page context whose tab is gone is forgotten (#588), so the
-        // next page fallback opens a fresh one instead of probing a missing tab.
-        // It is not a watch tab, so even the user's close pauses nothing.
-        const forgotten = forgetRemovedPageContextTab(
-          tabRegistry,
-          nextState.managedPageContextTabs ?? {},
-          tabId,
-        );
-        for (const platform of forgotten.platforms) {
-          emit({
-            category: "diagnostic",
-            platform,
-            level: "debug",
-            message: `Forgot managed page context in tab ${tabId} because the tab was closed (${origin})`,
-          });
-        }
-        if (forgotten.platforms.length > 0)
-          nextState = { ...nextState, managedPageContextTabs: forgotten.contexts };
-
-        if (nextState !== state || events.length > 0) {
-          await persistAndReport(nextState, events);
-          committed = true;
-        }
+          return nextState === state ? undefined : nextState;
+        });
+        committed = result.status === "accepted";
+        await reportBestEffort(events);
       }),
     );
     // Dependents react to the commit from their hooks: a paused session stops
@@ -258,20 +260,19 @@ export function createManualWatch<S extends EngineSettings>(
   async function resumeAfterManualClose(platform: Platform): Promise<void> {
     await withStateLock(() =>
       withEventCollector(async (emit, events) => {
-        const state = await ports.storage.loadState();
-        if (!state.manualClosePause?.[platform]) {
-          await reportBestEffort(events);
-          return;
-        }
-        const manualClosePause = { ...state.manualClosePause };
-        delete manualClosePause[platform];
-        emit({
-          category: "diagnostic",
-          platform,
-          level: "info",
-          message: "Resuming farming after a manual watch tab close",
+        await commitState(PLATFORMS, undefined, (state) => {
+          if (!state.manualClosePause?.[platform]) return undefined;
+          const manualClosePause = { ...state.manualClosePause };
+          delete manualClosePause[platform];
+          emit({
+            category: "diagnostic",
+            platform,
+            level: "info",
+            message: "Resuming farming after a manual watch tab close",
+          });
+          return { ...state, manualClosePause };
         });
-        await persistAndReport({ ...state, manualClosePause }, events);
+        await reportBestEffort(events);
       }),
     );
   }
@@ -570,25 +571,25 @@ export function createManualWatch<S extends EngineSettings>(
     let committed = false;
     await withStateLock(() =>
       withEventCollector(async (_emit, events) => {
-        const original = await ports.storage.loadState();
-        let state = original;
-        for (const platform of PLATFORMS) {
-          const record =
-            state.manualWatchTabs?.[platform]?.[tabId]
-            ?? (state.manualWatch?.[platform]?.tabId === tabId
-              ? state.manualWatch[platform]
-              : undefined);
-          if (!record) continue;
-          const channel = channelFromUrl(platform, url);
-          // Keep the pause during channel switches until fresh playback arrives.
-          // Clearing here would reopen farming while the new player is loading.
-          if (channel) continue;
-          state = updateManualWatchTab(state, platform, tabId);
-        }
-        if (state !== original) {
-          await persistAndReport(state, events);
-          committed = true;
-        }
+        const result = await commitState(PLATFORMS, undefined, (original) => {
+          let state = original;
+          for (const platform of PLATFORMS) {
+            const record =
+              state.manualWatchTabs?.[platform]?.[tabId]
+              ?? (state.manualWatch?.[platform]?.tabId === tabId
+                ? state.manualWatch[platform]
+                : undefined);
+            if (!record) continue;
+            const channel = channelFromUrl(platform, url);
+            // Keep the pause during channel switches until fresh playback arrives.
+            // Clearing here would reopen farming while the new player is loading.
+            if (channel) continue;
+            state = updateManualWatchTab(state, platform, tabId);
+          }
+          return state === original ? undefined : state;
+        });
+        committed = result.status === "accepted";
+        await reportBestEffort(events);
       }),
     );
     if (committed) await settleCommitHooks();
@@ -652,13 +653,15 @@ export function createManualWatch<S extends EngineSettings>(
     // one side's write to the persisted state.
     await withStateLock(() =>
       withEventCollector(async (emit, events) => {
-        const state = await ports.storage.loadState();
-        const transition = dismissedCriticalFailure(state, platform, Date.now());
-        if (transition.event) emit(transition.event);
-        // Closing the breaker here is what lets farming resume immediately
-        // instead of waiting for the next tick to sync the registry.
-        syncManagedTabBreakers(tabRegistry, transition.state, [platform]);
-        await persistAndReport(transition.state, events);
+        await commitState(PLATFORMS, undefined, (state) => {
+          const transition = dismissedCriticalFailure(state, platform, Date.now());
+          if (transition.event) emit(transition.event);
+          // Closing the breaker here is what lets farming resume immediately
+          // instead of waiting for the next tick to sync the registry.
+          syncManagedTabBreakers(tabRegistry, transition.state, [platform]);
+          return transition.state;
+        });
+        await reportBestEffort(events);
       }),
     );
     await tickAndHandOff(undefined, "critical_failure_dismissed");

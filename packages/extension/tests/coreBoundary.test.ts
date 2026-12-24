@@ -74,14 +74,34 @@ describe("@lurkloot/core browser-free boundary", () => {
     ).toEqual([]);
   });
 
-  // The streak lane serves any adapter with a WatchStreakSource (#1272). What a
-  // platform does differently belongs in its source.
-  it.each(["background/watchStreakLane.ts", "core/watchStreaks.ts", "core/watchCreditSlots.ts"])(
-    "names no platform in %s",
-    (file) => {
-      expect(readFileSync(join(coreSrc, file), "utf8")).not.toMatch(/twitch|kick/i);
-    },
-  );
+  // The streak lane serves any adapter with a WatchStreakSource (#1272), and the
+  // balance service any with fetchChannelPointsBalance (#1455). What a platform
+  // does differently belongs in its adapter.
+  it.each([
+    "background/watchStreakLane.ts",
+    "background/channelPointsBalances.ts",
+    "core/watchStreaks.ts",
+    "core/watchCreditSlots.ts",
+    "core/secondChannel.ts",
+  ])("names no platform in %s", (file) => {
+    expect(readFileSync(join(coreSrc, file), "utf8")).not.toMatch(/twitch|kick/i);
+  });
+
+  it("writes channel points balances only from the balance service", () => {
+    const users = tsFiles(coreSrc)
+      .filter((file) =>
+        /channelPointsBalances(?!")/.test(readFileSync(file, "utf8").replace(/^import .*$/gm, "")),
+      )
+      .map((file) => file.slice(coreSrc.length + 1))
+      .sort();
+    // platformState.ts only classifies the key for merging, and types.ts names
+    // the file in a comment. Farming reads none of it.
+    expect(users).toEqual([
+      "background/channelPointsBalances.ts",
+      "background/platformState.ts",
+      "background/types.ts",
+    ]);
+  });
 
   it("writes streak state only from the streak lane", () => {
     const users = (key: RegExp) =>
@@ -103,10 +123,35 @@ describe("@lurkloot/core browser-free boundary", () => {
       "background/watchStreakLane.ts",
       "core/defaults.ts",
     ]);
+    // The second channel (#1458) shares the credited places with streaks, so it
+    // has the same single owner.
+    expect(users(/secondChannels/)).toEqual([
+      "background/platformState.ts",
+      "background/watchStreakLane.ts",
+      "core/defaults.ts",
+      "core/secondChannel.ts",
+    ]);
+    expect(users(/claimSpare\(/)).toEqual([
+      "background/watchStreakLane.ts",
+      "core/watchCreditSlots.ts",
+    ]);
   });
 
-  it("keeps the scheduler out of watch streaks", () => {
-    expect(readFileSync(join(coreSrc, "core/scheduler.ts"), "utf8")).not.toMatch(/streak/i);
+  // The record is what keeps a raid from being joined twice (#1457).
+  it("records raid joins only from the channel-points service", () => {
+    const users = tsFiles(coreSrc)
+      .filter((file) => /raidJoins/.test(readFileSync(file, "utf8")))
+      .map((file) => file.slice(coreSrc.length + 1))
+      .sort();
+    // platformState.ts only classifies the key for merging.
+    expect(users).toEqual(["background/channelPoints.ts", "background/platformState.ts"]);
+    expect(readFileSync(join(coreSrc, "core/scheduler.ts"), "utf8")).not.toMatch(/raid/i);
+  });
+
+  it("keeps the scheduler out of watch streaks and the second channel", () => {
+    expect(readFileSync(join(coreSrc, "core/scheduler.ts"), "utf8")).not.toMatch(
+      /streak|secondChannel/i,
+    );
   });
 
   // A request that retried integrity could open a page to get a token.
@@ -118,6 +163,36 @@ describe("@lurkloot/core browser-free boundary", () => {
       const method = source.slice(start, source.indexOf("\n  }\n", start));
       expect(method, name).not.toMatch(/gqlWithIntegrityRetry|readWithIntegrityRetry/);
     }
+  });
+
+  // A reward code is a bearer value (#1454): only the answer to a user's
+  // request may carry one, and no background request may open a page for it.
+  it("asks for a reward code only in the service that answers the user", () => {
+    const users = (pattern: RegExp) =>
+      tsFiles(coreSrc)
+        .filter((file) => pattern.test(readFileSync(file, "utf8")))
+        .map((file) => file.slice(coreSrc.length + 1))
+        .sort();
+    expect(users(/\.reveal\(/)).toEqual(["background/rewardCodes.ts"]);
+    expect(users(/rewardCodes: \{ \.\.\./)).toEqual(["background/rewardCodes.ts"]);
+    for (const file of ["background/rewardCodes.ts", "core/rewardCodes.ts"])
+      expect(readFileSync(join(coreSrc, file), "utf8")).not.toMatch(/twitch|kick/i);
+    const twitch = readFileSync(join(coreSrc, "platforms/twitch/index.ts"), "utf8");
+    const start = twitch.indexOf("readonly rewardCodes: RewardCodeSource");
+    expect(start).toBeGreaterThan(0);
+    expect(twitch.slice(start, twitch.indexOf("\n  });\n", start))).not.toMatch(
+      /IntegrityRetry\(|this\.emit/,
+    );
+  });
+
+  // As for the streaks: a balance is only shown.
+  it("reads a channel points balance as a plain attempt", () => {
+    const source = readFileSync(join(coreSrc, "platforms/twitch/index.ts"), "utf8");
+    const start = source.indexOf("async fetchChannelPointsBalance(");
+    expect(start).toBeGreaterThan(0);
+    const method = source.slice(start, source.indexOf("\n  }\n", start));
+    expect(method).toContain("this.gql<");
+    expect(method).not.toMatch(/IntegrityRetry|ensureIntegrity/);
   });
 
   it("never imports a message catalog, so diagnostics cannot become localized", () => {
@@ -176,9 +251,35 @@ describe("@lurkloot/core browser-free boundary", () => {
       for (const path of [
         "background/notifications.ts",
         "notifications/types.ts",
+        "notifications/content.ts",
+        "notifications/request.ts",
         "background/reporting.ts",
       ]) {
-        expect(source(path), path).not.toMatch(/discord/i);
+        expect(source(path), path).not.toMatch(/discord|ntfy|telegram/i);
+      }
+    });
+
+    it("sends every channel's request through the one that follows no redirect", () => {
+      const adapters = tsFiles(join(coreSrc, "notifications/adapters"));
+      expect(adapters.length).toBeGreaterThan(3);
+      for (const file of adapters) {
+        const text = readFileSync(file, "utf8");
+        expect(text, relative(file)).toContain("postNotification(");
+        expect(text, relative(file)).not.toMatch(/\bfetch\(|\bredirect\b/);
+      }
+      const senders = tsFiles(join(coreSrc, "notifications")).filter((file) =>
+        /\bfetch\(/.test(readFileSync(file, "utf8")),
+      );
+      expect(senders.map(relative)).toEqual(["notifications/request.ts"]);
+      expect(source("notifications/request.ts")).toContain('redirect: "manual"');
+    });
+
+    it("shows an alert by its content, never by a list of types", () => {
+      for (const file of tsFiles(join(coreSrc, "notifications"))) {
+        if (relative(file) === "notifications/types.ts") continue;
+        expect(readFileSync(file, "utf8"), relative(file)).not.toMatch(
+          /"(?:reward_earned|reward_claimed|challenge_reward|no_drops_left)"/,
+        );
       }
     });
   });

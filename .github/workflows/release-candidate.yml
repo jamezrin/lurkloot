@@ -46,6 +46,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.policy.outputs.version }}
+      label: ${{ steps.policy.outputs.label }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -91,8 +92,12 @@ jobs:
       ref: ${{ github.event.pull_request.head.sha }}
       trusted_ref: ${{ github.event.pull_request.base.sha }}
       version: ${{ needs.resolve.outputs.version }}
+      release_label: ${{ needs.resolve.outputs.label }}
       pr_number: ${{ github.event.pull_request.number }}
       release_branch: true
     secrets:
+      ANDROID_ALPHA_KEYSTORE: ${{ secrets.ANDROID_ALPHA_KEYSTORE }}
+      ANDROID_ALPHA_PASSWORD: ${{ secrets.ANDROID_ALPHA_PASSWORD }}
+      CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -13,6 +13,73 @@ import {
 } from "@lurkloot/shared/settingsSchema";
 
 describe("settings export/import", () => {
+  it.each([
+    ["start", "24:00"],
+    ["start", ""],
+    ["end", "6am"],
+    ["end", null],
+    ["timeZone", " "],
+  ] as const)(
+    "disables an imported daily pause and resets only its invalid %s %j",
+    (field, invalid) => {
+      const imported = {
+        enabled: true,
+        start: "22:00",
+        end: "06:00",
+        timeZone: "Europe/Madrid",
+      };
+      const { settings } = parseSettingsImportPayload({
+        kind: SETTINGS_EXPORT_KIND,
+        settings: { watchPauseSchedule: { ...imported, [field]: invalid } },
+      });
+      expect(settings.watchPauseSchedule).toEqual({
+        ...imported,
+        enabled: false,
+        [field]: DEFAULT_SETTINGS.watchPauseSchedule[field],
+      });
+    },
+  );
+
+  it("keeps an imported daily pause enabled when omitted fields take defaults", () => {
+    const { settings } = parseSettingsImportPayload({
+      kind: SETTINGS_EXPORT_KIND,
+      settings: { watchPauseSchedule: { enabled: true, start: " 22:00 " } },
+    });
+    expect(settings.watchPauseSchedule).toEqual({
+      ...DEFAULT_SETTINGS.watchPauseSchedule,
+      enabled: true,
+      start: "22:00",
+    });
+  });
+
+  describe("reports whether the import turned the daily pause off", () => {
+    const importPause = (watchPauseSchedule?: Record<string, unknown>) =>
+      parseSettingsImportPayload({
+        kind: SETTINGS_EXPORT_KIND,
+        settings: watchPauseSchedule ? { watchPauseSchedule } : {},
+      }).watchPauseTurnedOff;
+    const usable = { enabled: true, start: "22:00", end: "06:00", timeZone: "Europe/Madrid" };
+
+    it.each([{ start: "24:00" }, { end: "22:00" }, { timeZone: "Bad/Zone" }])(
+      "says so for a pause that was on with %j",
+      (unusable) => {
+        expect(importPause({ ...usable, ...unusable })).toBe(true);
+      },
+    );
+
+    it("stays quiet when the pause is imported as it was", () => {
+      expect(importPause(usable)).toBe(false);
+    });
+
+    it("stays quiet when the pause was already off in the file", () => {
+      expect(importPause({ ...usable, enabled: false, start: "24:00" })).toBe(false);
+    });
+
+    it("stays quiet when the file has no daily pause", () => {
+      expect(importPause()).toBe(false);
+    });
+  });
+
   it("round-trips a customized settings object", () => {
     const settings = mergeSettings({
       ...DEFAULT_SETTINGS,
@@ -29,6 +96,8 @@ describe("settings export/import", () => {
             favouriteKinds: ["badge", "emote"],
           },
           excludedCampaignIds: ["abc123"],
+          campaignMode: "picked",
+          pickedCampaignIds: ["def456"],
         },
         kick: {
           ...DEFAULT_SETTINGS.platform.kick,
@@ -53,7 +122,24 @@ describe("settings export/import", () => {
       JSON.parse(JSON.stringify(payload)),
     );
     expect(imported).toEqual(withoutUnexportedSettings(settings));
+    expect(mergeSettings(imported).platform.twitch).toMatchObject({
+      campaignMode: "picked",
+      pickedCampaignIds: ["def456"],
+    });
     expect(diagnostics).toEqual([]);
+  });
+
+  it("farms every campaign after importing a file without the picking settings", () => {
+    const payload = JSON.parse(JSON.stringify(buildSettingsExportPayload(DEFAULT_SETTINGS)));
+    for (const platform of ["twitch", "kick"]) {
+      delete payload.settings.platform[platform].campaignMode;
+      delete payload.settings.platform[platform].pickedCampaignIds;
+    }
+    const { settings } = parseSettingsImportPayload(payload);
+    expect(mergeSettings(settings).platform.twitch).toMatchObject({
+      campaignMode: "all",
+      pickedCampaignIds: [],
+    });
   });
 
   it("never carries credential-shaped fields, even when injected into the source object", () => {

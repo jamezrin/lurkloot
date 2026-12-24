@@ -22,6 +22,11 @@ For a release introduction, add an optional `"description"` string alongside `ve
 show it before the changes. Use plain text, GitHub handles like `@username` and full HTTPS links.
 Omit the field for a changes-only release. Blank descriptions are ignored.
 
+Firefox Add-ons accepts at most 3,000 characters of release notes. For a longer entry, add a
+`"shortDescription"` string. It replaces the full notes there, followed by a link to the version on
+the changelog page, and appears nowhere else. `pnpm release:check` fails when the Firefox
+notes of the current version or an undated entry are over the limit.
+
 Valid change kinds are `new`, `improved`, and `fixed`. If no entry exists, preparation creates an
 empty entry. That intentionally permits build-only releases, but produces an empty release body.
 
@@ -45,7 +50,7 @@ empty entry. That intentionally permits build-only releases, but produces an emp
    generated pull request's diff is only the version bump and changelog date.
 6. Review and merge the generated `release/X.Y.Z` pull request with a **merge commit**. Squash and
    rebase are blocked on `main`; the original `develop` commit SHAs remain in `main` history.
-7. Release runs from the merged `main` commit. Approve its `production` publication job. It promotes
+7. Release automatically checks out the merged `main` commit. Approve its `production` publication job. It promotes
    the `vX.Y.Z` prerelease to the latest release, publishing the extension artifacts it already
    carries rather than rebuilding them, retags the verified `vX.Y.Z-rc` GHCR manifest by
    digest, then publishes the Chrome Web Store, Firefox Add-ons and the production site.
@@ -54,6 +59,13 @@ empty entry. That intentionally permits build-only releases, but produces an emp
    asks for a second approval. That separation is deliberate: it verifies a tree that is not the one
    being released, and a failure there must leave a completed release plus one retryable job rather
    than wedge publication.
+
+**Release** listens for closed pull requests into `main` using `pull_request_target`.
+Only a merged same-repository `release/` pull request starts automatic publication.
+[GitHub evaluates the deployment policy against the default branch](https://github.blog/changelog/2025-11-07-actions-pull_request_target-and-environment-branch-protections-changes/),
+so review the workflow on `develop` and the merge commit on `main` before approval.
+Keep `develop` and `main` allowed on `production` for automatic runs and recovery.
+Never allow `refs/pull/*/merge`. Both publication and sync use the resolved merge commit.
 
 `workflow_dispatch` remains on **Release** only for idempotent recovery. A successful release does
 not require a manual dispatch.
@@ -194,8 +206,8 @@ Stable publication operates on the exact merged commit and is idempotent:
 - Chrome Web Store receives the Chrome ZIP with `DEFAULT_PUBLISH`; Google publishes it automatically
   after review approval.
 - Firefox Add-ons receives the Firefox ZIP on the listed channel, with the Firefox source ZIP, the
-  reviewer notes in `packages/extension/amo/reviewer-notes.txt`, the changelog entry as release
-  notes, and desktop Firefox as its only application. Mozilla signs and publishes it after its own
+  reviewer notes in `packages/extension/amo/reviewer-notes.txt`, the changelog entry (or its
+  `shortDescription`) as release notes, and desktop Firefox as its only application. Mozilla signs and publishes it after its own
   review (`scripts/amo.mjs`). A version that already exists is left in place and only its notes are
   refreshed (a refused refresh is a warning, not a failure), so a rerun is safe; a version number taken by an unlisted upload stops the step.
 - The production site deploys to `https://lurkloot.jamezrin.com`.
@@ -214,10 +226,42 @@ gh secret set AMO_JWT_ISSUER --env production --body "user:12345:67"
 gh secret set AMO_JWT_SECRET --env production
 ```
 
+### macOS runner capacity
+
+On pushes to same-repository PRs into `main` with exactly one recognized release label,
+`native-handoff.yml` compares the proposed merge tree with the candidate head tree. When
+they match, it allows one minute for the candidate to report admission for that PR, push
+and label after checking version ownership. Otherwise the direct CLI and installer matrices
+run as usual. Missing or unavailable evidence also falls back to direct builds. Opening or
+reopening a PR still runs the matching matrices. Rust tests run separately.
+
+New pushes cancel superseded CLI builds. Labelled pushes can supersede earlier previews
+for that PR, including retries. The final prerelease write can finish under its version lock
+during normal cancellation. Forced termination can still require a manual rerun. Removing the last label leaves a running preview free to finish and report its result.
+Release cuts and their generated candidates stay serialized in the `prepare-release` group.
+Candidates for the same version queue across PRs. A source preview checks before building
+and before publishing that no open or merged release PR has claimed the version.
+
+`retry-macos.yml` uses the default branch's policy and an Actions write token to request failed-job
+reruns. It waits one minute after the first attempt and two minutes if GitHub delivers another
+completion event for the second attempt. It only retries unassigned `macos-latest` jobs with
+GitHub's hosted-runner acquisition error. Any other failure except the dependent candidate gate
+stops retries. It checks the open PR head again after the delay. A candidate needs the same single release
+label and version recorded by its gate under current release policy, and a failed status pointing to that run. GitHub does not atomically
+check the head when accepting a retry, so a push immediately after the final check can still
+race the request. Forks, manual builds and production releases are
+excluded. The policy allows at most two retries. If no further retry starts, check runner
+availability before manually rerunning failed jobs.
+
 ### Standalone CLI executables
 
-The candidate's `cli` job calls `.github/workflows/build-cli-executables.yml`, which builds the
-standalone `lurkloot` executable (#1022) on a runner per target: `linux-x64` (`ubuntu-latest`),
+The candidate builds the standalone `lurkloot` executable (#1022) natively on each target.
+The `cli` job runs `.github/workflows/build-cli-executables.yml` for Linux and Windows.
+On both Macs the desktop job builds and smoke-tests the archive, uploads it under the same
+`candidate-cli-<version>-<target>` name and copies the same build into the app with
+`sidecar --skip-build`. Older trees without that option use the CLI job for all five targets.
+
+The runners are `linux-x64` (`ubuntu-latest`),
 `linux-arm64` (`ubuntu-24.04-arm`), `macos-arm64` (`macos-latest`), `macos-x64`
 (`macos-15-intel`) and `windows-x64` (`windows-latest`). Each runner overlays the candidate
 version, runs `pnpm --filter @lurkloot/cli build:executable`, smoke-tests the archive with
@@ -245,7 +289,7 @@ without building or uploading archives, and `attest` and `publish` skip their CL
 candidate and the prepared release branch can publish as long as the trusted asset list expects no
 CLI archives. If it expects any, missing archives still fail publication.
 
-The same workflow runs on pull requests that touch `packages/cli`, `packages/core`,
+The standalone CLI workflow runs on pull requests that touch `packages/cli`, `packages/core`,
 `packages/shared`, `packages/locales`, `packages/app-ui`, `packages/ui`, the lockfile, the
 asset list or the workflow itself, so a change that breaks one target shows up before release.
 
@@ -266,6 +310,11 @@ The `android-test` environment allows `refs/pull/*/merge`, `develop` and `main` 
 and manual builds. It has its own key and package ID. Treat its key as
 accessible to first-party PR authors. Never put Alpha credentials there or
 in repository secrets. Each environment stores a base64 PKCS#12 and password.
+
+Keep the two Alpha secret names declared and forwarded through both reusable
+workflow calls, just like `CRX_PRIVATE_KEY`. The caller has no Alpha values.
+Only the approved `android-alpha` signing job resolves them. A successful
+direct Test build does not exercise this path.
 See [Android signing](packages/android/README.md#signing-for-maintainers) for
 the certificate and backup requirements. The key must stay the same for
 in-place updates from signed Alpha builds.
@@ -333,10 +382,11 @@ The installers are **unsigned**. macOS builds are ad-hoc signed (`signingIdentit
 allow the first launch under System Settings → Privacy & Security, and Windows SmartScreen asks once
 too. The user guide's "Install the desktop app" page walks through both.
 
-The macOS app is an **untested beta**: no maintainer has a Mac. Pull requests that touch the desktop
-app, and manual runs of the workflow, also install each `.dmg` on its runner and drive the app with
-`packages/desktop/scripts/smokeMacos.mjs` (start, close and reopen the window, launch at startup,
-quit). A candidate build skips that job, so a runner's desktop session can never hold up a release.
+The macOS app is in beta. After uploading the installers, each Mac installs its own `.dmg` and
+runs `packages/desktop/scripts/smokeMacos.mjs` (start, close and reopen the window, launch at
+startup, quit). On direct PR and manual builds this test is required and has a 20-minute limit.
+Candidates allow four minutes and warn on failure. Review the `desktop-smoke-<target>` logs
+before release. Older candidate trees without the smoke script skip this step.
 
 The names come from `desktopInstallerTargets` in `scripts/release/pipeline.mjs`. `publish` adds them
 under the same trusted-asset rule as the CLI archives, `attest` attests them, and `assert-assets`
@@ -361,7 +411,7 @@ The release PR's bump includes the desktop version. `tauri.conf.json` reads it f
 commits with the rest. `scripts/release.mjs check` fails when either differs from the root or
 `tauri.conf.json` stops pointing at it.
 
-The same workflow runs on pull requests that touch `packages/desktop`, the asset list or the
+The installer workflow runs on pull requests that touch `packages/desktop`, the asset list or the
 workflow itself.
 
 ### Desktop updates

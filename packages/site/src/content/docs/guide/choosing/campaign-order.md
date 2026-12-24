@@ -10,6 +10,8 @@ support:
 
 Lurkloot farms one campaign per platform at a time: the highest one in the [Queue](/guide/popup/queue) that has a live channel. The order has three layers.
 
+To choose which campaigns are farmed at all, see [Farm only the campaigns you pick](#farm-only-the-campaigns-you-pick).
+
 ## 1. Pinned campaigns
 
 Drag a campaign card to a new place, or type a rank, and it is pinned there. Pinned campaigns always come first, in your order. **Unpin all** clears them.
@@ -49,6 +51,21 @@ A campaign about to end can still lose out this way. To give it the time it need
 
 A reward that waits on another one, such as a badge that unlocks after a short in-game item, counts with the time for both, even when you don't farm that type of reward: Lurkloot farms the first one to reach the second. The check uses the safety margin of **Skip rewards that cannot be completed**.
 
+## Farm only the campaigns you pick
+
+Lurkloot normally farms every campaign it finds, except the ones you exclude. To choose them yourself, set the switch at the top of the Queue to **Only ones I pick**. It is also in Settings, as **Campaigns to farm**. Twitch and Kick each have their own choice.
+
+Only the campaigns you pick are farmed. To pick one, press **Farm** on its card. Campaigns you have not chosen wait under **Not picked** in the Queue. Press the button again to stop farming one.
+
+- Switching it on picks the campaigns you pinned and the ones you have started, so work under way carries on.
+- Picking a campaign does not change its place in the order. Pin it to farm it first.
+- An excluded campaign is never farmed. Pressing **Farm** on it includes it again, and excluding a campaign takes back your pick.
+- Your other choices still apply. A picked campaign can still be skipped, for example because its game is blocked.
+- A pick is for that campaign only. To farm every new campaign of a game, set Games to **Only selected** instead. See [Games and categories](/guide/choosing/games).
+- Watching a channel can still move forward a campaign you did not pick, if the channel counts for both.
+
+Set it back to **All campaigns** to farm everything again. Lurkloot remembers your picks and exclusions.
+
 ## When the order changes mid-campaign
 
 Lurkloot does not drop progress lightly. If it is part-way through a reward and a campaign further up becomes watchable:
@@ -73,6 +90,18 @@ It is `"ending_soonest"` (Ending soonest) or `"lowest_availability"` (Low availa
 
 Pins are saved per account in `campaignPins`, and excluded campaigns in `excludedCampaignIds`, as lists of campaign IDs. Twitch and Kick do not show those IDs, so pin and exclude from the app rather than by hand. Favourite games are in `favouriteCategories`: see [Games and categories](/guide/choosing/games#in-the-cli).
 
+To farm only the campaigns you pick, set `campaignMode`:
+
+```jsonc title="config.json"
+{
+  "accounts": {
+    "twitch": { "campaignMode": "picked" }
+  }
+}
+```
+
+It is `"all"` (All campaigns, the default) or `"picked"` (Only ones I pick). Your picks are saved in `pickedCampaignIds`, also as campaign IDs, so pick from the app. Changing the mode in the file picks nothing for you: only switching it in the app picks your pinned and started campaigns.
+
 ## What the order cannot do
 
-The order only decides *which first*. It never makes a campaign farmable. A campaign that is excluded, blocked, outside your [Rewards to farm](/guide/choosing/rewards-to-farm) or waiting for a subscription stays in **Skipped** or **Action required**, wherever you pin it.
+The order only decides *which first*. It never makes a campaign farmable. A campaign that is excluded, not picked, blocked, outside your [Rewards to farm](/guide/choosing/rewards-to-farm) or waiting for a subscription stays in **Not picked**, **Skipped** or **Action required**, wherever you pin it.

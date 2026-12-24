@@ -114,6 +114,10 @@ export interface CredentialsPort {
   // Whether a platform has a credential before a live probe, so the engine can
   // tell missing_credentials from a rejected or unavailable one.
   checkAvailability(platform: Platform): Promise<CredentialAvailability>;
+  // The credential is the platform's own, such as a browser cookie, so one that
+  // is missing means the platform ended the sign-in. Left out where only the
+  // user's own sign-out removes it.
+  platformRemovesCredentials?: true;
 }
 
 // Adapter construction, compatibility resolution and route diagnostics.
@@ -167,8 +171,12 @@ export interface WatchTabPort {
     emit: EventEmitter,
   ): Promise<WatchTabStopOutcome>;
   // Closes the managed watch tabs a state held; `origin` is recorded against
-  // each tab it closes, so its removal event is not read as the user's.
-  closeManaged(tabs: ManagedWatchTab[], origin: Exclude<TabClosureOrigin, "user">): Promise<void>;
+  // each tab it closes, so its removal event is not read as the user's. Returns
+  // the tabs that are still open because the close failed.
+  closeManaged(
+    tabs: ManagedWatchTab[],
+    origin: Exclude<TabClosureOrigin, "user">,
+  ): Promise<ManagedWatchTab[]>;
   // Tab-mode ad focus. The host owns the focus policy (adFocusMode), so the
   // engine only reports whether an ad is active for a given watch tab.
   applyAdFocus(

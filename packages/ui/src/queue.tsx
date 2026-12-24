@@ -2,8 +2,9 @@ import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "r
 import { DragDropProvider } from "@dnd-kit/react";
 import { AnimatePresence } from "motion/react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, ChevronRight, Clock3, Pin } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Clock3, Pin, Plus } from "lucide-react";
 import type {
+  CampaignMode,
   CategorySelection,
   Platform,
   PriorityMode,
@@ -11,7 +12,7 @@ import type {
   UnlinkedCampaignMode,
 } from "@lurkloot/shared/models";
 import { defaultRewardFilter, isRewardFilterNarrowed } from "@lurkloot/shared/rewardFilter";
-import { I18nContext, PopupRuntimeContext, useT } from "./context";
+import { I18nContext, PopupRuntimeContext, SkippedRewardContext, useT } from "./context";
 import { GUIDE_SKIPPED_URL } from "./constants";
 import { openHttpsLink } from "./links";
 import { filterCampaigns } from "./campaignSearch";
@@ -35,7 +36,8 @@ import {
 import { TEXT_ACTION_CLASS } from "./controls";
 import { Dropdown } from "./dropdown";
 import { budgetTaker, useMountBudget } from "./mountBudget";
-import { RewardFilterMenu } from "./rewardFilterMenu";
+import { CampaignModeSwitch, RewardFilterMenu } from "./rewardFilterMenu";
+import { ViewToolbar } from "./viewToolbar";
 
 // Each strategy's reason line on a campaign card ranked by it.
 const STRATEGY_RANK_REASON: Record<PriorityMode, string> = {
@@ -66,6 +68,10 @@ const TIER_LABEL_KEYS: Record<CampaignRankTier, string> = {
 // the pin button already says plainly.
 const pinnedOf = (queued: CampaignView[]): CampaignView[] =>
   queued.filter((campaign) => campaign.rankTier === "pinned");
+
+// Held back by nothing but the user's pick.
+const isNotPicked = (campaign: CampaignView): boolean =>
+  campaign.section === "skipped" && campaign.farmingRejection?.code === "not_picked";
 
 // Where a pin moved to slot `toIndex` of the visible pins goes in the full pin
 // list: it takes the place of the pin now in that slot. A campaign type can skip some
@@ -104,6 +110,9 @@ export function QueuePanel({
   onUnlinkedCampaignsChange,
   onRefreshCampaign,
   onPinChange,
+  campaignMode,
+  onCampaignModeChange,
+  onTogglePick,
   onToggleExclude,
   onToggleFavouriteCategory,
   onToggleBlockedCategory,
@@ -128,6 +137,11 @@ export function QueuePanel({
   onUnlinkedCampaignsChange(value: UnlinkedCampaignMode): void | Promise<void>;
   onRefreshCampaign(id: string): void | Promise<void>;
   onPinChange(campaignId: string, position: number | null): void | Promise<void>;
+  // "picked" farms only the campaigns the user picks: their cards get a Farm
+  // button, and the undecided ones a group of their own.
+  campaignMode: CampaignMode;
+  onCampaignModeChange(mode: CampaignMode): void | Promise<void>;
+  onTogglePick(id: string): void | Promise<void>;
   onToggleExclude(id: string): void | Promise<void>;
   onToggleFavouriteCategory?(category: CategorySelection): void | Promise<void>;
   onToggleBlockedCategory?(category: CategorySelection): void | Promise<void>;
@@ -155,6 +169,8 @@ export function QueuePanel({
   const [showSkipped, setShowSkipped] = useState(false);
   const [showActionRequired, setShowActionRequired] = useState(false);
   const [showUpcoming, setShowUpcoming] = useState(false);
+  // Open from the start: these are the campaigns waiting for an answer.
+  const [showNotPicked, setShowNotPicked] = useState(true);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() =>
     initialExpandedIds(campaigns),
   );
@@ -166,12 +182,14 @@ export function QueuePanel({
     () => campaigns.filter((campaign) => campaign.section === "queue"),
     [campaigns],
   );
+  const notPicked = useMemo(() => campaigns.filter(isNotPicked), [campaigns]);
   // Skipped splits by who can fix it (#677): a setting in Lurkloot, or only the
   // user, outside it.
   const skipped = useMemo(
     () =>
       campaigns.filter(
-        (campaign) => campaign.section === "skipped" && !campaign.needsOutsideAction,
+        (campaign) =>
+          campaign.section === "skipped" && !campaign.needsOutsideAction && !isNotPicked(campaign),
       ),
     [campaigns],
   );
@@ -219,7 +237,8 @@ export function QueuePanel({
     setQuery("");
     const target = campaigns.find((campaign) => campaign.id === focus.id);
     if (target?.section === "skipped") {
-      if (target.needsOutsideAction) setShowActionRequired(true);
+      if (isNotPicked(target)) setShowNotPicked(true);
+      else if (target.needsOutsideAction) setShowActionRequired(true);
       else setShowSkipped(true);
     }
     if (target?.section === "upcoming") setShowUpcoming(true);
@@ -236,7 +255,29 @@ export function QueuePanel({
       scrollIntoPanel(card, "smooth");
     });
     return () => cancelAnimationFrame(frame);
-  }, [focus?.id, focus?.seq, searching, showSkipped, showActionRequired, showUpcoming]);
+  }, [
+    focus?.id,
+    focus?.seq,
+    searching,
+    showSkipped,
+    showActionRequired,
+    showUpcoming,
+    showNotPicked,
+  ]);
+
+  // Picking or excluding moves the card to another group, which mounts it anew
+  // and drops the keyboard's place. Put it back on the same button, unless the
+  // user has moved on or the card's new group is closed.
+  const lastChoice = useRef<{ id: string; button: string } | undefined>(undefined);
+  useEffect(() => {
+    const choice = lastChoice.current;
+    lastChoice.current = undefined;
+    if (!choice || document.activeElement !== document.body) return;
+    const card = [listRef.current, notInQueueSlot]
+      .flatMap((panel) => [...(panel?.querySelectorAll<HTMLElement>("[data-campaign-id]") ?? [])])
+      .find((node) => node.dataset.campaignId === choice.id);
+    card?.querySelector<HTMLElement>(`[${choice.button}]`)?.focus({ preventScroll: true });
+  }, [campaigns]);
 
   // Every row gets the same actions object for the life of the panel, and each
   // action reads the latest props through a ref. Rows are memoised, so a row
@@ -246,6 +287,7 @@ export function QueuePanel({
     queued,
     pinnedCount,
     onPinChange,
+    onTogglePick,
     onToggleExclude,
     onRefreshCampaign,
     onToggleFavouriteCategory,
@@ -260,6 +302,7 @@ export function QueuePanel({
     queued,
     pinnedCount,
     onPinChange,
+    onTogglePick,
     onToggleExclude,
     onRefreshCampaign,
     onToggleFavouriteCategory,
@@ -274,7 +317,14 @@ export function QueuePanel({
     () => ({
       toggle: (id) => setExpandedIds((current) => ({ ...current, [id]: !current[id] })),
       refresh: (id) => void latest.current.onRefreshCampaign(id),
-      toggleExclude: (id) => void latest.current.onToggleExclude(id),
+      togglePick: (id) => {
+        lastChoice.current = { id, button: "data-campaign-farm" };
+        void latest.current.onTogglePick(id);
+      },
+      toggleExclude: (id) => {
+        lastChoice.current = { id, button: "data-campaign-exclude-quick" };
+        void latest.current.onToggleExclude(id);
+      },
       togglePin: (campaign) =>
         void latest.current.onPinChange(
           campaign.id,
@@ -355,10 +405,43 @@ export function QueuePanel({
 
   // Campaigns outside the queue: action required, skipped and upcoming.
   // Rendered after the queue, or in the host's slot for them when it gives one.
-  const notInQueue = (
+  // Called after the queue's own rows, which spend the mount budget first.
+  const renderNotInQueue = () => (
     <>
-      {skipped.length > 0 || actionRequired.length > 0 || upcoming.length > 0 ? (
+      {notPicked.length > 0
+      || skipped.length > 0
+      || actionRequired.length > 0
+      || upcoming.length > 0 ? (
         <GroupDivider label={t("queueNotInQueue")} />
+      ) : null}
+
+      {notPicked.length > 0 ? (
+        <Disclosure
+          group="not-picked"
+          label={t("queueNotPicked")}
+          count={notPicked.length}
+          expanded={showNotPicked}
+          onToggle={() => setShowNotPicked((current) => !current)}
+        >
+          {/* A closed group mounts no rows, so it leaves the budget alone. */}
+          {(showNotPicked ? withinBudget(notPicked) : []).map((campaign, index) => (
+            <div key={campaign.id} data-campaign-id={campaign.id}>
+              <QueueRow
+                kind="skipped"
+                campaign={campaign}
+                index={index}
+                anyFarming={anyFarming}
+                game={gameMap[campaign.gameId]}
+                expanded={Boolean(expandedIds[campaign.id])}
+                refreshing={refreshing}
+                actions={actions}
+                campaignMode={campaignMode}
+                rewardFilter={rewardFilter}
+                {...categoryActions}
+              />
+            </div>
+          ))}
+        </Disclosure>
       ) : null}
 
       {actionRequired.length > 0 ? (
@@ -381,6 +464,7 @@ export function QueuePanel({
                 expanded={Boolean(expandedIds[campaign.id])}
                 refreshing={refreshing}
                 actions={actions}
+                campaignMode={campaignMode}
                 rewardFilter={rewardFilter}
                 {...categoryActions}
               />
@@ -431,6 +515,7 @@ export function QueuePanel({
                 expanded={Boolean(expandedIds[campaign.id])}
                 refreshing={refreshing}
                 actions={actions}
+                campaignMode={campaignMode}
                 rewardFilter={rewardFilter}
                 {...categoryActions}
               />
@@ -459,6 +544,7 @@ export function QueuePanel({
                 expanded={Boolean(expandedIds[campaign.id])}
                 refreshing={refreshing}
                 actions={actions}
+                campaignMode={campaignMode}
                 rewardFilter={rewardFilter}
                 {...categoryActions}
               />
@@ -471,6 +557,12 @@ export function QueuePanel({
 
   return (
     <section className="space-y-1.5">
+      <ViewToolbar>
+        <CampaignModeSwitch
+          value={campaignMode}
+          onChange={(mode) => void onCampaignModeChange(mode)}
+        />
+      </ViewToolbar>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <SearchBox
@@ -526,6 +618,7 @@ export function QueuePanel({
                     rankCount={pinnedCount}
                     rankReason={campaign.section === "queue" ? rankReason(campaign) : undefined}
                     actions={actions}
+                    campaignMode={campaignMode}
                     rewardFilter={rewardFilter}
                     {...categoryActions}
                   />
@@ -589,6 +682,7 @@ export function QueuePanel({
                     rankCount={pinned ? rows.length : undefined}
                     rankReason={rankReason(campaign)}
                     actions={actions}
+                    campaignMode={campaignMode}
                     rewardFilter={rewardFilter}
                     {...categoryActions}
                   />
@@ -609,11 +703,17 @@ export function QueuePanel({
 
           {queued.length === 0 ? (
             <EmptyPanel>
-              {t(rewardFilterNarrowed ? "queueEmptyRewardTypes" : "queueEmpty")}
+              {t(
+                notPicked.length > 0
+                  ? "queueEmptyNotPicked"
+                  : rewardFilterNarrowed
+                    ? "queueEmptyRewardTypes"
+                    : "queueEmpty",
+              )}
             </EmptyPanel>
           ) : null}
 
-          {notInQueueSlot ? createPortal(notInQueue, notInQueueSlot) : notInQueue}
+          {notInQueueSlot ? createPortal(renderNotInQueue(), notInQueueSlot) : renderNotInQueue()}
         </div>
       )}
     </section>
@@ -623,6 +723,7 @@ export function QueuePanel({
 type RowActions = {
   toggle(id: string): void;
   refresh(id: string): void;
+  togglePick(id: string): void;
   toggleExclude(id: string): void;
   togglePin(campaign: CampaignView): void;
   pinLast(id: string): void;
@@ -651,6 +752,7 @@ const QueueRow = React.memo(function QueueRow({
   rankCount,
   rankReason,
   actions,
+  campaignMode,
   canFavourite,
   canBlock,
   rewardFilter,
@@ -665,11 +767,14 @@ const QueueRow = React.memo(function QueueRow({
   rankCount?: number;
   rankReason?: string;
   actions: RowActions;
+  campaignMode: CampaignMode;
   canFavourite: boolean;
   canBlock: boolean;
   rewardFilter: RewardFilter;
 }): React.ReactElement {
   const t = useT();
+  const skippedRewards = React.useContext(SkippedRewardContext);
+  const onUndoSkips = skippedRewards ? () => skippedRewards.clear(campaign.id) : undefined;
   const queued = campaign.section === "queue";
   const props = {
     campaign,
@@ -680,6 +785,8 @@ const QueueRow = React.memo(function QueueRow({
     refreshing,
     onToggle: () => actions.toggle(campaign.id),
     onRefreshCampaign: actions.refresh,
+    campaignMode,
+    onTogglePick: actions.togglePick,
     onToggleExclude: actions.toggleExclude,
     onToggleFavouriteCategory: canFavourite ? actions.favourite : undefined,
     onToggleBlockedCategory: canBlock ? actions.block : undefined,
@@ -722,6 +829,7 @@ const QueueRow = React.memo(function QueueRow({
           campaign.section === "skipped"
             ? skippedFix(
                 campaign,
+                campaignMode,
                 {
                   onToggleExclude: actions.toggleExclude,
                   onOpenGames: actions.openGames,
@@ -729,6 +837,7 @@ const QueueRow = React.memo(function QueueRow({
                   onFarmUnlinkedLast: actions.farmUnlinkedLast,
                   onFarmAll: actions.farmAll,
                   onPin: () => actions.pinLast(campaign.id),
+                  onUndoSkips,
                 },
                 t,
               )
@@ -752,6 +861,7 @@ const QueueRow = React.memo(function QueueRow({
         {...props}
         fix={skippedFix(
           campaign,
+          campaignMode,
           {
             onToggleExclude: actions.toggleExclude,
             onOpenGames: actions.openGames,
@@ -759,6 +869,7 @@ const QueueRow = React.memo(function QueueRow({
             onFarmUnlinkedLast: actions.farmUnlinkedLast,
             onFarmAll: actions.farmAll,
             onPin: () => actions.pinLast(campaign.id),
+            onUndoSkips,
           },
           t,
         )}
@@ -773,6 +884,7 @@ const QueueRow = React.memo(function QueueRow({
 // platform itself (an unlinked account), where the row explains and stops.
 function skippedFix(
   campaign: CampaignView,
+  campaignMode: CampaignMode,
   handlers: {
     onToggleExclude(id: string): void | Promise<void>;
     onOpenGames(): void;
@@ -780,11 +892,15 @@ function skippedFix(
     onFarmUnlinkedLast(): void;
     onFarmAll(): void;
     onPin(): void;
+    onUndoSkips?(): void;
   },
   t: (key: string, substitutions?: string | string[]) => string,
 ): { label: string; onClick(): void } | undefined {
   const code = campaign.farmingRejection?.code;
   if (!code) return undefined;
+  // While only picked campaigns are farmed, the card's Farm and Exclude buttons
+  // undo an exclusion and make a pick.
+  if (code === "not_picked" || (code === "excluded" && campaignMode === "picked")) return undefined;
   if (code === "excluded")
     return {
       label: t("queueFixInclude"),
@@ -793,6 +909,8 @@ function skippedFix(
   if (code === "not_pinned") return { label: t("queueFixPin"), onClick: handlers.onPin };
   if (code === "reward_type_filtered" || code === "reward_types_obtained")
     return { label: t("queueFixFarmAll"), onClick: handlers.onFarmAll };
+  if (code === "rewards_skipped" && handlers.onUndoSkips)
+    return { label: t("queueFixUndoSkips"), onClick: handlers.onUndoSkips };
   if (code === "category_blocked" || code === "category_filtered")
     return { label: t("queueFixGames"), onClick: handlers.onOpenGames };
   // "Farm last" queues it without moving it ahead of the linked campaigns.
@@ -885,6 +1003,8 @@ function Disclosure({
       >
         {group === "upcoming" ? (
           <Clock3 size={12} className="shrink-0" />
+        ) : group === "not-picked" ? (
+          <Plus size={12} className="shrink-0" />
         ) : (
           <Pin size={12} className="shrink-0" />
         )}

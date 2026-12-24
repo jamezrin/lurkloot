@@ -152,6 +152,7 @@ export function createCliAdapters(
               compatibility: resolution.compatibility.twitch,
               discoveryState: twitchDiscoveryState,
               strictCampaignAvailability: settings.platform.twitch.strictCampaignAvailability,
+              readStreamLanguages: settings.preferredStreamLanguages.length > 0,
               heartbeatIdentity: twitchIdentity,
               webSocketFactory:
                 deps.twitchHermesWebSocketFactory?.() ?? createNodeTwitchHermesWebSocketFactory(),

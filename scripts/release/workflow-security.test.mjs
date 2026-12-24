@@ -22,22 +22,45 @@ test("external actions and reusable workflows are pinned to full commit SHAs", a
   }
 });
 
-test("Chrome keys belong only to their respective environment jobs", async () => {
+test("signing keys are read only by their environment jobs", async () => {
+  // A nested reusable workflow sees an environment secret only when each call declares
+  // and passes its name (#1466). Callers have no environment, so they pass no value.
   const readers = [];
   for (const path of await readdir(new URL("workflows/", root))) {
     if (!/\.ya?ml$/.test(path)) continue;
     const file = await workflow(`workflows/${path}`);
     for (const [name, job] of Object.entries(file.jobs)) {
       assert.notEqual(job.secrets, "inherit", path);
-      for (const key of ["CRX_PRIVATE_KEY", "CWS_SERVICE_ACCOUNT_JSON"]) {
-        assert.ok(!file.on.workflow_call?.secrets?.[key], path);
-        if (JSON.stringify(job).includes(`secrets.${key}`)) {
+      for (const key of [
+        "CRX_PRIVATE_KEY",
+        "CWS_SERVICE_ACCOUNT_JSON",
+        "ANDROID_ALPHA_KEYSTORE",
+        "ANDROID_ALPHA_PASSWORD",
+      ]) {
+        const { secrets, ...rest } = job;
+        if (secrets?.[key] !== undefined) {
+          assert.equal(secrets[key], `\${{ secrets.${key} }}`, `${path}: ${name}`);
+          assert.equal(job.environment, undefined, `${path}: ${name}`);
+        }
+        if (JSON.stringify(rest).includes(`secrets.${key}`)) {
           readers.push([key, path, name, job.environment]);
         }
       }
     }
   }
   assert.deepEqual(readers.sort(), [
+    [
+      "ANDROID_ALPHA_KEYSTORE",
+      "build-android.yml",
+      "sign",
+      "${{ inputs.version != '' && 'android-alpha' || 'android-test' }}",
+    ],
+    [
+      "ANDROID_ALPHA_PASSWORD",
+      "build-android.yml",
+      "sign",
+      "${{ inputs.version != '' && 'android-alpha' || 'android-test' }}",
+    ],
     [
       "CRX_PRIVATE_KEY",
       "build-extension.yml",

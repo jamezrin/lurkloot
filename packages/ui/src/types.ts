@@ -1,4 +1,6 @@
 import type { PreferenceStore } from "@lurkloot/shared/preferences";
+import type { ChannelPointsBalanceView } from "@lurkloot/shared/channelPointsBalances";
+import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import type {
   AccountKeys,
   CliCredentialBlob,
@@ -79,6 +81,17 @@ export type StreamerItem = {
   viewers?: number;
   // The channel's profile picture; the row shows its initials without one.
   imageUrl?: string;
+  // The channel has turned channel points off, so watching it earns none.
+  pointsOff?: boolean;
+  // The account's channel points there. Unset when there is nothing to say.
+  points?: ChannelPointsBalanceView;
+  // Watched for channel points beside the channel being farmed (#1458).
+  alsoWatched?: boolean;
+};
+// A Streaks row as the popup shows it: what the Watchlist read adds to it.
+export type WatchStreakRowView = WatchStreakRow & {
+  // The channel has turned channel points off.
+  pointsOff?: boolean;
 };
 export type FarmingChannelView = {
   name: string;
@@ -107,6 +120,12 @@ export type RewardView = {
   // The reward can be marked (or unmarked): a subscription reward the platform
   // has not released.
   canMarkSubscription?: boolean;
+  // The user skipped this reward and it is not earned (#1459).
+  skipped?: boolean;
+  // Skipped, but farmed all the same: a reward the user wants needs it first.
+  skippedButNeeded?: boolean;
+  // The reward can be skipped, or its skip undone.
+  canSkip?: boolean;
   art: string;
   tint: string;
   imageUrl?: string;
@@ -174,6 +193,8 @@ export type CampaignView = {
   // only: Kick has no equivalent page.
   categoryDropsUrl?: string;
   excluded: boolean;
+  // Picked and not excluded. Only means something while campaignMode is "picked".
+  picked?: boolean;
   // Which tier of the shared ranking placed this campaign, and whether the user
   // pinned it by hand. The list labels its group dividers from these.
   pinned: boolean;
@@ -201,6 +222,9 @@ export type CampaignView = {
   // The rule of the ranking that placed it among the Queue's campaigns
   // (rankRules), for its "why this rank" line. Absent outside the Queue.
   rankRule?: RankRule;
+  // Until when every other campaign goes first, because watching this one
+  // credited nothing (campaignsSetAside).
+  setAsideUntil?: string;
   section: CampaignSection;
   // When Lurkloot saw it finished, for the Completed list's order
   // (campaignCompletedAt). Absent when it is not finished, or finished since

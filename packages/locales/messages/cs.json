@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farmit vše"
   },
+  "queueFixUndoSkips": {
+    "message": "Zrušit přeskočení"
+  },
   "queueFixGames": {
     "message": "Otevřít Hry"
   },
@@ -211,6 +214,45 @@
   },
   "completedRemoveAllConfirm": {
     "message": "Odebrat vše trvale?"
+  },
+  "rewardCodesTitle": {
+    "message": "Odměnové kódy"
+  },
+  "rewardCodeExpires": {
+    "message": "Vyprší $1"
+  },
+  "rewardCodeShow": {
+    "message": "Zobrazit kód"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 kód nevrátil. Zkus to znovu, nebo ho najdi ve svém inventáři drops."
+  },
+  "rewardCodeCopy": {
+    "message": "Kopírovat kód"
+  },
+  "rewardCodeCopied": {
+    "message": "Zkopírováno"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Kód se nepodařilo zkopírovat. Označ ho a zkopíruj ručně."
+  },
+  "rewardCodeRedeem": {
+    "message": "Uplatnit"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Označit jako uplatněný"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Označit jako neuplatněný"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Zobrazit uplatněné ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Skrýt uplatněné"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 Lurkloot nezobrazuje tvoje odměnové kódy. Najdi je ve svém inventáři drops."
   },
   "settingsTitle": {
     "message": "Nastavení"
@@ -305,6 +347,24 @@
   "watchingLabel": {
     "message": "Sledování"
   },
+  "switchChannel": {
+    "message": "Přepnout kanál"
+  },
+  "switchChannelSearching": {
+    "message": "Hledám jiný kanál…"
+  },
+  "switchChannelDone": {
+    "message": "Nyní se sleduje $1"
+  },
+  "switchChannelNone": {
+    "message": "Teď není k dispozici žádný jiný kanál"
+  },
+  "switchChannelLimited": {
+    "message": "Otevřelo se příliš mnoho karet. Zkuste to později."
+  },
+  "switchChannelFailed": {
+    "message": "Kanál se nepodařilo přepnout. Zkuste to znovu."
+  },
   "farmingLabel": {
     "message": "Farmení"
   },
@@ -361,6 +421,9 @@
   },
   "tipExcludedCampaigns": {
     "message": "Omylem jste vyloučili kampaň? Je v Přeskočených ve Frontě, s tlačítkem pro vrácení."
+  },
+  "tipCampaignMode": {
+    "message": "Chcete vybrat, co se bude farmit? Přepněte přepínač nahoře na „Jen vybrané“."
   },
   "tipTranslations": {
     "message": "Překlady se udržují automaticky pomocí AI. Pomozte je vylepšit na GitHubu."
@@ -605,6 +668,12 @@
   "expired": {
     "message": "Vypršelé"
   },
+  "campaignSetAside": {
+    "message": "Odloženo do $1, protože sledování nepřineslo žádný průběh drops. Ostatní kampaně mají přednost."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Sledování nepřináší žádný průběh drops. Sleduje se dál, protože teď nelze farmit nic jiného."
+  },
   "excluded": {
     "message": "Vyloučené"
   },
@@ -716,6 +785,12 @@
   "themeAlwaysDark": {
     "message": "Vždy tmavý"
   },
+  "popupSizeTitle": {
+    "message": "Velikost vyskakovacího okna"
+  },
+  "popupSizeDescription": {
+    "message": "Zvětší vyskakovací okno i jeho text a také panel na Twitchi a Kicku. Při větších velikostech se najednou vejde méně obsahu."
+  },
   "settingsGroupAppearance": {
     "message": "Vzhled a chování"
   },
@@ -732,7 +807,7 @@
     "message": "Začne farmit hned po načtení rozšíření."
   },
   "notificationsDescription": {
-    "message": "Upozornění, když jsou odměny připravené nebo kampaně skončí."
+    "message": "Upozornění na odměny, ukončené kampaně a problémy, které vyžadují váš zásah."
   },
   "settingsGroupNotifications": {
     "message": "Oznámení"
@@ -749,6 +824,12 @@
   "noDropsLeftDescription": {
     "message": "Upozornit, když jsou všechny aktivní kampaně vyčerpané."
   },
+  "notifyProblemsTitle": {
+    "message": "Problémy"
+  },
+  "notifyProblemsDescription": {
+    "message": "Upozornit, když se účet musí znovu přihlásit nebo farmení přestane fungovat."
+  },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
   },
@@ -758,11 +839,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Tohle není URL Discord webhooku. Zkopírujte ji z nastavení Integrace kanálu; začíná na https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "Téma ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Také posílat výše uvedená upozornění do tématu ntfy, na ntfy.sh nebo na vlastním serveru. Kdokoli, kdo zná URL otevřeného tématu, ho může číst, proto zvolte název, který se těžko uhodne."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "URL tématu"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "Tohle není URL tématu. Je to adresa serveru a název tématu, například https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Přístupový token (jen pokud ho téma vyžaduje)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "Tohle není přístupový token ntfy. Zkopírujte ho z vašeho účtu ntfy; začíná na tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "Server ntfy odmítl přístup k tomuto tématu. Zkontrolujte přístupový token a to, zda do tématu smí psát."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "Tato adresa nepřijala zprávu jako téma ntfy. Zkontrolujte URL tématu."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram bot"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Také posílat výše uvedená upozornění do chatu na Telegramu, z vlastního bota. Vytvořte bota přes @BotFather, pak mu pošlete zprávu nebo ho přidejte do skupiny."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Token bota"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "Tohle není token bota. Zkopírujte ho z @BotFather; je to číslo, dvojtečka a dlouhý kód."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "ID chatu"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "Tohle není ID chatu. Je to číslo, které u skupiny začíná mínusem, nebo @name veřejného kanálu."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram tento token bota nepřijímá. Zkopírujte ho znovu z @BotFather."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "Bot nemůže do tohoto chatu psát. Zkontrolujte ID chatu a to, že jste botovi poslali zprávu nebo ho přidali do skupiny."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON webhook"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Také posílat každé výše uvedené upozornění jako JSON na vlastní adresu, například na server domácí automatizace. Vložte její URL, nebo pole nechte prázdné."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot tuto adresu nemůže použít. Musí začínat na http:// nebo https:// a nesmí obsahovat uživatelské jméno, heslo ani #."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "Server přístup odmítl. Zkontrolujte, že URL je úplná, i s klíčem, pokud ho vyžaduje."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "Na této adrese server nic nemá. Zkontrolujte URL."
+  },
   "notificationChannelTestButton": {
     "message": "Odeslat test"
   },
   "notificationChannelTestSent": {
-    "message": "Testovací zpráva odeslána. Zkontrolujte kanál."
+    "message": "Testovací zpráva odeslána. Zkontrolujte, že dorazila."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord tento webhook už nepřijímá. Mohl být smazán; vložte novou URL."
@@ -773,8 +917,23 @@
   "notificationChannelTestUnreachable": {
     "message": "Spojení s $1 se nezdařilo. Zkontrolujte připojení a zkuste to znovu."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Server se nepodařilo kontaktovat. Zkontrolujte adresu a to, že server běží a je dostupný odtamtud, kde běží Lurkloot."
+  },
+  "notificationChannelTestServerError": {
+    "message": "Server odpověděl chybou $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "Tato adresa přesměrovává na jinou, na kterou Lurkloot nepřejde. Zadejte konečnou adresu."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 testovací zprávu nepřijal."
+  },
+  "notificationChannelNotSaved": {
+    "message": "Nepodařilo se uložit: $1. Zkuste to znovu stisknutím klávesy Enter v poli."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "Uložený přístupový token patřil k předchozímu serveru, proto byl odstraněn. Pokud ho tento server vyžaduje, zadejte jeho token."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Nastaveno přes $1 tam, kde Lurkloot běží. Změňte to tam."
@@ -808,6 +967,21 @@
   },
   "preferKnownChannelsDescription": {
     "message": "Když je drop na více kanálech, vybere ten, který sledujete nebo máte v seznamu sledování, místo neznámého."
+  },
+  "preferredStreamLanguagesTitle": {
+    "message": "Preferované jazyky streamů"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "Když je drop na více kanálech, vybere kanál vysílající v prvním jazyce ze seznamu, pak v dalším, dříve než kanál s více diváky. Drop nikdy nenechá bez farmení."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Preferovaný jazyk $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "Žádný"
+  },
+  "streamLanguageAse": {
+    "message": "Americký znakový jazyk"
   },
   "completedByRewardFilterTitle": {
     "message": "Dokončit kampaně podle Odměn k farmení"
@@ -989,6 +1163,9 @@
   "campaignRejectionNotPinned": {
     "message": "Jejich skupina ve frontě nefarmí žádné typy odměn. Připněte ji, aby se farmila."
   },
+  "campaignRejectionNotPicked": {
+    "message": "Tuto kampaň jste nevybrali."
+  },
   "campaignRejectionGroupOff": {
     "message": "Jejich skupina ve frontě nefarmí žádné typy odměn."
   },
@@ -1003,6 +1180,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Odměny typů, které farmíte, už jsou získané."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Zbývají jen odměny, které jste přeskočili."
   },
   "campaignRejectionNoRewards": {
     "message": "Tato kampaň nemá odměny k farmení."
@@ -1048,6 +1228,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "Vyzvedne bonus hned, jak ho Twitch zpřístupní. Vypněte pro kontrolu jen jednou za minutu."
+  },
+  "joinRaidsTitle": {
+    "message": "Připojovat se k raidům"
+  },
+  "joinRaidsDescription": {
+    "message": "Když sledovaný kanál pošle diváky na jiný kanál (raid), připojí se k raidu. Zda to přinese bonusové body, rozhoduje Twitch. Lurkloot kvůli tomu na jiný kanál nepřechází."
   },
   "alwaysEnterChatTitle": {
     "message": "Vždy vstoupit do chatu kanálu"
@@ -1310,11 +1496,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 nemá žádné vhodné drops k farmení."
   },
+  "notificationSignInNeeded": {
+    "message": "Vyžaduje přihlášení"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Váš účet $1 je odhlášen. Přihlaste se znovu k $1 a pokračujte ve farmení."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farmení přestalo fungovat"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Farmení na $1 stále selhává. Otevřete Lurkloot a zjistěte, co se pokazilo."
+  },
   "notificationTestTitle": {
     "message": "Testovací zpráva Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Upozornění na odměny a na dropy, které už nezbývají, se budou posílat sem."
+    "message": "Lurkloot sem bude posílat svá upozornění."
   },
   "notificationCampaignEnds": {
     "message": "Končí $1"
@@ -1327,6 +1525,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Najdi kód pro $1 ve svém inventáři drops na $2."
+  },
+  "notificationCodeExpiring": {
+    "message": "Kód brzy vyprší"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Tvůj kód pro $1 vyprší za méně než den. Uplatni ho do té doby."
+  },
+  "notificationCodeExpires": {
+    "message": "Vyprší $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
@@ -1544,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "Tento soubor není platný export nastavení Lurkloot."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Nastavení bylo naimportováno, ale „$1“ bylo vypnuto, protože jeho časy nebo časové pásmo nelze použít."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot nemohl exportovat nastavení. Zkuste to znovu."
   },
@@ -1597,6 +1807,9 @@
   },
   "activityFarmingStopped": {
     "message": "Přestalo se farmit $1 z $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Kampaň $1 odložena do $2: sledování nepřineslo žádný průběh drops."
   },
   "activityRewardClaimed": {
     "message": "Vyzvednuto $1 z $2."
@@ -2294,6 +2507,45 @@
   "campaignFewerChannels": {
     "message": "Zobrazit méně"
   },
+  "campaignModeTitle": {
+    "message": "Kampaně k farmení"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot farmí každou nalezenou kampaň, nebo jen ty, které vyberete ve frontě."
+  },
+  "campaignModeAll": {
+    "message": "Všechny kampaně"
+  },
+  "campaignModePicked": {
+    "message": "Jen vybrané"
+  },
+  "campaignModeAllHint": {
+    "message": "Každá kampaň se farmí, pokud ji nevyloučíte."
+  },
+  "campaignModePickedHint": {
+    "message": "Farmí se jen kampaně, které vyberete. Chcete-li jednu vybrat, stiskněte u ní ve frontě Farmit. Zapnutím této volby se vyberou připnuté kampaně a ty, které jste už začali."
+  },
+  "campaignFarm": {
+    "message": "Farmit"
+  },
+  "campaignFarmHint": {
+    "message": "Farmit tuto kampaň"
+  },
+  "campaignFarmUndo": {
+    "message": "Vybráno. Kliknutím přestanete farmit"
+  },
+  "campaignExcludeQuick": {
+    "message": "Vyloučit tuto kampaň"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Vyloučeno. Kliknutím vrátíte zpět"
+  },
+  "queueNotPicked": {
+    "message": "Zatím nevybrané"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Žádné vybrané kampaně teď nelze farmit. Stiskněte níže u kampaně Farmit."
+  },
   "campaignExclude": {
     "message": "Vyloučit"
   },
@@ -2332,6 +2584,21 @@
   },
   "rewardMissed": {
     "message": "Nezískáno včas"
+  },
+  "rewardSkip": {
+    "message": "Přeskočit"
+  },
+  "rewardSkipNamed": {
+    "message": "Přeskočit $1"
+  },
+  "rewardSkipped": {
+    "message": "Přeskočená"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Stále se farmí: jiná odměna ji nejdřív potřebuje"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Zpět – zrušit přeskočení $1"
   },
   "rankReasonPinned": {
     "message": "Připnuto na $1"
@@ -2429,6 +2696,27 @@
   "blockedChannelHint": {
     "message": "V blokovaných kanálech, takže ho Lurkloot nikdy nesleduje."
   },
+  "channelPointsOff": {
+    "message": "Body vypnuté"
+  },
+  "channelPointsOffHint": {
+    "message": "Tento kanál vypnul body kanálu, takže sledováním se žádné nezískávají. Lurkloot ho i tak sleduje ze seznamu sledování, když je živě."
+  },
+  "channelPointsBalance": {
+    "message": "Body kanálu: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Body kanálu: $1, naposled zkontrolováno $2"
+  },
+  "channelPointsUnread": {
+    "message": "Body kanálu ještě nezkontrolovány"
+  },
+  "channelPointsNone": {
+    "message": "Žádné body"
+  },
+  "channelPointsNoneHint": {
+    "message": "Tento kanál nemá body kanálu."
+  },
   "watchlistStreakToggle": {
     "message": "Udržovat sérii sledování na kanálu $1"
   },
@@ -2447,6 +2735,18 @@
   "watchStreakDefaultDescription": {
     "message": "Které plamínky jsou zapnuté od začátku. Kanál, který přepnete sami, zůstane tak, jak jste nastavili."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "Získávat channel points na druhém kanálu"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Zatímco Lurkloot sleduje jeden kanál, sleduje také následující živý kanál ze seznamu sledování kvůli jeho channel points. Série sledování mají přednost."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Také sleduje"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot tento kanál sleduje také kvůli jeho channel points, vedle toho, který sleduje právě teď."
+  },
   "watchStreakKeeping": {
     "message": "Udržuje se"
   },
@@ -2461,6 +2761,15 @@
   },
   "watchStreakNew": {
     "message": "Zatím bez série"
+  },
+  "watchStreaksNotPossible": {
+    "message": "Série sledování na tomto kanálu nejsou možné."
+  },
+  "watchStreaksOff": {
+    "message": "Kanál má série vypnuté · bonus se stále získá."
+  },
+  "watchStreaksOffHint": {
+    "message": "Tento kanál vypnul série sledování, takže Twitch pro něj neuchovává počet sérií. Sledování stále přináší bonus za body kanálu u série sledování, který ukazuje Sledovač sérií sledování."
   },
   "watchStreaksUnavailable": {
     "message": "Seznam sérií Twitch se teď nedá načíst, takže série jsou pozastavené."
@@ -2953,6 +3262,12 @@
   },
   "appDismiss": {
     "message": "Zavřít"
+  },
+  "appUpdateAvailable": {
+    "message": "Vyšel Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Jak aktualizovat"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 je připraven k instalaci."

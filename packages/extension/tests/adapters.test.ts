@@ -1,3 +1,4 @@
+import { RaidJoinUnsupportedError } from "@lurkloot/core/channelPointsPush";
 import { describe, expect, it, vi } from "vitest";
 import type { PageFetcher, PlatformAdapter } from "@lurkloot/core/adapter";
 import {
@@ -673,7 +674,7 @@ describe("KickAdapter", () => {
           },
         };
       }
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           id: 10,
           livestream: { id: 20, is_live: true, categories: [{ id: 8, name: "Different Game" }] },
@@ -733,7 +734,7 @@ describe("KickAdapter", () => {
           },
         };
       }
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           id: 10,
           livestream: { id: 20, is_live: true, categories: [{ id: 100, name: "Wrong Game" }] },
@@ -773,7 +774,7 @@ describe("KickAdapter", () => {
 
   it("checks channel category and claims rewards through the page-context API", async () => {
     const fetcher = jsonFetcher((url, init) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           livestream: {
             is_live: true,
@@ -1167,7 +1168,7 @@ describe("KickAdapter", () => {
 
   it("reads category and viewer count from the new `categories` array shape", async () => {
     const fetcher = jsonFetcher((url) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           livestream: {
             is_live: true,
@@ -1189,10 +1190,32 @@ describe("KickAdapter", () => {
     expect(check.candidate.categoryName).toBe("Rust");
   });
 
+  it("reads channel state from the uncached info route the tabless watcher uses", async () => {
+    // Kick answers like this for a stream that is geo-blocked for the viewer.
+    const fetcher = jsonFetcher((url, init) => {
+      if (url === "https://kick.com/api/v2/channels/creator") {
+        return { id: 10, livestream: { id: 20, is_live: true } };
+      }
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
+        expect(init?.cache).toBe("no-store");
+        return { id: 10, livestream: null };
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    });
+
+    await expect(
+      kickAdapter(fetcher).checkChannel({
+        platform: "kick",
+        username: "creator",
+        url: "https://kick.com/creator",
+      }),
+    ).resolves.toMatchObject({ live: false, reason: "Kick channel is offline" });
+  });
+
   it("falls back to Kick channel page data when the channel API fails", async () => {
     const abort = new AbortController();
     const fetcher = jsonFetcher((url, init) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         throw new Error("Kick API unavailable");
       }
       if (url === "https://kick.com/creator") {
@@ -1218,7 +1241,7 @@ describe("KickAdapter", () => {
 
   it("treats Kick channel validation as invalid when API and page fallback both fail", async () => {
     const fetcher = jsonFetcher((url) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         throw new Error("Kick API unavailable");
       }
       if (url === "https://kick.com/creator") {
@@ -7518,6 +7541,121 @@ describe("TwitchAdapter integrity recovery", () => {
           },
         ],
       ]);
+    });
+
+    // The second channel's claim (#1458) must never open a page for a token.
+    it.each(["ChannelPointsContext", "ClaimCommunityPoints"])(
+      "renews no token for a best-effort claim when %s is rejected",
+      async (rejected) => {
+        const ensureIntegrity = integrityCallback();
+        const { fetcher, attempts } = rejectFirst(rejected, () => ({
+          data: {
+            community: {
+              channel: {
+                id: "channel-id",
+                self: { communityPoints: { availableClaim: { id: "claim-id" } } },
+              },
+            },
+          },
+        }));
+
+        await expect(
+          twitchAdapter(fetcher, ensureIntegrity).claimChannelPoints(
+            { platform: "twitch", username: "creator", url: "https://www.twitch.tv/creator" },
+            { bestEffort: true },
+          ),
+        ).rejects.toThrow(/integrity/i);
+
+        expect(attempts.get(rejected)).toBe(1);
+        expect(ensureIntegrity).not.toHaveBeenCalled();
+      },
+    );
+
+    it("claims an announced bonus with one best-effort request", async () => {
+      const ensureIntegrity = integrityCallback();
+      const operations: string[] = [];
+      const fetcher = jsonFetcher((_url, init) => {
+        operations.push(operation(init));
+        return { data: { claimCommunityPoints: { status: "SUCCESS" } } };
+      });
+      await expect(
+        twitchAdapter(fetcher, ensureIntegrity).claimChannelPoints(
+          { platform: "twitch", username: "creator", url: "https://www.twitch.tv/creator" },
+          { bestEffort: true, claimId: "claim-id", channelId: "channel-id" },
+        ),
+      ).resolves.toBe(true);
+      expect(operations).toEqual(["ClaimCommunityPoints"]);
+      expect(ensureIntegrity).not.toHaveBeenCalled();
+    });
+
+    it("claims nothing when the login now belongs to another channel", async () => {
+      const operations: string[] = [];
+      const fetcher = jsonFetcher((_url, init) => {
+        operations.push(operation(init));
+        return {
+          data: {
+            community: {
+              channel: {
+                id: "another-id",
+                self: { communityPoints: { availableClaim: { id: "claim-id" } } },
+              },
+            },
+          },
+        };
+      });
+      await expect(
+        twitchAdapter(fetcher, integrityCallback()).claimChannelPoints(
+          { platform: "twitch", username: "creator", url: "https://www.twitch.tv/creator" },
+          { bestEffort: true, channelId: "channel-id" },
+        ),
+      ).resolves.toBe(false);
+      expect(operations).toEqual(["ChannelPointsContext"]);
+    });
+
+    // #1457. The integrity rules are in twitchRaidIntegrity.test.ts.
+    it("joins a raid with the persisted mutation, without a token on a client that needs none", async () => {
+      const fetcher = jsonFetcher((_url, init) => {
+        expect(JSON.parse(String(init?.body))).toEqual({
+          operationName: "JoinRaid",
+          variables: { input: { raidID: "raid-1" } },
+          extensions: {
+            persistedQuery: {
+              version: 1,
+              sha256Hash: "c6a332a86d1087fbbb1a8623aa01bd1313d2386e7c63be60fdb2d1901f01a4ae",
+            },
+          },
+        });
+        return { data: { joinRaid: { raidID: "raid-1" } } };
+      });
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).resolves.toBeUndefined();
+    });
+
+    it("tells an unknown raid mutation apart from a refusal", async () => {
+      const fetcher = jsonFetcher(() => ({ errors: [{ message: "PersistedQueryNotFound" }] }));
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).rejects.toBeInstanceOf(RaidJoinUnsupportedError);
+    });
+
+    it("rejects a raid Twitch refused, without sending it again", async () => {
+      let sent = 0;
+      const fetcher = jsonFetcher(() => {
+        sent += 1;
+        return { data: { joinRaid: { error: { code: "NOT_FOUND" } } } };
+      });
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).rejects.toThrow("Twitch refused the raid: NOT_FOUND");
+      expect(sent).toBe(1);
+    });
+
+    it("rejects a raid answer without a result", async () => {
+      const fetcher = jsonFetcher(() => ({ data: { joinRaid: null } }));
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).rejects.toThrow("Twitch refused the raid");
     });
 
     it("propagates a second channel-points rejection without a third attempt", async () => {

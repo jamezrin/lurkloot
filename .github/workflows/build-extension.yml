@@ -20,6 +20,11 @@ on:
       sign_crx:
         type: boolean
         default: false
+    # The caller has no value. Declaring the name lets the protected `preview`
+    # job below resolve its environment secret from a nested reusable workflow.
+    secrets:
+      CRX_PRIVATE_KEY:
+        required: false
 
 permissions:
   contents: read

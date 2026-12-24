@@ -1,7 +1,8 @@
 [
   {
     "version": "2.0.0",
-    "description": "Lurkloot 2.0 is our biggest release yet. You can now farm from a desktop app or an Android phone, open the extension in a full tab, or run Lurkloot on a server and check in from your phone. The desktop app and CLI can farm several Twitch and Kick accounts at once, even two or more on the same platform.\n\nSpecial thanks to @Nevicar for 12 issues and 13 merged pull requests, from the Queue’s finish-time estimate and switching to preferred channels when they go live to streak sorting and Watchlist profile pictures, and for testing the desktop beta on a Mac.\n\nThanks to @EthanC for Discord alerts, @gyilkoss for fixing idle CLI connections, @mcanalejas for making skipped rewards easier to understand, and @flaviomartil for improving the macOS installation instructions. Thanks, too, to everyone who tested a build, reported a bug or suggested a better way to do something.\n\nWant to help shape the next release? Tell us what tripped you up, test a build, improve a translation or send a pull request. First-time contributors are welcome at https://github.com/jamezrin/lurkloot.",
+    "description": "Lurkloot 2.0 is our biggest release yet. You can now farm from a desktop app or an Android phone, open the extension in a full tab, or run Lurkloot on a server and check in from your phone. The desktop app and CLI can farm several Twitch and Kick accounts at once, even two or more on the same platform.\n\nSpecial thanks to @Nevicar for 20 issues and 19 merged pull requests, from the Queue’s finish-time estimate and switching to preferred channels when they go live to streak sorting and Watchlist profile pictures, and for testing the desktop beta on a Mac.\n\nThanks to @EthanC for Discord alerts, @gyilkoss for fixing idle CLI connections, @mcanalejas for making skipped rewards easier to understand, and @flaviomartil for improving the macOS installation instructions. Thanks, too, to everyone who tested a build, reported a bug or suggested a better way to do something.\n\nWant to help shape the next release? Tell us what tripped you up, test a build, improve a translation or send a pull request. First-time contributors are welcome at https://github.com/jamezrin/lurkloot.",
+    "shortDescription": "Lurkloot 2.0 is our biggest release yet, and Firefox is now officially supported, with automatic updates from Firefox Add-ons.\n\n- Open Lurkloot in a full browser tab to see your queue, games and completed campaigns together.\n- Enlarge the popup and the panel on Twitch and Kick up to 150%.\n- Keep Twitch watch streaks going in the background, without interrupting drops or opening extra tabs.\n- See which Twitch channels have turned off watch streaks or channel points.\n- See when the campaign you’re farming should finish, and choose which reward types come first.\n- Set a daily watch pause. Rewards are still claimed while it’s on.\n- Farm Alienware Arena points and single-game Twitch reward campaigns, and follow your Kick daily streak.\n- Choose from more than 25 new themes, with separate picks for light and dark.\n- The Lurkloot button is back in Kick’s redesigned top bar, and busy chats no longer cause high CPU use.\n\nYou can also run Lurkloot without a browser, as a desktop app, on a server or on an Android phone.\n\nThanks to @Nevicar, @EthanC, @gyilkoss, @mcanalejas, @flaviomartil and everyone who tested a build or reported a bug.",
     "changes": [
       {
         "kind": "new",
@@ -17,7 +18,7 @@
       },
       {
         "kind": "new",
-        "text": "Sign in from the desktop or web app with Import from the extension. Choose the platform and open the file saved by Export credentials. Delete the file after importing the sign-ins you need."
+        "text": "Sign in from the desktop or web app with Import from the extension. Choose the platform and open the file saved by Export credentials. If the Kick app on your iPhone loops after you scan the QR code, use this option to sign in. Delete the file after importing the sign-ins you need."
       },
       {
         "kind": "new",
@@ -25,7 +26,7 @@
       },
       {
         "kind": "new",
-        "text": "Lurkloot for Android is in alpha. Download lurkloot-android-2.0.0.apk from the release to farm Twitch drops on your phone, even with the screen locked. It needs Android 10 or later. Kick support is experimental, so use a test account."
+        "text": "Lurkloot for Android is in alpha. Download lurkloot-android-2.0.0.apk from the release to farm Twitch drops on your phone, even with the screen locked. The notification shows what each account is doing. It needs Android 10 or later. Kick support is experimental, so use a test account."
       },
       {
         "kind": "new",
@@ -37,11 +38,19 @@
       },
       {
         "kind": "new",
+        "text": "Use Popup size in Settings to enlarge the popup and its text up to 150%. The panel on Twitch and Kick grows with it."
+      },
+      {
+        "kind": "new",
         "text": "Watchlist now shows profile pictures for Twitch and Kick channels. If a picture isn’t available, you’ll see the channel’s initials."
       },
       {
         "kind": "new",
         "text": "Twitch watch streaks run in the background without interrupting drops or opening extra tabs. In Watchlist → Streaks, see Twitch’s counts and your history, filter to channels you follow, and sort by due status or highest streak."
+      },
+      {
+        "kind": "new",
+        "text": "Watchlist shows Points off when a Twitch channel has disabled channel points. If only watch streaks are off, the Streaks tab lets you know you still earn the bonus."
       },
       {
         "kind": "new",
@@ -57,7 +66,15 @@
       },
       {
         "kind": "new",
-        "text": "Choose Order by reward type to prioritize the rewards you want. Turn on Finish campaigns by Rewards to farm to move a campaign to Completed once you have everything you selected."
+        "text": "Choose Order by reward type to prioritize the rewards you want. Open a campaign in the Queue to see its reward types and why it ranks where it does. Turn on Finish campaigns by Rewards to farm to move a campaign to Completed once you have everything you selected."
+      },
+      {
+        "kind": "new",
+        "text": "On Twitch, turn on Put campaigns about to end before daily rewards if you’d rather not lose a campaign that’s running out of time. It moves ahead only when waiting for today’s daily rewards would leave too little time to finish a reward. It’s off by default."
+      },
+      {
+        "kind": "new",
+        "text": "Completed keeps campaigns you earned rewards from after Twitch or Kick stops listing them, up to 100 per platform. Turn off Keep finished campaigns in Settings to stop this and delete the saved copies."
       },
       {
         "kind": "new",
@@ -81,7 +98,7 @@
       },
       {
         "kind": "new",
-        "text": "The CLI and desktop app can send alerts to a Discord webhook. Alerts include the account username when known."
+        "text": "The CLI and desktop app can send alerts to a Discord webhook. Alerts include the account username when known. Once saved, the webhook address stays hidden in the app."
       },
       {
         "kind": "new",
@@ -145,7 +162,15 @@
       },
       {
         "kind": "fixed",
-        "text": "Twitch rewards now appear in earning order, including after you mark a subscription. Next reward and the farming target follow that order. Daily rewards also take priority over campaigns with earlier end dates."
+        "text": "Twitch rewards now appear in earning order, including after you mark a subscription. Next reward and the farming target follow that order. Daily rewards also take priority over campaigns with earlier end dates by default."
+      },
+      {
+        "kind": "fixed",
+        "text": "The Lurkloot button is back in Kick’s top bar after Kick’s redesign."
+      },
+      {
+        "kind": "fixed",
+        "text": "Watching a Twitch or Kick stream with a busy chat no longer causes high CPU use and constant disk writes."
       },
       {
         "kind": "fixed",
@@ -161,7 +186,7 @@
       },
       {
         "kind": "fixed",
-        "text": "Fixed a problem that could cause Twitch to reject a fresh integrity token after you imported a sign-in from the extension."
+        "text": "Fixed a problem that could cause Twitch to reject a fresh integrity token after you imported a sign-in from the extension. If Twitch’s check keeps failing, the CLI log now suggests signing in through your browser instead."
       },
       {
         "kind": "fixed",
@@ -171,7 +196,8 @@
         "kind": "fixed",
         "text": "Twitch removed the Fortnite extension, so Lurkloot hides it and keeps your settings in case it returns."
       }
-    ]
+    ],
+    "date": "2026-12-24"
   },
   {
     "version": "1.25.0",

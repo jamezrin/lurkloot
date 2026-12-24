@@ -14,6 +14,7 @@ import {
   type WatchStreakRow,
   watchStreakChoiceFor,
   watchStreakRows,
+  watchStreaksOff,
   viewWatchStreakRows,
 } from "@lurkloot/shared/watchStreaks";
 
@@ -158,6 +159,17 @@ describe("the rows of the Streaks tab", () => {
       { login: "dano", count: 4, kept: false, blocked: false, status: "offline" },
       { login: "listed", count: 0, kept: false, blocked: false, status: "offline" },
     ]);
+  });
+
+  it("carries when the platform last counted the channel", () => {
+    const counted = ago(60 * 24);
+    const [row] = watchStreakRows(
+      list([entry("dano", { countedAt: counted })]),
+      [],
+      choice(),
+      NOW,
+    )!;
+    expect(row).toMatchObject({ login: "dano", countedAt: counted });
   });
 
   it("marks a blocked channel's row, and never as being kept", () => {
@@ -313,5 +325,70 @@ describe("the Streaks tab's view of its rows", () => {
       ["c", undefined],
     ]);
     expect(shown[2]).not.toHaveProperty("followed");
+  });
+});
+
+describe("a channel with watch streaks switched off", () => {
+  const credited = (...days: string[]) =>
+    Object.fromEntries(days.map((day) => [day, "credited" as const]));
+  // Local noon on 14 December 2026.
+  const now = new Date(2026, 11, 14, 12).getTime();
+
+  it("is one when days were credited but the platform never counted it", () => {
+    expect(watchStreaksOff({ count: 0 }, credited("2026-12-10", "2026-12-11"), now)).toBe(true);
+  });
+
+  it("waits for a second credited day", () => {
+    expect(watchStreaksOff({ count: 0 }, credited("2026-12-11"), now)).toBe(false);
+    expect(watchStreaksOff({ count: 0 }, undefined, now)).toBe(false);
+  });
+
+  it("counts only credited days, not missed ones", () => {
+    expect(
+      watchStreaksOff({ count: 0 }, { "2026-12-10": "missed", "2026-12-11": "credited" }, now),
+    ).toBe(false);
+  });
+
+  it("is never one while the platform counts a streak", () => {
+    expect(watchStreaksOff({ count: 3 }, credited("2026-12-10", "2026-12-11"), now)).toBe(false);
+  });
+
+  it("is not a streak that ended: only days after the platform's last count", () => {
+    // Twitch counted it on the 11th and the count has since gone back to 0.
+    const countedAt = new Date(2026, 11, 11, 20).toISOString();
+    const days = credited("2026-12-09", "2026-12-10", "2026-12-11");
+    expect(watchStreaksOff({ count: 0, countedAt }, days, now)).toBe(false);
+    expect(
+      watchStreaksOff({ count: 0, countedAt }, { ...days, ...credited("2026-12-12") }, now),
+    ).toBe(false);
+    expect(
+      watchStreaksOff(
+        { count: 0, countedAt },
+        { ...days, ...credited("2026-12-12", "2026-12-13") },
+        now,
+      ),
+    ).toBe(true);
+  });
+
+  it("is not a streak that ended and left the list: only days after the last missed one", () => {
+    // Twitch dropped the broken streak, so the row has no count and no
+    // countedAt. The days before the miss belonged to the old streak.
+    const days = {
+      ...credited("2026-12-08", "2026-12-09", "2026-12-10"),
+      "2026-12-11": "missed" as const,
+    };
+    expect(watchStreaksOff({ count: 0 }, days, now)).toBe(false);
+    expect(watchStreaksOff({ count: 0 }, { ...days, ...credited("2026-12-12") }, now)).toBe(false);
+    expect(
+      watchStreaksOff({ count: 0 }, { ...days, ...credited("2026-12-12", "2026-12-13") }, now),
+    ).toBe(true);
+  });
+
+  it("is not one when the newest credited day is old", () => {
+    // A streak can break unseen after its last credit, while Lurkloot was not
+    // running, and Twitch can drop it: old credits prove nothing.
+    const days = credited("2026-11-20", "2026-11-21", "2026-12-06");
+    expect(watchStreaksOff({ count: 0 }, days, now)).toBe(false);
+    expect(watchStreaksOff({ count: 0 }, { ...days, ...credited("2026-12-07") }, now)).toBe(true);
   });
 });

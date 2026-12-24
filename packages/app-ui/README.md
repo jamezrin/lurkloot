@@ -94,7 +94,8 @@ That answers `/v1` from `fixture/controlPlane.ts`: the popup's demo campaigns
 and a simulated sign-in that stores nothing. It starts with two Twitch accounts,
 one of which has to sign in again, and one Kick account. Set
 `LURKLOOT_FIXTURE_ACCOUNTS=none` to start with none, and `LURKLOOT_FIXTURE_TOKEN`
-to make the fixture require a bearer token too. The top of the file says how to
+to make the fixture require a bearer token too. `LURKLOOT_FIXTURE_UPDATE=9.1.0`
+shows the notice that a newer version is out. The top of the file says how to
 sign in as somebody else, or be refused.
 
 ## Building

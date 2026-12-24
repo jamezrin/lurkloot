@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farmuj wszystko"
   },
+  "queueFixUndoSkips": {
+    "message": "Cofnij pominięcia"
+  },
   "queueFixGames": {
     "message": "Otwórz Gry"
   },
@@ -211,6 +214,45 @@
   },
   "completedRemoveAllConfirm": {
     "message": "Usunąć wszystkie trwale?"
+  },
+  "rewardCodesTitle": {
+    "message": "Kody nagród"
+  },
+  "rewardCodeExpires": {
+    "message": "Wygasa $1"
+  },
+  "rewardCodeShow": {
+    "message": "Pokaż kod"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 nie zwrócił kodu. Spróbuj ponownie albo znajdź go w swoim ekwipunku dropów."
+  },
+  "rewardCodeCopy": {
+    "message": "Kopiuj kod"
+  },
+  "rewardCodeCopied": {
+    "message": "Skopiowano"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Nie udało się skopiować kodu. Zaznacz go i skopiuj samodzielnie."
+  },
+  "rewardCodeRedeem": {
+    "message": "Zrealizuj"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Oznacz jako zrealizowany"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Oznacz jako niezrealizowany"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Pokaż zrealizowane ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Ukryj zrealizowane"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 nie pokazuje Lurkloot Twoich kodów nagród. Znajdź je w swoim ekwipunku dropów."
   },
   "settingsTitle": {
     "message": "Ustawienia"
@@ -305,6 +347,24 @@
   "watchingLabel": {
     "message": "Oglądanie"
   },
+  "switchChannel": {
+    "message": "Zmień kanał"
+  },
+  "switchChannelSearching": {
+    "message": "Szukanie innego kanału…"
+  },
+  "switchChannelDone": {
+    "message": "Teraz oglądane: $1"
+  },
+  "switchChannelNone": {
+    "message": "Teraz nie ma innego kanału"
+  },
+  "switchChannelLimited": {
+    "message": "Otwarto zbyt wiele kart. Spróbuj później."
+  },
+  "switchChannelFailed": {
+    "message": "Nie udało się zmienić kanału. Spróbuj ponownie."
+  },
   "farmingLabel": {
     "message": "Farmienie"
   },
@@ -361,6 +421,9 @@
   },
   "tipExcludedCampaigns": {
     "message": "Wykluczyłeś kampanię przez pomyłkę? Jest w Pominięte w Kolejce, z przyciskiem, aby ją przywrócić."
+  },
+  "tipCampaignMode": {
+    "message": "Chcesz wybrać, co ma być farmione? Przełącz suwak u góry na „Tylko wybrane”."
   },
   "tipTranslations": {
     "message": "Tłumaczenia są utrzymywane automatycznie przez AI. Pomóż je ulepszyć na GitHub."
@@ -605,6 +668,12 @@
   "expired": {
     "message": "Wygasłe"
   },
+  "campaignSetAside": {
+    "message": "Odłożona do $1, ponieważ oglądanie nie przyniosło postępu dropu. Inne kampanie idą pierwsze."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Oglądanie nie przynosi postępu dropu. Nadal jest oglądana, bo nie ma teraz nic innego do farmienia."
+  },
   "excluded": {
     "message": "Wykluczone"
   },
@@ -716,6 +785,12 @@
   "themeAlwaysDark": {
     "message": "Zawsze ciemny"
   },
+  "popupSizeTitle": {
+    "message": "Rozmiar popup"
+  },
+  "popupSizeDescription": {
+    "message": "Powiększa popup i jego tekst, a także panel na Twitch i Kick. Przy większych rozmiarach na raz mieści się mniej."
+  },
   "settingsGroupAppearance": {
     "message": "Wygląd i zachowanie"
   },
@@ -732,7 +807,7 @@
     "message": "Rozpocznij farmienie zaraz po załadowaniu rozszerzenia."
   },
   "notificationsDescription": {
-    "message": "Alerty, gdy nagrody są gotowe lub kampanie się kończą."
+    "message": "Alerty o nagrodach, zakończonych kampaniach i problemach wymagających Twojej uwagi."
   },
   "settingsGroupNotifications": {
     "message": "Powiadomienia"
@@ -749,6 +824,12 @@
   "noDropsLeftDescription": {
     "message": "Powiadom, gdy wszystkie aktywne kampanie są wyczerpane."
   },
+  "notifyProblemsTitle": {
+    "message": "Problemy"
+  },
+  "notifyProblemsDescription": {
+    "message": "Powiadom, gdy konto wymaga ponownego logowania lub farmienie przestaje działać."
+  },
   "notificationChannelDiscordTitle": {
     "message": "Webhook Discord"
   },
@@ -758,11 +839,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "To nie jest adres webhooka Discord. Skopiuj go z ustawień Integracje kanału; zaczyna się od https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "Temat ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Wysyłaj też powyższe alerty do tematu ntfy, na ntfy.sh lub na własnym serwerze. Każdy, kto zna adres otwartego tematu, może go odczytać, więc wybierz nazwę tematu, którą trudno odgadnąć."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "Adres tematu"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "To nie jest adres tematu. Składa się z adresu serwera i nazwy tematu, na przykład https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Token dostępu (tylko jeśli temat go wymaga)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "To nie jest token dostępu ntfy. Skopiuj go z konta ntfy; zaczyna się od tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "Serwer ntfy odmówił dostępu do tego tematu. Sprawdź token dostępu i to, czy ma prawo pisać w temacie."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "Ten adres nie przyjął wiadomości jako tematu ntfy. Sprawdź adres tematu."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Bot Telegram"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Wysyłaj też powyższe alerty na czat Telegrama, przez własnego bota. Utwórz bota w @BotFather, a potem napisz do niego wiadomość lub dodaj go do grupy."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Token bota"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "To nie jest token bota. Skopiuj go z @BotFather; składa się z liczby, dwukropka i długiego kodu."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "ID czatu"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "To nie jest ID czatu. To liczba, która dla grupy zaczyna się od minusa, albo @name publicznego kanału."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram nie przyjmuje tego tokena bota. Skopiuj go ponownie z @BotFather."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "Bot nie może pisać na tym czacie. Sprawdź ID czatu oraz to, czy wysłano botowi wiadomość lub dodano go do grupy."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "Webhook JSON"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Wysyłaj też każdy powyższy alert w formacie JSON na własny adres, na przykład na serwer automatyki domowej. Wklej jego adres lub zostaw pole puste."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot nie może użyć tego adresu. Musi zaczynać się od http:// lub https:// i nie może zawierać nazwy użytkownika, hasła ani znaku #."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "Serwer odmówił dostępu. Sprawdź, czy adres jest pełny, wraz z kluczem, jeśli jest potrzebny."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "Pod tym adresem serwer nic nie ma. Sprawdź adres."
+  },
   "notificationChannelTestButton": {
     "message": "Wyślij test"
   },
   "notificationChannelTestSent": {
-    "message": "Wiadomość testowa wysłana. Sprawdź kanał."
+    "message": "Wiadomość testowa wysłana. Sprawdź, czy dotarła."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord nie przyjmuje już tego webhooka. Mógł zostać usunięty; wklej nowy adres."
@@ -773,8 +917,23 @@
   "notificationChannelTestUnreachable": {
     "message": "Nie udało się połączyć z usługą $1. Sprawdź połączenie i spróbuj ponownie."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Nie udało się połączyć z serwerem. Sprawdź adres oraz to, czy serwer działa i jest dostępny z miejsca, w którym działa Lurkloot."
+  },
+  "notificationChannelTestServerError": {
+    "message": "Serwer odpowiedział błędem $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "Ten adres przekierowuje na inny, na który Lurkloot nie przechodzi. Wpisz ostateczny adres."
+  },
   "notificationChannelTestFailed": {
     "message": "Usługa $1 nie przyjęła wiadomości testowej."
+  },
+  "notificationChannelNotSaved": {
+    "message": "Nie udało się zapisać: $1. Naciśnij Enter w polu, aby spróbować ponownie."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "Zapisany token dostępu należał do poprzedniego serwera, więc został usunięty. Wpisz token dla tego serwera, jeśli jest potrzebny."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Ustawiane przez zmienną $1 tam, gdzie działa Lurkloot. Zmień ją tam."
@@ -808,6 +967,21 @@
   },
   "preferKnownChannelsDescription": {
     "message": "Gdy drop jest na wielu kanałach, wybiera ten, który obserwujesz lub masz na Watchlist, zamiast nieznanego."
+  },
+  "preferredStreamLanguagesTitle": {
+    "message": "Preferowane języki transmisji"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "Gdy drop jest na wielu kanałach, wybiera ten, który nadaje w pierwszym języku z Twojej listy, potem w następnym, zamiast kanału z większą liczbą widzów. Nigdy nie zostawia dropu bez farmienia."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Preferowany język $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "Brak"
+  },
+  "streamLanguageAse": {
+    "message": "Amerykański język migowy"
   },
   "completedByRewardFilterTitle": {
     "message": "Kończ kampanie według Nagród do farmienia"
@@ -989,6 +1163,9 @@
   "campaignRejectionNotPinned": {
     "message": "Jej grupa kolejki nie farmi żadnych typów nagród. Przypnij ją, aby ją farmić."
   },
+  "campaignRejectionNotPicked": {
+    "message": "Tej kampanii nie wybrano."
+  },
   "campaignRejectionGroupOff": {
     "message": "Jej grupa kolejki nie farmi żadnych typów nagród."
   },
@@ -1003,6 +1180,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Nagrody z typów, które farmisz, są już zdobyte."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Zostały tylko pominięte przez ciebie nagrody."
   },
   "campaignRejectionNoRewards": {
     "message": "Ta kampania nie ma nagród do farmienia."
@@ -1048,6 +1228,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "Odbierz bonus, gdy tylko Twitch go udostępni. Wyłącz, aby sprawdzać tylko raz na minutę."
+  },
+  "joinRaidsTitle": {
+    "message": "Dołączaj do najazdów"
+  },
+  "joinRaidsDescription": {
+    "message": "Gdy oglądany kanał zrobi najazd na inny kanał, dołącz do najazdu. Czy to przyniesie bonusowe punkty, decyduje Twitch. Lurkloot z tego powodu nie przechodzi na inny kanał."
   },
   "alwaysEnterChatTitle": {
     "message": "Zawsze wchodź na czat kanału"
@@ -1310,11 +1496,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 nie ma kwalifikujących dropów do farmienia."
   },
+  "notificationSignInNeeded": {
+    "message": "Wymaga logowania"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Twoje konto $1 jest wylogowane. Zaloguj się ponownie do $1, aby dalej farmić."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farmienie przestało działać"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Farmienie na $1 nadal się nie udaje. Otwórz Lurkloot, aby zobaczyć, co poszło nie tak."
+  },
   "notificationTestTitle": {
     "message": "Wiadomość testowa Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Alerty o nagrodach i o braku dropów będą publikowane tutaj."
+    "message": "Lurkloot będzie tutaj publikować swoje alerty."
   },
   "notificationCampaignEnds": {
     "message": "Kończy się $1"
@@ -1327,6 +1525,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Znajdź kod dla $1 w swoim ekwipunku dropów na $2."
+  },
+  "notificationCodeExpiring": {
+    "message": "Kod wkrótce wygasa"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Twój kod dla $1 wygasa za mniej niż dzień. Zrealizuj go przed tym czasem."
+  },
+  "notificationCodeExpires": {
+    "message": "Wygasa $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
@@ -1544,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "Ten plik nie jest prawidłowym eksportem ustawień Lurkloot."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Ustawienia zaimportowano, ale ustawienie „$1” wyłączono, ponieważ nie można użyć jego godzin lub strefy czasowej."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot nie mógł wyeksportować ustawień. Spróbuj ponownie."
   },
@@ -1597,6 +1807,9 @@
   },
   "activityFarmingStopped": {
     "message": "Zatrzymano farmienie $1 z $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Odłożono $1 do $2: oglądanie nie przyniosło postępu dropu."
   },
   "activityRewardClaimed": {
     "message": "Odebrano $1 z $2."
@@ -2294,6 +2507,45 @@
   "campaignFewerChannels": {
     "message": "Pokaż mniej"
   },
+  "campaignModeTitle": {
+    "message": "Kampanie do farmienia"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot farmi każdą znalezioną kampanię albo tylko te, które wybierzesz w Kolejce."
+  },
+  "campaignModeAll": {
+    "message": "Wszystkie kampanie"
+  },
+  "campaignModePicked": {
+    "message": "Tylko wybrane"
+  },
+  "campaignModeAllHint": {
+    "message": "Każda kampania jest farmiona, chyba że ją wykluczysz."
+  },
+  "campaignModePickedHint": {
+    "message": "Farmione są tylko kampanie, które wybierzesz. Aby wybrać kampanię, naciśnij Farmuj przy niej w Kolejce. Włączenie tej opcji wybiera przypięte kampanie oraz te, które już rozpoczęto."
+  },
+  "campaignFarm": {
+    "message": "Farmuj"
+  },
+  "campaignFarmHint": {
+    "message": "Farmuj tę kampanię"
+  },
+  "campaignFarmUndo": {
+    "message": "Wybrana. Kliknij, aby przestać ją farmić"
+  },
+  "campaignExcludeQuick": {
+    "message": "Wyklucz tę kampanię"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Wykluczona. Kliknij, aby cofnąć"
+  },
+  "queueNotPicked": {
+    "message": "Jeszcze niewybrane"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Brak wybranych kampanii do farmienia. Naciśnij Farmuj przy kampanii poniżej."
+  },
   "campaignExclude": {
     "message": "Wyklucz"
   },
@@ -2332,6 +2584,21 @@
   },
   "rewardMissed": {
     "message": "Nie zdobyto na czas"
+  },
+  "rewardSkip": {
+    "message": "Pomiń"
+  },
+  "rewardSkipNamed": {
+    "message": "Pomiń $1"
+  },
+  "rewardSkipped": {
+    "message": "Pominięta"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Nadal farmiona: inna nagroda najpierw jej potrzebuje"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Cofnij pominięcie nagrody $1"
   },
   "rankReasonPinned": {
     "message": "Przypięte na $1"
@@ -2429,6 +2696,27 @@
   "blockedChannelHint": {
     "message": "Na Twoich zablokowanych kanałach, więc Lurkloot nigdy go nie ogląda."
   },
+  "channelPointsOff": {
+    "message": "Punkty wyłączone"
+  },
+  "channelPointsOffHint": {
+    "message": "Ten kanał wyłączył punkty kanału, więc oglądanie ich nie przynosi punktów. Lurkloot nadal obserwuje go z Watchlist, gdy nadaje na żywo."
+  },
+  "channelPointsBalance": {
+    "message": "Punkty kanału: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Punkty kanału: $1, ostatnio sprawdzono $2"
+  },
+  "channelPointsUnread": {
+    "message": "Punkty kanału jeszcze nie sprawdzone"
+  },
+  "channelPointsNone": {
+    "message": "Brak punktów"
+  },
+  "channelPointsNoneHint": {
+    "message": "Ten kanał nie ma punktów kanału."
+  },
   "watchlistStreakToggle": {
     "message": "Podtrzymuj serię oglądania na $1"
   },
@@ -2447,6 +2735,18 @@
   "watchStreakDefaultDescription": {
     "message": "Które płomienie są włączone od początku. Kanał, który sam przełączysz, zostaje w ustawionym stanie."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "Zdobywaj punkty kanału na drugim kanale"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Gdy Lurkloot ogląda jeden kanał, ogląda też kolejny nadający na żywo kanał z Watchlist dla jego punktów kanału. Serie oglądania mają pierwszeństwo."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Także oglądany"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot ogląda też ten kanał dla jego punktów kanału, oprócz tego, który ogląda teraz."
+  },
   "watchStreakKeeping": {
     "message": "Podtrzymywane"
   },
@@ -2461,6 +2761,15 @@
   },
   "watchStreakNew": {
     "message": "Brak serii"
+  },
+  "watchStreaksNotPossible": {
+    "message": "Serie oglądania są niemożliwe na tym kanale."
+  },
+  "watchStreaksOff": {
+    "message": "Serie wyłączone · bonus nadal zdobywany."
+  },
+  "watchStreaksOffHint": {
+    "message": "Ten kanał wyłączył serie oglądania, więc Twitch nie prowadzi dla niego licznika serii. Oglądanie nadal daje premię w punktach kanału za serię oglądania, którą pokazuje Śledzenie serii oglądania."
   },
   "watchStreaksUnavailable": {
     "message": "Lista serii Twitcha nie może być teraz odczytana, więc serie są wstrzymane."
@@ -2953,6 +3262,12 @@
   },
   "appDismiss": {
     "message": "Zamknij"
+  },
+  "appUpdateAvailable": {
+    "message": "Wyszedł Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Jak zaktualizować"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 jest gotowy do instalacji."

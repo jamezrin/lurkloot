@@ -1,4 +1,7 @@
 import { type DiscordChannelConfig, discordChannelSpec } from "./notificationChannels/discord";
+import { type NtfyChannelConfig, ntfyChannelSpec } from "./notificationChannels/ntfy";
+import { type TelegramChannelConfig, telegramChannelSpec } from "./notificationChannels/telegram";
+import { type WebhookChannelConfig, webhookChannelSpec } from "./notificationChannels/webhook";
 import { isRecord } from "./records";
 
 // Notification channels (#1214): the places besides the host's own OS
@@ -11,11 +14,14 @@ import { isRecord } from "./records";
 // Everything here is pure and shared, so every host accepts and rejects the
 // same values.
 
-export type NotificationChannelId = "discord";
+export type NotificationChannelId = "discord" | "ntfy" | "telegram" | "webhook";
 
 // The settings block, one entry per channel.
 export interface NotificationSettings {
   discord: DiscordChannelConfig;
+  ntfy: NtfyChannelConfig;
+  telegram: TelegramChannelConfig;
+  webhook: WebhookChannelConfig;
 }
 
 // A settings patch for the block: per channel, only the fields it changes.
@@ -25,9 +31,16 @@ export type NotificationSettingsPatch = {
 
 export interface NotificationChannelField {
   key: string;
-  // A credential: masked in the UI and wherever a host prints settings, never
-  // exported, and kept out of diagnostics.
-  kind: "secret";
+  // "secret" is a credential: masked in the UI and wherever a host prints
+  // settings, never in an answer of `lurkloot serve`, and kept out of
+  // diagnostics. "plain" is shown as it is. Neither is ever exported.
+  kind: "secret" | "plain";
+  // The channel works without it.
+  optional?: true;
+  // For a secret that is sent to an address the user enters: the key of that
+  // address. It is only ever used with the server it was saved for (see
+  // withoutMovedSecrets), so the spec needs a `destination` too.
+  sentTo?: string;
   maxLength: number;
   placeholder: string;
   // The environment variable a command-line host may take the value from
@@ -55,13 +68,22 @@ export interface NotificationChannelSpec<C> {
   // Literal locale keys, never built from the id.
   titleKey: string;
   descriptionKey: string;
-  // Shown when the service says the saved setup no longer works.
+  // Shown when the service refuses the saved credentials, or says the setup no
+  // longer works.
   unauthorizedKey: string;
+  // Shown when the service answers but does not know where to post: no such
+  // chat, topic or address (the "destination" problem of a failed test).
+  destinationKey?: string;
+  // The user picks the server, which may be their own. A failed test then says
+  // to check the address and gives the status, rather than naming a service.
+  ownServer?: true;
   // Strict: an unknown field or a value that does not parse is an issue, and
   // the messages never quote the value. A blank value is valid and means off.
   // What it returns is canonical, so parsing its own output changes nothing.
   parse(raw: unknown): NotificationChannelParse<C>;
   isConfigured(config: C): boolean;
+  // The server the setup's `sentTo` secrets go to, "" for none.
+  destination?(config: C): string;
   // Matches the channel's secret in free text, so diagnostics redact it even
   // when the value itself is not known (diagnostics.ts).
   secretPattern?: RegExp;
@@ -73,7 +95,14 @@ type NotificationChannelSpecs = {
 
 export const NOTIFICATION_CHANNELS: NotificationChannelSpecs = {
   discord: discordChannelSpec,
+  ntfy: ntfyChannelSpec,
+  telegram: telegramChannelSpec,
+  webhook: webhookChannelSpec,
 };
+
+// A channel's spec where its config's own type does not matter.
+const specOf = (id: NotificationChannelId): NotificationChannelSpec<unknown> =>
+  NOTIFICATION_CHANNELS[id];
 
 export const NOTIFICATION_CHANNEL_IDS = Object.keys(
   NOTIFICATION_CHANNELS,
@@ -140,7 +169,7 @@ export function normalizeNotificationSettings(raw: unknown): NotificationSetting
   const source = isRecord(raw) ? raw : {};
   const settings = defaultNotificationSettings() as unknown as Record<string, unknown>;
   for (const id of NOTIFICATION_CHANNEL_IDS) {
-    settings[id] = normalizeChannel(NOTIFICATION_CHANNELS[id], source[id]);
+    settings[id] = normalizeChannel(specOf(id), source[id]);
   }
   return settings as unknown as NotificationSettings;
 }
@@ -178,6 +207,44 @@ export function overlayNotificationSettings(
     else if (isRecord(entry)) merged[id] = { ...current[id], ...entry };
   }
   return merged as unknown as NotificationSettings;
+}
+
+// Applied to every settings change that reaches a host able to send, before the
+// change is laid over `current`: a saved secret stays with the server it was
+// saved for (#1450). When the patch moves a channel to another server, or
+// clears its address, a `sentTo` secret the patch does not set itself is
+// removed with it. The host decides this, never the UI, so whoever can change
+// the address cannot have the secret sent to a server of their choice. A patch
+// that needs nothing removed is returned as it is, and so is a channel that
+// does not parse, for validation to reject.
+export function withoutMovedSecrets(
+  current: NotificationSettings,
+  patch: NotificationSettingsPatch,
+): NotificationSettingsPatch {
+  if (!isRecord(patch)) return patch;
+  let next: Record<string, unknown> = patch;
+  for (const id of NOTIFICATION_CHANNEL_IDS) {
+    const entry: unknown = patch[id];
+    if (!isRecord(entry)) continue;
+    const removed = movedSecrets(specOf(id), current[id], entry);
+    if (removed) next = { ...next, [id]: { ...entry, ...removed } };
+  }
+  return next as NotificationSettingsPatch;
+}
+
+function movedSecrets(
+  spec: NotificationChannelSpec<unknown>,
+  current: object,
+  entry: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (!spec.destination) return undefined;
+  const parsed = spec.parse({ ...current, ...entry });
+  if (!parsed.ok || spec.destination(parsed.config) === spec.destination(current)) return undefined;
+  const defaults = spec.defaults as Record<string, unknown>;
+  const left = spec.fields.filter((field) => field.sentTo && entry[field.key] === undefined);
+  return left.length > 0
+    ? Object.fromEntries(left.map(({ key }) => [key, defaults[key]]))
+    : undefined;
 }
 
 // Every secret field's value that is set, for a host to keep out of what it

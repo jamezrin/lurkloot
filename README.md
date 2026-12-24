@@ -65,11 +65,13 @@ You sign in to Twitch or Kick as usual, enable the platform, and leave Lurkloot 
 
 Most watching happens in the background, with no stream video and no video ads. If a watch cannot continue that way, Lurkloot opens a muted tab for that channel. That tab plays the stream, so a platform ad can run there.
 
-The popup is one workspace for both platforms. The queue shows what is being farmed. Pin campaigns and drag them into order, rank favourite games, limit farming to chosen categories, block categories, exclude channels, and choose which reward Lurkloot prefers when several are available.
+The popup is one workspace for both platforms. The queue shows what is being farmed. Pin campaigns and drag them into order, rank favourite games, limit farming to chosen categories, block categories and channels, and choose which types of reward to farm and in what order. Finished campaigns stay listed under Completed. Open Lurkloot in a full browser tab when you want more room.
 
-When no drop, extension, or other reward is eligible, the Watchlist takes over. Add the channels you want watched, and Lurkloot picks one that is live. On Kick, that watch time also counts toward your profile level and badges.
+When no drop, extension, or other reward is eligible, the Watchlist takes over. Add the channels you want watched, and Lurkloot picks one that is live. On Kick, that watch time also counts toward your profile level and badges. Twitch watch streaks run in the background alongside your drops, for the channels you choose.
 
 ## Optional extras
+
+Set a [daily watch pause](https://lurkloot.jamezrin.com/guide/settings/daily-pause) to stop watching at the same time each day, while rewards are still claimed. Pick from more than 25 [themes](https://lurkloot.jamezrin.com/guide/settings/themes), with separate choices for light and dark. The desktop app and CLI can also [send alerts](https://lurkloot.jamezrin.com/guide/settings/notifications) to Discord, ntfy, Telegram or a JSON webhook of your own.
 
 NoPixel earns daily packs and can join giveaways. Alienware Arena earns Arena points, once your Twitch account is linked to it. Each stays off until you enable it in the popup, and enabling it asks the browser for access to that extension's site. Fortnite support is paused because Twitch removed its extension. Drop campaigns are still watched first unless you change the order.
 

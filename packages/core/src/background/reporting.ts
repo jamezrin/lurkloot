@@ -13,6 +13,8 @@ import type {
   ResolvedCompatibility,
 } from "@lurkloot/shared/compatibility";
 import { removalsOf, shownAccountId } from "@lurkloot/shared/campaignFilters";
+import { farmedRewards } from "@lurkloot/shared/campaignFarming";
+import { awaitsPick } from "@lurkloot/shared/campaignPicks";
 import { isCodeReward, isWatchReward } from "@lurkloot/shared/rewards";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { withActivityDiagnostics } from "../core/activityDiagnostics";
@@ -34,14 +36,55 @@ const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationRewardFromCampaign: "$1 from $2",
   notificationCodeReady: "Code ready to redeem",
   notificationCodeReadyMessage: "Find the code for $1 in your $2 drops inventory.",
+  notificationCodeExpiring: "Code expires soon",
+  notificationCodeExpiringMessage:
+    "Your code for $1 expires in less than a day. Redeem it before then.",
+  notificationCodeExpires: "Expires $1",
   notificationNoDropsLeftMessage: "$1 has no eligible drops to farm.",
   notificationChallengeClaimed: "Challenge reward claimed",
   notificationChallengeReward: "You won a $1 card from your $2 challenge.",
   notificationTestTitle: "Lurkloot test message",
-  notificationTestMessage: "Reward and no-drops alerts will be posted here.",
+  notificationSignInNeeded: "Sign-in needed",
+  notificationSignInNeededMessage:
+    "Your $1 account is signed out. Sign in to $1 again to keep farming.",
+  notificationFarmingStopped: "Farming stopped working",
+  notificationFarmingStoppedMessage:
+    "Farming on $1 keeps failing. Open Lurkloot to see what went wrong.",
+  notificationTestMessage: "Lurkloot will post its alerts here.",
   notificationCampaignEnds: "Ends $1",
   notificationCampaignEnded: "Ended $1",
 };
+
+// Whether the platform farms only picked campaigns and has just run out of
+// them. Unpicked campaigns are not drops the user is waiting for, and the pick
+// list alone proves nothing, since it keeps ids of campaigns long gone. So a
+// pick must be stored with nothing left to earn, or have had something to earn
+// in `previous` and no longer be listed for the same account. A pick yet to
+// start proves nothing either: its drops are still to come.
+function pickedDropsExhausted(
+  state: SchedulerState,
+  previous: SchedulerState | undefined,
+  platform: Platform,
+  settings: EngineSettings,
+): boolean {
+  const { excludedCampaignIds } = settings.platform[platform];
+  const picksOf = (source: SchedulerState): DropCampaign[] =>
+    source.campaigns[platform].filter(
+      ({ id, status, eligibility }) =>
+        status !== "upcoming"
+        && eligibility !== "upcoming"
+        && !awaitsPick(id, settings.platform[platform])
+        && !excludedCampaignIds.includes(id),
+    );
+  const earnable = (campaign: DropCampaign) => hasEarnableReward(campaign, settings);
+  const picks = picksOf(state);
+  if (picks.length > 0) return !picks.some(earnable);
+  return (
+    previous !== undefined
+    && shownAccountId(previous, platform) === shownAccountId(state, platform)
+    && picksOf(previous).some(earnable)
+  );
+}
 
 function newlyEarnedRewards(
   previous: SchedulerState,
@@ -72,13 +115,15 @@ function newlyEarnedRewards(
   return earned;
 }
 
-function hasEarnableReward(campaign: DropCampaign): boolean {
+// Judged by the rewards the Queue farms: one the user skipped, or of a type they
+// leave out, is no drop they wait for.
+function hasEarnableReward(campaign: DropCampaign, settings: EngineSettings): boolean {
   return (
     campaign.status === "active"
     && !hasCampaignEnded(campaign)
     && campaign.accountLinked !== false
     && (!campaign.eligibility || campaign.eligibility === "eligible")
-    && campaign.rewards.some(
+    && farmedRewards(campaign, settings).some(
       (reward) =>
         isWatchReward(reward)
         && reward.status !== "claimed"
@@ -602,15 +647,25 @@ export function createReporting<S extends EngineSettings>(
     }
 
     if (settings.notifyNoDropsLeft) {
-      const isDropsExhausted = (state: SchedulerState, platform: Platform): boolean =>
-        state.sessions[platform].status === "idle"
-        // Removing every campaign from Completed leaves none stored; that is
-        // still a platform whose drops ran out, not one that was never read.
-        && (state.campaigns[platform].length > 0
-          || Boolean(
-            removalsOf(state.removedCampaigns?.[platform], shownAccountId(state, platform))?.length,
-          ))
-        && state.campaigns[platform].every((campaign) => !hasEarnableReward(campaign));
+      const isDropsExhausted = (
+        state: SchedulerState,
+        platform: Platform,
+        before?: SchedulerState,
+      ): boolean => {
+        if (state.sessions[platform].status !== "idle") return false;
+        if (settings.platform[platform].campaignMode === "picked")
+          return pickedDropsExhausted(state, before, platform, settings);
+        return (
+          // Removing every campaign from Completed leaves none stored; that is
+          // still a platform whose drops ran out, not one that was never read.
+          (state.campaigns[platform].length > 0
+            || Boolean(
+              removalsOf(state.removedCampaigns?.[platform], shownAccountId(state, platform))
+                ?.length,
+            ))
+          && state.campaigns[platform].every((campaign) => !hasEarnableReward(campaign, settings))
+        );
+      };
 
       for (const platform of PLATFORMS) {
         if (
@@ -618,7 +673,7 @@ export function createReporting<S extends EngineSettings>(
           // Only on the transition into the exhausted state, so the
           // notification fires once instead of re-firing every tick (~1/min)
           // for as long as the platform stays out of earnable drops.
-          && isDropsExhausted(next, platform)
+          && isDropsExhausted(next, platform, previous)
           && !isDropsExhausted(previous, platform)
         ) {
           await notify(settings, {

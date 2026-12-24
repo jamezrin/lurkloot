@@ -139,6 +139,19 @@ const kickRealtimeFetcher = createKickFetcher({
   background: (url, init) => fetchKickInBackground<unknown>(url, init),
 });
 const KICK_PAGE_CONTEXT_URL = "https://kick.com/drops/inventory";
+// Channel points balances are only shown (#1455), so they fall back to a Kick
+// page that is already open and never open one. They are also no evidence for or
+// against the managed page: they neither keep it nor retire it.
+const kickBalanceFetcher = createKickFetcher({
+  background: (url, init) => fetchKickInBackground<unknown>(url, init),
+  pageFetch: (url, init) =>
+    fetchJsonInPage<unknown>(KICK_PAGE_CONTEXT_URL, url, init, {
+      retainPageContext: { platform: "kick" },
+      existingContextOnly: true,
+      inspectDocument: inspectKickDocument,
+      challengeError: kickHttpChallenge,
+    }),
+});
 const TWITCH_EXTENSION_LANE_KEY = "twitchExtensionLane";
 const createBrowserWebSocket: WebSocketFactory = (url) =>
   new WebSocket(url) as unknown as WebSocketLike;
@@ -267,6 +280,7 @@ function createExtensionAdapter(
             compatibility: resolution.compatibility.twitch,
             discoveryState: twitchDiscoveryState,
             strictCampaignAvailability: settings.platform.twitch.strictCampaignAvailability,
+            readStreamLanguages: settings.preferredStreamLanguages.length > 0,
             currentIntegrity: currentValidTwitchIntegrity,
             heartbeatIdentity: "web",
             heartbeatFetchText: twitchHeartbeatFetchText,
@@ -304,6 +318,7 @@ function createExtensionAdapter(
             discoveryState: kickDiscoveryState,
             realtime: { connection: kickRealtime, kickOrigin: true },
             realtimeFetcher: kickRealtimeFetcher,
+            balanceFetcher: kickBalanceFetcher,
           },
           emit,
         );
@@ -322,11 +337,11 @@ const controller = createBackgroundController<ExtensionSettings>({
   },
   events: {
     report: reportEvents,
-    notify: async ({ title, message }) => {
+    notify: async ({ title, message, accountName }) => {
       await browser.notifications.create({
         type: "basic",
         iconUrl: browser.runtime.getURL("/icon/128.png"),
-        title,
+        title: accountName ? `${title}: ${accountName}` : title,
         message,
       });
     },
@@ -334,7 +349,10 @@ const controller = createBackgroundController<ExtensionSettings>({
   },
   jobs: createAlarmJobScheduler(browser.alarms),
   tabRegistry,
-  credentials: { checkAvailability: checkCredentialAvailability },
+  credentials: {
+    checkAvailability: checkCredentialAvailability,
+    platformRemovesCredentials: true,
+  },
   adapters: {
     createAdapter: createExtensionAdapter,
     createAdapters: (emit, settings) => {
@@ -510,6 +528,7 @@ function resetExtension(): Promise<RuntimeSnapshot<ExtensionSettings>> {
 // Credential export reads the user's live session cookies, which only the
 // extension can do. Keep it ahead of activity routing and core delegation.
 const dispatchRuntimeMessage = createRuntimeMessageDispatcher({
+  extensionOrigin,
   exportCliCredentials: () =>
     buildCliCredentialBlob(async (url, name, partitionedUnder) => {
       try {

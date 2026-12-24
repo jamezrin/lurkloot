@@ -1,6 +1,7 @@
 import type { StoredNotificationSecrets } from "@lurkloot/shared/notificationChannels";
 import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type {
+  CampaignMode,
   CategorySelection,
   ExtensionSettings,
   Platform,
@@ -23,6 +24,7 @@ import {
 } from "./settingsRegistry";
 import { resetPatch, type ShownScope } from "./accountSettings";
 import {
+  type AppliedSettingsImport,
   hasSettingsActions,
   SettingsActions,
   settingsActionsSearchText,
@@ -30,6 +32,7 @@ import {
 } from "./settingsActions";
 import { filterSettingsTree } from "./settingsSearch";
 import { usePopupRuntime, useT } from "./context";
+import { usePopupScalable } from "./themes/appearance";
 import { ViewToolbar } from "./viewToolbar";
 import { Segmented } from "./controls";
 import { cn, Pill, scrollIntoPanel } from "./primitives";
@@ -75,6 +78,7 @@ export function SettingsView({
   hostSettingsGroups,
   focusGroupId,
   onOpenGames,
+  onCampaignModeChange,
   showSubscriptionChoice,
   viewedAccount,
   platformSwitch,
@@ -94,9 +98,9 @@ export function SettingsView({
   onExportCredentials?: () => void | Promise<void>;
   // Optional: download the current settings as a portable JSON file.
   onExportSettings?: () => void | Promise<void>;
-  // Optional: prompt for a settings file and apply it. Resolves false when the
+  // Optional: prompt for a settings file and apply it. Resolves null when the
   // user cancels the file picker, throws when the file is invalid/corrupt.
-  onImportSettings?: () => Promise<boolean>;
+  onImportSettings?: () => Promise<AppliedSettingsImport | null>;
   onReset?: () => Promise<void>;
   exportConfirmationResetKey: number;
   compatibilityRegistry?: PopupCompatibilityRegistry;
@@ -105,6 +109,7 @@ export function SettingsView({
   // The host's own groups of settings (PopupWindowFrame.settingsGroups).
   hostSettingsGroups?: readonly PopupHostSettingsGroup[];
   onOpenGames?(platform: Platform): void;
+  onCampaignModeChange?(platform: Platform, mode: CampaignMode): void;
   // Per platform, whether its campaigns include a subscription reward.
   showSubscriptionChoice?: Partial<Record<Platform, boolean>>;
   // Set only where each account has its own settings (the host's
@@ -123,6 +128,7 @@ export function SettingsView({
   const t = useT();
   const accountPlatform = viewedAccount?.platform;
   const hostCapabilities = useHostCapabilities();
+  const popupScalable = usePopupScalable();
   const hostManagedNotificationFields = usePopupRuntime().adapter.hostManagedNotificationFields;
   // A host without the capability gets no handler, so every check below
   // treats the action as absent.
@@ -166,10 +172,12 @@ export function SettingsView({
         compatibilityResolution,
         ...(hostSettingsGroups ? { hostGroups: hostSettingsGroups } : {}),
         onOpenGames,
+        onCampaignModeChange,
         showSubscriptionChoice,
         hostCapabilities,
         ...(accountPlatform ? { accountPlatform } : {}),
         ...(platformSwitch ? { platformSwitch } : {}),
+        popupScalable,
         ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
         ...(storedNotificationSecrets ? { storedNotificationSecrets } : {}),
       }),
@@ -183,10 +191,12 @@ export function SettingsView({
       compatibilityResolution,
       hostSettingsGroups,
       onOpenGames,
+      onCampaignModeChange,
       showSubscriptionChoice,
       hostCapabilities,
       accountPlatform,
       platformSwitch,
+      popupScalable,
       hostManagedNotificationFields,
       storedNotificationSecrets,
     ],

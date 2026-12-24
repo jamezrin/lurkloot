@@ -11,6 +11,7 @@ import type {
   DropCampaign,
   DropReward,
   ExtensionSettings,
+  ManagedWatchTab,
   Platform,
   PreparedWatchTab,
   SchedulerState,
@@ -47,6 +48,7 @@ import type {
   ChannelPointsClaimNotice,
   ChannelPointsPushOwners,
   PlaybackNotice,
+  RaidNotice,
 } from "@lurkloot/core/channelPointsPush";
 import type { ChatPresenceClient, ChatPresenceTarget } from "@lurkloot/core/chatPresence";
 import type { ChatPresenceStatus } from "@lurkloot/shared/models";
@@ -132,6 +134,7 @@ class FakeDiscoverySignalController implements DiscoverySignalController {
 
 class FakeChannelPointsPushController {
   claimsSubscribed = false;
+  pointsAvailable = true;
   starts = 0;
   stops = 0;
   startBarrier?: Promise<void>;
@@ -141,10 +144,14 @@ class FakeChannelPointsPushController {
   onWatchStreakEarned?: ChannelPointsPushOwners["onWatchStreakEarned"];
   // The points-earned owner from the latest start (activity summary).
   onPointsEarned?: ChannelPointsPushOwners["onPointsEarned"];
+  // The balance owner from the latest start (#1455).
+  onBalance?: ChannelPointsPushOwners["onBalance"];
   // The watched channel's playback owner from the latest start (#759).
   playback?: ChannelPointsPushOwners["playback"];
   // The watching provider's broadcast owner from the latest start (#757).
   extensionBroadcast?: ChannelPointsPushOwners["extensionBroadcast"];
+  // The watched channel's raid owner from the latest start (#1457).
+  raid?: ChannelPointsPushOwners["raid"];
   private readonly events: DiagnosticEvent[] = [];
 
   async start(
@@ -161,8 +168,10 @@ class FakeChannelPointsPushController {
     this.onClaimAvailable = next.onClaimAvailable;
     this.onWatchStreakEarned = next.onWatchStreakEarned;
     this.onPointsEarned = next.onPointsEarned;
+    this.onBalance = next.onBalance;
     this.playback = next.playback;
     this.extensionBroadcast = next.extensionBroadcast;
+    this.raid = next.raid;
   }
 
   emitClaim(notice: ChannelPointsClaimNotice): void {
@@ -175,6 +184,10 @@ class FakeChannelPointsPushController {
 
   emitPlayback(type: PlaybackNotice["type"]): void {
     if (this.playback) this.playback.onNotice({ type, channelId: this.playback.channelId });
+  }
+
+  emitRaid(raidId: string, type: RaidNotice["type"] = "raid-update"): void {
+    if (this.raid) this.raid.onNotice({ type, raidId, channelId: this.raid.channelId });
   }
 
   pushDiagnostic(message: string): void {
@@ -190,7 +203,9 @@ class FakeChannelPointsPushController {
     this.onClaimAvailable = undefined;
     this.onWatchStreakEarned = undefined;
     this.onPointsEarned = undefined;
+    this.onBalance = undefined;
     this.playback = undefined;
+    this.raid = undefined;
     this.claimsSubscribed = false;
   }
 }
@@ -480,7 +495,9 @@ export function harness(
         return watchTabs[session.platform].stop(session, options);
       },
     ),
-    closeManagedTabs: vi.fn(async () => undefined),
+    closeManagedTabs: vi.fn<
+      (tabs: ManagedWatchTab[], origin?: string) => Promise<ManagedWatchTab[]>
+    >(async () => []),
     applyAdFocus: vi.fn<
       (
         platform: Platform,

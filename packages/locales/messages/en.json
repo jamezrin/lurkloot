@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farm all"
   },
+  "queueFixUndoSkips": {
+    "message": "Undo skips"
+  },
   "queueFixGames": {
     "message": "Open Games"
   },
@@ -211,6 +214,45 @@
   },
   "completedRemoveAllConfirm": {
     "message": "Remove all permanently?"
+  },
+  "rewardCodesTitle": {
+    "message": "Reward codes"
+  },
+  "rewardCodeExpires": {
+    "message": "Expires $1"
+  },
+  "rewardCodeShow": {
+    "message": "Show code"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 did not give the code. Try again, or find it in your Drops inventory."
+  },
+  "rewardCodeCopy": {
+    "message": "Copy code"
+  },
+  "rewardCodeCopied": {
+    "message": "Copied"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Could not copy the code. Select it and copy it yourself."
+  },
+  "rewardCodeRedeem": {
+    "message": "Redeem"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Mark as redeemed"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Mark as not redeemed"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Show redeemed ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Hide redeemed"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 is not showing your reward codes to Lurkloot. Find them in your Drops inventory."
   },
   "settingsTitle": {
     "message": "Settings"
@@ -305,6 +347,24 @@
   "watchingLabel": {
     "message": "Watching"
   },
+  "switchChannel": {
+    "message": "Switch channel"
+  },
+  "switchChannelSearching": {
+    "message": "Looking for another channel…"
+  },
+  "switchChannelDone": {
+    "message": "Now watching $1"
+  },
+  "switchChannelNone": {
+    "message": "No other channel to switch to right now"
+  },
+  "switchChannelLimited": {
+    "message": "Too many tabs opened. Try again later."
+  },
+  "switchChannelFailed": {
+    "message": "Could not switch channel. Try again."
+  },
   "farmingLabel": {
     "message": "Farming"
   },
@@ -361,6 +421,9 @@
   },
   "tipExcludedCampaigns": {
     "message": "Excluded a campaign by mistake? It is under Skipped in the Queue, with a button to put it back."
+  },
+  "tipCampaignMode": {
+    "message": "Want to choose what gets farmed? Set the switch above to Only ones I pick."
   },
   "tipTranslations": {
     "message": "Translations are maintained automatically with AI. Help improve them on GitHub."
@@ -605,6 +668,12 @@
   "expired": {
     "message": "Expired"
   },
+  "campaignSetAside": {
+    "message": "Set aside until $1, because watching it earned no drop progress. Other campaigns go first."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Watching it earns no drop progress. It is still being watched because nothing else can be farmed right now."
+  },
   "excluded": {
     "message": "Excluded"
   },
@@ -716,6 +785,12 @@
   "themeAlwaysDark": {
     "message": "Always dark"
   },
+  "popupSizeTitle": {
+    "message": "Popup size"
+  },
+  "popupSizeDescription": {
+    "message": "Makes the popup and its text larger, and the panel on Twitch and Kick too. At larger sizes, less fits at once."
+  },
   "settingsGroupAppearance": {
     "message": "Appearance & behavior"
   },
@@ -732,7 +807,7 @@
     "message": "Begin farming as soon as the extension loads."
   },
   "notificationsDescription": {
-    "message": "Alerts when rewards are ready or campaigns finish."
+    "message": "Alerts about rewards, finished campaigns, and problems that need you."
   },
   "settingsGroupNotifications": {
     "message": "Notifications"
@@ -749,6 +824,12 @@
   "noDropsLeftDescription": {
     "message": "Notify when all active campaigns are exhausted."
   },
+  "notifyProblemsTitle": {
+    "message": "Problems"
+  },
+  "notifyProblemsDescription": {
+    "message": "Notify when an account needs to sign in again or farming stops working."
+  },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
   },
@@ -758,11 +839,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "That is not a Discord webhook URL. Copy it from the channel's Integrations settings; it starts with https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "ntfy topic"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Also send the alerts above to an ntfy topic, on ntfy.sh or on your own server. Anyone who knows the URL of an open topic can read it, so pick a topic name that is hard to guess."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "Topic URL"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "That is not a topic URL. It is the server's address and the topic's name, such as https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Access token (only if the topic needs one)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "That is not an ntfy access token. Copy it from your ntfy account; it starts with tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "The ntfy server refused access to this topic. Check the access token, and that it may write to the topic."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "This address did not take the message as an ntfy topic. Check the topic URL."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram bot"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Also send the alerts above to a Telegram chat, from your own bot. Create the bot with @BotFather, then send it a message or add it to the group."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Bot token"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "That is not a bot token. Copy it from @BotFather; it is a number, a colon and a long code."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "Chat ID"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "That is not a chat ID. It is a number, which starts with a minus sign for a group, or the @name of a public channel."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram does not accept this bot token. Copy it from @BotFather again."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "The bot cannot write to this chat. Check the chat ID, and that you sent the bot a message or added it to the group."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON webhook"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Also send each alert above as JSON to an address of your own, such as a home automation server. Paste its URL, or leave it empty."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot cannot use this address. It must start with http:// or https://, with no user name, password or # in it."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "The server refused access. Check that the URL is complete, with any key it needs."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "The server has nothing at this address. Check the URL."
+  },
   "notificationChannelTestButton": {
     "message": "Send test"
   },
   "notificationChannelTestSent": {
-    "message": "Test message sent. Check the channel."
+    "message": "Test message sent. Check that it arrived."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord no longer accepts this webhook. It may have been deleted; paste a new URL."
@@ -773,8 +917,23 @@
   "notificationChannelTestUnreachable": {
     "message": "Could not reach $1. Check the connection and try again."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Could not reach the server. Check the address, and that the server is running and can be reached from where Lurkloot runs."
+  },
+  "notificationChannelTestServerError": {
+    "message": "The server answered with error $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "This address redirects to another one, which Lurkloot does not follow. Enter the final address."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 did not accept the test message."
+  },
+  "notificationChannelNotSaved": {
+    "message": "Could not save: $1. Press Enter in the field to try again."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "The saved access token was for the previous server, so it was removed. Enter the one for this server if it needs one."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Set by $1 where Lurkloot runs. Change it there."
@@ -808,6 +967,21 @@
   },
   "preferKnownChannelsDescription": {
     "message": "When a drop is available on several channels, picks one you follow or listed in your Watchlist over an unfamiliar one."
+  },
+  "preferredStreamLanguagesTitle": {
+    "message": "Preferred stream languages"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "When a drop is available on several channels, picks one streaming in your first language, then the next, over one with more viewers. Never leaves a drop unfarmed."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Preferred language $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "None"
+  },
+  "streamLanguageAse": {
+    "message": "American Sign Language"
   },
   "completedByRewardFilterTitle": {
     "message": "Finish campaigns by Rewards to farm"
@@ -989,6 +1163,9 @@
   "campaignRejectionNotPinned": {
     "message": "Its Queue group farms no reward types. Pin it to farm it."
   },
+  "campaignRejectionNotPicked": {
+    "message": "You have not picked this campaign."
+  },
   "campaignRejectionGroupOff": {
     "message": "Its Queue group farms no reward types."
   },
@@ -1003,6 +1180,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Its rewards of the types you farm are earned."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Only rewards you skipped are left."
   },
   "campaignRejectionNoRewards": {
     "message": "This campaign has no farmable rewards."
@@ -1048,6 +1228,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "Claim the bonus as soon as Twitch makes it available. Turn off to only check once a minute."
+  },
+  "joinRaidsTitle": {
+    "message": "Join raids"
+  },
+  "joinRaidsDescription": {
+    "message": "When the channel being watched raids another one, join the raid. Twitch decides whether that gives bonus points. Lurkloot does not move to the other channel because of it."
   },
   "alwaysEnterChatTitle": {
     "message": "Always enter channel chat"
@@ -1310,11 +1496,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 has no eligible drops to farm."
   },
+  "notificationSignInNeeded": {
+    "message": "Sign-in needed"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Your $1 account is signed out. Sign in to $1 again to keep farming."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farming stopped working"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Farming on $1 keeps failing. Open Lurkloot to see what went wrong."
+  },
   "notificationTestTitle": {
     "message": "Lurkloot test message"
   },
   "notificationTestMessage": {
-    "message": "Reward and no-drops alerts will be posted here."
+    "message": "Lurkloot will post its alerts here."
   },
   "notificationCampaignEnds": {
     "message": "Ends $1"
@@ -1327,6 +1525,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Find the code for $1 in your $2 drops inventory."
+  },
+  "notificationCodeExpiring": {
+    "message": "Code expires soon"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Your code for $1 expires in less than a day. Redeem it before then."
+  },
+  "notificationCodeExpires": {
+    "message": "Expires $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
@@ -1544,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "That file isn't a valid Lurkloot settings export."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Settings imported, but “$1” was turned off because its times or time zone can't be used."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot couldn't export your settings. Try again."
   },
@@ -1597,6 +1807,9 @@
   },
   "activityFarmingStopped": {
     "message": "Stopped farming $1 from $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Set aside $1 until $2: watching it earned no drop progress."
   },
   "activityRewardClaimed": {
     "message": "Claimed $1 from $2."
@@ -2294,6 +2507,45 @@
   "campaignFewerChannels": {
     "message": "Show fewer"
   },
+  "campaignModeTitle": {
+    "message": "Campaigns to farm"
+  },
+  "campaignModeDescription": {
+    "message": "Farm every campaign Lurkloot finds, or only the ones you pick in the Queue."
+  },
+  "campaignModeAll": {
+    "message": "All campaigns"
+  },
+  "campaignModePicked": {
+    "message": "Only ones I pick"
+  },
+  "campaignModeAllHint": {
+    "message": "Every campaign is farmed unless you exclude it."
+  },
+  "campaignModePickedHint": {
+    "message": "Only the campaigns you pick are farmed. To pick one, press Farm on it in the Queue. Switching this on picks your pinned campaigns and the ones you have started."
+  },
+  "campaignFarm": {
+    "message": "Farm"
+  },
+  "campaignFarmHint": {
+    "message": "Farm this campaign"
+  },
+  "campaignFarmUndo": {
+    "message": "Picked. Click to stop farming it"
+  },
+  "campaignExcludeQuick": {
+    "message": "Exclude this campaign"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Excluded. Click to undo"
+  },
+  "queueNotPicked": {
+    "message": "Not picked"
+  },
+  "queueEmptyNotPicked": {
+    "message": "No picked campaigns to farm. Press Farm on a campaign below."
+  },
   "campaignExclude": {
     "message": "Exclude"
   },
@@ -2332,6 +2584,21 @@
   },
   "rewardMissed": {
     "message": "Not earned in time"
+  },
+  "rewardSkip": {
+    "message": "Skip"
+  },
+  "rewardSkipNamed": {
+    "message": "Skip $1"
+  },
+  "rewardSkipped": {
+    "message": "Skipped"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Still farmed: another reward needs it first"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Undo skipping $1"
   },
   "rankReasonPinned": {
     "message": "Pinned at $1"
@@ -2429,6 +2696,27 @@
   "blockedChannelHint": {
     "message": "On your blocked channels, so Lurkloot never watches it."
   },
+  "channelPointsOff": {
+    "message": "Points off"
+  },
+  "channelPointsOffHint": {
+    "message": "This channel has turned channel points off, so watching it earns none. Lurkloot still watches it from the Watchlist when it is live."
+  },
+  "channelPointsBalance": {
+    "message": "Channel points: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Channel points: $1, last read $2"
+  },
+  "channelPointsUnread": {
+    "message": "Channel points not read yet"
+  },
+  "channelPointsNone": {
+    "message": "No points"
+  },
+  "channelPointsNoneHint": {
+    "message": "This channel has no channel points."
+  },
   "watchlistStreakToggle": {
     "message": "Keep the watch streak on $1"
   },
@@ -2447,6 +2735,18 @@
   "watchStreakDefaultDescription": {
     "message": "Which flames start out on. A channel you switch yourself stays as you set it."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "Earn points on a second channel"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "While Lurkloot watches one channel, it also watches the next live channel on your Watchlist for its channel points. Watch streaks go first."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Also watching"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot also watches this channel for its channel points, beside the one it is watching now."
+  },
   "watchStreakKeeping": {
     "message": "Keeping now"
   },
@@ -2461,6 +2761,15 @@
   },
   "watchStreakNew": {
     "message": "No streak yet"
+  },
+  "watchStreaksNotPossible": {
+    "message": "Watch streaks not possible on this channel."
+  },
+  "watchStreaksOff": {
+    "message": "Channel has streaks off · bonus still earned."
+  },
+  "watchStreaksOffHint": {
+    "message": "This channel has turned watch streaks off, so Twitch keeps no streak count for it. Watching still earns the watch streak's channel point bonus, which is what the Watch Streak Tracker shows."
   },
   "watchStreaksUnavailable": {
     "message": "Twitch's streak list can't be read right now, so streaks are paused."
@@ -2953,6 +3262,12 @@
   },
   "appDismiss": {
     "message": "Dismiss"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 is out."
+  },
+  "appUpdateHow": {
+    "message": "How to update"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 is ready to install."

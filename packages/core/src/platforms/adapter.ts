@@ -15,6 +15,7 @@ import type {
   WatchStreakStream,
   WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
+import type { ChannelLanguage, StreamLanguage } from "@lurkloot/shared/streamLanguages";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { ResolvedCompatibility } from "../compatibility/types";
@@ -75,8 +76,37 @@ export interface AdapterOperationOptions {
 
 export interface ChannelPointsClaimOptions extends AdapterOperationOptions {
   claimId?: string;
+  // The channel the bonus must belong to. Without a claimId, nothing is claimed
+  // when the lookup answers for another one.
   channelId?: string;
+  // Handed the balance when the claim check's own answer carries one, so the
+  // Watchlist does not ask for it again.
+  onBalance?: (seen: ChannelPointsBalanceSeen) => void;
+  // Uses the credentials at hand: no token is renewed and no page is opened, so
+  // a refusal rejects. The transport's own recovery from a transient error or an
+  // unknown stored query still applies.
+  bestEffort?: true;
 }
+
+// A channel points balance the platform sent without being asked for it: in a
+// claim check's answer, or in a live event. The channel is named by login, by
+// platform id or by both.
+export interface ChannelPointsBalanceSeen {
+  points: number;
+  // Lowercase.
+  login?: string;
+  channelId?: string;
+  // The account the platform says it belongs to.
+  accountId: string;
+}
+
+// What the platform answered about the account's points on one channel.
+// "refused" means it turned the request away as such, not the channel: a
+// security block, a rejected sign-in or a rate limit.
+export type ChannelPointsBalanceRead =
+  | { outcome: "balance"; points: number; channelId?: string; accountId?: string }
+  | { outcome: "none"; channelId?: string; accountId?: string }
+  | { outcome: "refused"; reason: string };
 
 export interface ChannelCheckRequest {
   channel: ChannelCandidate;
@@ -121,6 +151,30 @@ export interface KnownChannelChecks {
     campaign: DropCampaign,
     streams: ChannelCheck[],
   ): Promise<CandidateChannelSelection>;
+}
+
+// "Preferred stream languages" for one discovery refresh. The adapter holds the
+// answers for a while and pauses after a failure (LanguageLookupState).
+export interface ChannelLanguageLookup {
+  // What `listed` leaves open: the languages the platform told, by lowercase
+  // login, and live channels of the campaign's category in a preferred language
+  // that `listed` misses, best language first. `skip` holds the logins that do
+  // not count as found, such as blocked channels. `limit` is how many of the
+  // languages still matter: the channel being watched is in the next one.
+  // Undefined when nothing was looked up. Never rejects, except when aborted.
+  find(
+    campaign: DropCampaign,
+    listed: readonly ChannelCandidate[],
+    options: { signal?: AbortSignal; skip: ReadonlySet<string>; limit: number },
+  ): Promise<FoundChannelLanguages | undefined>;
+}
+
+export interface FoundChannelLanguages {
+  languages: ReadonlyMap<string, ChannelLanguage>;
+  channels: ChannelCandidate[];
+  // False for an answer held from an earlier refresh: what the platform said
+  // since stands over it.
+  fresh: boolean;
 }
 
 export interface KickPageContextCycleObservation {
@@ -174,7 +228,7 @@ export interface WatchStreakSource {
   // One minute watched. Rejects when the platform does not accept it. An
   // accepted event proves nothing about the streak.
   sendEvent(
-    entry: WatchStreakEntry,
+    channel: Pick<WatchStreakEntry, "channelId" | "login" | "stream">,
     accountId: string,
     options?: AdapterOperationOptions,
   ): Promise<void>;
@@ -196,6 +250,53 @@ export interface WatchStreakSource {
   read(
     options?: AdapterOperationOptions,
   ): Promise<{ accountId: string; entries: WatchStreakEntry[] }>;
+}
+
+// A reward the platform's inventory says the account completed. It may come with
+// a code or not: only a check tells.
+export interface CompletedReward {
+  campaignId: string;
+  rewardId: string;
+  rewardName: string;
+  gameName?: string;
+  // Where the platform says to redeem it. A reward with one likely has a code.
+  redeemUrl?: string;
+}
+
+// What a check of one reward found. It never carries the code.
+export type RewardCodeCheck =
+  | { kind: "code"; expiresAt?: string; redeemUrl?: string }
+  // The platform has no code for it, or not yet.
+  | { kind: "none" }
+  // The platform refused or did not answer, which says nothing about the reward.
+  | { kind: "unavailable" };
+
+// The codes the account's rewards came with (#1454). A code is a bearer value,
+// so only `reveal` returns one, and no answer, error or diagnostic of the others
+// may hold it. A platform that refuses this sign-in is "unavailable", never an
+// error. No request opens a tab or refreshes an integrity token.
+export interface RewardCodeSource {
+  // The rewards of the account and whose they are, or undefined when the
+  // platform did not show them.
+  list(
+    options?: AdapterOperationOptions,
+  ): Promise<{ accountId?: string; rewards: CompletedReward[] } | undefined>;
+  check(reward: CompletedReward, options?: AdapterOperationOptions): Promise<RewardCodeCheck>;
+  // The code, or undefined when the platform gave none.
+  reveal(
+    reward: Pick<CompletedReward, "campaignId" | "rewardId">,
+    options?: AdapterOperationOptions,
+  ): Promise<string | undefined>;
+}
+
+// The campaigns with the farmed one marked as not read (progressUnread).
+export function withUnreadProgress(
+  campaigns: DropCampaign[],
+  farmedCampaignId: string | undefined,
+): DropCampaign[] {
+  return campaigns.map((campaign) =>
+    campaign.id === farmedCampaignId ? { ...campaign, progressUnread: true } : campaign,
+  );
 }
 
 export interface PlatformAdapter {
@@ -230,6 +331,15 @@ export interface PlatformAdapter {
     candidates: ChannelCandidate[],
     options?: AdapterOperationOptions,
   ): Promise<KnownChannelChecks>;
+  // Starts a refresh's language lookup. Called only with languages to look for.
+  // `current` is the channel being watched, whose language is wanted too.
+  prepareLanguageLookup?(
+    languages: readonly StreamLanguage[],
+    current?: ChannelCandidate,
+  ): ChannelLanguageLookup;
+  // Whether that lookup also helps a campaign with a channel allow list. Not
+  // where checking those channels already tells their language.
+  readonly allowListLanguageLookup?: true;
   // Logins of live channels the signed-in account follows, used for general
   // campaign discovery and for ranking candidates that qualify.
   listFollowedChannels?(options?: AdapterOperationOptions): Promise<string[]>;
@@ -262,6 +372,9 @@ export interface PlatformAdapter {
     channel: ChannelCandidate,
     options?: ChannelPointsClaimOptions,
   ): Promise<boolean>;
+  // Joins a raid the watched channel started, by the platform's own raid id
+  // (#1457). Rejects when the platform refuses it.
+  joinRaid?(raidId: string, options?: AdapterOperationOptions): Promise<void>;
   // Claims any completed, unclaimed gamification challenges for the logged-in
   // account and reports what was won. Account-level, so it takes no channel and
   // runs regardless of whether a watch session is active.
@@ -287,8 +400,25 @@ export interface PlatformAdapter {
     logins: readonly string[],
     options?: AdapterOperationOptions,
   ): Promise<Record<string, WatchlistChannelStatus>>;
+  // Reads whether each of these channels (lowercase logins) has channel points
+  // turned on, for the Watchlist's rows only. A channel the platform did not
+  // answer for is left out. Rejects only when nothing could be read.
+  fetchChannelPointsEnabled?(
+    logins: readonly string[],
+    options?: AdapterOperationOptions,
+  ): Promise<Record<string, boolean>>;
+  // Reads the signed-in account's channel points on one channel (lowercase
+  // login), for the Watchlist's rows only. One plain request that never opens a
+  // tab or asks for a new token. A channel that does not exist has no points.
+  // Rejects when the read failed without the platform refusing it.
+  fetchChannelPointsBalance?(
+    login: string,
+    options?: AdapterOperationOptions,
+  ): Promise<ChannelPointsBalanceRead>;
   // Present when the platform keeps watch streaks Lurkloot can read.
   readonly watchStreaks?: WatchStreakSource;
+  // Present when the platform keeps codes for rewards in the account's inventory.
+  readonly rewardCodes?: RewardCodeSource;
   // Live search of the platform's categories/games, powering the "Farm only these
   // categories" picker in Settings. Returns id + name (+ box art) matches.
   searchCategories?(query: string): Promise<CategorySelection[]>;

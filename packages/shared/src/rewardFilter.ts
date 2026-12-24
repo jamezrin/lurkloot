@@ -10,6 +10,7 @@ import type {
 } from "./models";
 import { campaignRankTier } from "./ranking";
 import { rewardRequiresSubscription } from "./rewards";
+import { skippedRewardIds } from "./skippedRewards";
 
 export const REWARD_KINDS: readonly RewardKind[] = ["item", "badge", "emote"];
 
@@ -211,25 +212,31 @@ export function campaignRewardGroup(campaign: DropCampaign, settings: EngineSett
   return tier === "pinned" ? "pinned" : tier === "favourite" ? "favourite" : "other";
 }
 
-// The filter one campaign is judged by: its group's kinds and the shared
-// subscription mode. Every group list holds those same kinds, so whatever
-// reads the result (isRewardFilterNarrowed, rewardMatchesFilter) sees exactly
-// that campaign's filter.
+// One campaign's filter also leaves out the rewards the user skipped in it
+// (#1459).
+export interface CampaignRewardFilter extends RewardFilter {
+  skippedRewardIds?: readonly string[];
+}
+
+// The filter one campaign is judged by: its group's kinds, the shared
+// subscription mode and the campaign's skipped rewards. Every group list holds
+// those same kinds, so whatever reads the result (isRewardFilterNarrowed,
+// rewardMatchesFilter) sees exactly that campaign's filter.
 export function campaignRewardFilter(
   campaign: DropCampaign,
   settings: EngineSettings,
   group: RewardGroup = campaignRewardGroup(campaign, settings),
-): RewardFilter {
-  const filter = normalizeRewardFilter(
-    settings.platform[campaign.platform].rewardFilter,
-    campaign.platform,
-  );
+): CampaignRewardFilter {
+  const platformSettings = settings.platform[campaign.platform];
+  const filter = normalizeRewardFilter(platformSettings.rewardFilter, campaign.platform);
   const kinds = rewardGroupKinds(filter, group);
+  const skipped = skippedRewardIds(platformSettings, campaign.id);
   return {
     kinds: [...kinds],
     subscriptions: filter.subscriptions,
     pinnedKinds: [...kinds],
     favouriteKinds: [...kinds],
+    ...(skipped.length > 0 ? { skippedRewardIds: skipped } : {}),
   };
 }
 
@@ -274,7 +281,12 @@ export function campaignRewardKinds(
   });
 }
 
-export function rewardMatchesFilter(reward: DropReward, filter: RewardFilter): boolean {
+export function rewardMatchesFilter(reward: DropReward, filter: CampaignRewardFilter): boolean {
+  return !filter.skippedRewardIds?.includes(reward.id) && rewardMatchesTypes(reward, filter);
+}
+
+// The Rewards to farm half of the filter, whether or not the reward is skipped.
+export function rewardMatchesTypes(reward: DropReward, filter: RewardFilter): boolean {
   if (!rewardKinds(reward).some((kind) => filter.kinds.includes(kind))) return false;
   return subscriptionMatches(reward, filter.subscriptions);
 }
@@ -287,11 +299,12 @@ function subscriptionMatches(reward: DropReward, mode: SubscriptionRewardMode): 
   return requires;
 }
 
+// Judged by the types alone: a skipped reward is no reason to change them.
 export function campaignFilterMiss(
   campaign: Pick<DropCampaign, "rewards">,
   filter: RewardFilter,
 ): RewardFilterMiss | undefined {
-  if (campaign.rewards.some((reward) => rewardMatchesFilter(reward, filter))) return undefined;
+  if (campaign.rewards.some((reward) => rewardMatchesTypes(reward, filter))) return undefined;
   const kindHit = campaign.rewards.some((reward) =>
     rewardKinds(reward).some((kind) => filter.kinds.includes(kind)),
   );

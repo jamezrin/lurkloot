@@ -5,15 +5,19 @@ import {
   type PlatformAuthMessageKey,
   type PlatformAuthReasonCode,
   type PlatformAuthStatus,
+  type PlatformProblemAlerts,
   type SchedulerState,
 } from "@lurkloot/shared/models";
 import { normalizeCriticalHealth } from "@lurkloot/shared/criticalHealth";
 import { isRecord } from "@lurkloot/shared/records";
 import { currentReasonCode } from "@lurkloot/shared/events";
 import { normalizeWatchStreakState } from "./watchStreaks";
+import { normalizeSecondChannels } from "./secondChannel";
 import { normalizeRemovedCampaigns } from "./removedCampaigns";
 import { normalizeCampaignAccounts, normalizeCampaignHistory } from "./campaignHistory";
+import { normalizeCampaignHolds } from "./campaignHolds";
 import { normalizeObtainedRewardTimes } from "./obtainedRewards";
+import { normalizeRewardCodes } from "./rewardCodes";
 import { normalizeStoredCampaigns } from "./storedCampaigns";
 
 const AUTH_STATUSES = new Set<PlatformAuthStatus>([
@@ -163,10 +167,14 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
       ? normalizedCriticalHealth
       : undefined;
   const watchStreaks = normalizeStoredWatchStreaks(stored?.watchStreaks);
+  const secondChannels = normalizeSecondChannels(stored?.secondChannels);
   const removedCampaigns = normalizeRemovedCampaigns(stored?.removedCampaigns);
   const obtainedRewardTimes = normalizeObtainedRewardTimes(stored?.obtainedRewardTimes);
   const campaignHistory = normalizeCampaignHistory(stored?.campaignHistory);
+  const campaignHolds = normalizeCampaignHolds(stored?.campaignHolds);
   const campaignAccounts = normalizeCampaignAccounts(stored?.campaignAccounts);
+  const problemAlerts = normalizeProblemAlerts(stored?.problemAlerts);
+  const rewardCodes = normalizeRewardCodes(stored?.rewardCodes);
   return {
     ...DEFAULT_STATE,
     ...operationalState,
@@ -185,11 +193,48 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
     campaigns: normalizeStoredCampaigns({ ...DEFAULT_STATE.campaigns, ...stored?.campaigns }),
     ...(criticalHealth ? { criticalHealth } : {}),
     ...(watchStreaks ? { watchStreaks } : { watchStreaks: undefined }),
+    ...(secondChannels ? { secondChannels } : { secondChannels: undefined }),
     ...(removedCampaigns ? { removedCampaigns } : { removedCampaigns: undefined }),
     ...(obtainedRewardTimes ? { obtainedRewardTimes } : { obtainedRewardTimes: undefined }),
+    ...(rewardCodes ? { rewardCodes } : { rewardCodes: undefined }),
     ...(campaignHistory ? { campaignHistory } : { campaignHistory: undefined }),
+    ...(campaignHolds ? { campaignHolds } : { campaignHolds: undefined }),
     ...(campaignAccounts ? { campaignAccounts } : { campaignAccounts: undefined }),
+    ...(problemAlerts ? { problemAlerts } : { problemAlerts: undefined }),
   };
+}
+
+function normalizeProblemAlerts(value: unknown): SchedulerState["problemAlerts"] {
+  if (!isRecord(value)) return undefined;
+  const normalized: NonNullable<SchedulerState["problemAlerts"]> = {};
+  for (const platform of PLATFORMS) {
+    const stored = value[platform];
+    if (!isRecord(stored)) continue;
+    const record: PlatformProblemAlerts = {};
+    if (isRecord(stored.account)) {
+      const { id, login } = stored.account;
+      record.account = {
+        ...(isAuthIdentityValue(id) ? { id } : {}),
+        ...(isAuthIdentityValue(login) ? { login } : {}),
+      };
+    }
+    for (const key of ["refusedSince", "signInToldAt", "acceptedSince"] as const) {
+      const at = normalizedIsoTimestamp(stored[key]);
+      if (at) record[key] = at;
+    }
+    if (typeof stored.toldFailure === "string") record.toldFailure = stored.toldFailure;
+    if (isRecord(stored.undelivered)) {
+      const undelivered = Object.entries(stored.undelivered).flatMap(([key, channels]) => {
+        const ids = Array.isArray(channels)
+          ? channels.filter((id): id is string => typeof id === "string")
+          : [];
+        return ids.length > 0 ? [[key, ids] as const] : [];
+      });
+      if (undelivered.length > 0) record.undelivered = Object.fromEntries(undelivered);
+    }
+    if (Object.keys(record).length > 0) normalized[platform] = record;
+  }
+  return Object.keys(normalized).length > 0 ? normalized : undefined;
 }
 
 function currentSessionReasonCodes(

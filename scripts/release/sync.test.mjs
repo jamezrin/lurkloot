@@ -203,16 +203,32 @@ test("a fresh runner pushes only the verified merge of the same two branches", a
   assert.equal((await git(cwd, "rev-parse", "origin/develop")).stdout.trim(), pushed.sha);
 });
 
-test("recovery dispatch is not gated on the workflow ref being main", async () => {
+test("production uses the trusted default branch and checks out only a merged release or recovery main", async () => {
   const yaml = await readFile(
     new URL("../../.github/workflows/release.yml", import.meta.url),
     "utf8",
   );
   assert.doesNotMatch(yaml, /test "\$GITHUB_REF" = refs\/heads\/main/);
-  assert.match(
-    yaml,
-    /github\.event_name == 'pull_request' && github\.event\.pull_request\.merge_commit_sha \|\| 'main'/,
+  assert.match(yaml, /\n  pull_request_target:\s+types: \[closed\]\s+branches: \[main\]/);
+  assert.doesNotMatch(yaml, /\n  pull_request:/);
+  const resolve = yaml.split("\n  resolve:\n")[1].split("\n  docker:\n")[0];
+  assert.ok(resolve.includes("github.event.pull_request.merged &&"));
+  assert.ok(resolve.includes("github.event.pull_request.merge_commit_sha &&"));
+  assert.ok(resolve.includes("github.event.pull_request.head.repo.full_name == github.repository"));
+  assert.ok(resolve.includes("startsWith(github.event.pull_request.head.ref, 'release/')"));
+  assert.ok(
+    resolve.includes(
+      "github.event_name == 'workflow_dispatch' && 'main' || github.event.pull_request.merge_commit_sha",
+    ),
   );
+  assert.ok(resolve.includes('if [ "$EVENT_NAME" = pull_request_target ]; then'));
+  const job = (name) => yaml.split(`\n  ${name}:\n`)[1].split(/\n  [\w-]+:\n/)[0];
+  assert.ok(job("publish").includes("environment: production"));
+  assert.ok(job("publish").includes("ref: ${{ needs.resolve.outputs.ref }}"));
+  // Synchronization tooling comes from the trusted workflow commit, the default branch.
+  assert.ok(job("sync").includes("environment: production"));
+  for (const name of ["verify-sync", "sync"])
+    assert.ok(job(name).includes("ref: ${{ github.sha }}"));
 });
 
 test("recovery skips promotion when the GitHub release is already stable", async () => {

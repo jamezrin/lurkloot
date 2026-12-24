@@ -157,10 +157,12 @@ describe("settings registry", () => {
         "general.appearance.inPagePanel",
         "general.notifications.rewardEarned",
         "general.notifications.noDropsLeft",
+        "general.notifications.problems",
         "general.drops.strategy",
         "general.drops.autoClaim",
         "general.drops.skipUnfinishable",
         "general.drops.preferKnownChannels",
+        "general.drops.preferredStreamLanguages",
         "general.drops.completedByRewardFilter",
         "general.drops.keepFinishedCampaigns",
         "general.drops.forgetExcluded",
@@ -178,9 +180,12 @@ describe("settings registry", () => {
         "general.advanced.deadlineSafetyMargin",
         "general.advanced.diagnosticLogging",
         "twitch.autoClaimChannelPoints",
+        "twitch.joinRaids",
         "twitch.watchStreakDefault",
+        "twitch.watchlistSecondChannel",
         "twitch.alwaysEnterChat",
         "twitch.watchSourcePriority.order",
+        "twitch.rewards.campaigns",
         "twitch.rewards.filter",
         "twitch.rewards.unlinked",
         "twitch.rewards.endingBeforeDailyRewards",
@@ -192,6 +197,7 @@ describe("settings registry", () => {
         "kick.autoClaimChallenges",
         "kick.alwaysEnterChat",
         "kick.watchSourcePriority.order",
+        "kick.rewards.campaigns",
         "kick.rewards.filter",
         "kick.rewards.unlinked",
         "kick.categories.games",
@@ -227,6 +233,7 @@ describe("notification channels in the settings registry", () => {
         spec.titleKey,
         spec.descriptionKey,
         spec.unauthorizedKey,
+        ...(spec.destinationKey ? [spec.destinationKey] : []),
         ...spec.fields.flatMap((field) => [
           field.invalidKey,
           ...(field.labelKey ? [field.labelKey] : []),
@@ -252,6 +259,24 @@ describe("notification channels in the settings registry", () => {
     expect(ids(true)).toEqual(expect.arrayContaining(channelEntries));
     expect(ids(false)).not.toEqual(expect.arrayContaining([channelEntries[0]]));
   });
+
+  it("offers the popup size only to the extension, where the popup has a size of its own", () => {
+    const shown = (popupScalable: boolean, extensionPreferences: boolean) =>
+      allEntryIds(
+        buildSettingsRegistry({
+          t: (key: string) => key,
+          settings: DEFAULT_SETTINGS,
+          onSettingsChange: async () => undefined,
+          suggestions: { twitch: [], kick: [] },
+          onSearchCategories: async () => [],
+          popupScalable,
+          hostCapabilities: { ...DEFAULT_HOST_CAPABILITIES, extensionPreferences },
+        }),
+      ).includes("general.appearance.popupSize");
+    expect(shown(true, true)).toBe(true);
+    expect(shown(false, true)).toBe(false);
+    expect(shown(true, false)).toBe(false);
+  });
 });
 
 describe("the scope of each settings entry", () => {
@@ -264,6 +289,9 @@ describe("the scope of each settings entry", () => {
       t: (key: string) => key,
       settings: DEFAULT_SETTINGS,
       onSettingsChange: async (patch) => void patches.push(patch),
+      // The host builds this patch (campaignModePatch); it is the platform's.
+      onCampaignModeChange: (platform, campaignMode) =>
+        void patches.push({ platform: { [platform]: { campaignMode } } }),
       suggestions: { twitch: [], kick: [] },
       onSearchCategories: async () => [],
       compatibilityRegistry: COMPATIBILITY_REGISTRY,
@@ -273,6 +301,7 @@ describe("the scope of each settings entry", () => {
       }),
       hostCapabilities: capable,
       platformSwitch: { shown: false, setShown: () => undefined },
+      popupScalable: true,
     });
     return { sections, patches };
   }
@@ -298,6 +327,7 @@ describe("the scope of each settings entry", () => {
   const WITHOUT_PATCH: Record<string, "account" | "all"> = {
     "general.appearance.theme": "all",
     "general.appearance.platformSwitch": "all",
+    "general.appearance.popupSize": "all",
     "twitch.categories.games": "account",
     "kick.categories.games": "account",
   };

@@ -1,6 +1,7 @@
-import { ThemePicker } from "./themes/appearance";
+import { PopupSizeRow, ThemePicker } from "./themes/appearance";
 import type React from "react";
 import type {
+  CampaignMode,
   CategorySelection,
   EngineSettings,
   ExtensionSettings,
@@ -28,6 +29,7 @@ import {
   SettingsLinkRow,
 } from "./settingsControls";
 import { PlatformExcludedChannels } from "./settingsPlatform";
+import { PreferredStreamLanguagesRow } from "./streamLanguageSettings";
 import { WatchPauseScheduleSettings } from "./watchPauseSettings";
 import { NotificationChannelSettings } from "./notificationChannelSettings";
 import {
@@ -37,7 +39,7 @@ import {
   type NotificationSettingsPatch,
   type StoredNotificationSecrets,
 } from "@lurkloot/shared/notificationChannels";
-import { RewardFilterFields, UnlinkedCampaignsField } from "./rewardFilterMenu";
+import { CampaignModeField, RewardFilterFields, UnlinkedCampaignsField } from "./rewardFilterMenu";
 import { PlatformCompatibilitySettings } from "./compatibilitySettings";
 import { WatchSourcePriority, WATCH_SOURCE_NAME_KEYS } from "./watchSourcePriority";
 import { DEFAULT_WATCH_SOURCE_PRIORITY } from "@lurkloot/shared/watchSources";
@@ -80,6 +82,9 @@ export interface SettingsRegistryContext {
   // Opens the Games view, where categories are chosen, ranked and blocked.
   // Opens Games for that platform, switching to it first if needed.
   onOpenGames?(platform: Platform): void;
+  // Changes which campaigns the platform farms. The host's, not a plain patch:
+  // switching to picked campaigns starts from the ones already under way.
+  onCampaignModeChange?(platform: Platform, mode: CampaignMode): void;
   // Per platform, whether its campaigns include a subscription reward
   // (showsSubscriptionChoice). Without campaign data the subscription choice
   // shows only while it is narrowed, so a narrowing can always be undone.
@@ -100,6 +105,8 @@ export interface SettingsRegistryContext {
   // replaces the platform switch: whether to show that switch as well. A UI
   // preference of the host, not an engine setting.
   platformSwitch?: PlatformSwitchSetting;
+  // Set only where the popup has a size of its own to change (usePopupScalable).
+  popupScalable?: boolean;
 }
 
 export interface PlatformSwitchSetting {
@@ -210,6 +217,19 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             ],
             render: () => <ThemePicker />,
           },
+          // The larger window has no such setting: the browser zooms that page.
+          ...(ctx.popupScalable
+            ? [
+                {
+                  id: "general.appearance.popupSize",
+                  scope: "all" as const,
+                  requires: "extensionPreferences" as const,
+                  titleKey: "popupSizeTitle",
+                  descriptionKey: "popupSizeDescription",
+                  render: () => <PopupSizeRow />,
+                },
+              ]
+            : []),
           ...(ctx.platformSwitch
             ? [
                 {
@@ -335,6 +355,20 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
               />
             ),
           },
+          {
+            id: "general.notifications.problems",
+            scope: scopeOf("notifyProblems"),
+            titleKey: "notifyProblemsTitle",
+            descriptionKey: "notifyProblemsDescription",
+            render: () => (
+              <SettingRow
+                title={t("notifyProblemsTitle")}
+                description={t("notifyProblemsDescription")}
+                checked={settings.notifyProblems}
+                onChange={setFlag("notifyProblems")}
+              />
+            ),
+          },
           // One entry per notification channel, drawn from its spec.
           ...NOTIFICATION_CHANNEL_IDS.map(
             (id): SettingsEntryDef => ({
@@ -430,6 +464,23 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                 checked={settings.preferKnownChannels}
                 onChange={(value) =>
                   void onSettingsChange({ preferKnownChannels: value }, { tickAfterSave: true })
+                }
+              />
+            ),
+          },
+          {
+            id: "general.drops.preferredStreamLanguages",
+            scope: scopeOf("preferredStreamLanguages"),
+            titleKey: "preferredStreamLanguagesTitle",
+            descriptionKey: "preferredStreamLanguagesDescription",
+            render: () => (
+              <PreferredStreamLanguagesRow
+                languages={settings.preferredStreamLanguages}
+                onChange={(value) =>
+                  void onSettingsChange(
+                    { preferredStreamLanguages: value },
+                    { tickAfterSave: true },
+                  )
                 }
               />
             ),
@@ -807,6 +858,26 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             ),
           };
 
+    const raidEntries: SettingsEntryDef[] =
+      platform === "twitch"
+        ? [
+            {
+              id: "twitch.joinRaids",
+              scope: scopeOf("platform"),
+              titleKey: "joinRaidsTitle",
+              descriptionKey: "joinRaidsDescription",
+              render: () => (
+                <SettingRow
+                  title={t("joinRaidsTitle")}
+                  description={t("joinRaidsDescription")}
+                  checked={settings.platform.twitch.joinRaids}
+                  onChange={(value) => void platformPatch("twitch", { joinRaids: value })}
+                />
+              ),
+            },
+          ]
+        : [];
+
     // Kick presence needs the Chrome offscreen relay (#754); on a host
     // without it the background warns once that the setting has no effect.
     const chatEntry: SettingsEntryDef = {
@@ -828,6 +899,30 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         />
       ),
     };
+
+    const secondChannelEntries: SettingsEntryDef[] =
+      platform === "twitch"
+        ? [
+            {
+              id: "twitch.watchlistSecondChannel",
+              scope: scopeOf("platform"),
+              titleKey: "watchlistSecondChannelTitle",
+              descriptionKey: "watchlistSecondChannelDescription",
+              render: () => (
+                <SettingRow
+                  title={t("watchlistSecondChannelTitle")}
+                  description={t("watchlistSecondChannelDescription")}
+                  checked={settings.platform.twitch.watchlistSecondChannel}
+                  onChange={(value) =>
+                    void onSettingsChange({
+                      platform: { twitch: { watchlistSecondChannel: value } },
+                    })
+                  }
+                />
+              ),
+            },
+          ]
+        : [];
 
     // The same setting as the one at the top of the Watchlist's Streaks tab.
     const streakChoice = watchStreakChoiceFor(settings, platform);
@@ -868,6 +963,21 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     const showSubscriptions =
       ctx.showSubscriptionChoice?.[platform] === true || rewardFilter.subscriptions !== "include";
     const rewardEntries: SettingsEntryDef[] = [
+      {
+        id: `${platform}.rewards.campaigns`,
+        scope: scopeOf("platform"),
+        titleKey: "campaignModeTitle",
+        descriptionKey: "campaignModeDescription",
+        searchKeys: ["campaignModeAll", "campaignModePicked"],
+        render: () => (
+          <div className="py-2.5">
+            <CampaignModeField
+              value={platformSettings.campaignMode}
+              onChange={(mode) => ctx.onCampaignModeChange?.(platform, mode)}
+            />
+          </div>
+        ),
+      },
       {
         id: `${platform}.rewards.filter`,
         scope: scopeOf("platform"),
@@ -1104,7 +1214,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     return {
       id: platform,
       description: t(platform === "twitch" ? "twitchSectionDescription" : "kickSectionDescription"),
-      rows: [claimEntry, ...streakEntries, chatEntry],
+      rows: [claimEntry, ...raidEntries, ...streakEntries, ...secondChannelEntries, chatEntry],
       groups,
     };
   };

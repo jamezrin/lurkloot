@@ -87,6 +87,7 @@ export function createTickRun<S extends EngineSettings>(
     | "reportBestEffort"
     | "reportUnsupportedSettings"
     | "selectionAlreadyCommitted"
+    | "runningSwitchId"
     | "selectionBackoffDue"
     | "selectionBypassesBackoff"
     | "selectionIsForced"
@@ -135,6 +136,7 @@ export function createTickRun<S extends EngineSettings>(
     reportBestEffort,
     reportUnsupportedSettings,
     selectionAlreadyCommitted,
+    runningSwitchId,
     selectionBackoffDue,
     selectionBypassesBackoff,
     selectionIsForced,
@@ -395,6 +397,7 @@ export function createTickRun<S extends EngineSettings>(
           snapshot,
           previous: currentState.sessions[first],
           previousBackoff: currentState.campaignSearchBackoffs?.[first],
+          campaignHolds: currentState.campaignHolds?.[first],
           previousCampaigns: rememberedClaims(currentState, first, settings, snapshot.accountId),
           settings,
           signal,
@@ -639,6 +642,12 @@ export function createTickRun<S extends EngineSettings>(
               signal,
               campaignEvaluationFingerprints: tickSlice.campaignEvaluationFingerprints,
               selections,
+              runningSwitchIds: Object.fromEntries(
+                schedulerPlatforms.map((schedulerPlatform) => [
+                  schedulerPlatform,
+                  runningSwitchId(schedulerPlatform),
+                ]),
+              ),
               selectionIsCurrent: Object.fromEntries(
                 schedulerPlatforms.map((selectionPlatform) => {
                   const prepared = preparedSelections[selectionPlatform];
@@ -660,6 +669,7 @@ export function createTickRun<S extends EngineSettings>(
                         discoveryState.snapshot?.campaigns.map(({ campaign }) => campaign)
                         ?? state.campaigns[discoveryPlatform],
                       accountId: discoveryState.snapshot?.accountId,
+                      observedAt: discoveryState.snapshot?.observedAt,
                       complete: discoveryState.snapshot !== undefined,
                       // A settings save threw this tick's refresh away; the save's own
                       // follow-up tick refreshes again and decides.

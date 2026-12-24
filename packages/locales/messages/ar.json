@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "جمع الكل"
   },
+  "queueFixUndoSkips": {
+    "message": "تراجع عن التخطي"
+  },
   "queueFixGames": {
     "message": "فتح الألعاب"
   },
@@ -211,6 +214,45 @@
   },
   "completedRemoveAllConfirm": {
     "message": "حذف الكل نهائيًا؟"
+  },
+  "rewardCodesTitle": {
+    "message": "رموز المكافآت"
+  },
+  "rewardCodeExpires": {
+    "message": "ينتهي $1"
+  },
+  "rewardCodeShow": {
+    "message": "إظهار الرمز"
+  },
+  "rewardCodeShowFailed": {
+    "message": "لم تُرجع $1 الرمز. حاول مرة أخرى، أو ابحث عنه في مخزون الإسقاطات (Drops) لديك."
+  },
+  "rewardCodeCopy": {
+    "message": "نسخ الرمز"
+  },
+  "rewardCodeCopied": {
+    "message": "تم النسخ"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "تعذّر نسخ الرمز. حدّده وانسخه بنفسك."
+  },
+  "rewardCodeRedeem": {
+    "message": "استرداد"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "وضع علامة كمُسترد"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "وضع علامة كغير مُسترد"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "إظهار المُستردة ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "إخفاء المُستردة"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 لا يعرض على Lurkloot رموز مكافآتك. ابحث عنها في مخزون الإسقاطات (Drops) لديك."
   },
   "settingsTitle": {
     "message": "الإعدادات"
@@ -305,6 +347,24 @@
   "watchingLabel": {
     "message": "يشاهد"
   },
+  "switchChannel": {
+    "message": "تبديل القناة"
+  },
+  "switchChannelSearching": {
+    "message": "جارٍ البحث عن قناة أخرى…"
+  },
+  "switchChannelDone": {
+    "message": "يشاهد $1 الآن"
+  },
+  "switchChannelNone": {
+    "message": "لا توجد قناة أخرى للتبديل إليها الآن"
+  },
+  "switchChannelLimited": {
+    "message": "تم فتح علامات تبويب كثيرة. حاول لاحقًا."
+  },
+  "switchChannelFailed": {
+    "message": "تعذّر تبديل القناة. حاول مرة أخرى."
+  },
   "farmingLabel": {
     "message": "يفارم"
   },
@@ -361,6 +421,9 @@
   },
   "tipExcludedCampaigns": {
     "message": "استبعدت حملة بالخطأ؟ ستجدها ضمن المتجاوَزة في قائمة الانتظار، مع زر لإعادتها."
+  },
+  "tipCampaignMode": {
+    "message": "هل تريد اختيار ما يُفارَم؟ اضبط المفتاح الموجود أعلاه على «المختارة فقط»."
   },
   "tipTranslations": {
     "message": "تُصان الترجمات تلقائيًا بالذكاء الاصطناعي. ساعد في تحسينها على GitHub."
@@ -605,6 +668,12 @@
   "expired": {
     "message": "منتهية"
   },
+  "campaignSetAside": {
+    "message": "أُجِّلت هذه الحملة حتى $1، لأن مشاهدتها لم تحقق أي تقدم في الدروبس. تأتي الحملات الأخرى أولاً."
+  },
+  "campaignSetAsideFarming": {
+    "message": "مشاهدتها لا تحقق أي تقدم في الدروبس. وما زالت تُشاهَد لأنه لا يوجد شيء آخر يُفارَم الآن."
+  },
   "excluded": {
     "message": "مستبعدة"
   },
@@ -716,6 +785,12 @@
   "themeAlwaysDark": {
     "message": "داكن دائمًا"
   },
+  "popupSizeTitle": {
+    "message": "حجم النافذة"
+  },
+  "popupSizeDescription": {
+    "message": "يكبّر النافذة ونصوصها، وكذلك اللوحة على Twitch وKick. عند الأحجام الأكبر يتّسع عدد أقل من العناصر في الوقت نفسه."
+  },
   "settingsGroupAppearance": {
     "message": "المظهر والسلوك"
   },
@@ -732,7 +807,7 @@
     "message": "ابدأ الفارم بمجرد تحميل الإضافة."
   },
   "notificationsDescription": {
-    "message": "تنبيهات عند جاهزية المكافآت أو انتهاء الحملات."
+    "message": "تنبيهات عن المكافآت والحملات المنتهية والمشكلات التي تحتاج إلى تدخلك."
   },
   "settingsGroupNotifications": {
     "message": "الإشعارات"
@@ -749,6 +824,12 @@
   "noDropsLeftDescription": {
     "message": "إشعار عند نفاد كل الحملات النشطة."
   },
+  "notifyProblemsTitle": {
+    "message": "المشكلات"
+  },
+  "notifyProblemsDescription": {
+    "message": "إشعار عند الحاجة إلى تسجيل الدخول مجددًا أو توقف الفارم عن العمل."
+  },
   "notificationChannelDiscordTitle": {
     "message": "ويب هوك Discord"
   },
@@ -758,11 +839,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "هذا ليس رابط webhook لـ Discord. انسخه من إعدادات التكاملات في القناة؛ يبدأ بـ https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "موضوع ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "أرسل التنبيهات أعلاه أيضًا إلى موضوع ntfy، على ntfy.sh أو على خادمك الخاص. أي شخص يعرف رابط موضوع مفتوح يستطيع قراءته، لذا اختر اسمًا يصعب تخمينه."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "رابط الموضوع"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "هذا ليس رابط موضوع. هو عنوان الخادم مع اسم الموضوع، مثل https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "رمز الوصول (فقط إذا كان الموضوع يحتاج إليه)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "هذا ليس رمز وصول ntfy. انسخه من حسابك في ntfy؛ يبدأ بـ tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "رفض خادم ntfy الوصول إلى هذا الموضوع. تحقق من رمز الوصول، ومن أنه يسمح بالكتابة في الموضوع."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "لم يقبل هذا العنوان الرسالة كموضوع ntfy. تحقق من رابط الموضوع."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "بوت Telegram"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "أرسل التنبيهات أعلاه أيضًا إلى محادثة Telegram، عبر بوتك الخاص. أنشئ البوت عبر @BotFather، ثم أرسل إليه رسالة أو أضفه إلى المجموعة."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "رمز البوت"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "هذا ليس رمز بوت. انسخه من @BotFather؛ إنه رقم، ثم نقطتان، ثم رمز طويل."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "معرّف المحادثة"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "هذا ليس معرّف محادثة. هو رقم، يبدأ بعلامة الطرح للمجموعة، أو @name لقناة عامة."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "لا يقبل Telegram رمز البوت هذا. انسخه من @BotFather مرة أخرى."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "لا يستطيع البوت الكتابة في هذه المحادثة. تحقق من معرّف المحادثة، ومن أنك أرسلت إلى البوت رسالة أو أضفته إلى المجموعة."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "ويب هوك JSON"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "أرسل أيضًا كل تنبيه أعلاه بصيغة JSON إلى عنوان خاص بك، مثل خادم للتحكم المنزلي. الصق رابطه، أو اتركه فارغًا."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "لا يستطيع Lurkloot استخدام هذا العنوان. يجب أن يبدأ بـ http:// أو https://، ولا يحتوي على اسم مستخدم أو كلمة مرور أو #."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "رفض الخادم الوصول. تحقق من أن الرابط كامل، مع أي مفتاح يحتاجه."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "لا يوجد شيء على الخادم في هذا العنوان. تحقق من الرابط."
+  },
   "notificationChannelTestButton": {
     "message": "إرسال اختبار"
   },
   "notificationChannelTestSent": {
-    "message": "تم إرسال رسالة الاختبار. تحقق من القناة."
+    "message": "تم إرسال رسالة الاختبار. تحقق من وصولها."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "لم يعد Discord يقبل هذا الـ webhook. ربما تم حذفه؛ الصق رابطًا جديدًا."
@@ -773,8 +917,23 @@
   "notificationChannelTestUnreachable": {
     "message": "تعذّر الوصول إلى $1. تحقق من الاتصال وحاول مرة أخرى."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "تعذّر الوصول إلى الخادم. تحقق من العنوان، ومن أن الخادم يعمل ويمكن الوصول إليه من المكان الذي يعمل فيه Lurkloot."
+  },
+  "notificationChannelTestServerError": {
+    "message": "أجاب الخادم بالخطأ $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "يحوّل هذا العنوان إلى عنوان آخر، ولا يتبعه Lurkloot. أدخل العنوان النهائي."
+  },
   "notificationChannelTestFailed": {
     "message": "لم يقبل $1 رسالة الاختبار."
+  },
+  "notificationChannelNotSaved": {
+    "message": "تعذّر الحفظ: $1. اضغط Enter في الحقل لتحاول مرة أخرى."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "كان رمز الوصول المحفوظ للخادم السابق، لذلك أُزيل. أدخل الرمز الخاص بهذا الخادم إن كان يحتاج إليه."
   },
   "notificationChannelEnvironmentNote": {
     "message": "يتم ضبطه عبر $1 حيث يعمل Lurkloot. غيّره من هناك."
@@ -808,6 +967,21 @@
   },
   "preferKnownChannelsDescription": {
     "message": "عند توفر drop على عدة قنوات، يتم اختيار قناة تتابعها أو مدرجة في قائمة المشاهدة بدلاً من قناة غير معروفة."
+  },
+  "preferredStreamLanguagesTitle": {
+    "message": "لغات البث المفضلة"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "عند توفر drop على عدة قنوات، يتم اختيار قناة تبث باللغة الأولى في قائمتك، ثم التالية، قبل قناة ذات مشاهدين أكثر. ولا يترك أي drop دون فارم أبدًا."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "اللغة المفضلة $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "لا شيء"
+  },
+  "streamLanguageAse": {
+    "message": "لغة الإشارة الأمريكية"
   },
   "completedByRewardFilterTitle": {
     "message": "إنهاء الحملات حسب المكافآت للفارم"
@@ -989,6 +1163,9 @@
   "campaignRejectionNotPinned": {
     "message": "مجموعة قائمة الانتظار الخاصة بها لا تجمع أي أنواع مكافآت. ثبّتها لتجميعها."
   },
+  "campaignRejectionNotPicked": {
+    "message": "لم تختر هذه الحملة."
+  },
   "campaignRejectionGroupOff": {
     "message": "مجموعة قائمة الانتظار الخاصة بها لا تجمع أي أنواع مكافآت."
   },
@@ -1003,6 +1180,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "جوائزها من الأنواع التي تجمعها مكتسبة بالفعل."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "لم يبقَ إلا المكافآت التي تخطيتها."
   },
   "campaignRejectionNoRewards": {
     "message": "لا تحتوي هذه الحملة على مكافآت قابلة للجمع."
@@ -1048,6 +1228,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "استلم المكافأة فور إتاحتها من Twitch. عطّل الخيار للتحقق مرة واحدة فقط كل دقيقة."
+  },
+  "joinRaidsTitle": {
+    "message": "الانضمام إلى الغارات"
+  },
+  "joinRaidsDescription": {
+    "message": "عندما تشن القناة التي تتم مشاهدتها غارة على قناة أخرى، انضم إلى الغارة. تقرر Twitch ما إذا كان ذلك يمنح نقاط مكافأة. لا ينتقل Lurkloot إلى القناة الأخرى بسبب ذلك."
   },
   "alwaysEnterChatTitle": {
     "message": "الدخول دائمًا إلى دردشة القناة"
@@ -1310,11 +1496,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "لا توجد Drops مؤهلة للفارم على $1."
   },
+  "notificationSignInNeeded": {
+    "message": "يلزم تسجيل الدخول"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "تم تسجيل الخروج من حسابك على $1. سجّل الدخول إلى $1 مجددًا لمواصلة الفارم."
+  },
+  "notificationFarmingStopped": {
+    "message": "توقف الفارم عن العمل"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "يستمر فشل الفارم على $1. افتح Lurkloot لمعرفة ما الخطأ."
+  },
   "notificationTestTitle": {
     "message": "رسالة اختبار من Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "ستُنشر تنبيهات المكافآت وتنبيهات نفاد Drops هنا."
+    "message": "ستُنشر تنبيهات Lurkloot هنا."
   },
   "notificationCampaignEnds": {
     "message": "ينتهي $1"
@@ -1327,6 +1525,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "ابحث عن الرمز الخاص بـ $1 في مخزون الإسقاطات (Drops) لديك على $2."
+  },
+  "notificationCodeExpiring": {
+    "message": "الرمز ينتهي قريبًا"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "ينتهي رمزك لـ $1 خلال أقل من يوم. استرده قبل ذلك."
+  },
+  "notificationCodeExpires": {
+    "message": "ينتهي $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
@@ -1544,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "هذا الملف ليس تصديرًا صالحًا لإعدادات Lurkloot."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "تم استيراد الإعدادات، لكن تم تعطيل الإعداد «$1» لأن أوقاته أو منطقته الزمنية لا يمكن استخدامها."
+  },
   "settingsExportFailed": {
     "message": "تعذّر على Lurkloot تصدير إعداداتك. حاول مرة أخرى."
   },
@@ -1597,6 +1807,9 @@
   },
   "activityFarmingStopped": {
     "message": "توقف جمع $1 من $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "أُجِّلت $1 حتى $2: لم تحقق مشاهدتها أي تقدم في الدروبس."
   },
   "activityRewardClaimed": {
     "message": "تم استلام $1 من $2."
@@ -2294,6 +2507,45 @@
   "campaignFewerChannels": {
     "message": "عرض أقل"
   },
+  "campaignModeTitle": {
+    "message": "الحملات للفارم"
+  },
+  "campaignModeDescription": {
+    "message": "تُفارَم كل حملة يجدها Lurkloot، أو الحملات التي تختارها فقط في قائمة الانتظار."
+  },
+  "campaignModeAll": {
+    "message": "كل الحملات"
+  },
+  "campaignModePicked": {
+    "message": "المختارة فقط"
+  },
+  "campaignModeAllHint": {
+    "message": "تُفارَم كل حملة ما لم تستبعدها."
+  },
+  "campaignModePickedHint": {
+    "message": "لا يُفارَم إلا الحملات التي تختارها. لاختيار حملة، اضغط فارم عليها في قائمة الانتظار. يختار تشغيل هذا الخيار حملاتك المثبتة والحملات التي بدأتها."
+  },
+  "campaignFarm": {
+    "message": "فارم"
+  },
+  "campaignFarmHint": {
+    "message": "فارم هذه الحملة"
+  },
+  "campaignFarmUndo": {
+    "message": "مختارة. اضغط لإيقاف فارمها."
+  },
+  "campaignExcludeQuick": {
+    "message": "استبعاد هذه الحملة"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "مستبعدة. اضغط للتراجع."
+  },
+  "queueNotPicked": {
+    "message": "لم تُختر بعد"
+  },
+  "queueEmptyNotPicked": {
+    "message": "لا توجد حملات مختارة للفارم حاليًا. اضغط فارم على حملة أدناه."
+  },
   "campaignExclude": {
     "message": "استبعاد"
   },
@@ -2332,6 +2584,21 @@
   },
   "rewardMissed": {
     "message": "لم تُكسب في الوقت"
+  },
+  "rewardSkip": {
+    "message": "تخطي"
+  },
+  "rewardSkipNamed": {
+    "message": "تخطي $1"
+  },
+  "rewardSkipped": {
+    "message": "متخطاة"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "تُجمع رغم التخطي: مكافأة أخرى تحتاجها أولًا"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "تراجع عن تخطي $1"
   },
   "rankReasonPinned": {
     "message": "مثبتة في المرتبة $1"
@@ -2429,6 +2696,27 @@
   "blockedChannelHint": {
     "message": "ضمن قنواتك المحظورة، لذلك لا يشاهدها Lurkloot أبدًا."
   },
+  "channelPointsOff": {
+    "message": "النقاط معطلة"
+  },
+  "channelPointsOffHint": {
+    "message": "أوقفت هذه القناة نقاط القناة، لذا لا تكسب مشاهدتها أي نقاط. ما زال Lurkloot يراقبها من قائمة المشاهدة عندما تكون مباشرة."
+  },
+  "channelPointsBalance": {
+    "message": "نقاط القناة: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "نقاط القناة: $1، آخر فحص $2"
+  },
+  "channelPointsUnread": {
+    "message": "لم تُفحص نقاط القناة بعد"
+  },
+  "channelPointsNone": {
+    "message": "لا نقاط"
+  },
+  "channelPointsNoneHint": {
+    "message": "لا تملك هذه القناة نقاط قناة."
+  },
   "watchlistStreakToggle": {
     "message": "إبقاء سلسلة المشاهدة مفعّلة على $1"
   },
@@ -2447,6 +2735,18 @@
   "watchStreakDefaultDescription": {
     "message": "الشعلات التي تكون مفعّلة منذ البداية. القناة التي تبدّلها بنفسك تبقى كما ضبطتها."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "اكسب نقاط القناة من قناة ثانية"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "أثناء مشاهدة Lurkloot لقناة واحدة، يشاهد أيضًا القناة المباشرة التالية في قائمة المشاهدة لأجل نقاط القناة. سلاسل المشاهدة لها الأولوية."
+  },
+  "watchlistAlsoWatching": {
+    "message": "يشاهد أيضًا"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "يشاهد Lurkloot هذه القناة أيضًا لأجل نقاط القناة، إلى جانب القناة التي يشاهدها الآن."
+  },
   "watchStreakKeeping": {
     "message": "تُحفظ الآن"
   },
@@ -2461,6 +2761,15 @@
   },
   "watchStreakNew": {
     "message": "لا توجد سلسلة بعد"
+  },
+  "watchStreaksNotPossible": {
+    "message": "لا يمكن تتبع السلاسل في هذه القناة."
+  },
+  "watchStreaksOff": {
+    "message": "القناة أوقفت السلاسل · المكافأة ما زالت تُكتسب."
+  },
+  "watchStreaksOffHint": {
+    "message": "أوقفت هذه القناة سلاسل المشاهدة، لذلك لا يحتفظ Twitch بعدد سلسلة لها. ما زالت المشاهدة تمنح مكافأة نقاط القناة الخاصة بسلسلة المشاهدة، وهي ما يعرضه متتبع سلاسل المشاهدة."
   },
   "watchStreaksUnavailable": {
     "message": "تعذّرت قراءة قائمة سلاسل Twitch الآن، لذلك السلاسل متوقفة مؤقتًا."
@@ -2953,6 +3262,12 @@
   },
   "appDismiss": {
     "message": "إغلاق"
+  },
+  "appUpdateAvailable": {
+    "message": "صدر Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "كيفية التحديث"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 جاهز للتثبيت."

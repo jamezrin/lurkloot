@@ -19,6 +19,13 @@ import {
 
 // Compatibility reporting, event publication, route evidence and notifications.
 
+// The first healthy check of an account saves a problem-alert record (#1449) of
+// its own. For tests that count a tick's saves, it is already there.
+const signedInBefore = (): SchedulerState => ({
+  ...structuredClone(DEFAULT_STATE),
+  problemAlerts: { twitch: { account: {} }, kick: { account: {} } },
+});
+
 describe("background controller", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -274,6 +281,7 @@ describe("background controller", () => {
   it("saves each operational state before publishing its ordered batch", async () => {
     const calls: string[] = [];
     const env = harness(farming(DEFAULT_SETTINGS), {
+      initialState: signedInBefore(),
       saveState: async () => {
         calls.push("state");
       },
@@ -312,7 +320,7 @@ describe("background controller", () => {
   });
 
   it("does not publish tick events when the corresponding state save fails", async () => {
-    const env = harness(farming(DEFAULT_SETTINGS));
+    const env = harness(farming(DEFAULT_SETTINGS), { initialState: signedInBefore() });
     let saveCalls = 0;
     env.deps.saveState.mockImplementation(async (next: SchedulerState) => {
       saveCalls += 1;
@@ -1247,6 +1255,75 @@ describe("background controller", () => {
     expect(env.deps.createNotification).toHaveBeenCalledWith(
       expect.objectContaining({ title: "No drops left" }),
     );
+  });
+
+  describe("no drops left while only picked campaigns are farmed", () => {
+    const pickedOnly = (pickedCampaignIds: string[]) =>
+      harness({
+        ...DEFAULT_SETTINGS,
+        notifyNoDropsLeft: true,
+        notifyRewardEarned: false,
+        platform: {
+          ...DEFAULT_SETTINGS.platform,
+          twitch: {
+            ...DEFAULT_SETTINGS.platform.twitch,
+            enabled: true,
+            campaignMode: "picked",
+            pickedCampaignIds,
+          },
+          kick: { ...DEFAULT_SETTINGS.platform.kick, enabled: false },
+        },
+      });
+    const mine = (status: "locked" | "claimed") => ({ ...campaign("twitch", status), id: "mine" });
+    const other = { ...campaign("twitch", "locked"), id: "other" };
+
+    it("says so once when the last pick is finished, though others are left", async () => {
+      const env = pickedOnly(["mine"]);
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([mine("locked"), other]);
+      await env.controller.tick();
+      expect(env.deps.createNotification).not.toHaveBeenCalled();
+
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([mine("claimed"), other]);
+      await env.controller.tick();
+      await env.controller.tick();
+      expect(env.deps.createNotification).toHaveBeenCalledTimes(1);
+      expect(env.deps.createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "No drops left" }),
+      );
+    });
+
+    it.each([
+      ["others are left", [other]],
+      ["nothing is left", []],
+    ])("says so once when the last pick is no longer listed and %s", async (_name, rest) => {
+      const env = pickedOnly(["mine"]);
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([mine("locked"), ...rest]);
+      await env.controller.tick();
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue(rest);
+      await env.controller.tick();
+      await env.controller.tick();
+      expect(env.deps.createNotification).toHaveBeenCalledTimes(1);
+    });
+
+    it("says nothing while a pick has yet to start", async () => {
+      const env = pickedOnly(["mine"]);
+      const upcoming = { ...mine("locked"), status: "upcoming" as const };
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([upcoming, other]);
+      await env.controller.tick();
+      await env.controller.tick();
+      expect(env.deps.createNotification).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["nothing was ever picked", []],
+      ["every pick is long gone", ["last-season"]],
+    ])("says nothing when %s", async (_name, picks) => {
+      const env = pickedOnly(picks);
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([other]);
+      await env.controller.tick();
+      await env.controller.tick();
+      expect(env.deps.createNotification).not.toHaveBeenCalled();
+    });
   });
 
   it("does not re-emit the no-drops-left notification while the exhausted state persists", async () => {
