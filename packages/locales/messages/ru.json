@@ -2486,6 +2486,21 @@
   "channelPointsOffHint": {
     "message": "На этом канале выключены баллы канала, поэтому за просмотр баллы не начисляются. Lurkloot всё равно следит за ним из списка просмотра, когда стрим идёт."
   },
+  "channelPointsBalance": {
+    "message": "Баллы канала: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Баллы канала: $1, последняя проверка $2"
+  },
+  "channelPointsUnread": {
+    "message": "Баллы канала ещё не проверены"
+  },
+  "channelPointsNone": {
+    "message": "Нет баллов"
+  },
+  "channelPointsNoneHint": {
+    "message": "На этом канале нет баллов канала."
+  },
   "watchlistStreakToggle": {
     "message": "Поддерживать серию просмотра на $1"
   },

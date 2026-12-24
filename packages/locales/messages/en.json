@@ -2486,6 +2486,21 @@
   "channelPointsOffHint": {
     "message": "This channel has turned channel points off, so watching it earns none. Lurkloot still watches it from the Watchlist when it is live."
   },
+  "channelPointsBalance": {
+    "message": "Channel points: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Channel points: $1, last read $2"
+  },
+  "channelPointsUnread": {
+    "message": "Channel points not read yet"
+  },
+  "channelPointsNone": {
+    "message": "No points"
+  },
+  "channelPointsNoneHint": {
+    "message": "This channel has no channel points."
+  },
   "watchlistStreakToggle": {
     "message": "Keep the watch streak on $1"
   },

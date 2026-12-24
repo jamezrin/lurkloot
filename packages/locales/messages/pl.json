@@ -2486,6 +2486,21 @@
   "channelPointsOffHint": {
     "message": "Ten kanał wyłączył punkty kanału, więc oglądanie ich nie przynosi punktów. Lurkloot nadal obserwuje go z Watchlist, gdy nadaje na żywo."
   },
+  "channelPointsBalance": {
+    "message": "Punkty kanału: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Punkty kanału: $1, ostatnio sprawdzono $2"
+  },
+  "channelPointsUnread": {
+    "message": "Punkty kanału jeszcze nie sprawdzone"
+  },
+  "channelPointsNone": {
+    "message": "Brak punktów"
+  },
+  "channelPointsNoneHint": {
+    "message": "Ten kanał nie ma punktów kanału."
+  },
   "watchlistStreakToggle": {
     "message": "Podtrzymuj serię oglądania na $1"
   },

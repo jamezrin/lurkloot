@@ -2486,6 +2486,21 @@
   "channelPointsOffHint": {
     "message": "أوقفت هذه القناة نقاط القناة، لذا لا تكسب مشاهدتها أي نقاط. ما زال Lurkloot يراقبها من قائمة المشاهدة عندما تكون مباشرة."
   },
+  "channelPointsBalance": {
+    "message": "نقاط القناة: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "نقاط القناة: $1، آخر فحص $2"
+  },
+  "channelPointsUnread": {
+    "message": "لم تُفحص نقاط القناة بعد"
+  },
+  "channelPointsNone": {
+    "message": "لا نقاط"
+  },
+  "channelPointsNoneHint": {
+    "message": "لا تملك هذه القناة نقاط قناة."
+  },
   "watchlistStreakToggle": {
     "message": "إبقاء سلسلة المشاهدة مفعّلة على $1"
   },

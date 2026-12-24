@@ -2486,6 +2486,21 @@
   "channelPointsOffHint": {
     "message": "Este canal desativou os pontos do canal, então assistir a ele não rende nenhum. O Lurkloot continua acompanhando-o pela Lista de visualização quando ele estiver ao vivo."
   },
+  "channelPointsBalance": {
+    "message": "Pontos do canal: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Pontos do canal: $1, última verificação $2"
+  },
+  "channelPointsUnread": {
+    "message": "Pontos do canal ainda não verificados"
+  },
+  "channelPointsNone": {
+    "message": "Sem pontos"
+  },
+  "channelPointsNoneHint": {
+    "message": "Este canal não tem pontos do canal."
+  },
   "watchlistStreakToggle": {
     "message": "Manter a sequência de visualização ativa em $1"
   },

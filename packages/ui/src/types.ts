@@ -1,4 +1,5 @@
 import type { PreferenceStore } from "@lurkloot/shared/preferences";
+import type { ChannelPointsBalanceView } from "@lurkloot/shared/channelPointsBalances";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import type {
   AccountKeys,
@@ -82,6 +83,8 @@ export type StreamerItem = {
   imageUrl?: string;
   // The channel has turned channel points off, so watching it earns none.
   pointsOff?: boolean;
+  // The account's channel points there. Unset when there is nothing to say.
+  points?: ChannelPointsBalanceView;
 };
 // A Streaks row as the popup shows it: what the Watchlist read adds to it.
 export type WatchStreakRowView = WatchStreakRow & {

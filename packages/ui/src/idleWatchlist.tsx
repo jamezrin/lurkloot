@@ -1,17 +1,18 @@
 import type React from "react";
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { arrayMove } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { Eye, Plus } from "lucide-react";
+import { Coins, Eye, Plus } from "lucide-react";
 import { Segmented } from "./controls";
 import type { Platform, WatchSourceId } from "@lurkloot/shared/models";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 import { keepsWatchStreak } from "@lurkloot/shared/watchStreaks";
 import { isChannelBlocked } from "@lurkloot/shared/blockedChannels";
-import { useT } from "./context";
+import { I18nContext, useT } from "./context";
 import { PageCard } from "./pageCard";
-import { formatViewers } from "./format";
+import { formatRelative, formatViewers } from "./format";
+import { numberFormat } from "./intlFormat";
 import { channelUrl } from "./viewModels";
 import type { StreamerItem } from "./types";
 import {
@@ -388,7 +389,16 @@ function SortableIdleWatchlist({
         avatarStyle={{ backgroundColor: "var(--accent-soft)", color: "var(--accent-text)" }}
         title={streamer.name}
         titleHref={channelUrl(platform, streamer.id)}
-        subtitle={streamer.subtitle}
+        subtitle={
+          streamer.points ? (
+            <>
+              <ChannelPointsBalance points={streamer.points} />
+              {streamer.subtitle ? ` · ${streamer.subtitle}` : null}
+            </>
+          ) : (
+            streamer.subtitle
+          )
+        }
         dimmed={isDragging}
         dragHandle={<DragHandle handleRef={handleRef} label={t("reorderItem", streamer.name)} />}
         trailing={
@@ -413,6 +423,53 @@ function SortableIdleWatchlist({
         }
       />
     </div>
+  );
+}
+
+/** The account's channel points on the row's channel. The number is given in
+ * full: a balance is compared with what a reward costs. */
+function ChannelPointsBalance({
+  points: view,
+}: {
+  points: NonNullable<StreamerItem["points"]>;
+}): React.ReactElement {
+  const t = useT();
+  const { locale } = useContext(I18nContext);
+  const balance =
+    view.kind === "balance"
+      ? numberFormat(locale.replace(/_/g, "-")).format(view.points)
+      : undefined;
+  const age = view.kind === "balance" && view.since ? formatRelative(view.since, t) : undefined;
+  const label =
+    view.kind === "none"
+      ? t("channelPointsNoneHint")
+      : balance === undefined
+        ? t("channelPointsUnread")
+        : age
+          ? t("channelPointsBalanceStale", [balance, age])
+          : t("channelPointsBalance", balance);
+  return (
+    <Tip label={label}>
+      <span role="img" aria-label={label} data-channel-points={view.kind} className="tabular-nums">
+        {view.kind === "none" ? (
+          t("channelPointsNone")
+        ) : (
+          <>
+            <Coins size={11} aria-hidden className="me-1 inline-block align-[-1px]" />
+            <bdi
+              className={
+                balance === undefined || age
+                  ? undefined
+                  : "font-medium text-zinc-700 dark:text-zinc-200"
+              }
+            >
+              {balance ?? "–"}
+            </bdi>
+            {age ? ` (${age})` : null}
+          </>
+        )}
+      </span>
+    </Tip>
   );
 }
 

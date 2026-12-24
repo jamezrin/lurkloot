@@ -122,6 +122,7 @@ import {
   replacePlatformPins,
   unpinCampaign,
   streamerItemFromFallback,
+  watchlistPointsView,
   withWatchlistPictures,
 } from "./viewModels";
 import { IconButton, cn, scrollIntoPanel } from "./primitives";
@@ -1836,6 +1837,13 @@ export function PopupFrame({
       t,
       snapshot.state.watchlistStatus?.[platform],
       watchlistStatusNow,
+      watchlistPointsView(
+        snapshot.state.channelPointsBalances?.[platform],
+        snapshot.state.authHealth[platform],
+        settings.platform[platform].enabled,
+        username,
+        watchlistStatusNow,
+      ),
     ),
   );
   const screenshotWatchlist = watchlistShot

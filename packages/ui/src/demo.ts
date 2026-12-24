@@ -11,6 +11,7 @@ import type {
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import type { ActivityEvent, StoredEngineEvent } from "@lurkloot/shared/events";
 import type {
+  ChannelPointsBalanceEntry,
   DropCampaign,
   Platform,
   SupportedLocale,
@@ -633,9 +634,35 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
           ],
         },
       },
+      channelPointsBalances: {
+        twitch: {
+          accountId: "1",
+          channels: {
+            rivalspilot: demoBalance(48_250, now - 60_000),
+            lootforge: demoBalance(7_310, now - 25 * 60_000),
+            nightrunlive: demoBalance(920, now - 24 * 60_000),
+          },
+        },
+        kick: {
+          accountId: "2",
+          channels: {
+            greenroomgg: demoBalance(3_480, now - 12 * 60_000),
+            pixelboost: {
+              checkedAt: new Date(now - 11 * 60_000).toISOString(),
+              fetchedAt: new Date(now - 11 * 60_000).toISOString(),
+              noPoints: true,
+            },
+          },
+        },
+      },
       lastTickAt: new Date(now - 45_000).toISOString(),
     },
   };
+}
+
+function demoBalance(points: number, readAt: number): ChannelPointsBalanceEntry {
+  const at = new Date(readAt).toISOString();
+  return { checkedAt: at, fetchedAt: at, points };
 }
 
 // Twelve weeks of streak history for the demo's maintained channels, the same
