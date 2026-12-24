@@ -88,7 +88,7 @@ import { pausedForManualWatch } from "./manualWatch";
 import { pausedBySchedule } from "./watchPause";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "./heartbeatCadence";
 import { selectionAdapterFromDiscoverySnapshot, type DiscoverySnapshot } from "./discoverySnapshot";
-import { heldLogins, noProgressEntries } from "./noProgressHold";
+import { heldLoginGroups, heldLogins, noProgressEntries } from "./noProgressHold";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 const MAX_PLATFORM_BACKOFF_MINUTES = 30;
@@ -371,10 +371,11 @@ export async function chooseCampaignDecision(
   // Lowercased usernames to pass over this tick because they failed to earn
   // progress, for every campaign or (as a function) per campaign and reward.
   // Advisory, not an exclusion: a campaign whose only candidate is skipped
-  // keeps it, since rotating to nothing is worse than a slow channel.
+  // keeps it, since rotating to nothing is worse than a slow channel. The
+  // function returns them in groups, tried in that order.
   skipChannelsFor?:
     | ReadonlySet<string>
-    | ((campaign: DropCampaign, reward: DropReward) => ReadonlySet<string> | undefined),
+    | ((campaign: DropCampaign, reward: DropReward) => readonly ReadonlySet<string>[]),
   includeIdleWatchlist = true,
   // The caller already tried the Watchlist when it is ordered ahead of Drops.
   watchlistAheadChecked = false,
@@ -458,15 +459,17 @@ export async function chooseCampaignDecision(
     // below can reject every other candidate — all offline, wrong category — and
     // a stalled channel still beats no channel, so they stay reachable as a last
     // resort instead of costing the campaign the whole tick.
-    const skipChannels =
-      typeof skipChannelsFor === "function" ? skipChannelsFor(campaign, reward) : skipChannelsFor;
-    const skipped = skipChannels?.size
-      ? deduplicated.filter((candidate) => skipChannels.has(candidate.username.toLowerCase()))
-      : [];
-    const preferred =
-      skipped.length > 0
-        ? deduplicated.filter((candidate) => !skipChannels?.has(candidate.username.toLowerCase()))
-        : deduplicated;
+    const skipGroups =
+      typeof skipChannelsFor === "function"
+        ? skipChannelsFor(campaign, reward)
+        : skipChannelsFor
+          ? [skipChannelsFor]
+          : [];
+    const inGroup = (group: ReadonlySet<string>, { username }: ChannelCandidate) =>
+      group.has(username.toLowerCase());
+    const preferred = deduplicated.filter(
+      (candidate) => !skipGroups.some((group) => inGroup(group, candidate)),
+    );
     // Only worth asking the platform who the user follows when more than one
     // candidate could win the campaign.
     const followed =
@@ -491,11 +494,25 @@ export async function chooseCampaignDecision(
     };
     // Stalled channels are only validated once everything else has failed, so
     // the common case still costs exactly one selection pass.
-    const channel =
-      (await firstValidCandidate(rank(preferred), watchCampaign, adapter, signal, countCheck))
-      ?? (skipped.length > 0
-        ? await firstValidCandidate(rank(skipped), watchCampaign, adapter, signal, countCheck)
-        : undefined);
+    let channel = await firstValidCandidate(
+      rank(preferred),
+      watchCampaign,
+      adapter,
+      signal,
+      countCheck,
+    );
+    for (const group of skipGroups) {
+      if (channel) break;
+      const skipped = deduplicated.filter((candidate) => inGroup(group, candidate));
+      if (skipped.length > 0)
+        channel = await firstValidCandidate(
+          rank(skipped),
+          watchCampaign,
+          adapter,
+          signal,
+          countCheck,
+        );
+    }
     if (channel) {
       return finish({
         platform,
@@ -1006,19 +1023,19 @@ async function selectWatchTarget(
     // The channel that just stalled goes last for every campaign. For the
     // reward it stalled on, so does every channel whose no-progress hold has
     // not expired, so the hold applies to selection and not only to takeover.
+    // Channels the user left come before both (heldLoginGroups).
     const justStalled =
       currentWatch?.keep.reasonCode === "no_progress" && previous.channel
         ? previous.channel.username.toLowerCase()
         : undefined;
     // Scoped by the record itself, which outlives an idle stretch.
     const record = previous.noProgressChannels;
-    const held = heldLogins(noProgressEntries(record, record ?? {}), Date.now());
-    const stalled = (campaign: DropCampaign, reward: DropReward) => {
-      const logins = new Set(justStalled ? [justStalled] : []);
-      if (campaign.id === record?.campaignId && reward.id === record.rewardId)
-        for (const login of held) logins.add(login);
-      return logins;
-    };
+    const stalled = (campaign: DropCampaign, reward: DropReward) =>
+      heldLoginGroups(
+        noProgressEntries(record, { campaignId: campaign.id, rewardId: reward.id }),
+        Date.now(),
+        justStalled,
+      );
     decision = await chooseCampaignDecision(
       platform,
       campaigns,

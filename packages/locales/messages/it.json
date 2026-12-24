@@ -318,7 +318,7 @@
     "message": "Al momento non ci sono altri canali"
   },
   "switchChannelLimited": {
-    "message": "Troppe schede. Riprova tra qualche minuto."
+    "message": "Troppe schede. Riprova più tardi."
   },
   "switchChannelFailed": {
     "message": "Impossibile cambiare canale. Riprova."

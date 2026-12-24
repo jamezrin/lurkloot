@@ -2381,15 +2381,20 @@ button only leaves a request for it:
   the category, is still left as usual.
 - **Hold.** The channel that is left gets the no-progress hold's shortest length,
   30 minutes. It adds no stall, so it does not lengthen a later hold, and it is
-  not evidence that the channel earns nothing. The reason code is
-  `channel_switched`.
+  not evidence that the channel earns nothing. So once no other channel is live,
+  the channels the user left (`stalls: 0`) are tried before the one that stalls
+  now and those that stalled earlier, whatever their viewers
+  (`heldLoginGroups` in `noProgressHold.ts`, used by selection and discovery
+  alike). A drop moved to a channel that does not pay goes back at the first
+  stall. The reason code is `channel_switched`.
 - **Tabs.** The tick reuses the managed tab, as for any change of channel. A move
   can still open one, when the old tab is gone or the new channel cannot be
   watched without it. `hasRoomForExtraTick` in `criticalHealth.ts` therefore
   reads the churn detector's own evidence and refuses a press unless a watch tab
   and a page context both still fit under its limit. It counts the tab that was
   already open, every reward and rejected page contexts, so presses alone cannot
-  trip the detector.
+  trip the detector. With `criticalFailurePromptEnabled` off the scheduler ignores
+  the detector, and so does a press.
 
 `backgroundController/channelSwitch.test.ts`, `discoverySnapshot.test.ts` ("a
 request to leave the current channel") cover this.

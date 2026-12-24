@@ -1001,6 +1001,22 @@ describe("collectDiscoverySnapshot", () => {
       ]);
     });
 
+    it("reaches a channel the user left before one that stalled (#1456)", async () => {
+      const session = watchingCurrent({
+        noProgressChecks: 1,
+        noProgressChannels: {
+          campaignId: campaign.id,
+          rewardId: "reward",
+          channels: [
+            { login: "held", until: new Date(2_000).toISOString(), stalls: 1 },
+            { login: "other", until: new Date(2_000).toISOString(), stalls: 0 },
+          ],
+        },
+      });
+      expect(await observed(session)).toEqual(["current", "other"]);
+      expect(await observed(session, ["other"])).toEqual(["current", "other (offline)", "held"]);
+    });
+
     it("looks past the channel the user asked to leave (#1456)", async () => {
       const leaving = watchingCurrent({ channelSwitch: { id: "press", from: "current" } });
       expect(await observed(leaving)).toEqual(["current", "held"]);

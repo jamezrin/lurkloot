@@ -318,7 +318,7 @@
     "message": "No other channel to switch to right now"
   },
   "switchChannelLimited": {
-    "message": "Too many tabs opened. Try again in a few minutes."
+    "message": "Too many tabs opened. Try again later."
   },
   "switchChannelFailed": {
     "message": "Could not switch channel. Try again."

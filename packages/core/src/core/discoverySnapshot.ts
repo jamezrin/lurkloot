@@ -17,7 +17,7 @@ import {
   type PlatformAdapter,
 } from "../platforms/adapter";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { heldLogins, noProgressEntries } from "./noProgressHold";
+import { heldLoginGroups, noProgressEntries } from "./noProgressHold";
 
 export type ChannelEligibility = true | false | "unknown";
 
@@ -267,20 +267,19 @@ export async function collectDiscoverySnapshot(
     // chain: it is still checked (its liveness is what offline detection
     // reads), and the rest are checked after it. A channel the user asked to
     // leave does not stop the chain either (#1456). Channels on hold for this
-    // campaign go last, reached only when nothing else is live. The selection
-    // ranks both last too (selectWatchTarget).
+    // campaign go last, reached only when nothing else is live, those the user
+    // left before those that stalled. The selection ranks them the same way
+    // (selectWatchTarget).
     const stalling =
       current && (session?.noProgressChecks ?? 0) > 0 ? current.username.toLowerCase() : undefined;
     const record = session?.noProgressChannels;
-    const held = new Set(
-      record?.campaignId === campaign.id
-        ? heldLogins(noProgressEntries(record, record), eligibilityTime)
-        : [],
+    const [left, stalled] = heldLoginGroups(
+      record?.campaignId === campaign.id ? noProgressEntries(record, record) : [],
+      eligibilityTime,
     );
-    if (held.size > 0) {
-      const ordered = [...listed].sort(
-        ([left], [right]) => Number(held.has(left)) - Number(held.has(right)),
-      );
+    if (left.size + stalled.size > 0) {
+      const place = (login: string) => (stalled.has(login) ? 2 : left.has(login) ? 1 : 0);
+      const ordered = [...listed].sort(([a], [b]) => place(a) - place(b));
       listed.clear();
       for (const [login, candidate] of ordered) listed.set(login, candidate);
     }

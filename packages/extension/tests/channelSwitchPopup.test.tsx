@@ -94,7 +94,7 @@ describe("Switch channel in the status strip", () => {
   it.each([
     [{ outcome: "no_other_channel" }, "No other channel to switch to right now"],
     [{ outcome: "failed" }, "Could not switch channel. Try again."],
-    [{ outcome: "limited" }, "Too many tabs opened. Try again in a few minutes."],
+    [{ outcome: "limited" }, "Too many tabs opened. Try again later."],
     // A host that does not know the message answers nothing.
     [undefined, "Could not switch channel. Try again."],
   ] as const)("says what came of it for %o, then goes back", async (result, text) => {

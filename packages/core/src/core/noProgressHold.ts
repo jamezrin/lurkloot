@@ -30,3 +30,23 @@ export function noProgressEntries(
 export function heldLogins(entries: readonly NoProgressEntry[], now: number): string[] {
   return entries.filter(({ until }) => Date.parse(until) > now).map(({ login }) => login);
 }
+
+// The held logins in the order they are tried once no other channel is live:
+// first those held only because the user left them, then those that stalled.
+// Leaving a channel says nothing about whether it pays (#1456). `stalling`, the
+// channel that stalls right now, is one that stalled whatever its entry says.
+export function heldLoginGroups(
+  entries: readonly NoProgressEntry[],
+  now: number,
+  stalling?: string,
+): [left: ReadonlySet<string>, stalled: ReadonlySet<string>] {
+  const left = new Set(
+    heldLogins(
+      entries.filter(({ stalls }) => stalls === 0),
+      now,
+    ),
+  );
+  if (stalling) left.delete(stalling);
+  const stalled = heldLogins(entries, now).filter((login) => !left.has(login));
+  return [left, new Set(stalling ? [...stalled, stalling] : stalled)];
+}

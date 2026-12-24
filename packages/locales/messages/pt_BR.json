@@ -318,7 +318,7 @@
     "message": "No momento, não há outro canal para trocar"
   },
   "switchChannelLimited": {
-    "message": "Muitas abas abertas. Tente em alguns minutos."
+    "message": "Muitas abas abertas. Tente mais tarde."
   },
   "switchChannelFailed": {
     "message": "Não foi possível trocar o canal. Tente de novo."

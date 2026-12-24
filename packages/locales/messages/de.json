@@ -318,7 +318,7 @@
     "message": "Gerade gibt es keinen anderen Kanal"
   },
   "switchChannelLimited": {
-    "message": "Zu viele Tabs. Versuche es in ein paar Minuten erneut."
+    "message": "Zu viele Tabs. Versuche es später erneut."
   },
   "switchChannelFailed": {
     "message": "Kanalwechsel fehlgeschlagen. Versuche es erneut."

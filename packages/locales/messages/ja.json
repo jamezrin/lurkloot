@@ -318,7 +318,7 @@
     "message": "切り替え先のチャンネルはありません"
   },
   "switchChannelLimited": {
-    "message": "タブを開きすぎです。数分後にお試しください。"
+    "message": "タブを開きすぎです。後でお試しください。"
   },
   "switchChannelFailed": {
     "message": "切り替えに失敗しました。再試行してください。"

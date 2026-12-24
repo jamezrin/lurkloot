@@ -425,6 +425,97 @@ describe.each(["twitch", "kick"] as const)("switch channel on %s", (platform) =>
     expect(session().status).toBe("watching");
   });
 
+  // The hold of a channel the user left says nothing against it, so it goes
+  // before the channels that credited nothing (#1456 review).
+  describe("when the channel it moved to does not pay", () => {
+    const seen = (username: string, viewerCount?: number) => ({ ...named(username), viewerCount });
+
+    // Ticks every minute. Only "one" earns.
+    async function earnFor(
+      minutes: number,
+      { env, world, session, tick }: Awaited<ReturnType<typeof watching>>,
+    ) {
+      const start = world.minutes;
+      const watched: Array<string | undefined> = [];
+      for (let minute = 1; minute <= minutes; minute += 1) {
+        vi.setSystemTime(Date.now() + MINUTE);
+        if (session().channel?.username === "one") world.minutes += 1;
+        // The tab plays, so flat minutes are the channel's fault.
+        env.state.sessions[platform] = {
+          ...session(),
+          playback: {
+            platform,
+            checkedAt: new Date().toISOString(),
+            videoCount: 1,
+            playingVideoCount: 1,
+            mutedVideoCount: 1,
+            unmutedVideoCount: 0,
+            blockedPlaybackCount: 0,
+            documentHidden: true,
+          },
+        };
+        await tick();
+        watched.push(session().channel?.username);
+      }
+      return { earned: world.minutes - start, watched };
+    }
+
+    it.each([
+      ["has more viewers", 10, 5_000],
+      ["has fewer viewers", 5_000, 10],
+      ["has as many viewers as it, unknown", undefined, undefined],
+    ])("goes back at the first stall when that one %s", async (_, one, two) => {
+      const run = await watching("one", "two");
+      run.world.candidates = [seen("two", two), seen("one", one)];
+      expect(await run.press()).toEqual({ outcome: "switched", channel: "two" });
+
+      const { earned, watched } = await earnFor(45, run);
+      expect(watched.lastIndexOf("two")).toBeLessThan(5);
+      expect(earned).toBeGreaterThanOrEqual(40);
+    });
+
+    it("tries every channel the user left before one that stalled", async () => {
+      const run = await watching("one", "two", "three");
+      run.world.candidates = [seen("three", 9_000), seen("two", 5_000), seen("one", 10)];
+      expect(await run.press()).toEqual({ outcome: "switched", channel: "three" });
+      expect(await run.press()).toEqual({ outcome: "switched", channel: "two" });
+
+      // "two" stalls, then "three", which the user left as well; "one" is next
+      // although both have more viewers and are still live.
+      const { earned, watched } = await earnFor(45, run);
+      expect([...new Set(watched)]).toEqual(["two", "three", "one"]);
+      expect(watched.lastIndexOf("three")).toBeLessThan(9);
+      expect(watched.slice(watched.indexOf("one")).every((name) => name === "one")).toBe(true);
+      expect(earned).toBeGreaterThanOrEqual(35);
+    });
+
+    it("goes back when the presses end on a channel that goes offline", async () => {
+      const run = await watching("one", "two", "three");
+      run.world.candidates = [seen("three", 9_000), seen("two", 5_000), seen("one", 10)];
+      await run.press();
+      await run.press();
+      run.offline.add("two");
+      run.offline.add("three");
+      const { earned } = await earnFor(45, run);
+      expect(run.session().channel?.username).toBe("one");
+      expect(earned).toBeGreaterThanOrEqual(40);
+    });
+  });
+
+  // Nothing acts on the detector then, so an open breaker must not refuse
+  // presses, for good if the platform was flagged.
+  it("does not read the tab churn detector while it is turned off", async () => {
+    const { env, press } = await watching("one", "two");
+    let state = env.state;
+    for (let count = 0; count < TAB_CHURN_LIMIT; count += 1)
+      state = recordManagedTabOpen(state, platform, Date.now(), { source: "watch_tab" }).state;
+    env.state.criticalHealth = state.criticalHealth;
+    expect(await press()).toEqual({ outcome: "limited" });
+
+    env.settings.criticalFailurePromptEnabled = false;
+    expect(await press()).toEqual({ outcome: "switched", channel: "two" });
+  });
+
   it("keeps the new channel, on the same tab, for hours of ticks", async () => {
     const { env, world, press, session, tick } = await watching("one", "two");
     const { tabId } = session();

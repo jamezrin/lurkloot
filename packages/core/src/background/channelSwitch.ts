@@ -131,7 +131,11 @@ export function createChannelSwitch<S extends EngineSettings>(
         } else if (session.channel.username.toLowerCase() !== from) {
           // Another client, or a tick, moved it since the user looked.
           refused = { outcome: "switched", channel: channelName(session.channel) };
-        } else if (!hasRoomForExtraTick(state, platform, Date.now())) {
+        } else if (
+          settings.criticalFailurePromptEnabled
+          && !hasRoomForExtraTick(state, platform, Date.now())
+        ) {
+          // With the prompt off nothing acts on the detector, or releases it.
           refused = { outcome: "limited" };
         } else {
           // Before the commit, so no tick meets a request it takes for nobody's.

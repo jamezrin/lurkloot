@@ -89,9 +89,9 @@ export function StatusStrip({
         watching={Boolean(watching)}
         supplemental={Boolean(supplementalName)}
       />
-      {/* The width has a limit so that the button stays near the channel in
-          a wide window, and does not move when the lines change. */}
-      <div className={cn("min-w-0 flex-1", switchable && "max-w-[26rem]")}>
+      {/* Takes the room there is, so that the button does not move when the
+          lines change. The limit only matters in a very wide window. */}
+      <div className={cn("min-w-0 flex-1", switchable && "max-w-[46rem]")}>
         {watching ? (
           <WatchingLines
             campaign={campaign}
