@@ -8,17 +8,27 @@ import type { CampaignHold } from "@lurkloot/shared/models";
 
 let root: Root | undefined;
 
-afterEach(() => {
+function unmount() {
   if (root) act(() => root?.unmount());
   root = undefined;
+}
+
+afterEach(() => {
+  unmount();
   vi.unstubAllGlobals();
 });
+
+const labels = () =>
+  [...document.querySelectorAll('[data-campaign-flag="set-aside"]')].map((flag) =>
+    flag.getAttribute("aria-label"),
+  );
 
 // The Queue says that a campaign was set aside, until when and why (#1448).
 async function queueWith(
   hold: Partial<CampaignHold>,
   change: (snapshot: RuntimeSnapshot) => RuntimeSnapshot = (snapshot) => snapshot,
 ) {
+  unmount();
   const { document, window } = parseHTML("<div id=app></div>");
   vi.stubGlobal("window", window);
   vi.stubGlobal("document", document);
@@ -62,29 +72,27 @@ async function queueWith(
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  return [...container.querySelectorAll('[data-campaign-flag="set-aside"]')].map((flag) =>
-    flag.getAttribute("aria-label"),
-  );
+  return labels();
 }
 
 describe("a campaign set aside in the Queue", () => {
   it("says until when, and that other campaigns go first", async () => {
-    const labels = await queueWith({});
-    expect(labels).toHaveLength(1);
-    expect(labels[0]).toMatch(
+    const shown = await queueWith({});
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toMatch(
       /^Set aside until .+, because watching it earned no drop progress\. Other campaigns go first\.$/,
     );
   });
 
   it("says why it is watched anyway while it is the one being farmed", async () => {
-    const labels = await queueWith({}, (snapshot) => {
+    const shown = await queueWith({}, (snapshot) => {
       const session = snapshot.state.sessions.twitch;
       session.campaignId = "tw-starfall";
       session.rewardId = "tw-starfall-crate";
       session.channel!.campaignId = "tw-starfall";
       return snapshot;
     });
-    expect(labels).toEqual([
+    expect(shown).toEqual([
       "Watching it earns no drop progress. It is still being watched because nothing else can be farmed right now.",
     ]);
   });
@@ -92,6 +100,17 @@ describe("a campaign set aside in the Queue", () => {
   it("says nothing once the hold is over, or before there was one", async () => {
     expect(await queueWith({ until: new Date(Date.now() - 1_000).toISOString() })).toEqual([]);
     expect(await queueWith({ until: undefined, holds: 0 })).toEqual([]);
+  });
+
+  it("says nothing more once the hold ends while the popup is open", async () => {
+    // Nothing else changes, as while farming is paused, and the next read of
+    // the state is seconds away.
+    const until = Date.now() + 400;
+    expect(await queueWith({ until: new Date(until).toISOString() })).toHaveLength(1);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, until - Date.now() + 100));
+    });
+    expect(labels()).toEqual([]);
   });
 
   it("says nothing as soon as the user pins it, before the next check", async () => {

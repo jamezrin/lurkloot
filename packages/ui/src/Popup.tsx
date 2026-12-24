@@ -13,6 +13,7 @@ import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
 import { useCampaignHistoryClock } from "./campaignHistoryClock";
+import { shownCampaignHolds, useCampaignHoldClock } from "./campaignHoldClock";
 import { RotateCcw } from "lucide-react";
 import type {
   AccountKeys,
@@ -57,7 +58,6 @@ import {
   type CampaignChoicePatch,
   type CampaignChoiceSettings,
 } from "@lurkloot/shared/campaignPicks";
-import { campaignsSetAside } from "@lurkloot/shared/campaignHolds";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
 import {
   completedCampaignOwner,
@@ -1582,6 +1582,7 @@ export function PopupFrame({
   }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
   const watchlistStatusNow = useWatchlistStatusNow(snapshot?.state.watchlistStatus?.[platform]);
   useCampaignHistoryClock(snapshot?.state.campaignHistory?.[platform]);
+  useCampaignHoldClock(snapshot, platform);
 
   if (!snapshot) {
     return (
@@ -1722,11 +1723,7 @@ export function PopupFrame({
   );
   const storedPins = settings.platform[platform].campaignPins;
   const pins = platformPins(storedPins, platformCampaignIds);
-  const setAside = campaignsSetAside(
-    snapshot.state.campaignHolds?.[platform],
-    { pins: storedPins, accountId: historyAccountId },
-    rankedAt,
-  );
+  const setAside = shownCampaignHolds(snapshot, platform, rankedAt);
   const savePlatformPins = (next: string[]) =>
     updateSettings(
       {
