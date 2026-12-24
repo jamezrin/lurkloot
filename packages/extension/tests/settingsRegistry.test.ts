@@ -179,6 +179,7 @@ describe("settings registry", () => {
         "general.advanced.deadlineSafetyMargin",
         "general.advanced.diagnosticLogging",
         "twitch.autoClaimChannelPoints",
+        "twitch.joinRaids",
         "twitch.watchStreakDefault",
         "twitch.alwaysEnterChat",
         "twitch.watchSourcePriority.order",

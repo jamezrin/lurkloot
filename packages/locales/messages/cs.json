@@ -1067,6 +1067,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Vyzvedne bonus hned, jak ho Twitch zpřístupní. Vypněte pro kontrolu jen jednou za minutu."
   },
+  "joinRaidsTitle": {
+    "message": "Připojovat se k raidům"
+  },
+  "joinRaidsDescription": {
+    "message": "Když sledovaný kanál pošle diváky na jiný kanál (raid), připojí se k raidu. Zda to přinese bonusové body, rozhoduje Twitch. Lurkloot kvůli tomu na jiný kanál nepřechází."
+  },
   "alwaysEnterChatTitle": {
     "message": "Vždy vstoupit do chatu kanálu"
   },
@@ -3037,6 +3043,12 @@
   },
   "appDismiss": {
     "message": "Zavřít"
+  },
+  "appUpdateAvailable": {
+    "message": "Vyšel Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Jak aktualizovat"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 je připraven k instalaci."

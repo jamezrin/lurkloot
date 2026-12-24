@@ -1067,6 +1067,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Twitch bonus kullanılabilir olur olmaz al. Kapatırsanız yalnızca dakikada bir kontrol edilir."
   },
+  "joinRaidsTitle": {
+    "message": "Baskınlara katıl"
+  },
+  "joinRaidsDescription": {
+    "message": "İzlenen kanal başka bir kanala baskın yaptığında baskına katıl. Bunun bonus puan verip vermeyeceğine Twitch karar verir. Lurkloot bu yüzden diğer kanala geçmez."
+  },
   "alwaysEnterChatTitle": {
     "message": "Kanal sohbetine her zaman katıl"
   },
@@ -3037,6 +3043,12 @@
   },
   "appDismiss": {
     "message": "Kapat"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 yayınlandı."
+  },
+  "appUpdateHow": {
+    "message": "Nasıl güncellenir"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 kurulmaya hazır."

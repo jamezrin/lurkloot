@@ -178,6 +178,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         strictCampaignAvailability: false,
         endingBeforeDailyRewards: false,
         channelPointsPushClaim: true,
+        joinRaids: false,
         watchStreakDefault: "picked",
         watchStreakChannels: ["rivalspilot", "lootforge", "starboundkat"],
         watchStreakIgnoredChannels: [],

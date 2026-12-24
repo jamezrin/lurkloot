@@ -1067,6 +1067,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Забирає бонус, щойно Twitch робить його доступним. Вимкніть, щоб перевіряти лише раз на хвилину."
   },
+  "joinRaidsTitle": {
+    "message": "Приєднуватися до рейдів"
+  },
+  "joinRaidsDescription": {
+    "message": "Коли канал, який переглядається, робить рейд на інший канал, приєднується до рейду. Чи дасть це бонусні бали, вирішує Twitch. Lurkloot через це на інший канал не переходить."
+  },
   "alwaysEnterChatTitle": {
     "message": "Завжди входити в чат каналу"
   },
@@ -3037,6 +3043,12 @@
   },
   "appDismiss": {
     "message": "Закрити"
+  },
+  "appUpdateAvailable": {
+    "message": "Вийшов Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Як оновити"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 готовий до встановлення."

@@ -117,6 +117,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       strictCampaignAvailability: false,
       endingBeforeDailyRewards: false,
       channelPointsPushClaim: true,
+      joinRaids: false,
       watchStreakDefault: "picked",
       watchStreakChannels: [],
       watchStreakIgnoredChannels: [],
@@ -194,7 +195,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   // installs are unaffected: they have persisted an explicit value already, and
   // no migration overrides it.
   diagnosticLogging: true,
-  showInPagePanel: true,
+  showInPagePanel: false,
 };
 
 // Normalizes the universal engine contract. The engine (packages/core) and any
@@ -289,6 +290,10 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         channelPointsPushClaim: booleanOr(
           platform?.twitch?.channelPointsPushClaim,
           DEFAULT_ENGINE_SETTINGS.platform.twitch.channelPointsPushClaim,
+        ),
+        joinRaids: booleanOr(
+          platform?.twitch?.joinRaids,
+          DEFAULT_ENGINE_SETTINGS.platform.twitch.joinRaids,
         ),
         ...normalizeWatchStreakSettings(platform?.twitch),
       },

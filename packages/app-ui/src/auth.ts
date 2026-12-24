@@ -179,6 +179,8 @@ export function createAuthApi(client: ControlPlaneClient) {
     latest: (): readonly AccountView[] => known?.accounts ?? NO_ACCOUNTS,
     // The sign-ins under way that add an account, as of the same list.
     latestDeviceLogins: () => known?.deviceLogins ?? NO_DEVICE_LOGINS,
+    // The newer version of the CLI that is out, as of the same list.
+    update: () => known?.update,
     // Called after each newer list, and when any of what is below changes.
     subscribe: (listener: () => void): (() => void) => {
       listeners.add(listener);

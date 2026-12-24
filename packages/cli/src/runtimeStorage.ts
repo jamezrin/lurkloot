@@ -45,6 +45,8 @@ export interface RuntimeDocuments {
   // The accounts Pause all paused (runtime/pauseAll.ts). A write of these
   // survives a power cut once it resolves.
   pausedAccounts: DocumentStore;
+  // When GitHub was last asked for a newer version (runtime/updateCheck.ts).
+  updateCheck: DocumentStore;
   lane: DocumentStore;
   account(id: string): RawAccountDocuments;
   // Also fine when nothing is stored.

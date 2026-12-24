@@ -1067,6 +1067,12 @@
   "channelPointsPushClaimDescription": {
     "message": "به‌محض اینکه Twitch آن را در دسترس قرار داد، پاداش را دریافت کن. خاموشش کن تا فقط هر دقیقه یک‌بار بررسی شود."
   },
+  "joinRaidsTitle": {
+    "message": "پیوستن به ریید‌ها"
+  },
+  "joinRaidsDescription": {
+    "message": "وقتی کانالی که تماشا می‌شود به کانال دیگری ریید می‌زند، به آن ریید بپیوند. Twitch تصمیم می‌گیرد که آیا این کار امتیاز پاداش می‌دهد. Lurkloot به‌خاطر این کار به کانال دیگر نمی‌رود."
+  },
   "alwaysEnterChatTitle": {
     "message": "همیشه وارد گفت‌وگوی کانال شو"
   },
@@ -3037,6 +3043,12 @@
   },
   "appDismiss": {
     "message": "بستن"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 منتشر شد."
+  },
+  "appUpdateHow": {
+    "message": "نحوه به‌روزرسانی"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 آماده نصب است."

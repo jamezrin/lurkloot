@@ -1067,6 +1067,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Klaim bonus segera saat Twitch menyediakannya. Matikan untuk hanya memeriksa sekali per menit."
   },
+  "joinRaidsTitle": {
+    "message": "Gabung ke raid"
+  },
+  "joinRaidsDescription": {
+    "message": "Saat saluran yang ditonton melakukan raid ke saluran lain, gabung ke raid tersebut. Twitch yang menentukan apakah itu memberi bonus poin. Lurkloot tidak pindah ke saluran lain karena hal itu."
+  },
   "alwaysEnterChatTitle": {
     "message": "Selalu masuk chat saluran"
   },
@@ -3037,6 +3043,12 @@
   },
   "appDismiss": {
     "message": "Tutup"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 telah dirilis."
+  },
+  "appUpdateHow": {
+    "message": "Cara memperbarui"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 siap dipasang."

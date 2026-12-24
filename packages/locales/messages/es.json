@@ -1067,6 +1067,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Reclama el bono en cuanto Twitch lo pone disponible. Desactívalo para comprobar solo una vez por minuto."
   },
+  "joinRaidsTitle": {
+    "message": "Unirse a incursiones"
+  },
+  "joinRaidsDescription": {
+    "message": "Cuando el canal que se esté viendo haga una incursión a otro, únete a la incursión. Twitch decide si eso da puntos de bonificación. Lurkloot no cambia al otro canal por ello."
+  },
   "alwaysEnterChatTitle": {
     "message": "Entrar siempre al chat del canal"
   },
@@ -3037,6 +3043,12 @@
   },
   "appDismiss": {
     "message": "Descartar"
+  },
+  "appUpdateAvailable": {
+    "message": "Ya está disponible Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Cómo actualizar"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 está listo para instalarse."

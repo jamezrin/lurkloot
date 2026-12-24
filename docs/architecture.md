@@ -37,7 +37,8 @@ Package-qualified paths below are written as `packages/<package>/...` when owner
 The CLI selects its runtime backend once at startup. `packages/cli/src/runtimeStorage.ts`
 owns the factory registry and derives the valid `storage` config values from it. A backend
 provides separate `DocumentStore` instances for scheduler state, activity,
-diagnostics, UI preferences, the accounts Pause all paused and Twitch Extension cooldowns, and a close operation. A shared
+diagnostics, UI preferences, the accounts Pause all paused, the last update check and Twitch Extension
+cooldowns, and a close operation. A shared
 `schedulerStore` wraps the state document and normalizes it with `mergeSchedulerState`. The
 loop accepts a backend name or one complete injected store. A missing
 document reads as undefined. Other failures reach the owner, which handles validation, versioning,
@@ -152,6 +153,10 @@ revision. Started checks drain and the ordinary directory path keeps its
 required-evidence rules. Every idle Watchlist entry requires an observation
 even when it is also probed for a campaign. If the idle check cannot obtain
 evidence from the shared response or its usual lookup, the refresh fails.
+A Kick channel that does not exist is an answer, not missing evidence: when both
+the channel API and the channel page return 404, it is observed as offline. The
+API's 404 alone is not enough, because Kick sends the same body for a channel
+route it does not have.
 
 Twitch batches public stream checks for the known pool once per revision and
 reuses them for category checks and idle Watchlist selection. For a regular
@@ -296,6 +301,7 @@ each account's `state.json` in its folder on the CLI).
 | Settings (the Twitch integrity service's `settingsTransitionGeneration`) | Settings persisted, transition generation in memory | `commitSettings` (every popup write, `updateIdleWatchlist`), `normalizeStartupSettings` | Each settings commit. Its per-platform effect decides: `selection` (ranking-only, `isRankingOnlyPatch`) keeps discovery, `discovery` invalidates both | The transaction's settings lock | Reloaded and migrated (schema v7) | Both. A CLI engine has its account's view of an injectable `AccountsSettingsStore`; the default store (`run`) drops saves and applies no patch. `serve` uses the config-file store (`packages/cli/src/settingsStore.ts`, #1000), which applies and saves them |
 | Page contexts and Kick recovery evidence | The controller's tab registry (`createTabRegistry`, one per controller; the extension host passes the one its tab mechanics write to), mirrored in persisted `managedPageContextTabs`. Recovery evidence in the extension host (`kickPageContextRecovery`) | The Kick runtime's `releasePageContexts` effect handler (#588), `registerManagedPageContextTabs`, host fetch fallbacks | Release, reset, restart without auto-start, removal of the context's tab (forgotten whoever closed it, without pausing; #588) | Mirrored into `SchedulerState` by the controller and its state transaction. The tab owner records physical opens before inspection. | Hydrated from storage before the first probe or acquisition in a worker | Extension only |
 | Claim operations (the claim service's drop-claim operations, waiting reward ids and handoffs, the Kick runtime's challenge claim operations, the channel-points service's claim operations, push-claim queue and push observer) and claim guards (the claim service's `RewardClaimGuard`s, the Kick runtime's `KickChallengeClaimGate`, the channel-points `ChannelPointsClaimGate`) | In memory. Claimed rewards are persisted through `campaigns` | Ticks, claim jobs, `claimRewardNow`, `runClaimHandoff`, the push | Disable, auth loss, reset, shutdown, `abortClaimHandoffs` at startup | None for the request: the tick (#599), the drop-claim job and manual claims (#597), the channel-points job and push (#590) and the Kick challenge job (#588) claim with no lock, then commit their result onto the latest state under the platform lock. The guards keep one request per reward, one Kick challenge claim and one channel-points claim in flight across every path | In-flight work is lost; provider inventory is re-read | Both, but manual-watch claim jobs never fire on the CLI |
+| Raid joins (`raidJoins`; the channel-points service's join in flight and last raid id) | Record persisted, the rest in memory | The channel-points service, before it sends a join (#1457) | The record keeps the last ten ids. The join in flight is aborted when the raid ends, the watch moves on or the push stops | A transaction commit without the platform lock; the request follows with no lock held | Reloaded, so a raid is not joined twice | Both |
 | Twitch integrity (the token, the persisted token, the lifecycle generation) | The integrity service's own state (#589). The token has one in-memory copy, in the tab registry, with the capture waiters and in-flight acquisition; the service is its only writer; the token is also persisted through `saveTwitchIntegrity` | Header capture, refresh, and Twitch's enabled flag from any settings save (#589): a save that disables Twitch cancels a mint in flight and holds off integrity work until it ends, and a serialized reconcile after it follows the stored flag, so a failed save needs no rollback | A newer lifecycle generation, and for persistence a host reset | The service's own lanes, no controller lock (#589): token bookkeeping, then the refresh alarm. A schedule re-checks it owns the lifecycle inside the alarm lane, where a disable's clear also runs | Token reloaded from storage | Extension only |
 | Compatibility reporting (`reportedCompatibility`, route reports) and `campaignEvaluationFingerprints` | In memory | Adapter construction, ticks | Never, within a process | None | Reported again | Both |
 | Host jobs | The job scheduler port: `browser.alarms` (extension), Node timers (CLI) | `ensureCadenceJobs`, `rescheduleTickJobs`, each service's reconcile and reschedule, integrity scheduling | Settings changes, disable | After the settings lock is released, from the latest stored settings; the integrity alarm has its own lane (#589) | Alarms survive a service-worker restart; the CLI re-ensures its cadence jobs on start | Both; jobs whose capability a host lacks are inert (#593) |
@@ -807,8 +813,8 @@ but its Kick adapter on the `http` transport has no presence client), so per-pla
 are also checked against the adapter the tick built (#1090).
 `packages/core/src/background/adapterSettings.ts` owns the
 table: `ADAPTER_BACKED_SETTINGS` names each per-platform field whose effect needs an adapter
-feature some host lacks (`alwaysEnterChat` → chat presence; `channelPointsPushClaim` → the push
-connection; `watchStreakDefault` and `watchStreakChannels` → the watch streak source). Every
+feature some host lacks (`alwaysEnterChat` → chat presence; `channelPointsPushClaim` and
+`joinRaids` → the push connection; `watchStreakDefault` and `watchStreakChannels` → the watch streak source). Every
 candidate must differ from the platform's shared default and still request the feature.
 `adapterOffers` reads the feature from the built adapter (`createChatPresenceClient`,
 `createChannelPointsPushController`, …). `autoClaimChannelPoints` and `autoClaimChallenges`
@@ -1137,6 +1143,29 @@ guards its rules:
 - Whether an account was switched is read from the settings when its message failed, because the save
   may have come first. The account list samples `switchPending` before loading settings so a
   late save during the read cannot make an earlier value look settled.
+
+**The update check** (`packages/cli/src/runtime/updateCheck.ts`, #1452) belongs to the loop too, so there
+is one per process whatever the number of accounts, and none for `run --once`. It asks GitHub for the
+latest stable release and only tells: a log line, and `update` in `GET /v1/accounts`, which the app
+turns into a notice. `packages/cli/tests/updateCheck.test.ts` guards its rules:
+
+- Nothing waits for it. It starts a minute after the loop, on timers that keep no process alive, and
+  `close` gives up on a request under way. A failure is one debug line.
+- The time of a request is saved in the `updateCheck` document before the request is sent, and the
+  next one is due 8 hours after it, whichever process sends it. If the time cannot be saved, there is
+  no request, so a container that restarts in a loop cannot ask each time. One recreated without its
+  data does ask again, on each start that lasts a minute.
+- The document names the last version the log announced apart from the latest one, which can be the
+  version that ran before the user went back. It is saved before the line is written, so that a failed
+  save does not repeat the line. Only an older release that becomes the latest again is named again.
+- The request has no cookie, version, account or install identifier and follows no redirect. Of the
+  answer only a tag of the form `vX.Y.Z` counts. The version comes from it, and the link is made from the
+  fixed repository address and that version, never copied from the answer.
+- `LURKLOOT_UPDATE_CHECK=0` and `"updateCheck": false` each turn it off for the whole run. The
+  desktop shell and the Android app set the variable, because they have updaters of their own;
+  `desktopBoundary.test.ts` keeps its name the same there.
+
+A release candidate has the version of the release it is for, so it cannot tell that release from itself.
 
 The lane saves a provider switch with a `saveSettings` message from inside
 `setTwitchExtensionEnabled`. Engines that share settings pass `SettingsHub.write` as
@@ -1594,7 +1623,7 @@ latest release on foreground entry at most daily and on demand. Only an
 uploaded APK matching the canonical repository, stable tag and filename with a
 higher version code is offered. A user tap opens the browser and Android owns
 installation and signature enforcement. Neither the engine nor the WebView
-receives update metadata. The checker records the lookup when it starts,
+receives update metadata, and `start.cjs` switches the CLI's own update check off. The checker records the lookup when it starts,
 so backgrounding the activity cannot reset the daily limit. AndroidReleaseTest covers version ordering and asset selection.
 
 The ongoing notification reads the CLI's authenticated account list every
@@ -1658,7 +1687,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   notice and uses defaults while allowing future saves. Only desktop defaults to an expanded
   sidebar at every width. The access token stays in session storage.
   The version 1 document stores `sidebar`, `language`, `platform`, `appearance`,
-  `collapsedSections` and `platformSwitch` as native JSON values. The server validates edits, serializes writes
+  `collapsedSections`, `platformSwitch` and `dismissedUpdate` as native JSON values. The server validates edits, serializes writes
   and merges individual theme and section fields. It omits unknown keys from responses,
   preserves them on disk and refuses to overwrite a newer document version.
   The Streaks tab's view, `watchStreakView`, is stored the same way and merged field by field.
@@ -1677,7 +1706,8 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   variable, so a CLI user's shell cannot point it at another token or credential override.
   Then `LURKLOOT_SERVE_TOKEN` (32 random bytes, fresh for each app launch and kept across
   restarts within it) is added. The token never appears
-  on a command line or in a log.
+  on a command line or in a log. `LURKLOOT_UPDATE_CHECK=0` is added too: the shell has its own
+  updater, so serve must not check for a version or show its notice.
 - **Token.** A main-frame initialization script writes the token to sessionStorage under the
   app UI's `lurkloot.app.serveToken` key, before the page loads, on plain-HTTP loopback origins
   only. The window never asks for it, and nothing else on the machine can use the API.
@@ -1797,7 +1827,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   `scripts/release.mjs` writes it into the crate, failing `check` when the two differ.
   `desktopBoundary.test.ts`, which runs in `pnpm check` on every pull request, also keeps the
   names the shell repeats from TypeScript in step: the sessionStorage key, `LURKLOOT_SERVE_TOKEN`,
-  serve's flags, the ready line, and the sign-in window's host signal, event, link fragment, route
+  `LURKLOOT_UPDATE_CHECK`, serve's flags, the ready line, and the sign-in window's host signal, event, link fragment, route
   and redirect URI.
 
 ### Characterization coverage
@@ -1846,6 +1876,7 @@ tested too (#598).
 | No import cycles between engine modules, no Twitch/Kick branches in the facade, no browser-tab code outside the extension (#591) | `engineBoundary.test.ts` |
 | Lock order, nested commits, commit results, hooks and settings effects | `stateTransaction.test.ts`; `backgroundController/stateCommit.test.ts` ("calls after-commit hooks…") |
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
+| Raids: one join per raid across repeats, reconnects and restarts, only for the watched channel, and a refusal that never retries, opens a page or reaches a session through hours of ticks (#1457) | `twitchRaidIntegrity.test.ts`; `backgroundController/channelPoints.test.ts` ("raids"); `twitchChannelPointsPush.test.ts` ("raid topic"); `coreBoundary.test.ts` (one writer) |
 | Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
 
 ## Runtime Messages
@@ -2109,7 +2140,10 @@ malformed version was never written by any build, so it is migrated from version
 0 and written back. The in-page panel's content script reads two keys raw,
 because the migrations would double its bundle. After startup it derives panel
 visibility from storage change values and retains only the setting and tab ownership
-flags. A connected nav button relies on resize and detachment notifications instead
+flags. The panel defaults to off and respects saved preferences. When disabled
+or managed, it removes its UI, page listeners, observers and pending layout timer.
+The storage subscription stays active so the panel can return without a reload
+(`inPageMenu.test.ts`). A connected nav button relies on resize and detachment notifications instead
 of reading layout on unrelated DOM updates. See `inPagePanel.test.ts`.
 
 Reading the CLI's JSONC file never rewrites it, so its diagnostics surface as startup
@@ -2355,6 +2389,9 @@ Kick may retain an extension-owned page-context tab when its service-worker fetc
 
 ## Platform Origins and the Socket Host
 
+`platformRequestPrivacy.test.ts` checks both background auth probes for product identifiers
+and browser identity overrides, and limits platform header rules to Origin.
+
 The extension never presents its own `chrome-extension://` or `moz-extension://` origin to Twitch or Kick (#792). Chrome attaches it to every non-GET request and every WebSocket handshake, whatever the fetch mode, so the browser rewrites it instead.
 
 - **HTTP.** `packages/extension/src/core/platformRequestOrigin.ts` installs dynamic declarativeNetRequest rules at every background start. They set `Origin: https://www.twitch.tv` on the extension's own non-GET requests to `twitch.tv`, `ttvnw.net`, `twitchcdn.net` and `live-video.net`, and `Origin: https://kick.com` on `kick.com`. Granted GET/HEAD requests carry no Origin and are left alone.
@@ -2411,6 +2448,15 @@ which set their headers directly:
 - Every CLI Twitch sign-in attempts Hermes (#1084, #1101) with its effective Client-ID and OAuth token through the shared Origin-only socket factory. Each CLI adapter carries an opaque in-memory credential revision, stable across builds for the same login. The observer slot revokes old callbacks and drains the previous socket before replacing it on a revision change. The push controller suspends itself after three consecutive upgrade, authentication or points-topic failures and retries after 5, 10, 20 and then every 30 minutes; a confirmed points subscription clears the suspension. The channel-points service owns the diagnostic: debug level by default, and one warning per observer when an active push-claim setting differs from its default. The one-minute claim job takes over while push claiming is inactive, and watch streaks go on without payouts. This signal never writes auth health, and the extension uses its existing retry policy. `runHermes.test.ts` exercises credential reload, three hours of timed refusals, diagnostic levels, claim polling, and payouts after recovery. Live acceptance per sign-in is unverified: while watching a Twitch channel, the debug line `Twitch channel-points push subscribed to community-points-user-v1.<id>` confirms it.
 - The points topic is followed while live-event claiming is on or any watch streak is kept. `claimsSubscribed` is true only when a claim owner's topic is confirmed, so a streak-only subscription never suppresses claim polling.
 - The same Hermes connection follows the watched channel's `video-playback-by-id.<channelId>` topic while LurkLoot watches a Twitch channel, whether or not live-event claiming is on (#759). Only `stream-down` and `stream-up` are read. A `stream-down` schedules a Twitch tick 60 s later, because Twitch's stream query still reports a just-ended stream as live for several seconds. Its offline check then carries `offlineConfirmed`, and the watch ends without waiting for `offlineRetryLimit`. A `stream-up` cancels both the scheduled tick and the confirmation.
+- With `joinRaids` on (off by default, #1457), the same connection follows the watched channel's `raid.<channelId>` topic. That makes at most four topics: the account's channel points and the watched channel's playback, raid and extension topics. With the setting off, nothing is subscribed and no request is sent. A settings save adds or drops the topic on the open connection.
+  - The channel: only the one LurkLoot itself is watching (`raidChannelId`). A manual watch that pauses farming, the daily pause, an unhealthy sign-in and a disabled Twitch all leave none. The rule is read again from storage when a raid arrives, because the topic can outlive the watch by a moment. Channels kept only for a watch streak are not followed.
+  - Timing: the first `raid_update_v2` joins at once. Waiting for the end of the countdown would lose the raid to a sleeping service worker or a dropped socket, while a raid cancelled after joining needs nothing more. `raid_go_v2` and `raid_cancel_v2` only abort a join still on its way. A stopped connection or a watch that moved on aborts it too.
+  - Once per raid: updates repeat through the countdown. `raidJoins.twitch` keeps the last ten raid ids and is saved before the request, so neither a reconnect nor a restart joins twice. The settings and the watch are read again after the save, so a raid switched off or paused meanwhile sends nothing. A restart between the save and the request loses that raid. If the save fails, nothing is sent.
+  - The request: the adapter's `joinRaid` sends the persisted `JoinRaid` mutation with the integrity token already held, and never retries it itself. The shared GQL transport still replays any request once when Twitch answers with a transient error such as `service timeout`, so one raid can send the same join twice; the raid id is the same both times. It never calls `ensureIntegrity`, so a raid never opens a twitch.tv page, never counts as a rejected mint and never puts minting on hold for claims (`twitchRaidIntegrity.test.ts`). With no token held on the web client, or a token Twitch rejects, the raid is logged and dropped. The held token stays as it is. Clients that need no token (the CLI's Android and TV sign-ins) send without one.
+  - Failures: a refusal is one warning. It runs outside the tick and opens no page, so it reaches no session, backoff, critical health or auth health. When Twitch no longer knows the persisted query, one warning says so, the topic is dropped and no raid is tried until the controller is created again.
+  - Live events missing: a refused raid topic is one warning per push controller, then debug. While the connection itself is down, raids are missed. The CLI warns once, after three failed attempts. The extension retries at most 30 seconds apart and reports it only at debug level.
+  - The watch: joining never moves it. When the source goes offline, the playback topic and the offline checks end the watch as usual. In tab mode Twitch's own page may follow the raid by itself. LurkLoot reads the managed tab's address only on a tick, and a tick that still watches the source sends the same tab back to it (`openPinnedMutedTabWithBrowser`).
+  - Unverified: whether Twitch pays the bonus to a viewer without a player on the raided channel, whether Hermes accepts the topic, the payload, the query hash, and the shape of a `JoinRaid` refusal.
 - While a Twitch Extension provider with `broadcastRefreshEvents` is the tabless watch source (NoPixelV), the same connection follows that extension's `channel-ext-v1.<channelId>-<extensionId>-broadcast` topic (#757). It subscribes as an `extension` subscription carrying the provider session's JWT (`supplementalSources.broadcastToken`), because Hermes refuses the topic as plain `pubsub`. Only message event names are read. One of the provider's refresh events (`cards.giveaway.started`, `cards.giveaway.ended`) calls the host's `supplementalSources.refreshNow`, which refreshes the provider's live session on that channel at once. A refused broadcast topic, like a refused playback topic, leaves the connection and the claims topic up.
 - Tabless watching requests Twitch HLS playlist and media-segment headers while the selected stream is live. The watch alarm records health once a minute. Between those checks the watcher polls every 10 seconds with the broadcast and viewer the last check resolved, so the polls add no `StreamInfo` lookups. A failed `PlaybackAccessToken` request is retried after a minute, doubling up to ten minutes while it keeps failing, so neither the polls nor an integrity rejection can loop. Once a minute the watcher also sends a `minute-watched` event through GraphQL `sendSpadeEvents`, as twitch.tv does. That event earns passive channel points, but it does not credit drops; only the segment requests do (`docs/spikes/twitch-watch-crediting.md`). The July 2026 profile and the Spade or GraphQL heartbeat remain selectable and send only their own minute-watched beacon.
 - The video CDN (`https://*.ttvnw.net/*`) is a required host permission, granted at install like Twitch and Kick, so turning Twitch on never prompts for it.
@@ -3370,7 +3416,9 @@ same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) sends
 `RuntimeMessage` through the account router, and the Accounts page (`src/accounts/`) drives the routes of each
 account. The app polls `GET /v1/accounts` every five seconds and after a change of what an account is
 doing, since a snapshot says nothing of the accounts that are not shown. The switcher and the Accounts
-page both show that one list (`latest` and `subscribe` of `src/auth.ts`). On a 401 `unauthorized` the client asks the user to
+page both show that one list (`latest` and `subscribe` of `src/auth.ts`). A newer version of the CLI
+comes with that list (`update`). `App.tsx` shows it in the corner of the app's notices until it is
+dismissed, and keeps the dismissed version as a UI preference (`DISMISSED_UPDATE_KEY`). On a 401 `unauthorized` the client asks the user to
 sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
 `src/signIn.tsx`). With nothing chosen it first asks how: a password (the access token and a new
 one) or the access token (recorded for every browser); with a password chosen it asks for that;

@@ -647,6 +647,10 @@ export interface TwitchPlatformSettings extends PlatformSettings {
   // notification. On by default. Off restores the one-minute ChannelPointsContext
   // alarm as the only dedicated claim trigger. See #529.
   channelPointsPushClaim: boolean;
+  // Join the raids of the channel LurkLoot is watching, once each, from the same
+  // live connection (#1457). Off by default: nobody has confirmed that Twitch
+  // pays the bonus without a player on the raided channel.
+  joinRaids: boolean;
   // Which channels' watch streaks are kept unless the user switched one by hand
   // (#1272, packages/shared/src/watchStreaks.ts).
   watchStreakDefault: WatchStreakDefault;
@@ -831,11 +835,7 @@ export interface ExtensionSettings extends EngineSettings {
   // recorded; this opt-in adds lower-level technical diagnostics.
   diagnosticLogging: boolean;
   // Shows a Lurkloot button on twitch.tv/kick.com that opens the popup in a
-  // draggable panel on the page. On by default, despite injecting UI into a
-  // site the user did not ask us to change: the feature exists for people who
-  // do not pin the extension and find the toolbar popup awkward to reach, and
-  // gating it behind a toggle *inside that popup* would only ever reach the
-  // people who already open it comfortably.
+  // draggable panel on the page. Requires opt-in on new installations.
   showInPagePanel: boolean;
 }
 
@@ -923,6 +923,10 @@ export interface SchedulerState {
   // The platform's own list of the account's watch streaks, read and written
   // only by the streak lane (#1272).
   watchStreakLists?: Partial<Record<Platform, WatchStreakList>>;
+  // The last raids LurkLoot asked to join, newest last, so a raid is never
+  // joined twice across a reconnect or a restart (#1457). Written only by the
+  // channel-points service, before it sends the request.
+  raidJoins?: Partial<Record<Platform, string[]>>;
   lastTickAt?: string;
   // ISO timestamp recorded once by the background on install; drives the
   // time-based rate/review nudge. Undefined means "unknown" (pre-feature state).

@@ -262,6 +262,9 @@ export interface PlatformAdapter {
     channel: ChannelCandidate,
     options?: ChannelPointsClaimOptions,
   ): Promise<boolean>;
+  // Joins a raid the watched channel started, by the platform's own raid id
+  // (#1457). Rejects when the platform refuses it.
+  joinRaid?(raidId: string, options?: AdapterOperationOptions): Promise<void>;
   // Claims any completed, unclaimed gamification challenges for the logged-in
   // account and reports what was won. Account-level, so it takes no channel and
   // runs regardless of whether a watch session is active.
