@@ -95,7 +95,14 @@ Every device in that range can change your settings, sign you in or out, and see
 - Through a reverse proxy the app still needs the token. Do not list the proxy's own address.
 - Set a token as well if you also open the app from elsewhere. Devices outside the list are asked for it, or turned away if there is none.
 
-With Docker Compose, add the variable as a line in `.env` next to the token, make sure `environment:` in your `compose.yaml` contains `LURKLOOT_SERVE_TRUSTED_NETWORKS: ${LURKLOOT_SERVE_TRUSTED_NETWORKS:-}`, and change `"127.0.0.1:8420:8420"` to `"8420:8420"` under `ports:`. If you prefer to download the current `compose.yaml` instead, keep a copy of yours first — downloading replaces the file and loses edits such as ports, volumes or a pinned version. Then run `docker compose up -d` again. If the app still asks for the token, Docker is hiding your devices' addresses, which Docker Desktop and rootless Docker can do. Keep using the token there: listing Docker's own address would let in everyone who can reach the port.
+With Docker Compose, add the variable as a line in `.env` next to the token. Your `compose.yaml` passes it on only if `environment:` has this line, so add it there if it is missing:
+
+```yaml
+    environment:
+      LURKLOOT_SERVE_TRUSTED_NETWORKS: ${LURKLOOT_SERVE_TRUSTED_NETWORKS:-}
+```
+
+You can download the current `compose.yaml` instead, which has the line, but keep a copy of yours first: downloading replaces the file and loses edits such as ports, volumes or a pinned version. Either way, change `"127.0.0.1:8420:8420"` to `"8420:8420"` under `ports:`, then run `docker compose up -d` again. If the app still asks for the token, Docker is hiding your devices' addresses, which Docker Desktop and rootless Docker can do. Keep using the token there: listing Docker's own address would let in everyone who can reach the port.
 
 ## Turning the check off
 
