@@ -1,4 +1,4 @@
-import { PLATFORMS, type Platform, type SchedulerState } from "./models";
+import { PLATFORMS, type Platform, type PlatformAuthHealth, type SchedulerState } from "./models";
 
 // Splits a scheduler state into its platforms' parts and joins such parts into
 // one state again. A host that farms one platform per engine stores the parts;
@@ -24,6 +24,7 @@ const OWNERS: Record<keyof SchedulerState, "platform" | "twitch" | "shared"> = {
   farmingSessions: "platform",
   accountProgress: "platform",
   watchlistStatus: "platform",
+  channelPointsBalances: "platform",
   campaignSearchBackoffs: "platform",
   campaignHolds: "platform",
   removedCampaigns: "platform",
@@ -105,4 +106,20 @@ function latest(timestamps: readonly (string | undefined)[]): string | undefined
     .filter((at) => at !== undefined)
     .sort()
     .at(-1);
+}
+
+/** What was stored for an account, while that account is the one signed in. A
+ * probe that could not tell who is signed in keeps the last one. "checking"
+ * means a credential changed since the last probe, maybe to another account's. */
+export function signedInAccountOnly<T extends { accountId: string }>(
+  stored: T | undefined,
+  auth: PlatformAuthHealth,
+): T | undefined {
+  if (
+    auth.status === "checking"
+    || auth.status === "missing_credentials"
+    || auth.status === "invalid_credentials"
+  )
+    return undefined;
+  return auth.accountId === undefined || auth.accountId === stored?.accountId ? stored : undefined;
 }

@@ -62,6 +62,9 @@ export const SCHEDULER_STATE_MERGE = {
   secondChannels: "global",
   // Written only by the channel-points service, which commits outside the tick.
   raidJoins: "global",
+  // Written only by the channel points balance service, in commits of its own. A
+  // tick's copy may predate a read or a live event.
+  channelPointsBalances: "global",
   // Written only by the farming-session reconcile, in a commit of its own; a
   // platform tick never owns it.
   farmingSessions: "global",

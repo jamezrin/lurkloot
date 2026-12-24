@@ -74,15 +74,33 @@ describe("@lurkloot/core browser-free boundary", () => {
     ).toEqual([]);
   });
 
-  // The streak lane serves any adapter with a WatchStreakSource (#1272). What a
-  // platform does differently belongs in its source.
+  // The streak lane serves any adapter with a WatchStreakSource (#1272), and the
+  // balance service any with fetchChannelPointsBalance (#1455). What a platform
+  // does differently belongs in its adapter.
   it.each([
     "background/watchStreakLane.ts",
+    "background/channelPointsBalances.ts",
     "core/watchStreaks.ts",
     "core/watchCreditSlots.ts",
     "core/secondChannel.ts",
   ])("names no platform in %s", (file) => {
     expect(readFileSync(join(coreSrc, file), "utf8")).not.toMatch(/twitch|kick/i);
+  });
+
+  it("writes channel points balances only from the balance service", () => {
+    const users = tsFiles(coreSrc)
+      .filter((file) =>
+        /channelPointsBalances(?!")/.test(readFileSync(file, "utf8").replace(/^import .*$/gm, "")),
+      )
+      .map((file) => file.slice(coreSrc.length + 1))
+      .sort();
+    // platformState.ts only classifies the key for merging, and types.ts names
+    // the file in a comment. Farming reads none of it.
+    expect(users).toEqual([
+      "background/channelPointsBalances.ts",
+      "background/platformState.ts",
+      "background/types.ts",
+    ]);
   });
 
   it("writes streak state only from the streak lane", () => {
@@ -145,6 +163,16 @@ describe("@lurkloot/core browser-free boundary", () => {
       const method = source.slice(start, source.indexOf("\n  }\n", start));
       expect(method, name).not.toMatch(/gqlWithIntegrityRetry|readWithIntegrityRetry/);
     }
+  });
+
+  // As for the streaks: a balance is only shown.
+  it("reads a channel points balance as a plain attempt", () => {
+    const source = readFileSync(join(coreSrc, "platforms/twitch/index.ts"), "utf8");
+    const start = source.indexOf("async fetchChannelPointsBalance(");
+    expect(start).toBeGreaterThan(0);
+    const method = source.slice(start, source.indexOf("\n  }\n", start));
+    expect(method).toContain("this.gql<");
+    expect(method).not.toMatch(/IntegrityRetry|ensureIntegrity/);
   });
 
   it("never imports a message catalog, so diagnostics cannot become localized", () => {

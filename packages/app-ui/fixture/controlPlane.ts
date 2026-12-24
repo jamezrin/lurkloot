@@ -41,6 +41,7 @@ import type {
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import {
   type ChannelCandidate,
+  type ChannelPointsBalances,
   type ExtensionSettings,
   type Platform,
   type PlatformAuthHealth,
@@ -336,6 +337,17 @@ function settingsOf({ platform, own, block }: FixtureAccount): ExtensionSettings
   };
 }
 
+// So that a balance shown with its age can be seen.
+function withFailedBalanceRead(
+  balances: ChannelPointsBalances | undefined,
+  login: string,
+): ChannelPointsBalances | undefined {
+  const entry = balances?.channels[login];
+  if (!balances || !entry) return balances;
+  const fetchedAt = new Date(Date.parse(entry.checkedAt) - 3 * 60 * 60_000).toISOString();
+  return { ...balances, channels: { ...balances.channels, [login]: { ...entry, fetchedAt } } };
+}
+
 // Unlike serve's, an account that is paused or signed out keeps its campaigns,
 // so there is something to look at.
 async function stateOf(account: FixtureAccount): Promise<SchedulerState> {
@@ -349,6 +361,10 @@ async function stateOf(account: FixtureAccount): Promise<SchedulerState> {
         [platform]: state.campaigns[platform].filter(({ id }) => !removedCampaignIds.includes(id)),
       },
       sessions: { ...state.sessions, [platform]: sessionOf(account, state.sessions[platform]) },
+      channelPointsBalances: {
+        ...state.channelPointsBalances,
+        twitch: withFailedBalanceRead(state.channelPointsBalances?.twitch, "nightrunlive"),
+      },
       lastTickAt: new Date(Date.now() - 42_000).toISOString(),
       authHealth: { ...state.authHealth, [platform]: authHealthOf(account) },
     },

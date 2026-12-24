@@ -7,6 +7,8 @@ import { DEFAULT_ENGINE_SETTINGS, IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import { localDayKey, shiftDayKey } from "@lurkloot/shared/watchStreakHistory";
 import type {
+  ChannelPointsBalances,
+  PlatformAuthHealth,
   SchedulerState,
   WatchSession,
   WatchSourceId,
@@ -16,8 +18,15 @@ import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 import { WATCH_STREAK_VIEW_KEY } from "@lurkloot/shared/preferences";
 import { IdleWatchlistPanel, channelNameFromInput } from "../../ui/src/idleWatchlist";
 import type { PopupAdapter, StreamerItem, TFunction } from "../../ui/src/types";
-import { streamerItemFromFallback, withWatchlistPictures } from "../../ui/src/viewModels";
+import {
+  streamerItemFromFallback,
+  watchlistPointsView,
+  withWatchlistPictures,
+} from "../../ui/src/viewModels";
 import { useWatchlistStatusNow } from "../../ui/src/watchlistStatusClock";
+import { useChannelPointsBalanceClock } from "../../ui/src/channelPointsBalanceClock";
+import { formatRelative } from "../../ui/src/format";
+import { channelPointsBalanceView } from "@lurkloot/shared/channelPointsBalances";
 
 const t: TFunction = (key, substitutions) => {
   const value = Array.isArray(substitutions) ? substitutions.join(", ") : substitutions;
@@ -1036,5 +1045,162 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// Nothing else re-renders a quiet popup, as for the live badges above.
+describe("the age of a channel points balance (#1455)", () => {
+  it("appears and moves on with the same balances object", () => {
+    const start = Date.parse("2026-12-24T12:00:00.000Z");
+    vi.useFakeTimers({ now: start });
+    document.body.innerHTML = "<div id=app></div>";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const read = new Date(start - 119 * 60_000).toISOString();
+    const balances: ChannelPointsBalances = {
+      accountId: "7",
+      channels: {
+        alpha: { checkedAt: read, fetchedAt: read, points: 5 },
+        none: { checkedAt: read, fetchedAt: read, noPoints: true },
+        unread: { checkedAt: read },
+      },
+    };
+    let renders = 0;
+    function Age() {
+      useChannelPointsBalanceClock(balances);
+      renders += 1;
+      const view = channelPointsBalanceView(balances, "alpha", Date.now());
+      return (
+        <span>
+          {view.kind === "balance" && view.since ? formatRelative(view.since, t) : "current"}
+        </span>
+      );
+    }
+    const container = document.getElementById("app")!;
+    try {
+      act(() => {
+        root = createRoot(container);
+        root.render(<Age />);
+      });
+      act(() => vi.advanceTimersByTime(59_000));
+      expect(container.textContent).toBe("current");
+      expect(renders).toBe(1);
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(container.textContent).toBe("relativeAgo:2h");
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(container.textContent).toBe("relativeAgo:2h 1m");
+      expect(renders).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("watchlist channel points balances (#1455)", () => {
+  const NOW = Date.now();
+  const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+
+  function row(points: StreamerItem["points"], extra: Partial<StreamerItem> = {}, locale = "en") {
+    document.body.innerHTML = "<div id=app></div>";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const container = document.getElementById("app")!;
+    act(() => {
+      root = createRoot(container);
+      root.render(
+        <I18nContext.Provider value={{ t, dir: "ltr", locale }}>
+          <IdleWatchlistPanel
+            platform="kick"
+            streamers={[{ ...streamer("alpha"), subtitle: "Rust", points, ...extra }]}
+            onChange={() => undefined}
+          />
+        </I18nContext.Provider>,
+      );
+    });
+    return container.querySelector("[data-channel-points]");
+  }
+
+  it("shows the balance in full, grouped the locale's way, before the category", () => {
+    const shown = row({ kind: "balance", points: 1_234_567 });
+    expect(shown?.textContent).toBe("1,234,567");
+    expect(shown?.getAttribute("aria-label")).toBe("channelPointsBalance:1,234,567");
+    expect(shown?.getAttribute("role")).toBe("img");
+    expect(shown?.parentElement?.textContent).toBe("1,234,567 · Rust");
+    act(() => root?.unmount());
+
+    expect(row({ kind: "balance", points: 1_234_567 }, {}, "pt_BR")?.textContent).toBe("1.234.567");
+  });
+
+  it("shows zero as a balance", () => {
+    expect(row({ kind: "balance", points: 0 })?.textContent).toBe("0");
+  });
+
+  it("says how old a balance is when it may no longer hold", () => {
+    const shown = row({ kind: "balance", points: 900, since: ago(185) });
+    expect(shown?.textContent).toBe("900 (relativeAgo:3h 5m)");
+    expect(shown?.getAttribute("aria-label")).toBe(
+      "channelPointsBalanceStale:900, relativeAgo:3h 5m",
+    );
+  });
+
+  it("tells a channel not read yet from one without points", () => {
+    const unread = row({ kind: "unread" });
+    expect(unread?.textContent).toBe("–");
+    expect(unread?.getAttribute("aria-label")).toBe("channelPointsUnread");
+    act(() => root?.unmount());
+
+    const none = row({ kind: "none" });
+    expect(none?.textContent).toBe("channelPointsNone");
+    expect(none?.getAttribute("aria-label")).toBe("channelPointsNoneHint");
+  });
+
+  it("leaves the row as it was without anything to say", () => {
+    expect(row(undefined)).toBeNull();
+  });
+
+  describe("what a row is given", () => {
+    const healthy: PlatformAuthHealth = { status: "healthy", accountId: "7" };
+    const list: ChannelPointsBalances = {
+      accountId: "7",
+      channels: { alpha: { checkedAt: ago(1), fetchedAt: ago(1), points: 5 } },
+    };
+    const view = (
+      login: string,
+      { auth = healthy, enabled = true, balances = list as ChannelPointsBalances | undefined } = {},
+    ) => watchlistPointsView(balances, auth, enabled, login, NOW);
+
+    it("is the signed-in account's balance", () => {
+      expect(view("Alpha")).toEqual({ kind: "balance", points: 5 });
+      expect(view("alpha", { auth: { status: "unavailable" } })).toEqual({
+        kind: "balance",
+        points: 5,
+      });
+      expect(view("alpha", { auth: { status: "missing_credentials" } })).toBeUndefined();
+      // A credential changed: it may be another account's by now.
+      expect(view("alpha", { auth: { status: "checking" } })).toBeUndefined();
+      expect(view("alpha", { auth: { status: "healthy", accountId: "8" } })).toEqual({
+        kind: "unread",
+      });
+    });
+
+    it("is nothing for an unread channel while nothing is going to read it", () => {
+      expect(view("beta")).toEqual({ kind: "unread" });
+      expect(view("beta", { enabled: false })).toBeUndefined();
+      expect(view("beta", { auth: { status: "blocked" } })).toBeUndefined();
+      expect(view("alpha", { enabled: false })).toEqual({ kind: "balance", points: 5 });
+    });
+
+    it("is left to the Points off mark on a channel that turned them off", () => {
+      const session: WatchSession = { platform: "twitch", status: "idle", offlineChecks: 0 };
+      const poll = (pointsEnabled: boolean): WatchlistStatusPoll => ({
+        lastCheckedAt: ago(1),
+        channels: { alpha: { checkedAt: ago(1), pointsEnabled } },
+      });
+      const points = { kind: "balance", points: 5 } as const;
+      expect(
+        streamerItemFromFallback("alpha", session, t, poll(false), NOW, undefined, points).points,
+      ).toBeUndefined();
+      expect(
+        streamerItemFromFallback("alpha", session, t, poll(true), NOW, undefined, points).points,
+      ).toEqual(points);
+    });
   });
 });

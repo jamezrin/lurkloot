@@ -46,7 +46,11 @@ import {
 } from "../src/core/browserTabs";
 import { inspectKickDocument } from "../src/core/kickPageDocument";
 import { createKickFetcher } from "@lurkloot/core/kick";
-import { isSafeFetchError, ManagedPageContextCleanupError } from "@lurkloot/core/fetchError";
+import {
+  isSafeFetchError,
+  ManagedPageContextBlockedError,
+  ManagedPageContextCleanupError,
+} from "@lurkloot/core/fetchError";
 import { UnusableWatchTabError } from "@lurkloot/core/watchTabError";
 import {
   KICK_BEARER_NEAR_MISS_CASES,
@@ -1598,6 +1602,152 @@ describe("tab manager", () => {
       challengeError: kickHttpChallenge,
     }).catch((caught: unknown) => caught);
     expect(isKickHttpChallenge(mapped)).toBe(true);
+  });
+
+  describe("with only a context that is already open (#1455)", () => {
+    const originUrl = "https://kick.com/drops/inventory";
+    const url = "https://kick.com/api/v2/channels/someone/points";
+    const answer = { data: { points: 5 } };
+    const retained = {
+      platform: "kick" as const,
+      tabId: 14,
+      originUrl,
+      origin: "https://kick.com",
+      ownedByExtension: true as const,
+    };
+    const read = (browser: Parameters<typeof fetchJsonInPageWithBrowser>[1]) =>
+      fetchJsonInPageWithBrowser(
+        registry,
+        browser,
+        originUrl,
+        url,
+        undefined,
+        kickPageOptions({
+          retainPageContext: { platform: "kick" },
+          challengeError: kickHttpChallenge,
+          existingContextOnly: true,
+        }),
+      );
+    // Every page is usable, except the ones in `blocked`.
+    const pages = (blocked: number[] = [], result: unknown = undefined) => ({
+      ...browserMock(),
+      scripting: {
+        executeScript: vi.fn(async (details: unknown) => {
+          const { func, target } = details as { func?: unknown; target: { tabId: number } };
+          if (func === pageFetchJson)
+            return [{ result: result ?? { __lurklootPageFetch: true, ok: true, data: answer } }];
+          return [
+            {
+              result: blocked.includes(target.tabId)
+                ? { usable: false, failure: { kind: "security_policy_blocked", status: 403 } }
+                : { usable: true },
+            },
+          ];
+        }),
+      },
+    });
+    const untouched = (browser: ReturnType<typeof browserMock>) => {
+      expect(browser.tabs.create).not.toHaveBeenCalled();
+      expect(browser.tabs.remove).not.toHaveBeenCalled();
+      expect(browser.tabs.update).not.toHaveBeenCalled();
+      expect(registry.pageContextTabs.size).toBe(0);
+    };
+
+    it("opens no tab when none is open", async () => {
+      const browser = pages();
+      await expect(read(browser)).rejects.toBeInstanceOf(ManagedPageContextBlockedError);
+      untouched(browser);
+      expect(browser.scripting.executeScript).not.toHaveBeenCalled();
+    });
+
+    it("reads through the user's own page, and leaves a managed one beside it alone", async () => {
+      const browser = pages();
+      browser.tabs.query.mockResolvedValue([{ id: 14 }, { id: 3 }]);
+      registerManagedPageContextTabs(registry, { kick: retained });
+
+      await expect(read(browser)).resolves.toEqual(answer);
+
+      expect(browser.scripting.executeScript).toHaveBeenLastCalledWith(
+        expect.objectContaining({ target: { tabId: 3 }, func: pageFetchJson }),
+      );
+      untouched(browser);
+      expect(currentManagedPageContextTabs(registry).kick).toEqual(retained);
+    });
+
+    it("reads through a managed page that is still usable, and keeps it", async () => {
+      const browser = pages();
+      browser.tabs.query.mockResolvedValue([{ id: 14 }]);
+      browser.tabs.get.mockResolvedValue({ id: 14, url: originUrl, status: "complete" });
+      registerManagedPageContextTabs(registry, { kick: retained });
+
+      await expect(read(browser)).resolves.toEqual(answer);
+
+      untouched(browser);
+      expect(currentManagedPageContextTabs(registry).kick).toEqual(retained);
+    });
+
+    it("neither closes nor replaces a page that Kick blocks", async () => {
+      const browser = pages([3, 14]);
+      browser.tabs.query.mockResolvedValue([{ id: 14 }, { id: 3 }]);
+      browser.tabs.get.mockResolvedValue({ id: 14, url: originUrl, status: "complete" });
+      registerManagedPageContextTabs(registry, { kick: retained });
+
+      await expect(read(browser)).rejects.toBeInstanceOf(ManagedPageContextBlockedError);
+
+      untouched(browser);
+      expect(currentManagedPageContextTabs(registry).kick).toEqual(retained);
+    });
+
+    // Its sign-in may be another account's, and the answer does not say whose
+    // points it holds.
+    it.each([
+      ["a private window", { incognito: true }],
+      ["another container", { incognito: false, cookieStoreId: "firefox-container-1" }],
+    ])("never reads through a page in %s", async (_name, store) => {
+      const browser = pages();
+      browser.tabs.query.mockResolvedValue([{ id: 3, ...store }]);
+      browser.tabs.get.mockResolvedValue({
+        id: 14,
+        url: originUrl,
+        status: "complete",
+        ...store,
+      });
+      registerManagedPageContextTabs(registry, { kick: retained });
+
+      await expect(read(browser)).rejects.toBeInstanceOf(ManagedPageContextBlockedError);
+      untouched(browser);
+
+      browser.tabs.query.mockResolvedValue([
+        { id: 3, ...store },
+        { id: 4, incognito: false, cookieStoreId: "firefox-default" },
+      ]);
+      await expect(read(browser)).resolves.toEqual(answer);
+      expect(browser.scripting.executeScript).toHaveBeenLastCalledWith(
+        expect.objectContaining({ target: { tabId: 4 }, func: pageFetchJson }),
+      );
+    });
+
+    it("does not count a challenge in it as a rejected managed page", async () => {
+      const rejected = vi.fn(async () => undefined);
+      registry.managedPageContexts = {
+        prepare: vi.fn(async () => undefined),
+        opened: vi.fn(async () => undefined),
+        rejected,
+      };
+      const browser = pages([], {
+        __lurklootPageFetch: true,
+        ok: false,
+        challenge: true,
+        error: { kind: "http_error", status: 403 },
+      });
+      browser.tabs.query.mockResolvedValue([{ id: 3 }]);
+
+      const error = await read(browser).catch((caught: unknown) => caught);
+
+      expect(isKickHttpChallenge(error)).toBe(true);
+      expect(rejected).not.toHaveBeenCalled();
+      untouched(browser);
+    });
   });
 
   it("rejects a completed security-policy document and recovers with a valid Kick context", async () => {

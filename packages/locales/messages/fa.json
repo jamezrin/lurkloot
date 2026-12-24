@@ -2636,6 +2636,21 @@
   "channelPointsOffHint": {
     "message": "این کانال امتیازهای کانال را خاموش کرده، بنابراین تماشای آن امتیازی نمی‌دهد. Lurkloot همچنان وقتی کانال در حال پخش است، از فهرست تماشا آن را پیگیری می‌کند."
   },
+  "channelPointsBalance": {
+    "message": "امتیاز کانال: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "امتیاز کانال: $1، آخرین بررسی $2"
+  },
+  "channelPointsUnread": {
+    "message": "امتیاز کانال هنوز بررسی نشده"
+  },
+  "channelPointsNone": {
+    "message": "بدون امتیاز"
+  },
+  "channelPointsNoneHint": {
+    "message": "این کانال امتیاز کانال ندارد."
+  },
   "watchlistStreakToggle": {
     "message": "تداوم تماشا را روی $1 روشن نگه دار"
   },

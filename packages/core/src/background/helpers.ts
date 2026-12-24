@@ -3,6 +3,7 @@ import {
   PLATFORMS,
   type DropCampaign,
   type DropReward,
+  type EngineSettings,
   type Platform,
   type SchedulerState,
   type WatchReasonCode,
@@ -172,4 +173,28 @@ function isFarmingStopReason(code: WatchReasonCode): code is FarmingStopReason {
 
 export function platformLabel(platform: Platform): string {
   return platform === "twitch" ? "Twitch" : "Kick";
+}
+
+// The platform's Watchlist as lowercase logins, each once and in its order.
+export function watchlistLogins(settings: EngineSettings, platform: Platform): string[] {
+  return [
+    ...new Set(
+      settings.platform[platform].watchlistChannels
+        .map((username) => username.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+}
+
+// Only a healthy sign-in names its account, and what an account has on a
+// platform is worth nothing without knowing whose it is.
+export function signedInAccount(state: SchedulerState, platform: Platform): string | undefined {
+  const health = state.authHealth[platform];
+  return health.status === "healthy" ? health.accountId : undefined;
+}
+
+// Whether a stamp is missing, in the future (the clock moved back) or this old.
+export function olderThan(stamp: string | undefined, ms: number, now: number): boolean {
+  const at = Date.parse(stamp ?? "");
+  return !Number.isFinite(at) || at > now || now - at >= ms;
 }

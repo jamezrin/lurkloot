@@ -1,13 +1,20 @@
 import type {
   CategorySelection,
+  ChannelPointsBalances,
   DropCampaign,
   EngineSettings,
   ExtensionSettings,
   Platform,
+  PlatformAuthHealth,
   RewardFilter,
   WatchSession,
   WatchlistStatusPoll,
 } from "@lurkloot/shared/models";
+import {
+  channelPointsBalanceView,
+  type ChannelPointsBalanceView,
+} from "@lurkloot/shared/channelPointsBalances";
+import { signedInAccountOnly } from "@lurkloot/shared/platformState";
 import { channelPointsOff, freshWatchlistStatus } from "@lurkloot/shared/watchlistStatus";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import type { WatchStreakRowView } from "./types";
@@ -583,6 +590,19 @@ export function channelViewFromSession(session: WatchSession): FarmingChannelVie
   };
 }
 
+// What a Watchlist row says of the account's channel points: only ever the
+// signed-in account's, and "not read yet" only while they are being read.
+export function watchlistPointsView(
+  balances: ChannelPointsBalances | undefined,
+  auth: PlatformAuthHealth,
+  enabled: boolean,
+  username: string,
+  now: number,
+): ChannelPointsBalanceView | undefined {
+  const view = channelPointsBalanceView(signedInAccountOnly(balances, auth), username, now);
+  return view.kind === "unread" && !(enabled && auth.status === "healthy") ? undefined : view;
+}
+
 export function streamerItemFromFallback(
   username: string,
   session: WatchSession,
@@ -591,6 +611,7 @@ export function streamerItemFromFallback(
   now = Date.now(),
   // The login of the channel watched beside the session's, if there is one.
   alsoWatched?: string,
+  points?: ChannelPointsBalanceView,
 ): StreamerItem {
   const channel = session.channel;
   const entry = watchlistStatus?.channels[username.trim().toLowerCase()];
@@ -602,9 +623,10 @@ export function streamerItemFromFallback(
   // last one read whatever the age of the answer it came with.
   const imageUrl = safeHttpsUrl(entry?.imageUrl ?? (watched ? channel.profileImageUrl : undefined));
   // Kept like the picture: a channel's points setting does not go stale.
-  const picture = {
+  // Its mark stands in for the balance.
+  const kept = {
     ...(imageUrl ? { imageUrl } : {}),
-    ...(entry?.pointsEnabled === false ? { pointsOff: true } : {}),
+    ...(entry?.pointsEnabled === false ? { pointsOff: true } : points ? { points } : {}),
   };
   // The channel being watched has the freshest numbers: the session's own.
   if (watched) {
@@ -614,7 +636,7 @@ export function streamerItemFromFallback(
       live: true,
       subtitle: channel.categoryName,
       viewers: channel.viewerCount,
-      ...picture,
+      ...kept,
     };
   }
   // An answer is shown only while fresh: reads stop when the platform is turned
@@ -626,7 +648,7 @@ export function streamerItemFromFallback(
       name: status?.displayName ?? username,
       live: false,
       subtitle: t("watchlistChannel"),
-      ...picture,
+      ...kept,
     };
   }
   return {
@@ -635,7 +657,7 @@ export function streamerItemFromFallback(
     live: true,
     subtitle: status.categoryName,
     viewers: status.viewerCount,
-    ...picture,
+    ...kept,
     ...(alsoWatched === username.toLowerCase() ? { alsoWatched: true } : {}),
   };
 }

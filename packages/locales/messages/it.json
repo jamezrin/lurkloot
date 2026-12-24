@@ -2636,6 +2636,21 @@
   "channelPointsOffHint": {
     "message": "Questo canale ha disattivato i punti canale, quindi guardarlo non ne fa guadagnare. Lurkloot lo controlla comunque dalla Lista di visione quando è in diretta."
   },
+  "channelPointsBalance": {
+    "message": "Punti canale: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Punti canale: $1, ultimo controllo $2"
+  },
+  "channelPointsUnread": {
+    "message": "Punti canale non ancora controllati"
+  },
+  "channelPointsNone": {
+    "message": "Nessun punto"
+  },
+  "channelPointsNoneHint": {
+    "message": "Questo canale non ha punti canale."
+  },
   "watchlistStreakToggle": {
     "message": "Mantieni attiva la serie di visione su $1"
   },

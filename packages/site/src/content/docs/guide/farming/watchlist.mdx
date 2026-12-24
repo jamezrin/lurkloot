@@ -6,7 +6,7 @@ sidebar:
 support:
   extension: "yes"
   cli: "yes"
-  note: In the CLI, earning points on a second Twitch channel has not been confirmed yet.
+  note: The CLI shows your channel points balances in its app (lurkloot serve). Earning points on a second Twitch channel has not been confirmed there yet.
 ---
 
 import GuidePopup from "../../../../components/guide/GuidePopup.astro";
@@ -45,6 +45,18 @@ On Twitch, Lurkloot can also watch a live Watchlist channel while it is busy wit
 Twitch counts two channels at a time for each account, and that includes any you watch yourself. The extension leaves the place free while you watch in the same browser. It cannot see what you watch elsewhere, such as on your phone, and the desktop app, Android app and CLI cannot see what you watch at all. If you often watch that way, one of the channels may earn no points, so you may prefer to leave this off.
 
 Lurkloot waits about two minutes before it starts, and again whenever one of the two channels changes. It also stays on the same second channel for about 15 minutes before a channel higher in your list can take over. A second channel can therefore earn less than the one being watched. This is new, and it has not been measured over many hours yet, so check **Activity** to see what it earns you.
+
+## Your channel points balance
+
+Under each channel's name, next to a coin, the list shows how many channel points you have there, on Twitch and on Kick. A row can also show:
+
+- A dash instead of the number, when Lurkloot has not read your balance there yet. A channel you just added is usually read within a few minutes.
+- **No points**, when the channel has no channel points, or when Kick or Twitch knows no channel by that name.
+- An age after the number, such as *(3h ago)*, when Lurkloot has not been able to read the balance since then.
+
+Lurkloot reads each balance about once an hour, and not while the platform is off, you are signed out or the [daily pause](/guide/settings/daily-pause) is on. Points you just earned or spent can take that long to show. On Twitch, the channel being watched usually updates sooner. If Twitch or Kick refuses a read, Lurkloot keeps the last number and tries again later, which does not affect farming.
+
+The balance is only there to look at. Lurkloot never spends your points.
 
 ## In the CLI
 

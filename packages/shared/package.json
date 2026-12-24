@@ -30,6 +30,7 @@
     "./notificationChannels/telegram": "./src/notificationChannels/telegram.ts",
     "./notificationChannels/webhook": "./src/notificationChannels/webhook.ts",
     "./watchlistStatus": "./src/watchlistStatus.ts",
+    "./channelPointsBalances": "./src/channelPointsBalances.ts",
     "./settingsSchema": "./src/settingsSchema.ts",
     "./settingsExport": "./src/settingsExport.ts",
     "./settingScopes": "./src/settingScopes.ts",

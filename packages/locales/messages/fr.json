@@ -2636,6 +2636,21 @@
   "channelPointsOffHint": {
     "message": "Cette chaîne a désactivé les points de chaîne, donc la regarder ne rapporte aucun point. Lurkloot la surveille quand même depuis la liste de visionnage lorsqu'elle est en direct."
   },
+  "channelPointsBalance": {
+    "message": "Points de chaîne : $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Points de chaîne : $1, dernière vérification $2"
+  },
+  "channelPointsUnread": {
+    "message": "Points de chaîne pas encore vérifiés"
+  },
+  "channelPointsNone": {
+    "message": "Aucun point"
+  },
+  "channelPointsNoneHint": {
+    "message": "Cette chaîne n'a pas de points de chaîne."
+  },
   "watchlistStreakToggle": {
     "message": "Garder la série de visionnage active sur $1"
   },
