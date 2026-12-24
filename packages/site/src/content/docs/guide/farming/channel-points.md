@@ -24,6 +24,8 @@ Both are in Settings under the Twitch section, and both are on by default:
 
 **Activity** shows your farming sessions with the points each one earned, split by reason: *Watching*, *Bonus*, *Streak* (from [watch streaks](/guide/farming/watch-streaks)) and *Raid*.
 
+Your [Watchlist](/guide/farming/watchlist#your-channel-points-balance) shows how many points you have on each of its channels.
+
 ## In the CLI
 
 The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.json`](/guide/headless/config) instead:
@@ -45,4 +47,4 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 
 - Points are earned only on channels Lurkloot is actually watching. To earn on your favourite channels when there are no drops, add them to your [Watchlist](/guide/farming/watchlist).
 - Twitch counts two channels at a time. While Lurkloot keeps two [watch streaks](/guide/farming/watch-streaks) on other channels, the channel it is watching may earn no points for a few minutes.
-- Kick has no channel points.
+- This page is about Twitch. Kick channels can have channel points of their own. Your Watchlist shows how many you have there, but Lurkloot does not manage them, and Kick has no bonus chest to claim.

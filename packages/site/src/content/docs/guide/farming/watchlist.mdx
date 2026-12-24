@@ -6,6 +6,7 @@ sidebar:
 support:
   extension: "yes"
   cli: "yes"
+  note: The CLI shows your channel points balances in its app (lurkloot serve).
 ---
 
 import GuidePopup from "../../../../components/guide/GuidePopup.astro";
@@ -29,6 +30,18 @@ The first **live** channel in the list is watched. If it goes offline, Lurkloot 
 ## When the Watchlist is used
 
 By default the Watchlist comes last: it is only used when there are no drops (and, on Twitch, no extension rewards) to farm. Change that in [Watch-source priority](/guide/choosing/watch-source-priority). Move **Watchlist** above **Drops** and Lurkloot watches your channels first, and only farms drops when none of them is live.
+
+## Your channel points balance
+
+Under each channel's name, next to a coin, the list shows how many channel points you have there, on Twitch and on Kick. A row can also show:
+
+- A dash instead of the number, when Lurkloot has not read your balance there yet. A channel you just added is read within a few minutes.
+- **No points**, when the channel has no channel points, or when Kick or Twitch knows no channel by that name.
+- An age after the number, such as *(3h ago)*, when Lurkloot has not been able to read the balance since then.
+
+Lurkloot reads each balance about once an hour, and not while the platform is off, you are signed out or the [daily pause](/guide/settings/daily-pause) is on. Points you just earned or spent can take that long to show. On Twitch, the channel being watched usually updates sooner. If Twitch or Kick refuses a read, Lurkloot keeps the last number and tries again later, which does not affect farming.
+
+The balance is only there to look at. Lurkloot never spends your points.
 
 ## In the CLI
 
