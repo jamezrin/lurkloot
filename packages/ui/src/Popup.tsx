@@ -14,6 +14,7 @@ import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
 import { useCampaignHistoryClock } from "./campaignHistoryClock";
 import { useChannelPointsBalanceClock } from "./channelPointsBalanceClock";
+import { shownCampaignHolds, useCampaignHoldClock } from "./campaignHoldClock";
 import { RotateCcw } from "lucide-react";
 import type {
   AccountKeys,
@@ -22,6 +23,7 @@ import type {
   CategorySearchResult,
   CliCredentialBlob,
   DiagnosticsExport,
+  ChannelSwitchResult,
   RewardLaneSelection,
   RuntimeMessage,
   RuntimeSnapshot,
@@ -35,9 +37,11 @@ import type {
   ExtensionSettings,
   LanguageOverride,
   Platform,
+  PlatformSettings,
   TwitchExtensionProviderId,
   WatchSourceId,
 } from "@lurkloot/shared/models";
+import { secondChannelWatched } from "@lurkloot/shared/secondChannel";
 import { DEFAULT_SETTINGS, mergeSettings, type SettingsPatch } from "@lurkloot/shared/settings";
 import {
   buildSettingsExportPayload,
@@ -56,10 +60,14 @@ import {
   toggleExclusionPatch,
   togglePickPatch,
   type CampaignChoicePatch,
-  type CampaignChoiceSettings,
 } from "@lurkloot/shared/campaignPicks";
 import { signedInAccountOnly } from "@lurkloot/shared/platformState";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
+import {
+  type SkippedRewardSettings,
+  toggleSkippedRewardPatch,
+  withoutCampaignSkipsPatch,
+} from "@lurkloot/shared/skippedRewards";
 import {
   completedCampaignOwner,
   isRemovedFromCompleted,
@@ -79,6 +87,8 @@ import {
   type RewardLanePicker,
   rewardLaneKey,
   SignInActionContext,
+  type SkippedRewardActions,
+  SkippedRewardContext,
   SubscriptionMarkContext,
 } from "./context";
 import { type PendingRewardLane, settlePendingRewardLanes } from "./rewardLanes";
@@ -164,6 +174,7 @@ import { RunSwitch } from "./controls";
 import { IdleWatchlistPanel } from "./idleWatchlist";
 import { AccountProgressSlot } from "./accountProgress";
 import { CombinedDropsPage } from "./combinedDrops";
+import { canSwitchChannel } from "./channelSwitch";
 import { CompactFrame, PopupLoadingShell } from "./compactFrame";
 import type { FrameProps } from "./frame";
 import { WindowLoading } from "./windowLoading";
@@ -1439,6 +1450,16 @@ export function PopupFrame({
     }
   }
 
+  // Moves the drop to another channel. The strip shows the answer; a poll shows
+  // the channel it went to.
+  async function switchChannel(channel: string): Promise<ChannelSwitchResult | undefined> {
+    try {
+      return await sendChange<ChannelSwitchResult>({ type: "switchChannel", platform, channel });
+    } finally {
+      pollSnapshot();
+    }
+  }
+
   // Undoes the pause caused by manually closing the managed watch tab. Keeps
   // the user's enabled/running settings untouched — only the pause is cleared.
   async function resumeAfterManualClose(): Promise<void> {
@@ -1557,6 +1578,16 @@ export function PopupFrame({
       subscriptionMarkHandler.current(campaignId, rewardId),
     [],
   );
+  // The skip control every campaign card reads from context (#1459), held
+  // stable the same way.
+  const skippedRewardHandler = useRef<SkippedRewardActions>(undefined);
+  const skippedRewards = useMemo<SkippedRewardActions>(
+    () => ({
+      toggle: (campaign, rewardId) => skippedRewardHandler.current?.toggle(campaign, rewardId),
+      clear: (campaignId) => skippedRewardHandler.current?.clear(campaignId),
+    }),
+    [],
+  );
   // The lane picker every reward campaign card reads from context (#904), held
   // stable the same way.
   const rewardLaneHandler = useRef<(campaignId: string, track: string, lane: string) => void>(
@@ -1581,9 +1612,13 @@ export function PopupFrame({
     }
     return { select: selectRewardLane, pending, failed: failedRewardLanes };
   }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
-  const watchlistStatusNow = useWatchlistStatusNow(snapshot?.state.watchlistStatus?.[platform]);
+  const watchlistStatusNow = useWatchlistStatusNow(
+    snapshot?.state.watchlistStatus?.[platform],
+    snapshot?.state.secondChannels?.[platform],
+  );
   useCampaignHistoryClock(snapshot?.state.campaignHistory?.[platform]);
   useChannelPointsBalanceClock(snapshot?.state.channelPointsBalances?.[platform]);
+  useCampaignHoldClock(snapshot, platform);
 
   if (!snapshot) {
     return (
@@ -1724,6 +1759,7 @@ export function PopupFrame({
   );
   const storedPins = settings.platform[platform].campaignPins;
   const pins = platformPins(storedPins, platformCampaignIds);
+  const setAside = shownCampaignHolds(snapshot, platform, rankedAt);
   const savePlatformPins = (next: string[]) =>
     updateSettings(
       {
@@ -1736,7 +1772,10 @@ export function PopupFrame({
   // From the latest edit, not the rendered settings: a second click can come
   // before the first has rendered, and each save replaces the whole lists.
   const saveCampaignChoice = (
-    patchFor: (current: CampaignChoiceSettings, all: ExtensionSettings) => CampaignChoicePatch,
+    patchFor: (
+      current: PlatformSettings,
+      all: ExtensionSettings,
+    ) => CampaignChoicePatch | SkippedRewardSettings,
     target: Platform = platform,
   ) => {
     const latest = mergeSettings(settingsOf(settingsRef.current ?? snapshot, target));
@@ -1744,6 +1783,12 @@ export function PopupFrame({
       { platform: { [target]: patchFor(latest.platform[target], latest) } },
       { tickAfterSave: true, tickAfterSavePlatforms: [target] },
     );
+  };
+  skippedRewardHandler.current = {
+    toggle: (campaign, rewardId) =>
+      void saveCampaignChoice((current) => toggleSkippedRewardPatch(current, campaign, rewardId)),
+    clear: (campaignId) =>
+      void saveCampaignChoice((current) => withoutCampaignSkipsPatch(current, campaignId)),
   };
   // Settings can edit the platform that is not on screen, so the campaigns
   // under way are that platform's own.
@@ -1774,7 +1819,7 @@ export function PopupFrame({
     // campaign ends, while the snapshot stays the same (useCampaignHistoryClock
     // re-renders then).
     // A repeat window can also change the reason without moving the card.
-    JSON.stringify(shownCampaigns.map(({ id }) => [id, queueRules.get(id)])),
+    JSON.stringify(shownCampaigns.map(({ id }) => [id, queueRules.get(id), setAside.get(id)])),
   ] as const;
   const inputsChanged =
     !derived.current.inputs
@@ -1788,6 +1833,7 @@ export function PopupFrame({
             deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
             now: rankedAt,
             rankRules: queueRules,
+            setAside,
             settings: {
               ...settings,
               platform: {
@@ -1832,6 +1878,12 @@ export function PopupFrame({
     subscriptionChoice,
   };
   const watchlistChannels = settings.platform[platform].watchlistChannels;
+  const secondChannel = secondChannelWatched(
+    settings,
+    snapshot.state,
+    platform,
+    watchlistStatusNow,
+  )?.login;
   const idleWatchlist = watchlistChannels.map((username) =>
     streamerItemFromFallback(
       username,
@@ -1839,6 +1891,7 @@ export function PopupFrame({
       t,
       snapshot.state.watchlistStatus?.[platform],
       watchlistStatusNow,
+      secondChannel,
       watchlistPointsView(
         snapshot.state.channelPointsBalances?.[platform],
         snapshot.state.authHealth[platform],
@@ -2181,6 +2234,13 @@ export function PopupFrame({
       farmingChannel,
       supplementalName: supplementalProvider ? t(supplementalProvider.navKey) : undefined,
       chatPresence: snapshot.state.chatPresence?.[platform],
+      channelSwitch:
+        session.channel && canSwitchChannel(session, snapshot.state.campaigns[platform])
+          ? {
+              scope: accountVisitsRef.current[platform],
+              run: () => switchChannel(session.channel!.username),
+            }
+          : undefined,
       accountProgress: (
         <AccountProgressSlot
           poll={snapshot.state.accountProgress?.[platform]}
@@ -2459,24 +2519,26 @@ export function PopupFrame({
       <HostCapabilitiesContext.Provider value={hostCapabilities}>
         <I18nContext.Provider value={i18nValue}>
           <SubscriptionMarkContext.Provider value={toggleSubscriptionMark}>
-            <RewardLaneContext.Provider value={rewardLanePicker}>
-              <SignInActionContext.Provider value={signInAction}>
-                {windowFrame ? (
-                  <WindowFrame
-                    {...frame}
-                    windowFrame={windowFrame}
-                    wide={wideWindow}
-                    combineDropViews={combineDropViews}
-                    combinedPage={combinedDropsPage || combinedWatchlistPage}
-                    hostView={hostView?.id}
-                    onHostViewChange={openHostView}
-                    platformSwitch={platformSwitch.shown}
-                  />
-                ) : (
-                  <CompactFrame {...frame} onOpenInTab={adapter.openInTab} />
-                )}
-              </SignInActionContext.Provider>
-            </RewardLaneContext.Provider>
+            <SkippedRewardContext.Provider value={skippedRewards}>
+              <RewardLaneContext.Provider value={rewardLanePicker}>
+                <SignInActionContext.Provider value={signInAction}>
+                  {windowFrame ? (
+                    <WindowFrame
+                      {...frame}
+                      windowFrame={windowFrame}
+                      wide={wideWindow}
+                      combineDropViews={combineDropViews}
+                      combinedPage={combinedDropsPage || combinedWatchlistPage}
+                      hostView={hostView?.id}
+                      onHostViewChange={openHostView}
+                      platformSwitch={platformSwitch.shown}
+                    />
+                  ) : (
+                    <CompactFrame {...frame} onOpenInTab={adapter.openInTab} />
+                  )}
+                </SignInActionContext.Provider>
+              </RewardLaneContext.Provider>
+            </SkippedRewardContext.Provider>
           </SubscriptionMarkContext.Provider>
         </I18nContext.Provider>
       </HostCapabilitiesContext.Provider>

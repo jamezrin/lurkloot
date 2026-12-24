@@ -11,6 +11,8 @@ On a phone, the bottom bar opens **Queue**, **Games**, **Watchlist** and **Setti
 
 Changes you make there are saved to the CLI's `config.json` straight away, and apply without a restart.
 
+When a newer version is out, a small notice says so. See [New versions](/guide/headless/overview#new-versions).
+
 ## Opening it
 
 Start `lurkloot serve`, or the Docker Compose setup in [Run the CLI with Docker](/guide/headless/docker), and open `http://127.0.0.1:8420/` on the same machine.
@@ -58,7 +60,7 @@ Each Twitch or Kick account has its own settings. At the top of Settings, choose
 
 Searching looks in both, and each result says whose setting it is.
 
-**Reset settings**, at the bottom of the page, puts back the defaults of what you chose at the top: one account, or what all accounts share. Resetting an account clears its Watchlist, game lists, and pinned and excluded campaigns, but leaves its farming on or off. Resetting **All accounts** clears your Discord webhook too, but leaves each account's own settings, the language and the theme alone.
+**Reset settings**, at the bottom of the page, puts back the defaults of what you chose at the top: one account, or what all accounts share. Resetting an account clears its Watchlist, game lists, and pinned and excluded campaigns, but leaves its farming on or off. Resetting **All accounts** clears where your alerts are sent too, such as a Discord webhook, but leaves each account's own settings, the language and the theme alone.
 
 ## What is different from the popup
 

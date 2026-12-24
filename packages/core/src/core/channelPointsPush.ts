@@ -48,6 +48,24 @@ export interface PlaybackNotice {
   channelId: string;
 }
 
+// A raid the followed channel started. "raid-update" repeats all through the
+// countdown; "raid-over" says it left or was cancelled.
+export interface RaidNotice {
+  type: "raid-update" | "raid-over";
+  raidId: string;
+  // The channel that raids, never the one it raids.
+  channelId: string;
+}
+
+// The platform no longer knows the request that joins a raid, so no other raid
+// can be joined either.
+export class RaidJoinUnsupportedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RaidJoinUnsupportedError";
+  }
+}
+
 // What the one Hermes connection follows. Each owner is optional; the
 // connection subscribes the topics of the owners present and leaves the rest.
 export interface ChannelPointsPushOwners {
@@ -64,6 +82,8 @@ export interface ChannelPointsPushOwners {
   onBalance?: (notice: PointsBalanceNotice) => void;
   // The watched channel's playback topic (#759).
   playback?: { channelId: string; onNotice: (notice: PlaybackNotice) => void };
+  // The watched channel's raid topic (#1457).
+  raid?: { channelId: string; onNotice: (notice: RaidNotice) => void };
   // A Twitch Extension's broadcast topic on the watched channel (#757). Only
   // the message's event name is passed on, never its payload. Hermes accepts
   // the topic only as an `extension` subscription carrying the extension's own

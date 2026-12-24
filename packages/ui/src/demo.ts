@@ -2,6 +2,7 @@ import type {
   ActivityPage,
   ActivitySessionsPage,
   CategorySearchResult,
+  ChannelSwitchResult,
   DiagnosticsExport,
   PlaybackControl,
   RewardLaneSelection,
@@ -41,6 +42,7 @@ function handleDemoMessage(
   | ActivitySessionsPage
   | DiagnosticsExport
   | RewardLaneSelection
+  | ChannelSwitchResult
   | undefined {
   switch (message.type) {
     case "getSnapshot":
@@ -89,6 +91,9 @@ function handleDemoMessage(
       };
     case "selectRewardLane":
       return { selected: true };
+    // The demo's channels never change.
+    case "switchChannel":
+      return { outcome: "no_other_channel" };
     case "removeCompletedCampaigns": {
       const snapshot = demoSnapshot(scenario);
       const { platform, campaignIds } = message;
@@ -179,9 +184,11 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         strictCampaignAvailability: false,
         endingBeforeDailyRewards: false,
         channelPointsPushClaim: true,
+        joinRaids: false,
         watchStreakDefault: "picked",
         watchStreakChannels: ["rivalspilot", "lootforge", "starboundkat"],
         watchStreakIgnoredChannels: [],
+        watchlistSecondChannel: false,
         categoryMode: "include",
         rewardFilter: defaultRewardFilter("twitch"),
         unlinkedCampaigns: "include",

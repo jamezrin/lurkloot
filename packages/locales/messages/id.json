@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farm semua"
   },
+  "queueFixUndoSkips": {
+    "message": "Urungkan lewati"
+  },
   "queueFixGames": {
     "message": "Buka Game"
   },
@@ -304,6 +307,24 @@
   },
   "watchingLabel": {
     "message": "Menonton"
+  },
+  "switchChannel": {
+    "message": "Ganti saluran"
+  },
+  "switchChannelSearching": {
+    "message": "Mencari saluran lain…"
+  },
+  "switchChannelDone": {
+    "message": "Sekarang menonton $1"
+  },
+  "switchChannelNone": {
+    "message": "Tidak ada saluran lain untuk diganti saat ini"
+  },
+  "switchChannelLimited": {
+    "message": "Terlalu banyak tab dibuka. Coba lagi nanti."
+  },
+  "switchChannelFailed": {
+    "message": "Tidak dapat mengganti saluran. Coba lagi."
   },
   "farmingLabel": {
     "message": "Farming"
@@ -608,6 +629,12 @@
   "expired": {
     "message": "Kedaluwarsa"
   },
+  "campaignSetAside": {
+    "message": "Ditunda sampai $1, karena menontonnya tidak menghasilkan progres drop. Kampanye lain didahulukan."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Menontonnya tidak menghasilkan progres drop. Tetap ditonton karena belum ada yang lain yang bisa di-farm saat ini."
+  },
   "excluded": {
     "message": "Dikecualikan"
   },
@@ -741,7 +768,7 @@
     "message": "Mulai farming segera setelah ekstensi dimuat."
   },
   "notificationsDescription": {
-    "message": "Peringatan saat hadiah siap atau kampanye selesai."
+    "message": "Peringatan tentang hadiah, kampanye yang selesai, dan masalah yang memerlukan tindakan Anda."
   },
   "settingsGroupNotifications": {
     "message": "Notifikasi"
@@ -758,6 +785,12 @@
   "noDropsLeftDescription": {
     "message": "Beritahu saat semua kampanye aktif habis."
   },
+  "notifyProblemsTitle": {
+    "message": "Masalah"
+  },
+  "notifyProblemsDescription": {
+    "message": "Beritahu saat akun perlu masuk lagi atau farming berhenti berfungsi."
+  },
   "notificationChannelDiscordTitle": {
     "message": "Webhook Discord"
   },
@@ -767,11 +800,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Itu bukan URL webhook Discord. Salin dari pengaturan Integrasi saluran; URL-nya diawali dengan https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "Topik ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Kirim juga peringatan di atas ke topik ntfy, di ntfy.sh atau di server Anda sendiri. Siapa pun yang tahu URL topik terbuka bisa membacanya, jadi pilih nama topik yang sulit ditebak."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "URL topik"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "Itu bukan URL topik. Isinya alamat server dan nama topik, seperti https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Token akses (hanya jika topik membutuhkannya)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "Itu bukan token akses ntfy. Salin dari akun ntfy Anda; token itu diawali tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "Server ntfy menolak akses ke topik ini. Periksa token akses, dan apakah token itu boleh menulis ke topik."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "Alamat ini tidak menerima pesan sebagai topik ntfy. Periksa URL topik."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Bot Telegram"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Kirim juga peringatan di atas ke obrolan Telegram, dari bot Anda sendiri. Buat bot dengan @BotFather, lalu kirimi bot pesan atau tambahkan ke grup."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Token bot"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "Itu bukan token bot. Salin dari @BotFather; isinya angka, titik dua, dan kode panjang."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "ID obrolan"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "Itu bukan ID obrolan. ID berupa angka, yang diawali tanda minus untuk grup, atau @name dari kanal publik."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram tidak menerima token bot ini. Salin lagi dari @BotFather."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "Bot tidak bisa menulis di obrolan ini. Periksa ID obrolan, dan pastikan Anda sudah mengirim pesan ke bot atau menambahkannya ke grup."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "Webhook JSON"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Kirim juga setiap peringatan di atas sebagai JSON ke alamat milik Anda, seperti server otomasi rumah. Tempel URL-nya, atau biarkan kosong."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot tidak bisa memakai alamat ini. Alamat harus diawali http:// atau https://, dan tidak boleh berisi nama pengguna, kata sandi, atau #."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "Server menolak akses. Periksa apakah URL sudah lengkap, dengan kunci yang dibutuhkannya."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "Server tidak punya apa-apa di alamat ini. Periksa URL."
+  },
   "notificationChannelTestButton": {
     "message": "Kirim tes"
   },
   "notificationChannelTestSent": {
-    "message": "Pesan tes terkirim. Periksa saluran tersebut."
+    "message": "Pesan tes terkirim. Periksa apakah sudah sampai."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord tidak lagi menerima webhook ini. Mungkin sudah dihapus; tempel URL baru."
@@ -782,8 +878,23 @@
   "notificationChannelTestUnreachable": {
     "message": "Tidak bisa terhubung ke $1. Periksa koneksi lalu coba lagi."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Tidak bisa menghubungi server. Periksa alamatnya, dan pastikan server berjalan serta bisa dijangkau dari tempat Lurkloot berjalan."
+  },
+  "notificationChannelTestServerError": {
+    "message": "Server menjawab dengan galat $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "Alamat ini dialihkan ke alamat lain, yang tidak diikuti Lurkloot. Masukkan alamat akhirnya."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 tidak menerima pesan tes."
+  },
+  "notificationChannelNotSaved": {
+    "message": "Tidak dapat menyimpan: $1. Tekan Enter di kolom untuk mencoba lagi."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "Token akses yang tersimpan milik server sebelumnya, jadi token itu dihapus. Masukkan token untuk server ini jika dibutuhkan."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Diatur oleh $1 di tempat Lurkloot berjalan. Ubah di sana."
@@ -1016,6 +1127,9 @@
   "campaignRejectionRewardTypesObtained": {
     "message": "Hadiah dari jenis yang Anda farm sudah diperoleh."
   },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Hanya hadiah yang Anda lewati yang tersisa."
+  },
   "campaignRejectionNoRewards": {
     "message": "Kampanye ini tidak punya hadiah yang bisa di-farm."
   },
@@ -1060,6 +1174,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "Klaim bonus segera saat Twitch menyediakannya. Matikan untuk hanya memeriksa sekali per menit."
+  },
+  "joinRaidsTitle": {
+    "message": "Gabung ke raid"
+  },
+  "joinRaidsDescription": {
+    "message": "Saat saluran yang ditonton melakukan raid ke saluran lain, gabung ke raid tersebut. Twitch yang menentukan apakah itu memberi bonus poin. Lurkloot tidak pindah ke saluran lain karena hal itu."
   },
   "alwaysEnterChatTitle": {
     "message": "Selalu masuk chat saluran"
@@ -1322,11 +1442,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 tidak punya drop yang memenuhi syarat untuk di-farm."
   },
+  "notificationSignInNeeded": {
+    "message": "Perlu masuk"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Akun $1 Anda telah keluar. Masuk lagi ke $1 untuk terus farming."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farming berhenti berfungsi"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Farming di $1 terus gagal. Buka Lurkloot untuk melihat apa yang salah."
+  },
   "notificationTestTitle": {
     "message": "Pesan tes Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Peringatan hadiah dan drop habis akan dikirim ke sini."
+    "message": "Lurkloot akan memposting peringatannya di sini."
   },
   "notificationCampaignEnds": {
     "message": "Berakhir $1"
@@ -1609,6 +1741,9 @@
   },
   "activityFarmingStopped": {
     "message": "Berhenti farming $1 dari $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 ditunda sampai $2: menontonnya tidak menghasilkan progres drop."
   },
   "activityRewardClaimed": {
     "message": "Mengklaim $1 dari $2."
@@ -2384,6 +2519,21 @@
   "rewardMissed": {
     "message": "Tidak diperoleh tepat waktu"
   },
+  "rewardSkip": {
+    "message": "Lewati"
+  },
+  "rewardSkipNamed": {
+    "message": "Lewati $1"
+  },
+  "rewardSkipped": {
+    "message": "Dilewati"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Tetap di-farm: hadiah lain membutuhkannya lebih dulu"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Urungkan lewati $1"
+  },
   "rankReasonPinned": {
     "message": "Disematkan di $1"
   },
@@ -2518,6 +2668,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "Ikon api mana yang aktif sejak awal. Channel yang kamu ubah sendiri tetap sesuai pengaturanmu."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "Dapatkan channel points di channel kedua"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Saat Lurkloot menonton satu channel, Lurkloot juga menonton channel live berikutnya di Daftar pantau untuk channel points-nya. Streak tonton didahulukan."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Juga ditonton"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot juga menonton channel ini untuk channel points-nya, selain channel yang sedang ditontonnya sekarang."
   },
   "watchStreakKeeping": {
     "message": "Sedang dijaga"
@@ -3034,6 +3196,12 @@
   },
   "appDismiss": {
     "message": "Tutup"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 telah dirilis."
+  },
+  "appUpdateHow": {
+    "message": "Cara memperbarui"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 siap dipasang."

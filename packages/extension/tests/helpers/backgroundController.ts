@@ -48,6 +48,7 @@ import type {
   ChannelPointsClaimNotice,
   ChannelPointsPushOwners,
   PlaybackNotice,
+  RaidNotice,
 } from "@lurkloot/core/channelPointsPush";
 import type { ChatPresenceClient, ChatPresenceTarget } from "@lurkloot/core/chatPresence";
 import type { ChatPresenceStatus } from "@lurkloot/shared/models";
@@ -133,6 +134,7 @@ class FakeDiscoverySignalController implements DiscoverySignalController {
 
 class FakeChannelPointsPushController {
   claimsSubscribed = false;
+  pointsAvailable = true;
   starts = 0;
   stops = 0;
   startBarrier?: Promise<void>;
@@ -148,6 +150,8 @@ class FakeChannelPointsPushController {
   playback?: ChannelPointsPushOwners["playback"];
   // The watching provider's broadcast owner from the latest start (#757).
   extensionBroadcast?: ChannelPointsPushOwners["extensionBroadcast"];
+  // The watched channel's raid owner from the latest start (#1457).
+  raid?: ChannelPointsPushOwners["raid"];
   private readonly events: DiagnosticEvent[] = [];
 
   async start(
@@ -167,6 +171,7 @@ class FakeChannelPointsPushController {
     this.onBalance = next.onBalance;
     this.playback = next.playback;
     this.extensionBroadcast = next.extensionBroadcast;
+    this.raid = next.raid;
   }
 
   emitClaim(notice: ChannelPointsClaimNotice): void {
@@ -179,6 +184,10 @@ class FakeChannelPointsPushController {
 
   emitPlayback(type: PlaybackNotice["type"]): void {
     if (this.playback) this.playback.onNotice({ type, channelId: this.playback.channelId });
+  }
+
+  emitRaid(raidId: string, type: RaidNotice["type"] = "raid-update"): void {
+    if (this.raid) this.raid.onNotice({ type, raidId, channelId: this.raid.channelId });
   }
 
   pushDiagnostic(message: string): void {
@@ -196,6 +205,7 @@ class FakeChannelPointsPushController {
     this.onPointsEarned = undefined;
     this.onBalance = undefined;
     this.playback = undefined;
+    this.raid = undefined;
     this.claimsSubscribed = false;
   }
 }

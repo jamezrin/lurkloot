@@ -24,6 +24,7 @@ import { createAccountsConfigStore, describeConversion } from "./settingsStore";
 import { exportSettings, importSettings, unknownAccountWarnings } from "./settingsTransfer";
 import {
   type NotificationEnvValue,
+  notificationConfigWarnings,
   NotificationEnvError,
   notificationEnvSecrets,
   resolveNotificationEnv,
@@ -62,6 +63,8 @@ import {
 } from "./runtime/diagnosticsExport";
 import { openRuntimeReader } from "./runtimeStorage";
 import { serveLoop } from "./runtime/serve";
+import { updateCheckEnabled } from "./runtime/updateCheck";
+import { CLI_VERSION } from "./version";
 import {
   DEFAULT_SERVE_HOST,
   DEFAULT_SERVE_PORT,
@@ -123,15 +126,36 @@ function notificationEnvOrExit(): NotificationEnvValue[] | null {
   }
 }
 
+function warnAboutNotifications(
+  { shared }: CliSettingsDocument,
+  environment: readonly NotificationEnvValue[],
+  logger: Logger,
+): void {
+  for (const warning of notificationConfigWarnings(shared.notifications, environment))
+    logger.warn(warning, "config");
+}
+
+// What `run` and `serve` check for a newer version with: nothing when that is
+// off, or null after printing why the variable that decides it is not usable.
+function updateCheckOrExit(config: CliConfig): Pick<RunOptions, "updateCheck"> | null {
+  try {
+    return updateCheckEnabled(config) ? { updateCheck: { version: CLI_VERSION } } : {};
+  } catch (error) {
+    refuseToStart(error);
+    return null;
+  }
+}
+
 // The notification secrets a diagnostic must never carry, beside the
-// credentials: the config's and the environment's. A secret saved from the
-// app later is still caught by the shared redaction, which drops any line
-// matching a channel's secret pattern (a webhook path, say).
+// credentials: the config's and the environment's. serveLoop adds the ones
+// saved from the app later.
 function notificationDiagnosticSecrets(
   { shared }: CliSettingsDocument,
   environment: readonly NotificationEnvValue[],
 ): string[] {
-  return [...notificationSecrets(shared.notifications), ...environment.map(({ value }) => value)];
+  return [shared, withNotificationEnv(shared, environment)].flatMap(({ notifications }) =>
+    notificationSecrets(notifications),
+  );
 }
 
 function statePath(stateArg: string | undefined, config: CliConfig): string {
@@ -270,9 +294,12 @@ const validateConfigCommand: CommandModule = {
     if (!notificationEnv) return;
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
+    const checking = updateCheckOrExit(config);
+    if (!checking) return;
     const { document } = config;
     const reading = farmAccounts(config.authDir);
     warnAboutUnknownAccounts(document, reading, logger);
+    warnAboutNotifications(document, notificationEnv, logger);
     // The same shape for both layouts: every account there is, and every entry.
     const ids = new Set([
       ...reading.accounts.filter(({ placeholder }) => !placeholder).map(({ id }) => id),
@@ -286,6 +313,7 @@ const validateConfigCommand: CommandModule = {
       transport: config.transport,
       storage: config.storage ?? "json",
       uiPreferences: config.uiPreferences ?? "browser",
+      updateCheck: checking.updateCheck !== undefined,
       authDir: config.authDir,
       // With every notification secret masked.
       settings: redactCliSettingsForDisplay(withNotificationEnv(document.shared, notificationEnv)),
@@ -540,10 +568,13 @@ const runCommand: CommandModule = {
     if (!notificationEnv) return;
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
+    const checking = updateCheckOrExit(config);
+    if (!checking) return;
     const transport = resolveTransport(config, argv.transport as string | undefined);
     if (!accountsReadableOrExit(config.authDir)) return;
     if (!(await transportLoadsOrExit(transport))) return;
     const { options, credentialValues } = accountOptions(config, transport, logger);
+    warnAboutNotifications(config.document, notificationEnv, logger);
     await runLoop({
       notificationEnv,
       configPath: config.configPath,
@@ -551,6 +582,7 @@ const runCommand: CommandModule = {
       statePath: statePath(argv.state as string | undefined, config),
       storage: config.storage,
       ...options,
+      ...checking,
       logger,
       once: Boolean(argv.once),
       diagnosticSecrets: () => [
@@ -624,10 +656,13 @@ const serveCommand: CommandModule = {
     if (!notificationEnv) return;
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
+    const checking = updateCheckOrExit(config);
+    if (!checking) return;
     const transport = resolveTransport(config, argv.transport as string | undefined);
     if (!accountsReadableOrExit(config.authDir)) return;
     if (!(await transportLoadsOrExit(transport))) return;
     const { options, credentialValues } = accountOptions(config, transport, logger);
+    warnAboutNotifications(config.document, notificationEnv, logger);
     await serveLoop({
       binding,
       configPath: config.configPath,
@@ -635,6 +670,7 @@ const serveCommand: CommandModule = {
       statePath: statePath(argv.state as string | undefined, config),
       storage: config.storage,
       ...options,
+      ...checking,
       logger,
       diagnosticSecrets: () => [
         ...credentialValues(),

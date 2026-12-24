@@ -50,6 +50,10 @@ export type CoreRuntimeMessage =
       track: string;
       lane: string;
     }
+  // Moves the drop being watched to another channel that counts for it (#1456).
+  // `channel` is the login the user saw when they asked: if the watch has left
+  // it meanwhile, nothing more is done. Answers ChannelSwitchResult.
+  | { type: "switchChannel"; platform: Platform; channel: string }
   | { type: "searchCategories"; platform: Platform; query: string }
   | { type: "tickNow" }
   | { type: "resumeAfterManualClose"; platform: Platform }
@@ -135,12 +139,19 @@ export type NotificationTestFailure =
   | "network"
   | "timeout";
 
+// What about a channel's setup the user should check, when the service's answer
+// says it (#1450): the credentials or what they allow, where the message goes
+// (the chat, the topic or the address), or an address that redirects, which is
+// never followed.
+export type NotificationSetupProblem = "access" | "destination" | "redirect";
+
 // The reply to `testNotificationChannel`.
 export type NotificationTestResult =
   | { ok: true }
   | {
       ok: false;
       reason: NotificationTestFailure;
+      problem?: NotificationSetupProblem;
       status?: number;
       retryAfterSeconds?: number;
     };
@@ -151,6 +162,23 @@ export type NotificationTestResult =
 export interface RewardLaneSelection {
   selected: boolean;
 }
+
+// The reply to `switchChannel` (#1456), given once the tick that looked for
+// another channel has finished.
+export type ChannelSwitchResult =
+  // The drop is on this channel now.
+  | { outcome: "switched"; channel: string }
+  // The search finished, and no other channel can be watched for it now.
+  | { outcome: "no_other_channel" }
+  // Nobody knows whether there is another channel: the search did not finish, or
+  // could not check a channel that may be one.
+  | { outcome: "failed" }
+  // Several tabs were opened in the last minutes, so another tick could look like
+  // a tab that keeps reopening. Nothing was looked for.
+  | { outcome: "limited" }
+  // No drop is being watched, or the one the user asked about ended or gave way
+  // to another meanwhile.
+  | { outcome: "not_watching" };
 
 export interface CategorySearchResult {
   categories: CategorySelection[];

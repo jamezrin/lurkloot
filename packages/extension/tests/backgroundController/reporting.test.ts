@@ -19,6 +19,13 @@ import {
 
 // Compatibility reporting, event publication, route evidence and notifications.
 
+// The first healthy check of an account saves a problem-alert record (#1449) of
+// its own. For tests that count a tick's saves, it is already there.
+const signedInBefore = (): SchedulerState => ({
+  ...structuredClone(DEFAULT_STATE),
+  problemAlerts: { twitch: { account: {} }, kick: { account: {} } },
+});
+
 describe("background controller", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -274,6 +281,7 @@ describe("background controller", () => {
   it("saves each operational state before publishing its ordered batch", async () => {
     const calls: string[] = [];
     const env = harness(farming(DEFAULT_SETTINGS), {
+      initialState: signedInBefore(),
       saveState: async () => {
         calls.push("state");
       },
@@ -312,7 +320,7 @@ describe("background controller", () => {
   });
 
   it("does not publish tick events when the corresponding state save fails", async () => {
-    const env = harness(farming(DEFAULT_SETTINGS));
+    const env = harness(farming(DEFAULT_SETTINGS), { initialState: signedInBefore() });
     let saveCalls = 0;
     env.deps.saveState.mockImplementation(async (next: SchedulerState) => {
       saveCalls += 1;

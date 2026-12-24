@@ -336,11 +336,11 @@ const controller = createBackgroundController<ExtensionSettings>({
   },
   events: {
     report: reportEvents,
-    notify: async ({ title, message }) => {
+    notify: async ({ title, message, accountName }) => {
       await browser.notifications.create({
         type: "basic",
         iconUrl: browser.runtime.getURL("/icon/128.png"),
-        title,
+        title: accountName ? `${title}: ${accountName}` : title,
         message,
       });
     },
@@ -348,7 +348,10 @@ const controller = createBackgroundController<ExtensionSettings>({
   },
   jobs: createAlarmJobScheduler(browser.alarms),
   tabRegistry,
-  credentials: { checkAvailability: checkCredentialAvailability },
+  credentials: {
+    checkAvailability: checkCredentialAvailability,
+    platformRemovesCredentials: true,
+  },
   adapters: {
     createAdapter: createExtensionAdapter,
     createAdapters: (emit, settings) => {

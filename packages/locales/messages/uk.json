@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Фармити всі"
   },
+  "queueFixUndoSkips": {
+    "message": "Скасувати пропуски"
+  },
   "queueFixGames": {
     "message": "Відкрити «Ігри»"
   },
@@ -304,6 +307,24 @@
   },
   "watchingLabel": {
     "message": "Перегляд"
+  },
+  "switchChannel": {
+    "message": "Змінити канал"
+  },
+  "switchChannelSearching": {
+    "message": "Шукаємо інший канал…"
+  },
+  "switchChannelDone": {
+    "message": "Зараз переглядається: $1"
+  },
+  "switchChannelNone": {
+    "message": "Зараз немає іншого каналу для перемикання"
+  },
+  "switchChannelLimited": {
+    "message": "Було відкрито забагато вкладок. Спробуйте пізніше."
+  },
+  "switchChannelFailed": {
+    "message": "Не вдалося перемкнути канал. Спробуйте ще раз."
   },
   "farmingLabel": {
     "message": "Фарм"
@@ -608,6 +629,12 @@
   "expired": {
     "message": "Минулі"
   },
+  "campaignSetAside": {
+    "message": "Відкладено до $1, бо перегляд не дав прогресу дропів. Інші кампанії йдуть першими."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Перегляд не дає прогресу дропів. Її продовжують дивитися, бо більше зараз нічого фармити."
+  },
   "excluded": {
     "message": "Виключені"
   },
@@ -741,7 +768,7 @@
     "message": "Починає фарм одразу після завантаження розширення."
   },
   "notificationsDescription": {
-    "message": "Сповіщення, коли нагороди готові або кампанії завершуються."
+    "message": "Сповіщення про нагороди, завершені кампанії та проблеми, що потребують вашої уваги."
   },
   "settingsGroupNotifications": {
     "message": "Сповіщення"
@@ -758,6 +785,12 @@
   "noDropsLeftDescription": {
     "message": "Сповіщати, коли всі активні кампанії вичерпані."
   },
+  "notifyProblemsTitle": {
+    "message": "Проблеми"
+  },
+  "notifyProblemsDescription": {
+    "message": "Сповіщати, коли обліковому запису потрібен повторний вхід або фарм перестає працювати."
+  },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
   },
@@ -767,11 +800,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Це не URL Discord webhook. Скопіюйте його в налаштуваннях «Інтеграції» каналу; він починається з https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "Тема ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Також надсилати сповіщення вище до теми ntfy, на ntfy.sh або на власному сервері. Будь-хто, хто знає URL відкритої теми, може її читати, тож оберіть назву теми, яку важко вгадати."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "URL теми"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "Це не URL теми. Він складається з адреси сервера та назви теми, наприклад https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Токен доступу (лише якщо тема його потребує)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "Це не токен доступу ntfy. Скопіюйте його з облікового запису ntfy; він починається з tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "Сервер ntfy відмовив у доступі до цієї теми. Перевірте токен доступу та те, чи має він право писати в тему."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "Ця адреса не прийняла повідомлення як тему ntfy. Перевірте URL теми."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Бот Telegram"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Також надсилати сповіщення вище в чат Telegram, через власного бота. Створіть бота через @BotFather, а потім надішліть йому повідомлення або додайте його до групи."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Токен бота"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "Це не токен бота. Скопіюйте його з @BotFather; він складається з числа, двокрапки та довгого коду."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "ID чату"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "Це не ID чату. Це число, яке для групи починається зі знака мінус, або @name публічного каналу."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram не приймає цей токен бота. Скопіюйте його з @BotFather ще раз."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "Бот не може писати в цей чат. Перевірте ID чату та те, чи ви надіслали боту повідомлення або додали його до групи."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON webhook"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Також надсилати кожне сповіщення вище у форматі JSON на вашу власну адресу, наприклад на сервер домашньої автоматизації. Вставте її URL або залиште поле порожнім."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot не може використовувати цю адресу. Вона має починатися з http:// або https:// і не містити імені користувача, пароля чи #."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "Сервер відмовив у доступі. Перевірте, що URL повний, разом із ключем, якщо він потрібен."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "За цією адресою на сервері нічого немає. Перевірте URL."
+  },
   "notificationChannelTestButton": {
     "message": "Надіслати тест"
   },
   "notificationChannelTestSent": {
-    "message": "Тестове повідомлення надіслано. Перевірте канал."
+    "message": "Тестове повідомлення надіслано. Перевірте, чи воно прийшло."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord більше не приймає цей webhook. Можливо, його видалено; вставте новий URL."
@@ -782,8 +878,23 @@
   "notificationChannelTestUnreachable": {
     "message": "Не вдалося зв’язатися з $1. Перевірте з’єднання та спробуйте ще раз."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Не вдалося зв’язатися з сервером. Перевірте адресу, а також те, що сервер працює і доступний звідти, де запущено Lurkloot."
+  },
+  "notificationChannelTestServerError": {
+    "message": "Сервер відповів помилкою $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "Ця адреса перенаправляє на іншу, на яку Lurkloot не переходить. Введіть кінцеву адресу."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 не прийняв тестове повідомлення."
+  },
+  "notificationChannelNotSaved": {
+    "message": "Не вдалося зберегти: $1. Натисніть Enter у полі, щоб спробувати ще раз."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "Збережений токен доступу належав попередньому серверу, тому його видалено. Введіть токен для цього сервера, якщо він потрібен."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Встановлено через змінну $1 там, де працює Lurkloot. Змініть її там."
@@ -1016,6 +1127,9 @@
   "campaignRejectionRewardTypesObtained": {
     "message": "Нагороди її типів, які ви фармите, уже отримано."
   },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Залишилися тільки нагороди, які ви пропустили."
+  },
   "campaignRejectionNoRewards": {
     "message": "У цій кампанії немає нагород, які можна фармити."
   },
@@ -1060,6 +1174,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "Забирає бонус, щойно Twitch робить його доступним. Вимкніть, щоб перевіряти лише раз на хвилину."
+  },
+  "joinRaidsTitle": {
+    "message": "Приєднуватися до рейдів"
+  },
+  "joinRaidsDescription": {
+    "message": "Коли канал, який переглядається, робить рейд на інший канал, приєднується до рейду. Чи дасть це бонусні бали, вирішує Twitch. Lurkloot через це на інший канал не переходить."
   },
   "alwaysEnterChatTitle": {
     "message": "Завжди входити в чат каналу"
@@ -1322,11 +1442,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "На $1 немає дропів, які можна фармити."
   },
+  "notificationSignInNeeded": {
+    "message": "Потрібен вхід"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Ваш обліковий запис $1 вийшов із системи. Увійдіть у $1 знову, щоб продовжити фарм."
+  },
+  "notificationFarmingStopped": {
+    "message": "Фарм перестав працювати"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Фарм на $1 і далі не працює. Відкрийте Lurkloot, щоб дізнатися причину."
+  },
   "notificationTestTitle": {
     "message": "Тестове повідомлення Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Сповіщення про нагороди та закінчення drops публікуватимуться тут."
+    "message": "Lurkloot публікуватиме тут свої сповіщення."
   },
   "notificationCampaignEnds": {
     "message": "Закінчиться $1"
@@ -1609,6 +1741,9 @@
   },
   "activityFarmingStopped": {
     "message": "Фарм $1 з $2 зупинено: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Кампанію $1 відкладено до $2: перегляд не дав прогресу дропів."
   },
   "activityRewardClaimed": {
     "message": "Отримано $1 з $2."
@@ -2384,6 +2519,21 @@
   "rewardMissed": {
     "message": "Не встигли отримати"
   },
+  "rewardSkip": {
+    "message": "Пропустити"
+  },
+  "rewardSkipNamed": {
+    "message": "Пропустити $1"
+  },
+  "rewardSkipped": {
+    "message": "Пропущена"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Фармиться попри це: іншій нагороді вона потрібна раніше"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Скасувати пропуск $1"
+  },
   "rankReasonPinned": {
     "message": "Закріплено на $1"
   },
@@ -2518,6 +2668,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "Які вогники увімкнені одразу. Канал, який ви перемкнули самі, лишається в тому стані, що ви задали."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "Заробляти бали каналу на другому каналі"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Поки Lurkloot дивиться один канал, він також дивиться наступний канал у мережі зі списку перегляду заради його балів каналу. Серії перегляду мають пріоритет."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Також дивиться"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot також дивиться цей канал заради його балів каналу, крім того, який дивиться зараз."
   },
   "watchStreakKeeping": {
     "message": "Зараз підтримується"
@@ -3034,6 +3196,12 @@
   },
   "appDismiss": {
     "message": "Закрити"
+  },
+  "appUpdateAvailable": {
+    "message": "Вийшов Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Як оновити"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 готовий до встановлення."

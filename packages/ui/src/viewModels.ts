@@ -50,6 +50,7 @@ import {
   campaignFarmingBlockers,
   farmingRewardFilter,
   OUTSIDE_ACTION_REJECTION_CODES,
+  rewardsInFarmingScope,
 } from "@lurkloot/shared/campaignFarming";
 export {
   campaignFilterCategories,
@@ -111,7 +112,7 @@ export function queueRankRules(
     now,
   );
 }
-import { campaignRewardKinds } from "@lurkloot/shared/rewardFilter";
+import { campaignRewardKinds, rewardMatchesTypes } from "@lurkloot/shared/rewardFilter";
 import { campaignCompletedAt, campaignSection } from "@lurkloot/shared/campaignFilters";
 
 export function gameItemsFromCampaigns(campaigns: DropCampaign[], t: TFunction): GameItem[] {
@@ -195,9 +196,18 @@ export function fallbackGame(
   return { id, name, short, accent: GAME_ACCENTS[Math.max(0, index) % GAME_ACCENTS.length] };
 }
 
+// The rewards a campaign's numbers count: all but the skipped ones, unless one
+// is farmed all the same. Once every reward is skipped they all count again, as
+// the card then says why it is not farmed.
+function countedRewards(campaign: CampaignView): RewardView[] {
+  const counted = campaign.rewards.filter((reward) => !reward.skipped || reward.skippedButNeeded);
+  return counted.length > 0 ? counted : campaign.rewards;
+}
+
 export function campaignStats(campaign: CampaignView): CampaignStats {
-  const watchRewards = campaign.rewards.filter(isWatchReward);
-  const requirementKinds = new Set(campaign.rewards.map(rewardRequirementType));
+  const rewards = countedRewards(campaign);
+  const watchRewards = rewards.filter(isWatchReward);
+  const requirementKinds = new Set(rewards.map(rewardRequirementType));
   const kind =
     requirementKinds.size > 1 ? "mixed" : (requirementKinds.values().next().value ?? "watch");
   const totalRequired = watchRewards.reduce((sum, reward) => sum + reward.requiredMinutes, 0);
@@ -207,9 +217,9 @@ export function campaignStats(campaign: CampaignView): CampaignStats {
   );
   const remaining = Math.max(totalRequired - totalFarmed, 0);
   const progress = totalRequired ? Math.min(100, (totalFarmed / totalRequired) * 100) : undefined;
-  const completed = campaign.rewards.filter(rewardComplete).length;
-  const nextIncompleteReward = campaign.rewards.find((reward) => !rewardComplete(reward));
-  const nextReward = nextIncompleteReward ?? campaign.rewards.at(-1);
+  const completed = rewards.filter(rewardComplete).length;
+  const nextIncompleteReward = rewards.find((reward) => !rewardComplete(reward));
+  const nextReward = nextIncompleteReward ?? rewards.at(-1);
   const nextRewardRemaining =
     nextIncompleteReward?.requirement === "watch"
       ? Math.max(
@@ -217,8 +227,7 @@ export function campaignStats(campaign: CampaignView): CampaignStats {
           0,
         )
       : undefined;
-  const complete =
-    campaign.rewards.length > 0 && campaign.rewards.every((reward) => reward.obtained);
+  const complete = rewards.length > 0 && rewards.every((reward) => reward.obtained);
   return {
     kind,
     totalRequired,
@@ -226,7 +235,7 @@ export function campaignStats(campaign: CampaignView): CampaignStats {
     remaining,
     progress,
     completed,
-    totalRewards: campaign.rewards.length,
+    totalRewards: rewards.length,
     nextReward,
     nextRewardRemaining,
     complete,
@@ -240,9 +249,10 @@ export function campaignStats(campaign: CampaignView): CampaignStats {
  * fill comes from the same timeline, so a reward that is done never sits ahead
  * of it. Undefined when nothing in the campaign is earned by watching. */
 export function campaignTimeline(campaign: CampaignView): CampaignTimeline | undefined {
-  const watchRewards = campaign.rewards.filter(isWatchReward);
+  const watchRewards = countedRewards(campaign).filter(isWatchReward);
   if (watchRewards.length === 0) return undefined;
-  const byId = new Map(watchRewards.map((reward) => [reward.id, reward]));
+  // Every watch reward, so one counted still sits after a skipped one it waits on.
+  const byId = new Map(campaign.rewards.filter(isWatchReward).map((reward) => [reward.id, reward]));
   const starts = new Map<string, number>();
   const claimAt = (reward: RewardView, seen: Set<string>): number =>
     start(reward, seen) + Math.max(0, reward.requiredMinutes);
@@ -267,15 +277,17 @@ export function campaignTimeline(campaign: CampaignView): CampaignTimeline | und
   if (totalMinutes <= 0) return undefined;
   // How far the viewing has got: the furthest point any reward has reached. A
   // done reward counts its whole span even when its watched minutes read 0
-  // after the claim; one that has not started yet says nothing.
+  // after the claim; one that has not started yet says nothing. `starts` holds
+  // the rewards above and every one they wait on, skipped ones included.
   const position = Math.min(
     totalMinutes,
     Math.max(
       0,
-      ...watchRewards.map((reward, index) => {
-        if (rewardComplete(reward)) return at[index]!;
+      ...[...starts].map(([id, startsAt]) => {
+        const reward = byId.get(id)!;
+        if (rewardComplete(reward)) return startsAt + Math.max(0, reward.requiredMinutes);
         const watched = (reward.requiredMinutes * (reward.progress ?? 0)) / 100;
-        return watched > 0 ? starts.get(reward.id)! + watched : 0;
+        return watched > 0 ? startsAt + watched : 0;
       }),
     ),
   );
@@ -350,6 +362,8 @@ export function campaignViewFromCampaign(
     settings?: ExtensionSettings;
     // What placed each Queue campaign (rankRules), by id.
     rankRules?: ReadonlyMap<string, RankRule>;
+    // Until when each campaign is set aside (campaignsSetAside), by id.
+    setAside?: ReadonlyMap<string, string>;
   },
 ): CampaignView {
   const settings = feasibility?.settings;
@@ -362,6 +376,12 @@ export function campaignViewFromCampaign(
   const farmingBlockers = feasibility?.settings
     ? campaignFarmingBlockers(campaign, feasibility.settings, { now: feasibility.now })
     : [];
+  // The same filter campaignFarmingBlockers judged it by, so a skip names the
+  // kinds that skipped it.
+  const rewardFilter = settings ? farmingRewardFilter(campaign, settings) : undefined;
+  const farmed = new Set(
+    rewardFilter ? rewardsInFarmingScope(campaign, rewardFilter).map(({ id }) => id) : [],
+  );
   return {
     id: campaign.id,
     gameId: gameId(campaign),
@@ -376,9 +396,7 @@ export function campaignViewFromCampaign(
       ? indexOrUndefined(settings.platform[campaign.platform].campaignPins.indexOf(campaign.id))
       : undefined,
     category: campaignCategory(campaign),
-    // The same filter campaignFarmingBlockers judged it by, so a skip names
-    // the kinds that skipped it.
-    rewardFilter: settings ? farmingRewardFilter(campaign, settings) : undefined,
+    rewardFilter,
     favouriteIndex: settings
       ? indexOrUndefined(favouriteCategoryIndex(campaign, settings.platform[campaign.platform]))
       : undefined,
@@ -393,6 +411,7 @@ export function campaignViewFromCampaign(
     rewardKinds: campaignRewardKinds(campaign, settings),
     rewardOrderKind: settings ? rewardOrderKind(campaign, settings, now) : undefined,
     rankRule: feasibility?.rankRules?.get(campaign.id),
+    setAsideUntil: feasibility?.setAside?.get(campaign.id),
     section: settings ? campaignSection(campaign, settings) : "queue",
     completedAt: settings ? campaignCompletedAt(campaign, settings) : undefined,
     canRemove: settings ? canRemoveFromCompleted(campaign, settings) : isCampaignOver(campaign),
@@ -445,6 +464,9 @@ export function campaignViewFromCampaign(
           )
         : undefined;
       const badgeBenefit = rewardBadgeBenefit(reward);
+      // Earned or ready to claim, a reward is past skipping.
+      const open = !isRewardObtained(reward) && reward.status !== "claimable";
+      const skipped = open && (rewardFilter?.skippedRewardIds?.includes(reward.id) ?? false);
       return {
         id: reward.id,
         name: reward.name,
@@ -457,6 +479,12 @@ export function campaignViewFromCampaign(
         ...(badgeBenefit ? { badge: badgeBenefit.name ? { name: badgeBenefit.name } : {} } : {}),
         subscriptionMarked: reward.subscriptionMarked === true,
         canMarkSubscription: canMarkSubscription(reward),
+        ...(skipped ? { skipped, skippedButNeeded: farmed.has(reward.id) } : {}),
+        // A reward of a type the user does not farm has nothing to skip.
+        canSkip:
+          open
+          && !isCampaignOver(campaign)
+          && (skipped || (rewardFilter !== undefined && rewardMatchesTypes(reward, rewardFilter))),
         art: initials(reward.name).slice(0, 8),
         tint: REWARD_TINTS[rewardIndex % REWARD_TINTS.length],
         imageUrl:
@@ -581,6 +609,8 @@ export function streamerItemFromFallback(
   t: TFunction,
   watchlistStatus?: WatchlistStatusPoll,
   now = Date.now(),
+  // The login of the channel watched beside the session's, if there is one.
+  alsoWatched?: string,
   points?: ChannelPointsBalanceView,
 ): StreamerItem {
   const channel = session.channel;
@@ -628,6 +658,7 @@ export function streamerItemFromFallback(
     subtitle: status.categoryName,
     viewers: status.viewerCount,
     ...kept,
+    ...(alsoWatched === username.toLowerCase() ? { alsoWatched: true } : {}),
   };
 }
 

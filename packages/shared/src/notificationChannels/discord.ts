@@ -1,5 +1,5 @@
 import type { NotificationChannelSpec } from "../notificationChannels";
-import { isRecord } from "../records";
+import { parseChannelBlock } from "./fields";
 
 // The Discord notification channel (#1214): the webhook the command-line hosts
 // send their alerts to. The URL is the webhook's only credential: anyone
@@ -117,19 +117,13 @@ export const discordChannelSpec: NotificationChannelSpec<DiscordChannelConfig> =
   titleKey: "notificationChannelDiscordTitle",
   descriptionKey: "notificationChannelDiscordDescription",
   unauthorizedKey: "notificationChannelDiscordUnauthorized",
-  parse(raw) {
-    if (!isRecord(raw))
-      return { ok: false, issues: [{ field: "", message: "must be a JSON object" }] };
-    const issues: { field: string; message: string }[] = [];
-    for (const key of Object.keys(raw)) {
-      if (key !== "webhookUrl") issues.push({ field: key, message: "is not a Discord setting" });
-    }
-    const problem =
-      raw.webhookUrl === undefined ? undefined : discordWebhookUrlProblem(raw.webhookUrl);
-    if (problem) issues.push({ field: "webhookUrl", message: problem });
-    if (issues.length > 0) return { ok: false, issues };
-    return { ok: true, config: { webhookUrl: normalizeDiscordWebhookUrl(raw.webhookUrl) } };
-  },
+  parse: (raw) =>
+    parseChannelBlock<DiscordChannelConfig>("Discord", raw, {
+      webhookUrl: (value) => {
+        const problem = discordWebhookUrlProblem(value);
+        return problem ? { problem } : { value: normalizeDiscordWebhookUrl(value) };
+      },
+    }),
   isConfigured: (config) => config.webhookUrl !== "",
   // A webhook's id and token, with or without its host.
   secretPattern: /\/webhooks\/\d+\/[\w-]+/i,

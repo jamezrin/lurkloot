@@ -23,9 +23,10 @@ import type { ControllerCalls } from "./types";
 
 // The Watchlist status service: reads whether each Watchlist channel is live,
 // on its own job and never inside a tick, for the Watchlist's live badges.
-// Display only: farming never reads it, and a failed read is never an auth
-// status, a platform error or a backoff. How a platform answers belongs to the
-// adapter's optional fetchWatchlistStatus.
+// The scheduler never reads it; the streak lane picks the second Watchlist
+// channel from it (#1458). A failed read is never an auth status, a platform
+// error or a backoff. How a platform answers belongs to the adapter's optional
+// fetchWatchlistStatus.
 
 // The job only compares stamps until a read is due, so a channel just added to
 // the Watchlist is read within a minute.

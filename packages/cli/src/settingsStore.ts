@@ -10,6 +10,7 @@ import { overlaySettingsPatch, type SettingsPatch } from "@lurkloot/shared/setti
 import {
   isNotificationChannelId,
   NOTIFICATION_CHANNELS,
+  withoutMovedSecrets,
 } from "@lurkloot/shared/notificationChannels";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { asRecord, isRecord } from "@lurkloot/shared/records";
@@ -330,7 +331,9 @@ function ordered(
 // Writes every setting in the current schema form: the current schemaVersion,
 // legacy aliases migrated away, `enabledLogLevels` (still accepted, with its
 // deprecation warning) kept as written. Keys that stay keep their place and
-// comments, and the rest of the file is untouched.
+// comments, and the rest of the file is untouched. A notification channel that
+// is not set up is left out unless the file has it: an older version refuses a
+// config with a channel it does not know (#1450).
 function rewriteSettingsBlock(file: ConfigFile, target: CliSettings): string {
   const rawSettings = file.raw.settings;
   const nested = (block: NestedKey) => {
@@ -339,7 +342,14 @@ function rewriteSettingsBlock(file: ConfigFile, target: CliSettings): string {
     for (const [platform, entry] of Object.entries(
       ordered(existing, target[block] as unknown as Record<string, unknown>),
     )) {
-      out[platform] = ordered(valueAt(existing, [platform]), entry as Record<string, unknown>);
+      const written = valueAt(existing, [platform]);
+      if (
+        block === "notifications"
+        && written === undefined
+        && isDeepStrictEqual(entry, valueAt(DEFAULT_CLI_SETTINGS, [block, platform]))
+      )
+        continue;
+      out[platform] = ordered(written, entry as Record<string, unknown>);
     }
     return out;
   };
@@ -620,6 +630,18 @@ function withCanonicalNotifications(current: EngineSettings, patch: SettingsPatc
   return { ...patch, notifications: notifications as SettingsPatch["notifications"] };
 }
 
+// A notification channel's saved secret does not follow its address to another
+// server (#1450). Every settings change `serve` takes comes through here, so
+// this is the one place that decides it, whatever client sent the change.
+function withoutMovedNotificationSecrets(
+  current: EngineSettings,
+  patch: SettingsPatch,
+): SettingsPatch {
+  if (!patch.notifications) return patch;
+  const notifications = withoutMovedSecrets(current.notifications, patch.notifications);
+  return notifications === patch.notifications ? patch : { ...patch, notifications };
+}
+
 // Applies a settings patch for the CLI: the shared overlay, then the rules
 // save checks. See AccountsConfigStore.applyPatch.
 function applyCliSettingsPatch(current: EngineSettings, sent: SettingsPatch): EngineSettings {
@@ -627,7 +649,7 @@ function applyCliSettingsPatch(current: EngineSettings, sent: SettingsPatch): En
   if (!isRecord(input)) {
     throw new CliSettingsStoreError("invalid", "A settings patch must be a JSON object");
   }
-  const patch = withCanonicalNotifications(current, sent);
+  const patch = withoutMovedNotificationSecrets(current, withCanonicalNotifications(current, sent));
   const result = toEngineSettings(engineToCliSettings(overlaySettingsPatch(current, patch)));
   const offenders = patchOffenders(patch, result);
   if (offenders.length > 0) {

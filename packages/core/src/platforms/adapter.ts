@@ -75,10 +75,16 @@ export interface AdapterOperationOptions {
 
 export interface ChannelPointsClaimOptions extends AdapterOperationOptions {
   claimId?: string;
+  // The channel the bonus must belong to. Without a claimId, nothing is claimed
+  // when the lookup answers for another one.
   channelId?: string;
   // Handed the balance when the claim check's own answer carries one, so the
   // Watchlist does not ask for it again.
   onBalance?: (seen: ChannelPointsBalanceSeen) => void;
+  // Uses the credentials at hand: no token is renewed and no page is opened, so
+  // a refusal rejects. The transport's own recovery from a transient error or an
+  // unknown stored query still applies.
+  bestEffort?: true;
 }
 
 // A channel points balance the platform sent without being asked for it: in a
@@ -197,7 +203,7 @@ export interface WatchStreakSource {
   // One minute watched. Rejects when the platform does not accept it. An
   // accepted event proves nothing about the streak.
   sendEvent(
-    entry: WatchStreakEntry,
+    channel: Pick<WatchStreakEntry, "channelId" | "login" | "stream">,
     accountId: string,
     options?: AdapterOperationOptions,
   ): Promise<void>;
@@ -219,6 +225,16 @@ export interface WatchStreakSource {
   read(
     options?: AdapterOperationOptions,
   ): Promise<{ accountId: string; entries: WatchStreakEntry[] }>;
+}
+
+// The campaigns with the farmed one marked as not read (progressUnread).
+export function withUnreadProgress(
+  campaigns: DropCampaign[],
+  farmedCampaignId: string | undefined,
+): DropCampaign[] {
+  return campaigns.map((campaign) =>
+    campaign.id === farmedCampaignId ? { ...campaign, progressUnread: true } : campaign,
+  );
 }
 
 export interface PlatformAdapter {
@@ -285,6 +301,9 @@ export interface PlatformAdapter {
     channel: ChannelCandidate,
     options?: ChannelPointsClaimOptions,
   ): Promise<boolean>;
+  // Joins a raid the watched channel started, by the platform's own raid id
+  // (#1457). Rejects when the platform refuses it.
+  joinRaid?(raidId: string, options?: AdapterOperationOptions): Promise<void>;
   // Claims any completed, unclaimed gamification challenges for the logged-in
   // account and reports what was won. Account-level, so it takes no channel and
   // runs regardless of whether a watch session is active.

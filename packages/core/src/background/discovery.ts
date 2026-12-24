@@ -1,9 +1,11 @@
 import { campaignAccountId } from "@lurkloot/shared/campaignFilters";
+import { campaignsSetAside } from "@lurkloot/shared/campaignHolds";
 import {
   PLATFORMS,
   type EngineSettings,
   type Platform,
   type SchedulerState,
+  type WatchSession,
 } from "@lurkloot/shared/models";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import type { CategorySearchResult, CoreRuntimeMessage } from "@lurkloot/shared/messages";
@@ -21,6 +23,7 @@ import {
   type DiscoverySnapshot,
   type DiscoverySnapshotState,
 } from "../core/discoverySnapshot";
+import { currentCampaignHolds, triedChannels } from "../core/campaignHolds";
 import { rememberedClaims } from "../core/removedCampaigns";
 import { type ControllerSlices, type DiscoverySlice, lateBound } from "./context";
 import type { BackgroundHostPorts } from "./hostPorts";
@@ -44,6 +47,7 @@ export function createDiscovery<S extends EngineSettings>(
     | "readSettingsAndState"
     | "createAdapters"
     | "reportBestEffort"
+    | "runningSwitchId"
   >,
 ): Pick<
   ControllerCalls<S>,
@@ -72,6 +76,7 @@ export function createDiscovery<S extends EngineSettings>(
     withEventCollector,
     createAdapters,
     reportBestEffort,
+    runningSwitchId,
   } = lateBound(calls);
 
   // Created here rather than in context.ts: each lane refreshes through this
@@ -97,6 +102,17 @@ export function createDiscovery<S extends EngineSettings>(
     }
     return (hash >>> 0).toString(16).padStart(8, "0");
   };
+
+  // The session as discovery and selection see it: with the request to leave its
+  // channel only while the press that made it waits for the answer (#1456). One
+  // stored by a process that is gone must neither widen a search nor move a
+  // watch.
+  function requestedSession(platform: Platform, state: SchedulerState): WatchSession {
+    const { channelSwitch, ...session } = state.sessions[platform];
+    return channelSwitch && channelSwitch.id === runningSwitchId(platform)
+      ? { ...session, channelSwitch }
+      : session;
+  }
 
   function createDiscoveryLane(
     platform: Platform,
@@ -131,7 +147,7 @@ export function createDiscovery<S extends EngineSettings>(
             const accountId = campaignAccountId(state.authHealth[platform]);
             const result = await collectDiscoverySnapshot(
               adapter,
-              state.sessions[platform],
+              requestedSession(platform, state),
               signal,
               Date.now,
               settings.preferKnownChannels,
@@ -172,6 +188,17 @@ export function createDiscovery<S extends EngineSettings>(
               tickAdapter?.onRankedPrefix
                 ? (snapshot) => tickAdapter.onRankedPrefix!({ ...snapshot, accountId }, signal)
                 : undefined,
+              // Only the records the selection will go by: it cannot choose a
+              // channel that was left out because of any other.
+              (campaigns) =>
+                new Map(
+                  currentCampaignHolds(state.campaignHolds?.[platform], {
+                    campaigns,
+                    pins: settings.platform[platform].campaignPins,
+                    accountId,
+                    now: Date.now(),
+                  }).map((hold) => [hold.campaignId, triedChannels(hold)]),
+                ),
             );
             return { ...result, accountId };
           } finally {
@@ -253,7 +280,9 @@ export function createDiscovery<S extends EngineSettings>(
     settings: S,
     state: SchedulerState,
   ): string {
-    const session = state.sessions[platform];
+    const session = requestedSession(platform, state);
+    const accountId = campaignAccountId(state.authHealth[platform]);
+    const campaignHolds = state.campaignHolds?.[platform];
     return JSON.stringify({
       discovery: {
         campaigns: snapshot.campaigns.map(({ campaign, candidates }) => ({
@@ -267,7 +296,16 @@ export function createDiscovery<S extends EngineSettings>(
       },
       persistedCampaigns: state.campaigns[platform],
       campaignSearchBackoff: state.campaignSearchBackoffs?.[platform],
-      accountId: campaignAccountId(state.authHealth[platform]),
+      campaignHolds,
+      // Changes by itself when a hold ends.
+      campaignsSetAside: [
+        ...campaignsSetAside(
+          campaignHolds,
+          { pins: settings.platform[platform].campaignPins, accountId },
+          Date.now(),
+        ).keys(),
+      ],
+      accountId,
       settings,
       target: {
         status: session.status,
@@ -284,6 +322,7 @@ export function createDiscovery<S extends EngineSettings>(
         lastHeartbeatOk: session.lastHeartbeatOk,
         noProgressChecks: session.noProgressChecks,
         lastWatchedMinutes: session.lastWatchedMinutes,
+        channelSwitch: session.channelSwitch,
       },
     });
   }
@@ -344,7 +383,7 @@ export function createDiscovery<S extends EngineSettings>(
     const startedAt = Date.now();
     const result = await select({
       snapshot: input.snapshot,
-      previous: input.state.sessions[input.platform],
+      previous: requestedSession(input.platform, input.state),
       previousCampaigns: rememberedClaims(
         input.state,
         input.platform,
@@ -355,6 +394,7 @@ export function createDiscovery<S extends EngineSettings>(
       signal: input.signal,
       previousBackoff: input.state.campaignSearchBackoffs?.[input.platform],
       bypassBackoff: selectionBypassesBackoff(input.trigger),
+      campaignHolds: input.state.campaignHolds?.[input.platform],
     });
     discoverySlice.discoveryEvents[input.platform].push({
       category: "diagnostic",
@@ -503,6 +543,8 @@ export function createDiscovery<S extends EngineSettings>(
       return undefined;
     return {
       ...prepared.result,
+      // It answered nothing about a request that is on the session now (#1456).
+      channelSwitch: undefined,
       decision: {
         ...decision,
         reason: "Keeping already committed snapshot selection",

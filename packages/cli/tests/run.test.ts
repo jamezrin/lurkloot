@@ -33,6 +33,7 @@ import { deferred } from "./helpers/deferred";
 import { runCliBaselineCell } from "./helpers/tickBaseline";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import { saveState } from "../src/storage";
+import { DEFAULT_ENGINE_SETTINGS, overlaySettingsPatch } from "@lurkloot/shared/settings";
 import { settingsDocument } from "./helpers/settings";
 
 function reportBaseline(result: unknown): void {
@@ -134,6 +135,8 @@ async function runOnce(
   return statePath;
 }
 
+const SETTINGS = DEFAULT_ENGINE_SETTINGS;
+
 function stateWithSubscriptionWait(id: string): SchedulerState {
   return {
     ...structuredClone(DEFAULT_STATE),
@@ -171,11 +174,24 @@ describe("CLI subscription wait reporting", () => {
     logger.info = vi.fn();
     const report = createSubscriptionWaitReporter(logger);
 
-    report(stateWithSubscriptionWait("first"));
-    report(stateWithSubscriptionWait("first"));
+    report(stateWithSubscriptionWait("first"), SETTINGS);
+    report(stateWithSubscriptionWait("first"), SETTINGS);
 
     expect(logger.info).toHaveBeenCalledOnce();
     expect(logger.info).toHaveBeenCalledWith(expect.stringContaining("Reward first"), "twitch");
+  });
+
+  it("does not log a wait for a skipped reward, and does again once it is undone", () => {
+    const logger = createLogger("error");
+    logger.info = vi.fn();
+    const report = createSubscriptionWaitReporter(logger);
+    const skippedRewards = [{ campaignId: "campaign-first", rewardId: "reward-first" }];
+    const skipped = overlaySettingsPatch(SETTINGS, { platform: { twitch: { skippedRewards } } });
+
+    report(stateWithSubscriptionWait("first"), skipped);
+    expect(logger.info).not.toHaveBeenCalled();
+    report(stateWithSubscriptionWait("first"), SETTINGS);
+    expect(logger.info).toHaveBeenCalledOnce();
   });
 
   it("logs a stored wait in a one-shot run whose ticks commit nothing", async () => {
@@ -211,9 +227,9 @@ describe("CLI subscription wait reporting", () => {
     logger.info = vi.fn();
     const report = createSubscriptionWaitReporter(logger);
 
-    report(stateWithSubscriptionWait("again"));
-    report(structuredClone(DEFAULT_STATE));
-    report(stateWithSubscriptionWait("again"));
+    report(stateWithSubscriptionWait("again"), SETTINGS);
+    report(structuredClone(DEFAULT_STATE), SETTINGS);
+    report(stateWithSubscriptionWait("again"), SETTINGS);
 
     expect(logger.info).toHaveBeenCalledTimes(2);
   });

@@ -16,8 +16,9 @@ sources or cycletls, and it farms only through `serve`.
   and runtime data in SQLite, quit the app, set `"storage": "sqlite"` at the top level of
   `config.json` and reopen it. See [runtime storage](../cli/README.md#runtime-storage).
 - Starts `lurkloot serve --port 0 --ready-json --exit-with-stdin --server-preferences --config <app data>/config.json`.
-  It passes a fresh random `LURKLOOT_SERVE_TOKEN` for each launch and removes any other
-  `LURKLOOT_*` or `SA_*` variable from serve's environment. serve starts the cycletls binary on a
+  It passes a fresh random `LURKLOOT_SERVE_TOKEN` for each launch and `LURKLOOT_UPDATE_CHECK=0`,
+  because the app has its own updater, and removes any other `LURKLOOT_*` or `SA_*` variable from
+  serve's environment. serve starts the cycletls binary on a
   free port of its own and never joins another process's (#1031).
 - Opens the window at the URL from serve's ready line. Before the page loads, it writes the
   token to sessionStorage, so the app never asks for it.

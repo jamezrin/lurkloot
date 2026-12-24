@@ -217,8 +217,10 @@ describe("What the balance reads cost", () => {
   );
 
   it("writes nothing on the wakes in between", async () => {
+    // The problem alerts (#1449) note each account once, in a commit of their own.
+    const problemAlerts = { twitch: { account: { id: "42" } }, kick: { account: { id: "7" } } };
     const env = harness(watching({ twitch: ["dano"], kick: ["dano"] }), {
-      initialState: state(),
+      initialState: state({ problemAlerts }),
     });
     stubRead(env, "twitch");
     stubRead(env, "kick");

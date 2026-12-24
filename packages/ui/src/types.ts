@@ -85,6 +85,8 @@ export type StreamerItem = {
   pointsOff?: boolean;
   // The account's channel points there. Unset when there is nothing to say.
   points?: ChannelPointsBalanceView;
+  // Watched for channel points beside the channel being farmed (#1458).
+  alsoWatched?: boolean;
 };
 // A Streaks row as the popup shows it: what the Watchlist read adds to it.
 export type WatchStreakRowView = WatchStreakRow & {
@@ -118,6 +120,12 @@ export type RewardView = {
   // The reward can be marked (or unmarked): a subscription reward the platform
   // has not released.
   canMarkSubscription?: boolean;
+  // The user skipped this reward and it is not earned (#1459).
+  skipped?: boolean;
+  // Skipped, but farmed all the same: a reward the user wants needs it first.
+  skippedButNeeded?: boolean;
+  // The reward can be skipped, or its skip undone.
+  canSkip?: boolean;
   art: string;
   tint: string;
   imageUrl?: string;
@@ -214,6 +222,9 @@ export type CampaignView = {
   // The rule of the ranking that placed it among the Queue's campaigns
   // (rankRules), for its "why this rank" line. Absent outside the Queue.
   rankRule?: RankRule;
+  // Until when every other campaign goes first, because watching this one
+  // credited nothing (campaignsSetAside).
+  setAsideUntil?: string;
   section: CampaignSection;
   // When Lurkloot saw it finished, for the Completed list's order
   // (campaignCompletedAt). Absent when it is not finished, or finished since

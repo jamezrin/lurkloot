@@ -55,6 +55,26 @@ export interface PlatformAuthHealth {
   login?: string;
 }
 
+// What the problem alerts remember about one platform (core/problemAlerts.ts),
+// so an alert goes out once per problem, across restarts.
+export interface PlatformProblemAlerts {
+  // The last account a check found signed in. Absent: none ever was, so there
+  // is no sign-in to lose. Empty when the platform did not say which.
+  account?: { id?: string; login?: string };
+  // The first refusal since the last accepted check, once a second check did
+  // not contradict it. Until then auth health holds it.
+  refusedSince?: string;
+  // The check that settled the sign-out the user was last told about.
+  signInToldAt?: string;
+  // The first accepted check since then, the same way.
+  acceptedSince?: string;
+  // The flaggedAt of the critical failure the user was told about.
+  toldFailure?: string;
+  // The alerts still to be delivered, by key, each with the notification
+  // channels that failed to. Kept so that a restart does not lose them.
+  undelivered?: Record<string, string[]>;
+}
+
 export type CampaignStatus = "active" | "upcoming" | "expired" | "completed";
 
 export type RewardStatus = "locked" | "in_progress" | "claimable" | "claimed";
@@ -196,6 +216,10 @@ export interface DropCampaign {
   endsAt?: string;
   status: CampaignStatus;
   rewards: DropReward[];
+  // Set by an adapter that could not read the farmed campaign's progress this
+  // time, so the watched minutes come from an older or slower source. A flat
+  // reading then says nothing about whether watching it is credited (#1448).
+  progressUnread?: true;
   allowedChannels?: string[];
   connectionUrls?: string[];
   isGeneralDrop?: boolean;
@@ -294,11 +318,19 @@ export interface WatchSession {
   // new hold; an entry outlives its hold for that, and goes once the channel
   // earns. Kept while nothing is farmed, and cleared once a different campaign
   // or reward is farmed.
+  // A channel the user switched away from is held here too (#1456). That is not
+  // a stall, so it leaves `stalls` alone.
   noProgressChannels?: {
     campaignId: string;
     rewardId: string;
     channels: Array<{ login: string; until: string; stalls: number }>;
   };
+  // The user asked to move this drop, the reward of the campaign named here, off
+  // the channel `from`, a lowercased login (#1456). Another drop is not moved
+  // for it. `id` belongs to that press: only the process that took it knows the
+  // id, so a request left in storage by one that is gone is ignored, and the
+  // next tick removes it.
+  channelSwitch?: { id: string; from: string; campaignId: string; rewardId: string };
   errorChecks?: number;
   retryAfter?: string;
   status: "idle" | "starting" | "watching" | "paused" | "error";
@@ -361,6 +393,8 @@ export type WatchReasonCode =
   | "watch_requirement_completed"
   | "runtime_restart"
   | "target_changed"
+  // The user asked for another channel (#1456).
+  | "channel_switched"
   | "critical_failure"
   | "permission_missing";
 
@@ -565,6 +599,16 @@ export interface ChatPresenceStatus {
   reason?: ChatPresenceBlockReason;
 }
 
+// One reward the user skipped, by its campaign and its own id: a benefit can be
+// shared by several rewards of a campaign.
+export interface SkippedReward {
+  campaignId: string;
+  rewardId: string;
+  // When the campaign ends, as last known. Long past it, a campaign that is no
+  // longer listed is gone, and the skip with it (refreshSkippedRewards).
+  endsAt?: string;
+}
+
 export interface PlatformSettings {
   enabled: boolean;
   watchSourcePriority: WatchSourceId[];
@@ -600,6 +644,9 @@ export interface PlatformSettings {
   // subscribed. Lurkloot then treats that reward's subscription as detected
   // (docs/superpowers/specs/2026-10-03-subscription-marks-design.md).
   subscribedRewardMarks?: string[];
+  // Rewards the user skipped: left out of farming like a type Rewards to farm
+  // leaves out (campaignRewardFilter). Changed through skippedRewards.ts.
+  skippedRewards?: SkippedReward[];
   // Join the chat of every channel watched tablessly on this platform, so the
   // account appears in its chatter list. Off by default. Providers that need
   // chat presence (NoPixelV) join it regardless.
@@ -627,12 +674,20 @@ export interface TwitchPlatformSettings extends PlatformSettings {
   // notification. On by default. Off restores the one-minute ChannelPointsContext
   // alarm as the only dedicated claim trigger. See #529.
   channelPointsPushClaim: boolean;
+  // Join the raids of the channel LurkLoot is watching, once each, from the same
+  // live connection (#1457). Off by default: nobody has confirmed that Twitch
+  // pays the bonus without a player on the raided channel.
+  joinRaids: boolean;
   // Which channels' watch streaks are kept unless the user switched one by hand
   // (#1272, packages/shared/src/watchStreaks.ts).
   watchStreakDefault: WatchStreakDefault;
   // Lowercase logins turned on, and off, by hand. A login is in at most one.
   watchStreakChannels: string[];
   watchStreakIgnoredChannels: string[];
+  // Also watch the next live Watchlist channel for channel points while another
+  // channel is being watched (#1458). Off by default. It only ever gets a place
+  // neither the watched channel nor a due streak needs.
+  watchlistSecondChannel: boolean;
 }
 
 export interface KickPlatformSettings extends PlatformSettings {
@@ -680,6 +735,9 @@ export interface EngineSettings {
   pauseOnManualWatch: boolean;
   notifyRewardEarned: boolean;
   notifyNoDropsLeft: boolean;
+  // An account that has to sign in again, and a platform whose farming the
+  // critical failure detector flagged.
+  notifyProblems: boolean;
   autoStartDropFarming: boolean;
   /** @deprecated Compatibility input for profiles without watchSourcePriority. */
   idleWatchlistFallbackOnly: boolean;
@@ -808,11 +866,7 @@ export interface ExtensionSettings extends EngineSettings {
   // recorded; this opt-in adds lower-level technical diagnostics.
   diagnosticLogging: boolean;
   // Shows a Lurkloot button on twitch.tv/kick.com that opens the popup in a
-  // draggable panel on the page. On by default, despite injecting UI into a
-  // site the user did not ask us to change: the feature exists for people who
-  // do not pin the extension and find the toolbar popup awkward to reach, and
-  // gating it behind a toggle *inside that popup* would only ever reach the
-  // people who already open it comfortably.
+  // draggable panel on the page. Requires opt-in on new installations.
   showInPagePanel: boolean;
 }
 
@@ -849,6 +903,7 @@ export interface SchedulerState {
   // Per-platform critical-failure detection. Persisted so the flag survives an
   // MV3 service-worker restart; its counters are reset on restore.
   criticalHealth?: Partial<Record<Platform, CriticalHealthState>>;
+  problemAlerts?: Partial<Record<Platform, PlatformProblemAlerts>>;
   managedWatchTabs?: Partial<Record<Platform, ManagedWatchTab>>;
   managedPageContextTabs?: Partial<Record<Platform, ManagedPageContextTab>>;
   manualWatch?: Partial<Record<Platform, ManualWatchState>>;
@@ -875,6 +930,9 @@ export interface SchedulerState {
   // only by the channel points balance service. Display only.
   channelPointsBalances?: Partial<Record<Platform, ChannelPointsBalances>>;
   campaignSearchBackoffs?: Partial<Record<Platform, CampaignSearchBackoff>>;
+  // Campaigns whose watch time is not credited, and until when each is set
+  // aside (#1448). Kept across restarts, so one does not start over.
+  campaignHolds?: Partial<Record<Platform, CampaignHold[]>>;
   campaigns: Record<Platform, DropCampaign[]>;
   // Campaigns the user removed from Completed for good. While one is finished
   // or expired it is never stored in `campaigns` again. Kept through a reset of
@@ -902,6 +960,13 @@ export interface SchedulerState {
   // The platform's own list of the account's watch streaks, read and written
   // only by the streak lane (#1272).
   watchStreakLists?: Partial<Record<Platform, WatchStreakList>>;
+  // The Watchlist channel watched beside the farmed one (#1458), or the last one
+  // that was. Read and written only by the streak lane.
+  secondChannels?: Partial<Record<Platform, SecondChannelWatch>>;
+  // The last raids LurkLoot asked to join, newest last, so a raid is never
+  // joined twice across a reconnect or a restart (#1457). Written only by the
+  // channel-points service, before it sends the request.
+  raidJoins?: Partial<Record<Platform, string[]>>;
   lastTickAt?: string;
   // ISO timestamp recorded once by the background on install; drives the
   // time-based rate/review nudge. Undefined means "unknown" (pre-feature state).
@@ -970,6 +1035,10 @@ export interface WatchlistChannelStatus {
   // The channel's profile picture (https), when the platform sent one. The
   // entry keeps it as its own `imageUrl` rather than in `status`.
   imageUrl?: string;
+  // The live channel's id and stream, where the platform's answer has them. A
+  // watch event needs both (#1458).
+  channelId?: string;
+  stream?: WatchStreakStream;
 }
 
 export interface WatchlistChannelStatusEntry {
@@ -1078,6 +1147,47 @@ export interface CampaignSearchBackoff {
   fingerprint: string;
 }
 
+// A campaign being watched whose reward is not credited (#1448), kept from the
+// first watched minute that credited nothing until one is credited. Once the
+// evidence is enough, the campaign is set aside until `until`: every other
+// campaign goes first. Read through campaignHolds.ts in shared; the scheduler
+// is the only writer.
+export interface CampaignHold {
+  campaignId: string;
+  // The reward that was being earned.
+  rewardId: string;
+  accountId?: string;
+  // When the campaign ends, or a day after its last watch or hold when it has no
+  // end date. Until then a refresh that misses it changes nothing.
+  endsAt?: string;
+  // The highest reading of each of its rewards, by id. Only a higher one is
+  // credit, on whichever reward: a reading can drop when it comes from the
+  // platform's slower inventory, as it does once the watch leaves.
+  watched: Record<string, number>;
+  // The highest of the lower readings of the reward.
+  lowerMinutes?: number;
+  // Watch time that credited nothing since the last hold ended, as of the last
+  // good reading. Minutes behind a lower reading count for less.
+  uncreditedMs: number;
+  // Watch time since the last good reading, which the next one decides about.
+  uncheckedMs?: number;
+  // Channels it was watched on without credit (lowercased logins), tried after
+  // the ones that were not, so each new round goes on where the last ended.
+  channels: string[];
+  // How often it was set aside. Each new hold is twice as long as the last.
+  holds: number;
+  until?: string;
+  // No campaign on the platform was credited since its last hold began, so the
+  // platform can be the cause and not the campaign.
+  maybeOutage?: true;
+  // A hold ended early once because of that. Only once until it is credited, so
+  // campaigns that really credit nothing do not keep ending each other's holds.
+  retriedEarly?: true;
+  // The pins above the campaign, absent when it is not pinned. The user moving
+  // it up ends the hold.
+  pinsAbove?: string[];
+}
+
 export interface WatchDecision {
   platform: Platform;
   action: "watch" | "fallback" | "idle";
@@ -1114,6 +1224,20 @@ export interface WatchStreakAttempt {
   startedAt: string;
   updatedAt: string;
   completedAt?: string;
+}
+
+// A Watchlist channel watched for channel points beside the farmed one (#1458,
+// packages/core/src/core/secondChannel.ts).
+export interface SecondChannelWatch {
+  accountId: string;
+  channelId: string;
+  // Lowercase.
+  login: string;
+  displayName?: string;
+  // Watch events attempted since this channel was chosen, and the last one's
+  // time. Stored before the event goes out, so a failed one counts too.
+  sent: number;
+  lastSentAt: string;
 }
 
 export interface WatchStreakState {
