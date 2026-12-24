@@ -51,12 +51,22 @@ export type CoreRuntimeMessage =
       lane: string;
     }
   // Asks the platform for one reward's code (#1454). Answers RewardCodeReveal, the
-  // only thing that ever carries a code, and nothing keeps it.
-  | { type: "revealRewardCode"; platform: Platform; campaignId: string; rewardId: string }
+  // only thing that ever carries a code, and nothing keeps it. `accountId` is the
+  // account of the list the user was shown (RewardCodeList), here and below: the
+  // account can change before the next snapshot, and a request for another one is
+  // refused.
+  | {
+      type: "revealRewardCode";
+      platform: Platform;
+      accountId: string;
+      campaignId: string;
+      rewardId: string;
+    }
   // The user's word that a reward's code is redeemed, or that it is not after all.
   | {
       type: "markRewardCodeRedeemed";
       platform: Platform;
+      accountId: string;
       campaignId: string;
       rewardId: string;
       redeemed: boolean;

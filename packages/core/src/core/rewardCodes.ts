@@ -45,25 +45,30 @@ const NEVER_A_CODE: ReadonlySet<RewardBenefitType | undefined> = new Set(["badge
 
 const time = (stamp: string | undefined): number => Date.parse(stamp ?? "");
 
-// The campaigns that gave a code reward within the last hour and whose code has
-// not been found since.
+// The campaigns that gave code rewards within the last hour, more of them than
+// codes found since. They are counted, because the inventory may know a reward by
+// another id than the campaign does.
 export function freshCodeCampaigns(
   campaigns: readonly DropCampaign[],
   records: readonly RewardCodeRecord[],
   now: number,
 ): Set<string> {
-  const fresh = campaigns.filter(({ id, rewards }) =>
-    rewards.some((reward) => {
+  const fresh = campaigns.filter(({ id, rewards }) => {
+    const earned = rewards.flatMap((reward) => {
       const obtainedAt = time(reward.obtainedAt);
-      return (
-        isCodeReward(reward)
+      return isCodeReward(reward)
         && isRewardObtained(reward)
         && obtainedAt <= now
         && now - obtainedAt < FRESH_REWARD_WINDOW_MS
-        && !records.some((record) => record.campaignId === id && time(record.foundAt) >= obtainedAt)
-      );
-    }),
-  );
+        ? [obtainedAt]
+        : [];
+    });
+    const since = Math.min(...earned);
+    const found = records.filter(
+      ({ campaignId, foundAt }) => campaignId === id && time(foundAt) >= since,
+    );
+    return earned.length > found.length;
+  });
   return new Set(fresh.map(({ id }) => id));
 }
 
@@ -133,18 +138,29 @@ export function listAfterListing(
     delete progress[key];
     return [];
   });
-  // Over the bound, the codes still to redeem stay. One that is dropped is not
-  // looked for again.
+  const bounded = boundedRecords(kept, progress);
+  return {
+    ...list,
+    records: bounded.records,
+    progress: boundedProgress(bounded.progress, listed),
+  };
+}
+
+// Over the bound, the codes still to redeem stay. One that is dropped is not
+// looked for again.
+function boundedRecords(
+  all: readonly RewardCodeRecord[],
+  progress: Readonly<Record<string, RewardCodeProgress>>,
+): Required<Pick<RewardCodeList, "records" | "progress">> {
   const weight = (record: RewardCodeRecord) =>
     record.missingSince ? 2 : record.redeemedAt ? 1 : 0;
-  const records = kept.sort((left, right) => weight(left) - weight(right));
-  for (const dropped of records.splice(MAX_REWARD_CODE_RECORDS))
-    progress[rewardCodeKey(dropped)] = {
-      ...progress[rewardCodeKey(dropped)],
-      attempts: 0,
-      done: true,
-    };
-  return { ...list, records, progress: boundedProgress(progress, listed) };
+  const records = [...all].sort((left, right) => weight(left) - weight(right));
+  const next = { ...progress };
+  for (const dropped of records.splice(MAX_REWARD_CODE_RECORDS)) {
+    const key = rewardCodeKey(dropped);
+    next[key] = { ...next[key], attempts: 0, done: true };
+  }
+  return { records, progress: next };
 }
 
 // Over the bound, what the inventory no longer lists goes first, then what is
@@ -243,7 +259,7 @@ export function listAfterCheck(
       ? records.map((each) => (each === found ? record : each))
       : [...records, record];
   }
-  return { ...list, records, progress: { ...list.progress, [key]: next } };
+  return { ...list, ...boundedRecords(records, { ...list.progress, [key]: next }) };
 }
 
 // The list with one record changed, or undefined when there is no such record.

@@ -512,15 +512,18 @@ function messageFieldError(
         ? undefined
         : "removeCompletedCampaigns owners must map campaign ids to account ids";
     case "revealRewardCode":
-      return typeof value.campaignId === "string" && typeof value.rewardId === "string"
+      return typeof value.accountId === "string"
+        && typeof value.campaignId === "string"
+        && typeof value.rewardId === "string"
         ? undefined
-        : "revealRewardCode needs a string campaignId and rewardId";
+        : "revealRewardCode needs a string accountId, campaignId and rewardId";
     case "markRewardCodeRedeemed":
-      return typeof value.campaignId === "string"
+      return typeof value.accountId === "string"
+        && typeof value.campaignId === "string"
         && typeof value.rewardId === "string"
         && typeof value.redeemed === "boolean"
         ? undefined
-        : "markRewardCodeRedeemed needs a string campaignId and rewardId and a boolean redeemed";
+        : "markRewardCodeRedeemed needs a string accountId, campaignId and rewardId and a boolean redeemed";
     case "getActivity": {
       if (value.category !== "activity" && value.category !== "diagnostic")
         return "getActivity needs category activity or diagnostic";

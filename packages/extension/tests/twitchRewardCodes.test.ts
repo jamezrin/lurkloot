@@ -137,8 +137,25 @@ describe("Twitch reward codes", () => {
     for (const redeemUrl of [
       "https://game.example/?code=ab%20cd%2B1",
       "https://game.example/?code=%41B%20CD%2B1",
+      "https://game.example/?code=AB+CD%2B1",
+      "https://game.example/?next=%2Fredeem%3Fcode%3DAB%2BCD%252B1",
+      "https://game.example/redeem#code=AB+CD%2B1",
+      "https://game.example/ab-cd-1",
+      // Cannot be read, so nobody knows what it holds.
+      "https://game.example/?code=%E0%A4%A",
     ])
-      expect(await codes.check({ ...reward, redeemUrl })).toEqual({ kind: "code" });
+      expect(await codes.check({ ...reward, redeemUrl }), redeemUrl).toEqual({ kind: "code" });
+    const redeemUrl = "https://game.example/redeem?lang=en&from=twitch%20drops#code";
+    expect(await codes.check({ ...reward, redeemUrl })).toEqual({ kind: "code", redeemUrl });
+  });
+
+  it("takes only an empty value for a reward without a code", async () => {
+    for (const empty of [null, { value: null }, { value: "" }, { value: " " }])
+      expect(await twitch(() => value(empty)).codes.check(reward)).toEqual({ kind: "none" });
+    for (const odd of [undefined, {}, { value: 7 }, { value: { code: CODE } }, "text"])
+      expect(await twitch(() => value(odd)).codes.check(reward)).toEqual({
+        kind: "unavailable",
+      });
   });
 
   it("takes a server error for a reward without a code", async () => {

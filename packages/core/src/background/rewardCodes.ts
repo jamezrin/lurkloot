@@ -186,7 +186,7 @@ export function createRewardCodes<S extends EngineSettings>(
     await Promise.all(
       PLATFORMS.map(async (platform) => {
         try {
-          await remind(platform, settings, state, signal);
+          await remind(platform, state, signal);
         } catch (error) {
           if (isCurrent(signal))
             debug(platform, `Reward code reminder failed: ${errorMessage(error)}`);
@@ -203,16 +203,18 @@ export function createRewardCodes<S extends EngineSettings>(
   // rather than raising it twice, and state that cannot be saved raises none.
   async function remind(
     platform: Platform,
-    settings: S,
     state: SchedulerState,
     signal: AbortSignal,
   ): Promise<void> {
     const list = state.rewardCodes?.[platform];
-    if (!settings.notifyRewardEarned || !list || !mayRemind(state, platform, list)) return;
+    if (!list || !mayRemind(state, platform, list)) return;
     const due = list.records
       .filter((record) => isRewardCodeReminderDue(record, Date.now()))
       .slice(0, REMINDERS_PER_RUN);
     for (const record of due) {
+      // As they are now: there is one reminder, so it follows the latest choice.
+      const settings = await ports.storage.loadSettings();
+      if (!settings.notifyRewardEarned) break;
       const result = await withStateLock(
         () =>
           commitState(
@@ -367,41 +369,45 @@ export function createRewardCodes<S extends EngineSettings>(
 
   function revealRewardCode({
     platform,
+    accountId,
     campaignId,
     rewardId,
   }: Extract<CoreRuntimeMessage, { type: "revealRewardCode" }>): Promise<RewardCodeReveal> {
     const target = { campaignId, rewardId };
-    const key = `${platform}\n${rewardCodeKey(target)}`;
+    const key = `${platform}\n${accountId}\n${rewardCodeKey(target)}`;
     const pending = revealing.get(key);
     if (pending) return pending;
-    const run = reveal(platform, target).finally(() => revealing.delete(key));
+    const run = reveal(platform, accountId, target).finally(() => revealing.delete(key));
     revealing.set(key, run);
     return run;
   }
 
   async function reveal(
     platform: Platform,
+    accountId: string,
     target: Pick<RewardCodeRecord, "campaignId" | "rewardId">,
   ): Promise<RewardCodeReveal> {
     const { signal } = abort;
     try {
       const [settings, state] = await readSettingsAndState();
       const list = signedInRewardCodes(state, platform);
-      // While the sign-in cannot be checked, whose code this would be is unknown.
-      if (signedInAccount(state, platform) === undefined) return { ok: false };
+      // Only for the account whose list was shown. While the sign-in cannot be
+      // checked, whose code this would be is unknown.
+      if (!accountId || signedInAccount(state, platform) !== accountId) return { ok: false };
       // Only a code already found for this account: a caller cannot use this to
       // ask the platform about anything else.
       const record = list?.records.find((entry) => rewardCodeKey(entry) === rewardCodeKey(target));
-      if (!list || !record || !isRewardCodeUsable(record, Date.now())) return { ok: false };
+      if (list?.accountId !== accountId || !record || !isRewardCodeUsable(record, Date.now()))
+        return { ok: false };
       const source = createAdapter(platform, settings, () => undefined).rewardCodes;
       if (!source) return { ok: false };
       const code = await request(platform, signal, (each) =>
         source.reveal(target, { signal: each }),
       );
-      // Nobody else may see it: the account can change while the platform answers.
+      // Nobody else may see it: the account can change while the platform answers,
+      // and the list that is kept when the sign-in cannot be checked proves nothing.
       const [, latest] = await readSettingsAndState();
-      if (!code || signedInRewardCodes(latest, platform)?.accountId !== list.accountId)
-        return { ok: false };
+      if (!code || signedInAccount(latest, platform) !== accountId) return { ok: false };
       return { ok: true, code };
     } catch {
       return { ok: false };
@@ -410,20 +416,19 @@ export function createRewardCodes<S extends EngineSettings>(
 
   async function markRewardCodeRedeemed({
     platform,
+    accountId,
     campaignId,
     rewardId,
     redeemed,
   }: Extract<CoreRuntimeMessage, { type: "markRewardCodeRedeemed" }>): Promise<RuntimeSnapshot<S>> {
-    const state = await ports.storage.loadState();
-    const list = signedInRewardCodes(state, platform);
-    if (list)
+    if (accountId)
       await commitList(
         platform,
-        list.accountId,
+        accountId,
         abort.signal,
-        (latest) =>
-          latest
-          && withRewardCodeRecord(latest, { campaignId, rewardId }, (record) => {
+        (list) =>
+          list
+          && withRewardCodeRecord(list, { campaignId, rewardId }, (record) => {
             const { redeemedAt, ...rest } = record;
             return redeemed
               ? { ...rest, redeemedAt: redeemedAt ?? new Date().toISOString() }

@@ -28,7 +28,7 @@ import {
 const START = Date.parse("2027-01-01T00:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-const SECRET = "SECRET-CODE-12345";
+const SECRET = "SECRET CODE+12345";
 const at = (offset: number) => new Date(START + offset).toISOString();
 
 const reward = (id: string, patch: Partial<CompletedReward> = {}): CompletedReward => ({
@@ -40,6 +40,7 @@ const reward = (id: string, patch: Partial<CompletedReward> = {}): CompletedRewa
 });
 const target = (rewardId: string) => ({
   platform: "twitch" as const,
+  accountId: "me",
   campaignId: "camp",
   rewardId,
 });
@@ -299,6 +300,25 @@ describe("reading reward codes", () => {
     expect(source.list.mock.calls.length).toBeLessThanOrEqual(2);
   });
 
+  it("keeps looking sooner until every code reward earned together is found", async () => {
+    const source = fakeSource([reward("a")], { kind: "code", expiresAt: at(90 * DAY) });
+    const env = setup(source);
+    const campaign = earned("code");
+    env.state.campaigns.twitch = [
+      { ...campaign, rewards: [...campaign.rewards, { ...campaign.rewards[0]!, id: "second" }] },
+    ];
+    await run(env);
+    expect(record(env, "a")).toBeDefined();
+    await drive(env, 30 * 60 * 1000);
+    source.rewards = [reward("a"), reward("b")];
+    await drive(env, 20 * 60 * 1000);
+    expect(record(env, "b")).toBeDefined();
+    // Both are found, so the quick reads end.
+    source.list.mockClear();
+    await drive(env, 5 * HOUR);
+    expect(source.list).not.toHaveBeenCalled();
+  });
+
   it("stays quiet for days when the platform refuses, and touches nothing else", async () => {
     const source = fakeSource([]);
     source.list.mockImplementation(async () => undefined);
@@ -460,6 +480,21 @@ describe("the reminder", () => {
     expect(alerts(env)).toEqual([]);
   });
 
+  it("follows the settings as they are when it is raised, not when the run began", async () => {
+    const env = setup(fakeSource([reward("a")], expiring(3 * DAY)));
+    await run(env);
+    vi.setSystemTime(START + 2.5 * DAY);
+    const began = env.settings;
+    env.deps.loadSettings.mockResolvedValue({ ...began, notifyRewardEarned: false });
+    env.deps.loadSettings.mockResolvedValueOnce(began);
+    await run(env);
+    expect(alerts(env)).toEqual([]);
+    expect(record(env, "a")).not.toHaveProperty("remindedAt");
+    env.deps.loadSettings.mockResolvedValue(began);
+    await run(env);
+    expect(alerts(env)).toHaveLength(1);
+  });
+
   it("raises none for a code without an expiry date, or one that expired unseen", async () => {
     const env = setup(fakeSource([reward("a")], { kind: "code" }));
     await run(env);
@@ -521,6 +556,64 @@ describe("showing and marking a code", () => {
     signIn(env, "other");
     await expect(reveal("a")).resolves.toEqual({ ok: false });
     expect(source.reveal).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the account that was signed in before", { accountId: "me" }],
+    ["nobody", { accountId: undefined }],
+  ])("refuses a request made for %s", async (_, owner) => {
+    const source = fakeSource([reward("a")]);
+    const env = setup(source);
+    await run(env);
+    // Another account, which has the same reward.
+    signIn(env, "other");
+    source.list.mockImplementation(async () => ({ accountId: "other", rewards: source.rewards }));
+    await run(env);
+    expect(env.state.rewardCodes?.twitch?.accountId).toBe("other");
+    expect(record(env, "a")).toBeDefined();
+    const asked = { ...target("a"), ...owner } as ReturnType<typeof target>;
+    await expect(
+      env.controller.handleMessage({ type: "revealRewardCode", ...asked }),
+    ).resolves.toEqual({ ok: false });
+    expect(source.reveal).not.toHaveBeenCalled();
+    await env.controller.handleMessage({
+      type: "markRewardCodeRedeemed",
+      ...asked,
+      redeemed: true,
+    });
+    expect(record(env, "a")).not.toHaveProperty("redeemedAt");
+  });
+
+  it("withholds the code when the sign-in can no longer be checked", async () => {
+    const source = fakeSource([reward("a")]);
+    const env = setup(source);
+    await run(env);
+    const answer = deferred<string | undefined>();
+    source.reveal.mockImplementation(() => answer.promise);
+    const shown = env.controller.handleMessage({ type: "revealRewardCode", ...target("a") });
+    await vi.waitFor(() => expect(source.reveal).toHaveBeenCalled());
+    signIn(env, undefined, "unavailable");
+    answer.resolve(SECRET);
+    await expect(shown).resolves.toEqual({ ok: false });
+  });
+
+  it("keeps a new code when only redeemed ones fill the list", async () => {
+    const source = fakeSource(
+      Array.from({ length: 200 }, (_, index) => reward(`r${index}`)),
+      { kind: "code", expiresAt: at(90 * DAY) },
+    );
+    const env = setup(source);
+    await drive(env, 6 * DAY, HOUR);
+    const list = env.state.rewardCodes?.twitch;
+    expect(list?.records).toHaveLength(200);
+    env.state.rewardCodes = {
+      twitch: { ...list!, records: list!.records.map((each) => ({ ...each, redeemedAt: at(0) })) },
+    };
+    source.rewards = [...source.rewards, reward("new")];
+    await drive(env, 6 * HOUR);
+    const reloaded = records(mergeSchedulerState(clone(env.state)));
+    expect(reloaded).toHaveLength(200);
+    expect(reloaded.map(({ rewardId }) => rewardId)).toContain("new");
   });
 
   it("asks once for two presses, and withholds the code when the account changed", async () => {
@@ -630,7 +723,8 @@ describe("a code stays out of everything but the answer to Show code", () => {
                         {
                           id: "a",
                           name: "Reward a",
-                          redemptionURL: `https://game.example/redeem?code=${SECRET}`,
+                          // The code as a form would write it.
+                          redemptionURL: "https://game.example/redeem?code=SECRET+CODE%2B12345",
                         },
                       ],
                     },
@@ -742,8 +836,10 @@ describe("a code stays out of everything but the answer to Show code", () => {
       } as never),
     };
     for (const spy of consoles) spy.mockRestore();
+    // The link is the code in another spelling.
     for (const [name, content] of Object.entries(surfaces))
-      expect(JSON.stringify(content), name).not.toContain(SECRET);
+      for (const leak of [SECRET, "game.example"])
+        expect(JSON.stringify(content), name).not.toContain(leak);
   });
 });
 

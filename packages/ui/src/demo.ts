@@ -36,9 +36,9 @@ function withDemoRedeemedCode(
   snapshot: RuntimeSnapshot,
   message: Extract<RuntimeMessage, { type: "markRewardCodeRedeemed" }>,
 ): RuntimeSnapshot {
-  const { platform, campaignId, rewardId, redeemed } = message;
+  const { platform, accountId, campaignId, rewardId, redeemed } = message;
   const list = snapshot.state.rewardCodes?.[platform];
-  if (!list) return snapshot;
+  if (list?.accountId !== accountId) return snapshot;
   const records = list.records.map((record) => {
     if (record.campaignId !== campaignId || record.rewardId !== rewardId) return record;
     const { redeemedAt: _mark, ...rest } = record;

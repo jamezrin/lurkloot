@@ -88,15 +88,33 @@ function parseTwitchCompletedRewards(
   return { ...(isId(user?.id) ? { accountId: user.id } : {}), rewards };
 }
 
-function holdsCode(url: string, code: string): boolean {
-  let decoded = url;
-  try {
-    decoded = decodeURIComponent(url);
-  } catch {
-    // Not encoded text; compared as it is.
+// Letters and digits only, so another way to write a space or a sign, or none at
+// all, does not hide a code.
+const bare = (text: string): string =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+
+// Whether a link may hold the code: in its path, its query or its fragment, and
+// encoded more than once, such as a link inside a link. One that cannot be
+// decoded may. Losing a link is better than keeping a code.
+function mayHoldCode(url: string, code: string): boolean {
+  const needle = bare(code);
+  if (!needle) return true;
+  let text = url;
+  for (let round = 0; round < 5; round += 1) {
+    if (bare(text).includes(needle)) return true;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(text);
+    } catch {
+      return true;
+    }
+    if (decoded === text) return false;
+    text = decoded;
   }
-  const needle = code.toLowerCase();
-  return [url, decoded].some((text) => text.toLowerCase().includes(needle));
+  return true;
 }
 
 export function createTwitchRewardCodes(requests: TwitchRewardCodeRequests): RewardCodeSource {
@@ -109,10 +127,12 @@ export function createTwitchRewardCodes(requests: TwitchRewardCodeRequests): Rew
     try {
       const { data } = await requests.value(reward, options);
       const value = data?.currentUser?.inventory?.rewardValue;
-      const code = typeof value?.value === "string" ? value.value.trim() : "";
-      // Only an answer that reached the reward says there is none: a signed-out
-      // one has no user, and a partial one no inventory.
-      if (!code) return { kind: value === undefined ? "unavailable" : "none" };
+      // Only an empty value says there is none. A signed-out answer has no user, a
+      // partial one no inventory or no value, and neither says anything.
+      const answer: unknown = value === null ? null : value?.value;
+      if (answer !== null && typeof answer !== "string") return { kind: "unavailable" };
+      const code = answer?.trim();
+      if (!code) return { kind: "none" };
       const expiresAt = Date.parse(value?.expiresAt ?? "");
       return {
         kind: "code",
@@ -139,7 +159,7 @@ export function createTwitchRewardCodes(requests: TwitchRewardCodeRequests): Rew
       return {
         kind: "code",
         ...(answer.expiresAt ? { expiresAt: answer.expiresAt } : {}),
-        ...(redeemUrl && !holdsCode(redeemUrl, answer.code) ? { redeemUrl } : {}),
+        ...(redeemUrl && !mayHoldCode(redeemUrl, answer.code) ? { redeemUrl } : {}),
       };
     },
     async reveal(reward, options) {

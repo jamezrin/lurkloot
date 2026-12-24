@@ -1492,23 +1492,31 @@ export function PopupFrame({
   }
 
   async function markRewardCodeRedeemed(
+    accountId: string,
     { campaignId, rewardId }: RewardCodeRecord,
     redeemed: boolean,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const visits = accountVisitsRef.current;
     try {
       const next = await sendChange<RuntimeSnapshot>({
         type: "markRewardCodeRedeemed",
         platform,
+        accountId,
         campaignId,
         rewardId,
         redeemed,
       });
-      if (!isForShownAccount(next, visits)) return;
+      if (!isForShownAccount(next, visits)) return true;
       snapshotRequestGenerationRef.current += 1;
       setSnapshot(snapshotWithMergedSettings(next));
+      // A mark that was refused leaves the record as it was.
+      const record = signedInRewardCodes(next.state, platform)?.records.find(
+        (each) => each.campaignId === campaignId && each.rewardId === rewardId,
+      );
+      return Boolean(record?.redeemedAt) === redeemed;
     } catch (error) {
       console.error("Failed to mark a reward code", error);
+      return false;
     }
   }
 
@@ -2009,10 +2017,21 @@ export function PopupFrame({
         hasCodeRewards={listedCampaigns.some(({ rewards }) =>
           rewards.some((reward) => isCodeReward(reward) && isRewardObtained(reward)),
         )}
-        onReveal={({ campaignId, rewardId }) =>
-          sendRead<RewardCodeReveal>({ type: "revealRewardCode", platform, campaignId, rewardId })
+        onReveal={async ({ campaignId, rewardId }) =>
+          rewardCodes
+            ? sendRead<RewardCodeReveal>({
+                type: "revealRewardCode",
+                platform,
+                accountId: rewardCodes.accountId,
+                campaignId,
+                rewardId,
+              })
+            : { ok: false }
         }
-        onMarkRedeemed={markRewardCodeRedeemed}
+        onMarkRedeemed={async (record, redeemed) =>
+          rewardCodes !== undefined
+          && markRewardCodeRedeemed(rewardCodes.accountId, record, redeemed)
+        }
       />
       <CompletedPanel
         platform={platform}

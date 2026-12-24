@@ -3,10 +3,11 @@ import type React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { RewardCodeReveal } from "@lurkloot/shared/messages";
+import type { RewardCodeReveal, RuntimeMessage } from "@lurkloot/shared/messages";
 import type { RewardCodeRecord } from "@lurkloot/shared/models";
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 import { RewardCodesSection } from "../../ui/src/rewardCodes";
+import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
 
 const CODE = "SAMPLE-1234";
 const t = (key: string, value?: string | string[]) => [key, ...[value ?? []].flat()].join(" ");
@@ -32,7 +33,7 @@ function render(records: RewardCodeRecord[], patch: { failures?: number; has?: b
   const container = document.getElementById("app")!;
   const writeClipboard = vi.fn(async (_text: string) => true);
   const onReveal = vi.fn(async (): Promise<RewardCodeReveal> => ({ ok: true, code: CODE }));
-  const onMarkRedeemed = vi.fn(async () => undefined);
+  const onMarkRedeemed = vi.fn(async () => true);
   const node: React.ReactNode = (
     <PopupRuntimeContext.Provider value={{ adapter: { writeClipboard } } as never}>
       <I18nContext.Provider value={{ t: t as never, dir: "ltr", locale: "en" }}>
@@ -134,11 +135,61 @@ describe("RewardCodesSection", () => {
     expect(second.onMarkRedeemed).toHaveBeenCalledWith(done, false);
   });
 
+  it("says when a mark, or taking it back, was not saved", async () => {
+    for (const patch of [{}, { redeemedAt: later(-1) }]) {
+      const view = render([record("a", patch)]);
+      if (patch.redeemedAt) await view.press("rewardCodesShowRedeemed");
+      const label = patch.redeemedAt ? "rewardCodeMarkNotRedeemed" : "rewardCodeMarkRedeemed";
+      view.onMarkRedeemed.mockResolvedValueOnce(false);
+      await view.press(label);
+      expect(view.container.querySelector("[role=alert]")?.textContent).toBe(
+        "accountsSomeFailed Reward a",
+      );
+      // The button works again.
+      await view.press(label);
+      expect(view.onMarkRedeemed).toHaveBeenCalledTimes(2);
+      expect(view.container.querySelector("[role=alert]")).toBeNull();
+      act(() => root?.unmount());
+    }
+  });
+
   it("says calmly that the codes are not shown, only when there is one to miss", () => {
     expect(render([], { failures: 1 }).container.textContent).toContain("rewardCodesUnavailable");
     act(() => root?.unmount());
     expect(render([], { failures: 1, has: false }).container.textContent).toBe("");
     act(() => root?.unmount());
     expect(render([]).container.textContent).toBe("");
+  });
+});
+
+describe("the popup's reward codes", () => {
+  it("says whose list it shows with every request, and shows a mark that failed", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    document.body.innerHTML = "<div id=app></div>";
+    const demo = createDemoPopupAdapter();
+    const send = vi.fn(async (message: RuntimeMessage) => {
+      if (message.type === "markRewardCodeRedeemed") throw new Error("storage is full");
+      return demo.send(message);
+    });
+    const container = document.getElementById("app")!;
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<Popup adapter={{ ...demo, send: send as PopupAdapter["send"] }} />);
+    });
+    const press = async (match: (button: HTMLButtonElement) => boolean) => {
+      const button = [...container.querySelectorAll("button")].find(match);
+      if (!button) throw new Error("No such button");
+      await act(async () => button.click());
+    };
+    await press(({ dataset }) => dataset.view === "completed");
+    await press(({ textContent }) => textContent === "Show code");
+    await press(({ textContent }) => textContent === "Mark as redeemed");
+    const asked = send.mock.calls.map(([message]) => message);
+    for (const type of ["revealRewardCode", "markRewardCodeRedeemed"])
+      expect(asked).toContainEqual(expect.objectContaining({ type, accountId: "1" }));
+    expect(container.querySelector("[data-reward-code] [role=alert]")?.textContent).toContain(
+      "Emberwing Mount",
+    );
   });
 });

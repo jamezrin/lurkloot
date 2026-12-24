@@ -923,13 +923,14 @@ const RECIPIENTS: {
     ["kick"],
   ],
   revealRewardCode: [
-    { type: "revealRewardCode", platform: "kick", campaignId: "c", rewardId: "r" },
+    { type: "revealRewardCode", platform: "kick", accountId: "a", campaignId: "c", rewardId: "r" },
     ["kick"],
   ],
   markRewardCodeRedeemed: [
     {
       type: "markRewardCodeRedeemed",
       platform: "kick",
+      accountId: "a",
       campaignId: "c",
       rewardId: "r",
       redeemed: true,

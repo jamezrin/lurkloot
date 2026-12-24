@@ -331,10 +331,17 @@ describe("control plane message allow-list", () => {
     { type: "updateIdleWatchlist", platform: "kick", channel: "someone", action: "add" },
     { type: "claimReward", platform: "twitch", campaignId: "c", rewardId: "r" },
     { type: "selectRewardLane", platform: "twitch", campaignId: "c", track: "t", lane: "l" },
-    { type: "revealRewardCode", platform: "twitch", campaignId: "c", rewardId: "r" },
+    {
+      type: "revealRewardCode",
+      platform: "twitch",
+      accountId: "a",
+      campaignId: "c",
+      rewardId: "r",
+    },
     {
       type: "markRewardCodeRedeemed",
       platform: "twitch",
+      accountId: "a",
       campaignId: "c",
       rewardId: "r",
       redeemed: true,
@@ -515,9 +522,24 @@ describe("control plane message allow-list", () => {
       ['{"type":"setPlatformEnabled","platform":"kick","enabled":"yes"}', 400, "invalid_message"],
       ['{"type":"setAutomation","platform":"kick"}', 400, "invalid_message"],
       ['{"type":"removeCompletedCampaigns","platform":"kick"}', 400, "invalid_message"],
-      ['{"type":"revealRewardCode","platform":"twitch","rewardId":"r"}', 400, "invalid_message"],
       [
-        '{"type":"markRewardCodeRedeemed","platform":"twitch","campaignId":"c","rewardId":"r"}',
+        '{"type":"revealRewardCode","platform":"twitch","accountId":"a","rewardId":"r"}',
+        400,
+        "invalid_message",
+      ],
+      // Whose list was shown is required.
+      [
+        '{"type":"revealRewardCode","platform":"twitch","campaignId":"c","rewardId":"r"}',
+        400,
+        "invalid_message",
+      ],
+      [
+        '{"type":"markRewardCodeRedeemed","platform":"twitch","campaignId":"c","rewardId":"r","redeemed":true}',
+        400,
+        "invalid_message",
+      ],
+      [
+        '{"type":"markRewardCodeRedeemed","platform":"twitch","accountId":"a","campaignId":"c","rewardId":"r"}',
         400,
         "invalid_message",
       ],

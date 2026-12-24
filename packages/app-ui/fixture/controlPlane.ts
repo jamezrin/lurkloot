@@ -452,8 +452,11 @@ async function handleMessage(id: string, body: unknown): Promise<Answer> {
       account.removedCampaignIds.push(...message.campaignIds);
       return { status: 200, body: { result: await snapshot(account) } };
     case "markRewardCodeRedeemed":
-      if (message.redeemed) account.redeemedCodes.add(rewardCodeKey(message));
-      else account.redeemedCodes.delete(rewardCodeKey(message));
+      // Like serve, only for the account whose list was shown.
+      if (message.accountId === account.id) {
+        if (message.redeemed) account.redeemedCodes.add(rewardCodeKey(message));
+        else account.redeemedCodes.delete(rewardCodeKey(message));
+      }
       return { status: 200, body: { result: await snapshot(account) } };
     case "revealRewardCode":
     case "searchCategories":

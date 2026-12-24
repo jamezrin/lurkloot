@@ -39,7 +39,8 @@ export function RewardCodesSection({
   // something to miss when the platform does not show the codes.
   hasCodeRewards: boolean;
   onReveal(record: RewardCodeRecord): Promise<RewardCodeReveal>;
-  onMarkRedeemed(record: RewardCodeRecord, redeemed: boolean): void | Promise<void>;
+  // Whether the mark was saved.
+  onMarkRedeemed(record: RewardCodeRecord, redeemed: boolean): Promise<boolean>;
 }): React.ReactElement | null {
   const t = useT();
   const [showRedeemed, setShowRedeemed] = useState(false);
@@ -114,7 +115,7 @@ function RewardCodeRow({
   platform: Platform;
   record: RewardCodeRecord;
   onReveal(record: RewardCodeRecord): Promise<RewardCodeReveal>;
-  onMarkRedeemed(record: RewardCodeRecord, redeemed: boolean): void | Promise<void>;
+  onMarkRedeemed(record: RewardCodeRecord, redeemed: boolean): Promise<boolean>;
 }) {
   const t = useT();
   const { locale } = useContext(I18nContext);
@@ -122,7 +123,7 @@ function RewardCodeRow({
   // The code is held here and nowhere else.
   const [code, setCode] = useState<string>();
   const [status, setStatus] = useState<
-    "idle" | "asking" | "refused" | "copied" | "copyFailed" | "marking"
+    "idle" | "asking" | "refused" | "copied" | "copyFailed" | "marking" | "markFailed"
   >("idle");
   const redeemUrl = safeHttpsUrl(record.redeemUrl);
   const expires = record.expiresAt
@@ -143,8 +144,8 @@ function RewardCodeRow({
 
   async function mark(): Promise<void> {
     setStatus("marking");
-    await onMarkRedeemed(record, !record.redeemedAt);
-    setStatus("idle");
+    const saved = await onMarkRedeemed(record, !record.redeemedAt).catch(() => false);
+    setStatus(saved ? "idle" : "markFailed");
   }
 
   const problem =
@@ -152,7 +153,9 @@ function RewardCodeRow({
       ? t("rewardCodeShowFailed", PLATFORMS[platform].label)
       : status === "copyFailed"
         ? t("rewardCodeCopyFailed")
-        : undefined;
+        : status === "markFailed"
+          ? t("accountsSomeFailed", record.rewardName)
+          : undefined;
   return (
     <div
       data-reward-code={rewardCodeKey(record)}
