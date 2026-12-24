@@ -626,6 +626,12 @@
   "expired": {
     "message": "Минулі"
   },
+  "campaignSetAside": {
+    "message": "Відкладено до $1, бо перегляд не дав прогресу дропів. Інші кампанії йдуть першими."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Перегляд не дає прогресу дропів. Її продовжують дивитися, бо більше зараз нічого фармити."
+  },
   "excluded": {
     "message": "Виключені"
   },
@@ -759,7 +765,7 @@
     "message": "Починає фарм одразу після завантаження розширення."
   },
   "notificationsDescription": {
-    "message": "Сповіщення, коли нагороди готові або кампанії завершуються."
+    "message": "Сповіщення про нагороди, завершені кампанії та проблеми, що потребують вашої уваги."
   },
   "settingsGroupNotifications": {
     "message": "Сповіщення"
@@ -775,6 +781,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Сповіщати, коли всі активні кампанії вичерпані."
+  },
+  "notifyProblemsTitle": {
+    "message": "Проблеми"
+  },
+  "notifyProblemsDescription": {
+    "message": "Сповіщати, коли обліковому запису потрібен повторний вхід або фарм перестає працювати."
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
@@ -1079,6 +1091,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Забирає бонус, щойно Twitch робить його доступним. Вимкніть, щоб перевіряти лише раз на хвилину."
   },
+  "joinRaidsTitle": {
+    "message": "Приєднуватися до рейдів"
+  },
+  "joinRaidsDescription": {
+    "message": "Коли канал, який переглядається, робить рейд на інший канал, приєднується до рейду. Чи дасть це бонусні бали, вирішує Twitch. Lurkloot через це на інший канал не переходить."
+  },
   "alwaysEnterChatTitle": {
     "message": "Завжди входити в чат каналу"
   },
@@ -1340,11 +1358,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "На $1 немає дропів, які можна фармити."
   },
+  "notificationSignInNeeded": {
+    "message": "Потрібен вхід"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Ваш обліковий запис $1 вийшов із системи. Увійдіть у $1 знову, щоб продовжити фарм."
+  },
+  "notificationFarmingStopped": {
+    "message": "Фарм перестав працювати"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Фарм на $1 і далі не працює. Відкрийте Lurkloot, щоб дізнатися причину."
+  },
   "notificationTestTitle": {
     "message": "Тестове повідомлення Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Сповіщення про нагороди та закінчення drops публікуватимуться тут."
+    "message": "Lurkloot публікуватиме тут свої сповіщення."
   },
   "notificationCampaignEnds": {
     "message": "Закінчиться $1"
@@ -1627,6 +1657,9 @@
   },
   "activityFarmingStopped": {
     "message": "Фарм $1 з $2 зупинено: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Кампанію $1 відкладено до $2: перегляд не дав прогресу дропів."
   },
   "activityRewardClaimed": {
     "message": "Отримано $1 з $2."
@@ -3037,6 +3070,12 @@
   },
   "appDismiss": {
     "message": "Закрити"
+  },
+  "appUpdateAvailable": {
+    "message": "Вийшов Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Як оновити"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 готовий до встановлення."

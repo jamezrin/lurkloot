@@ -626,6 +626,12 @@
   "expired": {
     "message": "Süresi doldu"
   },
+  "campaignSetAside": {
+    "message": "$1 saatine kadar ertelendi, çünkü izlemek drop ilerlemesi kazandırmadı. Diğer kampanyalar önce gelir."
+  },
+  "campaignSetAsideFarming": {
+    "message": "İzlemek drop ilerlemesi kazandırmaz. Şu an farmlanacak başka bir şey olmadığı için izlenmeye devam ediyor."
+  },
   "excluded": {
     "message": "Gizlenenler"
   },
@@ -759,7 +765,7 @@
     "message": "Tarayıcı açıldığında otomatik olarak toplamaya başlar."
   },
   "notificationsDescription": {
-    "message": "Ödüller hazır olduğunda veya kampanyalar bittiğinde uyarılar."
+    "message": "Ödüller, biten kampanyalar ve ilgilenmenizi gerektiren sorunlar hakkında uyarılar."
   },
   "settingsGroupNotifications": {
     "message": "Bildirimler"
@@ -775,6 +781,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Toplanacak tüm droplar bittiğinde haber ver."
+  },
+  "notifyProblemsTitle": {
+    "message": "Sorunlar"
+  },
+  "notifyProblemsDescription": {
+    "message": "Bir hesabın yeniden giriş yapması gerektiğinde veya farm çalışmayı durdurduğunda haber ver."
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook'u"
@@ -1079,6 +1091,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Twitch bonus kullanılabilir olur olmaz al. Kapatırsanız yalnızca dakikada bir kontrol edilir."
   },
+  "joinRaidsTitle": {
+    "message": "Baskınlara katıl"
+  },
+  "joinRaidsDescription": {
+    "message": "İzlenen kanal başka bir kanala baskın yaptığında baskına katıl. Bunun bonus puan verip vermeyeceğine Twitch karar verir. Lurkloot bu yüzden diğer kanala geçmez."
+  },
   "alwaysEnterChatTitle": {
     "message": "Kanal sohbetine her zaman katıl"
   },
@@ -1340,11 +1358,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 platformunda toplanacak başka drop kalmadı."
   },
+  "notificationSignInNeeded": {
+    "message": "Giriş gerekli"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "$1 hesabınızın oturumu kapandı. Farm yapmaya devam etmek için $1 hesabınıza yeniden giriş yapın."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farm çalışmayı durdurdu"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1 üzerindeki farm sürekli başarısız oluyor. Ne olduğunu görmek için Lurkloot'u açın."
+  },
   "notificationTestTitle": {
     "message": "Lurkloot test mesajı"
   },
   "notificationTestMessage": {
-    "message": "Ödül ve drop kalmadı uyarıları buraya gönderilecek."
+    "message": "Lurkloot uyarılarını buraya gönderecek."
   },
   "notificationCampaignEnds": {
     "message": "$1 bitiyor"
@@ -1627,6 +1657,9 @@
   },
   "activityFarmingStopped": {
     "message": "$2 üzerinde $1 toplanması durduruldu: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1, $2 saatine kadar ertelendi: izlemek drop ilerlemesi kazandırmadı."
   },
   "activityRewardClaimed": {
     "message": "$2 kampanyasından $1 alındı."
@@ -3037,6 +3070,12 @@
   },
   "appDismiss": {
     "message": "Kapat"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 yayınlandı."
+  },
+  "appUpdateHow": {
+    "message": "Nasıl güncellenir"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 kurulmaya hazır."

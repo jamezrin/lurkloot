@@ -114,6 +114,10 @@ export interface CredentialsPort {
   // Whether a platform has a credential before a live probe, so the engine can
   // tell missing_credentials from a rejected or unavailable one.
   checkAvailability(platform: Platform): Promise<CredentialAvailability>;
+  // The credential is the platform's own, such as a browser cookie, so one that
+  // is missing means the platform ended the sign-in. Left out where only the
+  // user's own sign-out removes it.
+  platformRemovesCredentials?: true;
 }
 
 // Adapter construction, compatibility resolution and route diagnostics.

@@ -4,11 +4,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { WAYS_TO_RUN_URL, GUIDE_SKIPPED_URL, GUIDE_URL } from "../../ui/src/constants.ts";
+import {
+  CLI_UPDATE_GUIDE_URL,
+  GUIDE_SKIPPED_URL,
+  GUIDE_URL,
+  WAYS_TO_RUN_URL,
+} from "../../ui/src/constants.ts";
 import { SITE } from "../src/consts.ts";
 
 test("points the popup's guide links at pages and headings that exist", async () => {
-  for (const url of [GUIDE_URL, GUIDE_SKIPPED_URL, WAYS_TO_RUN_URL]) {
+  for (const url of [GUIDE_URL, GUIDE_SKIPPED_URL, WAYS_TO_RUN_URL, CLI_UPDATE_GUIDE_URL]) {
     const { origin, pathname, hash } = new URL(url);
     assert.equal(origin, SITE.url, url);
     const page = `${pathname.replace(/^\//, "").replace(/\/?$/, "/")}index.html`;

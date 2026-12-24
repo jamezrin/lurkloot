@@ -26,6 +26,7 @@ import { bindManagedPageContexts } from "./managedPageContexts";
 import { createManualWatch } from "./manualWatch";
 import { createMessageHandler } from "./messages";
 import { createRemovedCampaigns } from "./removedCampaigns";
+import { bindProblemAlerts } from "./problemAlerts";
 import { createReporting } from "./reporting";
 import { createSettingsTransitions } from "./settingsTransitions";
 import { createStateCommit } from "./stateCommit";
@@ -176,6 +177,8 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
 
   if (capabilities.browserTabs)
     bindManagedPageContexts(tabRegistry, ports.storage, transaction, lifecycleSlice, calls);
+
+  bindProblemAlerts(ports, transaction, { lifecycleSlice }, calls);
 
   // Prime the in-memory integrity token from storage (twitchIntegrity.ts).
   calls.startInitialTwitchIntegrityLoad();

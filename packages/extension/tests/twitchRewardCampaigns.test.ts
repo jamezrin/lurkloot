@@ -1028,6 +1028,47 @@ describe("twitch adapter reward campaigns (#904)", () => {
     expect(progressReads()).toEqual([{ channelID: "watched-id" }, { channelID: "watched-id" }]);
   });
 
+  it("marks the farmed campaign when no drops tray listed it in the refresh (#1448)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    let answers = true;
+    const { fetcher } = rewardFetcher({
+      progress: () => {
+        if (!answers) throw new Error("The tray could not be read");
+        return undefined;
+      },
+    });
+    const adapter = twitchAdapter(fetcher, undefined, {
+      discoveryState: new TwitchDiscoveryState(),
+    });
+    const session = {
+      platform: "twitch" as const,
+      status: "watching" as const,
+      offlineChecks: 0,
+      campaignId: "night-out",
+      channel: {
+        platform: "twitch" as const,
+        username: "watched",
+        url: "https://www.twitch.tv/watched",
+        channelId: "watched-id",
+      },
+    };
+    const read = async () => {
+      const campaign = (await adapter.refreshCampaigns(session)).find(
+        (item) => item.id === "night-out",
+      );
+      return [campaign?.rewards[0]?.watchedMinutes, campaign?.progressUnread];
+    };
+    expect(await read()).toEqual([7, undefined]);
+    // The last minutes stand in, which says nothing about the watch.
+    answers = false;
+    vi.setSystemTime(NOW + 60_000);
+    expect(await read()).toEqual([7, true]);
+    answers = true;
+    vi.setSystemTime(NOW + 120_000);
+    expect(await read()).toEqual([7, undefined]);
+  });
+
   it("claims a reward group with the tray's success statuses", async () => {
     const campaign = parse(nightOut(), { g1: inProgress(20, { status: "CLAIMABLE" }) });
     const reward = campaign.rewards[0]!;

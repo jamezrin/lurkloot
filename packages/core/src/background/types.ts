@@ -20,7 +20,7 @@ import type {
 } from "@lurkloot/shared/models";
 import type { DiagnosticEvent, EngineEvent, EventEmitter } from "@lurkloot/shared/events";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
-import type { EngineNotification } from "../notifications/types";
+import type { EngineNotification, NotificationStillWanted } from "../notifications/types";
 import type { SnapshotSelectionResult } from "../core/scheduler";
 import type { IntegrityHeader } from "../core/twitchIntegrity";
 import type { PlatformAdapter } from "../platforms/adapter";
@@ -447,8 +447,26 @@ export interface ControllerCalls<S extends EngineSettings> {
   // notifications.ts
   // The OS notification, then every notification channel's queue. Queuing is
   // synchronous and sends nothing: flushNotifications, with no lock held, does.
-  notify(settings: EngineSettings, notification: EngineNotification): Promise<void>;
+  // An alert with `stillWanted` is a standing one (notifications.ts).
+  notify(
+    settings: EngineSettings,
+    notification: EngineNotification,
+    stillWanted?: NotificationStillWanted,
+  ): Promise<void>;
   flushNotifications(): void;
+  // The channels that still owe the standing alert with this key, and whether
+  // one of them may be tried again now.
+  undeliveredNotification(key: string): { channels: string[]; due: boolean };
+  // Queues the alert again for the channels that are due, never the OS
+  // notification.
+  resendNotification(
+    settings: EngineSettings,
+    notification: EngineNotification,
+    stillWanted: NotificationStillWanted,
+  ): void;
+  // Takes over what an earlier run still owed.
+  restoreUndelivered(key: string, channels: readonly string[]): void;
+  forgetUndelivered(key: string): void;
   // Takes the message's channel as sent; an unknown one is not_configured.
   testNotificationChannel(channel: unknown): Promise<NotificationTestResult>;
   abortNotificationDeliveries(reason: string): void;

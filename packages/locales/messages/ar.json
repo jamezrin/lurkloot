@@ -626,6 +626,12 @@
   "expired": {
     "message": "منتهية"
   },
+  "campaignSetAside": {
+    "message": "أُجِّلت هذه الحملة حتى $1، لأن مشاهدتها لم تحقق أي تقدم في الدروبس. تأتي الحملات الأخرى أولاً."
+  },
+  "campaignSetAsideFarming": {
+    "message": "مشاهدتها لا تحقق أي تقدم في الدروبس. وما زالت تُشاهَد لأنه لا يوجد شيء آخر يُفارَم الآن."
+  },
   "excluded": {
     "message": "مستبعدة"
   },
@@ -759,7 +765,7 @@
     "message": "ابدأ الفارم بمجرد تحميل الإضافة."
   },
   "notificationsDescription": {
-    "message": "تنبيهات عند جاهزية المكافآت أو انتهاء الحملات."
+    "message": "تنبيهات عن المكافآت والحملات المنتهية والمشكلات التي تحتاج إلى تدخلك."
   },
   "settingsGroupNotifications": {
     "message": "الإشعارات"
@@ -775,6 +781,12 @@
   },
   "noDropsLeftDescription": {
     "message": "إشعار عند نفاد كل الحملات النشطة."
+  },
+  "notifyProblemsTitle": {
+    "message": "المشكلات"
+  },
+  "notifyProblemsDescription": {
+    "message": "إشعار عند الحاجة إلى تسجيل الدخول مجددًا أو توقف الفارم عن العمل."
   },
   "notificationChannelDiscordTitle": {
     "message": "ويب هوك Discord"
@@ -1079,6 +1091,12 @@
   "channelPointsPushClaimDescription": {
     "message": "استلم المكافأة فور إتاحتها من Twitch. عطّل الخيار للتحقق مرة واحدة فقط كل دقيقة."
   },
+  "joinRaidsTitle": {
+    "message": "الانضمام إلى الغارات"
+  },
+  "joinRaidsDescription": {
+    "message": "عندما تشن القناة التي تتم مشاهدتها غارة على قناة أخرى، انضم إلى الغارة. تقرر Twitch ما إذا كان ذلك يمنح نقاط مكافأة. لا ينتقل Lurkloot إلى القناة الأخرى بسبب ذلك."
+  },
   "alwaysEnterChatTitle": {
     "message": "الدخول دائمًا إلى دردشة القناة"
   },
@@ -1340,11 +1358,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "لا توجد Drops مؤهلة للفارم على $1."
   },
+  "notificationSignInNeeded": {
+    "message": "يلزم تسجيل الدخول"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "تم تسجيل الخروج من حسابك على $1. سجّل الدخول إلى $1 مجددًا لمواصلة الفارم."
+  },
+  "notificationFarmingStopped": {
+    "message": "توقف الفارم عن العمل"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "يستمر فشل الفارم على $1. افتح Lurkloot لمعرفة ما الخطأ."
+  },
   "notificationTestTitle": {
     "message": "رسالة اختبار من Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "ستُنشر تنبيهات المكافآت وتنبيهات نفاد Drops هنا."
+    "message": "ستُنشر تنبيهات Lurkloot هنا."
   },
   "notificationCampaignEnds": {
     "message": "ينتهي $1"
@@ -1627,6 +1657,9 @@
   },
   "activityFarmingStopped": {
     "message": "توقف جمع $1 من $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "أُجِّلت $1 حتى $2: لم تحقق مشاهدتها أي تقدم في الدروبس."
   },
   "activityRewardClaimed": {
     "message": "تم استلام $1 من $2."
@@ -3037,6 +3070,12 @@
   },
   "appDismiss": {
     "message": "إغلاق"
+  },
+  "appUpdateAvailable": {
+    "message": "صدر Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "كيفية التحديث"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 جاهز للتثبيت."

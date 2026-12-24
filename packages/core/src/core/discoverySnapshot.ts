@@ -133,6 +133,8 @@ export async function collectDiscoverySnapshot(
   settings?: EngineSettings,
   reconcileCampaigns: (campaigns: DropCampaign[]) => DropCampaign[] = (campaigns) => campaigns,
   onRankedPrefix?: (snapshot: DiscoverySnapshot) => Promise<boolean>,
+  // The logins to check after the others, by campaign (triedChannels).
+  triedChannels?: (campaigns: DropCampaign[]) => ReadonlyMap<string, readonly string[]>,
 ): Promise<DiscoveryRefreshResult> {
   // Both operations belong to this refresh's fetch-observation lifecycle. Drain
   // the pair even when inventory fails before a followed-channel fallback ends.
@@ -146,6 +148,7 @@ export async function collectDiscoverySnapshot(
   if (campaignResult.status === "rejected") throw campaignResult.reason;
   if (followedResult.status === "rejected") throw followedResult.reason;
   const campaigns = reconcileCampaigns(campaignResult.value);
+  const triedLogins = triedChannels?.(campaigns);
   const followedChannels = followedResult.value;
   const excluded = new Set(settings?.platform[adapter.platform].excludedChannels);
   const switchFrom = session?.channelSwitch?.from;
@@ -270,8 +273,9 @@ export async function collectDiscoverySnapshot(
     // may need an alternative, so the current channel no longer stops the
     // chain: it is still checked (its liveness is what offline detection
     // reads), and the rest are checked after it. A channel the user asked to
-    // leave does not stop the chain either (#1456). Channels on hold for this
-    // campaign go last, reached only when nothing else is live, those the user
+    // leave does not stop the chain either (#1456). Channels this campaign was
+    // watched on without credit go after the ones it was not. Channels on hold
+    // for it go last, reached only when nothing else is live, those the user
     // left before those that stalled. The selection ranks them the same way
     // (selectWatchTarget).
     const stalling =
@@ -281,9 +285,16 @@ export async function collectDiscoverySnapshot(
       record?.campaignId === campaign.id ? noProgressEntries(record, record) : [],
       eligibilityTime,
     );
-    if (left.size + stalled.size > 0) {
+    const tried = triedLogins?.get(campaign.id) ?? [];
+    if (left.size + stalled.size > 0 || tried.length > 0) {
       const place = (login: string) => (stalled.has(login) ? 2 : left.has(login) ? 1 : 0);
-      const ordered = [...listed].sort(([a], [b]) => place(a) - place(b));
+      // The current channel keeps its place unless it is held: a match before
+      // it would leave its liveness unread.
+      const attempt = (login: string) =>
+        login === current?.username.toLowerCase() ? -1 : tried.indexOf(login);
+      const ordered = [...listed].sort(
+        ([a], [b]) => place(a) - place(b) || attempt(a) - attempt(b),
+      );
       listed.clear();
       for (const [login, candidate] of ordered) listed.set(login, candidate);
     }
