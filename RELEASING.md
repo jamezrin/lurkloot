@@ -303,6 +303,11 @@ The `android-test` environment allows `refs/pull/*/merge`, `develop` and `main` 
 and manual builds. It has its own key and package ID. Treat its key as
 accessible to first-party PR authors. Never put Alpha credentials there or
 in repository secrets. Each environment stores a base64 PKCS#12 and password.
+
+Keep the two Alpha secret names declared and forwarded through both reusable
+workflow calls, just like `CRX_PRIVATE_KEY`. The caller has no Alpha values.
+Only the approved `android-alpha` signing job resolves them. A successful
+direct Test build does not exercise this path.
 See [Android signing](packages/android/README.md#signing-for-maintainers) for
 the certificate and backup requirements. The key must stay the same for
 in-place updates from signed Alpha builds.
