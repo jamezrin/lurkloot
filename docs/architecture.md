@@ -2871,34 +2871,46 @@ Balances are read only to be shown: nothing in farming, claiming or selection us
   `ChannelPointsBalances` per platform: the `accountId` it belongs to, an optional `retryAt`, and per
   lowercase login a `ChannelPointsBalanceEntry`. An entry has `checkedAt` (last asked), and either
   `points` or `noPoints` with `fetchedAt` (when that was read). Zero is a balance. A failed read
-  moves only `checkedAt`, so an entry whose two stamps differ is an old balance. Persisted, merged
-  as `optionalPlatform`. Channels that left the Watchlist and balances of another account are
-  dropped (`keptBalances`); while nobody is known to be signed in they stay stored, but the popup
-  hides them (`signedInAccountOnly`).
+  moves only `checkedAt`, so an entry whose two stamps differ is an old balance. Persisted, and
+  merged as `global`: a tick keeps the stored value, and the service writes it in commits of its own.
+  Channels that left the Watchlist and balances of another account are dropped (`keptBalances`);
+  while nobody is known to be signed in they stay stored, but the popup hides them
+  (`signedInAccountOnly`).
 - **What arrives anyway comes first.** On Twitch, the bonus chest check already asks for the
   channel's points context, and the live points events carry the balance after every gain and spend.
   Both hand it over (`ChannelPointsClaimOptions.onBalance`, `ChannelPointsPushOwners.onBalance`) to
   `noteChannelPointsBalance`, which returns at once, so no claim or event waits on the store. Both
   name the account, and a balance of any other account is ignored. An event names its channel by id
   alone, so entries keep `channelId`. An unchanged balance is stamped again only every 30 minutes, so
-  the minutely check costs two writes an hour, and a watched channel is never due for a read.
+  the minutely check costs two writes an hour. While that check runs and its answer carries the
+  balance, the watched channel is not due for a read. That depends on Twitch answering its stored
+  `ChannelPointsContext` query: the inline fallback asks for neither the balance nor the account, and
+  then the channel is read by the job like any other.
 - **Adapter**: the optional `fetchChannelPointsBalance(login)` answers `balance`, `none` or `refused`,
   and rejects on an ordinary failure. Twitch sends `WatchlistPointsBalance`, a small query of its own
   (the claim check's context carries the whole rewards menu), as a plain attempt: no integrity mint,
   no page fallback. Signed out, Twitch answers it with nulls that look like a channel without points,
   so an answer without `currentUser` is a failure. Kick reads
   `https://kick.com/api/v2/channels/<slug>/points` with the session Bearer. A 404, or an answer
-  without points, is `none`, so a channel that does not exist costs the others nothing.
+  without points, is `none`, so a channel that does not exist costs the others nothing. Kick's answer
+  names no account, so it is stored for the account the last auth probe found. A read that lands
+  after the user switched Kick accounts and before the next probe can therefore put the new account's
+  balance under the old one. It is dropped once a probe has seen the new account.
 - **Job, never the tick** (`background/channelPointsBalances.ts`, the only writer):
   `lurkloot.channel-points-balances` wakes every minute on every host and usually only compares
-  stamps. A channel is due when it was never asked about or an hour after the last ask
-  (`CHANNEL_POINTS_BALANCE_READ_INTERVAL_MS`). A run asks one channel at a time, five at most, each
-  given up after 20 seconds, and looks again at the settings, the sign-in and the pause between two.
+  stamps. A channel is due while it was never read, and otherwise an hour after the last ask
+  (`CHANNEL_POINTS_BALANCE_READ_INTERVAL_MS`). The longest unasked goes first. A stamp later than now
+  counts as missing, so a clock that moves back costs one round of reads. A run asks one channel at a
+  time, five at most, each given up after 20 seconds, and looks again at the settings, the sign-in and
+  the pause between two. Turning the platform off does not abort the one request that is out; no
+  other follows it.
   Nothing is asked while the platform is off, not signed in, or in the daily watch pause, nor for a
   channel whose points are known to be off (`channelPointsOff`). It holds no lock while reading, and
   an abort generation covers shutdown and host reset as for the Watchlist status.
-- **Cost**: at most one request per Watchlist channel an hour on each platform, so 5 for five
-  channels and 30 for a full Watchlist (`IDLE_WATCHLIST_LIMIT`), and never more than five a minute.
+- **Cost**: one request per Watchlist channel an hour on each platform, so 5 for five channels and 30
+  for a full Watchlist (`IDLE_WATCHLIST_LIMIT`), and never more than five a minute. A channel whose
+  first read failed is asked again when the hold below ends, which adds at most six requests an hour
+  for all such channels together.
 - **A failure stays here.** It is a debug diagnostic, never an auth status, a platform error, a
   backoff or critical-failure evidence. It ends the run and sets `retryAt`, which survives a worker
   restart: 10 minutes after an ordinary failure, an hour after a refusal (a security block, a

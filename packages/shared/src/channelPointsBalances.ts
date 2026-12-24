@@ -28,5 +28,10 @@ export function channelPointsBalanceView(
   const { points, fetchedAt, checkedAt } = entry;
   const age = now - Date.parse(fetchedAt ?? "");
   const current = fetchedAt === checkedAt && age < CHANNEL_POINTS_BALANCE_FRESH_MS;
-  return { kind: "balance", points, ...(fetchedAt && !current ? { since: fetchedAt } : {}) };
+  // A stamp later than now (the clock moved back) gives no age to show.
+  return {
+    kind: "balance",
+    points,
+    ...(fetchedAt && age >= 0 && !current ? { since: fetchedAt } : {}),
+  };
 }

@@ -360,8 +360,32 @@ describe("Balance reads that fail", () => {
 
     await drive(env, 6 * 60 - 15);
     const asked = (login: string) => read.mock.calls.filter(([name]) => name === login).length;
-    expect(asked("broken")).toBeLessThanOrEqual(6);
-    for (const login of channelNames(9)) expect(asked(login)).toBeGreaterThanOrEqual(5);
+    // Never read, so asked again whenever the hold after its failure ends.
+    expect(asked("broken")).toBeLessThanOrEqual(6 * 6);
+    for (const login of channelNames(9)) {
+      expect(asked(login)).toBeGreaterThanOrEqual(5);
+      expect(asked(login)).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it("asks again about a channel never read once the hold ends, behind the ones never asked", async () => {
+    const env = harness(watching({ kick: ["added", "first", "second"] }), {
+      initialState: state(),
+    });
+    let failures = 1;
+    const read = stubRead(env, "kick", async () => {
+      if (failures-- > 0) throw new SafeFetchError({ kind: "http_error", status: 502 });
+      return { outcome: "balance", points: 5 };
+    });
+
+    await drive(env, 10);
+    expect(read).toHaveBeenCalledOnce();
+    await runJob(env);
+
+    expect(read.mock.calls.map(([login]) => login)).toEqual(["added", "first", "second", "added"]);
+    expect(balances(env, "kick")?.channels.added?.points).toBe(5);
+    await drive(env, 59);
+    expect(read).toHaveBeenCalledTimes(4);
   });
 
   it("asks once an hour while the platform refuses, and never touches health or backoff", async () => {
@@ -417,6 +441,48 @@ describe("Balance reads that fail", () => {
     const read = stubRead(env, "kick");
     await runJob(env);
     expect(read).toHaveBeenCalledOnce();
+  });
+
+  it.each(["twitch", "kick"] as const)(
+    "stores what it reads on %s after the clock moved back, and keeps to once an hour",
+    async (platform) => {
+      const names = channelNames(5);
+      const env = harness(watching({ [platform]: names }), { initialState: state() });
+      let points = 100;
+      const read = stubRead(env, platform, async () => ({ outcome: "balance", points }));
+      await runJob(env);
+      read.mockClear();
+      points = 200;
+      vi.setSystemTime(START - 180 * MINUTE);
+
+      await drive(env, 6 * 60);
+
+      expect(read.mock.calls.length).toBe(5 * 6);
+      for (const login of names)
+        expect(balances(env, platform)?.channels[login]).toEqual({
+          checkedAt: at(120),
+          fetchedAt: at(120),
+          points: 200,
+        });
+    },
+  );
+
+  it("does not let a failing channel hold back the others after the clock moved back", async () => {
+    const names = channelNames(5);
+    const env = harness(watching({ kick: ["broken", ...names] }), { initialState: state() });
+    const read = stubRead(env, "kick", async (login) => {
+      if (login === "broken") throw new SafeFetchError({ kind: "http_error", status: 500 });
+      return { outcome: "balance", points: 3 };
+    });
+    await drive(env, 12);
+    read.mockClear();
+    vi.setSystemTime(START - 180 * MINUTE);
+
+    await drive(env, 30);
+
+    const asked = read.mock.calls.map(([login]) => login);
+    for (const login of names) expect(asked.filter((name) => name === login)).toHaveLength(1);
+    expect(asked.filter((name) => name === "broken").length).toBeLessThanOrEqual(3);
   });
 
   it("gives up on a read that never answers", async () => {

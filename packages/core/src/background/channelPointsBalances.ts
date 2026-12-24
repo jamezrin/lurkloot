@@ -101,8 +101,10 @@ function readableAccount(
   return signedInAccount(state, platform);
 }
 
-// The channels to ask about, in order: the ones never asked about as the
-// Watchlist lists them, then the ones asked longest ago.
+// The channels to ask about: the ones never read, and the ones last asked about
+// an hour ago. A channel whose first read failed waits only for the hold that
+// failure set. The longest unasked go first, so one that keeps failing comes
+// after the ones never asked about and the ones due by the hour.
 function dueLogins(
   settings: EngineSettings,
   state: SchedulerState,
@@ -111,20 +113,22 @@ function dueLogins(
   now: number,
 ): string[] {
   const { watchlistChannels } = settings.platform[platform];
-  const wanted = watchlistLogins(settings, platform).filter(
-    (login) => !channelPointsOff(state.watchlistStatus?.[platform], login, watchlistChannels),
-  );
-  const askedAt = (login: string) => balances?.channels[login]?.checkedAt;
-  return [
-    ...wanted.filter((login) => askedAt(login) === undefined),
-    ...wanted
-      .filter(
-        (login) =>
-          askedAt(login) !== undefined
-          && olderThan(askedAt(login), CHANNEL_POINTS_BALANCE_READ_INTERVAL_MS, now),
-      )
-      .sort((a, b) => Date.parse(askedAt(a) ?? "") - Date.parse(askedAt(b) ?? "")),
-  ];
+  // A stamp later than now (the clock moved back) says nothing, as a missing one.
+  const lastAsked = (login: string) => {
+    const at = Date.parse(balances?.channels[login]?.checkedAt ?? "");
+    return at <= now ? at : 0;
+  };
+  return watchlistLogins(settings, platform)
+    .filter((login) => {
+      if (channelPointsOff(state.watchlistStatus?.[platform], login, watchlistChannels))
+        return false;
+      const entry = balances?.channels[login];
+      return (
+        entry?.fetchedAt === undefined
+        || olderThan(entry.checkedAt, CHANNEL_POINTS_BALANCE_READ_INTERVAL_MS, now)
+      );
+    })
+    .sort((a, b) => lastAsked(a) - lastAsked(b));
 }
 
 interface AskedChannel {
@@ -313,8 +317,10 @@ export function createChannelPointsBalances<S extends EngineSettings>(
       for (const channel of asked) {
         const previous = channels[channel.login];
         if (!listed.includes(channel.login)) continue;
-        // The platform sent a newer balance by itself while this one was read.
-        if (Date.parse(previous?.fetchedAt ?? "") > Date.parse(channel.checkedAt)) continue;
+        // The platform sent a newer balance by itself while this one was read. A
+        // stamp later than now is no such balance: the clock moved back.
+        const seenAt = Date.parse(previous?.fetchedAt ?? "");
+        if (seenAt > Date.parse(channel.checkedAt) && seenAt <= Date.now()) continue;
         channels[channel.login] = entryAfter(previous, channel);
       }
       return withBalances(latest, platform, {

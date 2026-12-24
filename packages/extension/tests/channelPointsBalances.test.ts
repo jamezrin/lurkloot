@@ -51,6 +51,15 @@ describe("channelPointsBalanceView", () => {
     });
   });
 
+  it("gives no age for a balance stamped later than now", () => {
+    const list = balances({
+      read: { checkedAt: minutesAgo(-180), fetchedAt: minutesAgo(-180), points: 7 },
+      failed: { checkedAt: minutesAgo(1), fetchedAt: minutesAgo(-180), points: 8 },
+    });
+    expect(channelPointsBalanceView(list, "read", NOW)).toEqual({ kind: "balance", points: 7 });
+    expect(channelPointsBalanceView(list, "failed", NOW)).toEqual({ kind: "balance", points: 8 });
+  });
+
   it("tells a channel without points from one not read yet", () => {
     const list = balances({
       none: { checkedAt: minutesAgo(5), fetchedAt: minutesAgo(5), noPoints: true },
