@@ -25,6 +25,8 @@ export interface CliConfig {
   transport: Transport;
   storage?: StorageBackend;
   uiPreferences?: "browser" | "server";
+  // Whether run and serve look for a newer version. The default is yes.
+  updateCheck?: boolean;
   // Absolute, resolved relative to the config file's directory.
   authDir: string;
   document: CliSettingsDocument;
@@ -42,6 +44,7 @@ const CONFIG_KEYS = new Set<string>([
   "accounts",
   "storage",
   "uiPreferences",
+  "updateCheck",
 ]);
 
 function json(value: unknown): string {
@@ -67,6 +70,10 @@ export function defaultConfigJsonc(): string {
   // "storage": "sqlite",
   // The web app defaults to "browser". Share UI preferences across clients with:
   // "uiPreferences": "server",
+
+  // "run" and "serve" ask GitHub up to three times a day whether a newer version
+  // is out, and tell you. They never install it. To send no such request:
+  // "updateCheck": false,
 
   // Credentials are stored separately in this directory, relative to this file.
   "authDir": "auth",
@@ -319,6 +326,8 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
     && data.uiPreferences !== "server"
   )
     throw new Error('uiPreferences must be "browser" or "server"');
+  if (data.updateCheck !== undefined && typeof data.updateCheck !== "boolean")
+    throw new Error("updateCheck must be true or false");
   const unknown = Object.keys(data).filter((key) => !CONFIG_KEYS.has(key));
   if (unknown.length > 0) {
     throw new Error(
@@ -365,6 +374,7 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
   return {
     transport: transport as Transport,
     ...(data.uiPreferences !== undefined ? { uiPreferences: data.uiPreferences } : {}),
+    ...(data.updateCheck !== undefined ? { updateCheck: data.updateCheck } : {}),
     ...(data.storage !== undefined ? { storage: parseStorageBackend(data.storage) } : {}),
     authDir,
     document,

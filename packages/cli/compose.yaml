@@ -25,6 +25,9 @@ services:
       # Optional: also post reward and no-drops alerts to this Discord webhook.
       # Set it in .env; empty leaves it off (or to settings.notifications.discord.webhookUrl).
       LURKLOOT_DISCORD_WEBHOOK_URL: ${LURKLOOT_DISCORD_WEBHOOK_URL:-}
+      # Optional: 0 stops the check for a newer version, a request to GitHub up to
+      # three times a day.
+      LURKLOOT_UPDATE_CHECK: ${LURKLOOT_UPDATE_CHECK:-}
     ports:
       - "127.0.0.1:8420:8420"
     volumes:
