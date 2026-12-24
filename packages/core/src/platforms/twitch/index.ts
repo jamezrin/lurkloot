@@ -4210,7 +4210,8 @@ export class TwitchAdapter implements PlatformAdapter {
     return result.data?.claimCommunityPoints?.status !== "CLAIM_NOT_AVAILABLE";
   }
 
-  // One plain attempt with the integrity token already held (#1457). It never
+  // One attempt with the integrity token already held (#1457); only the shared
+  // transport may replay it, after a transient GQL error. It never
   // calls ensureIntegrity: minting can open a twitch.tv page, and tokens refused
   // for raids would put minting on hold for drop claims too. Only the web client
   // needs a token.

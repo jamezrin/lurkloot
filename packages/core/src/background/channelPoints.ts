@@ -613,6 +613,13 @@ export function createChannelPoints<S extends EngineSettings>(
       };
     });
     if (recorded.status !== "accepted") return;
+    // The commit can wait for its lock, and the user may have switched raids off
+    // or the daily pause begun meanwhile. The raid stays recorded, so it is lost.
+    const [currentSettings, currentState] = await Promise.all([
+      ports.storage.loadSettings(),
+      ports.storage.loadState(),
+    ]);
+    if (signal.aborted || raidChannelId(currentSettings, currentState) !== channelId) return;
     await adapter.joinRaid(raidId, { signal });
     const channel = state.sessions.twitch.channel;
     emit({

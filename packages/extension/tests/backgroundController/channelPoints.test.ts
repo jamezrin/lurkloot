@@ -1121,6 +1121,39 @@ describe("background controller", () => {
         expect(env.state.raidJoins).toBeUndefined();
       });
 
+      it.each<[string, (env: ReturnType<typeof harness>) => void]>([
+        [
+          "raids are switched off",
+          (env) => {
+            env.settings.platform.twitch.joinRaids = false;
+          },
+        ],
+        [
+          "the daily pause begins",
+          (env) => {
+            const at = (offsetMs: number) =>
+              new Date(Date.now() + offsetMs).toISOString().slice(11, 16);
+            env.settings.watchPauseSchedule = {
+              enabled: true,
+              start: at(-60 * 60_000),
+              end: at(60 * 60_000),
+              timeZone: "UTC",
+            };
+          },
+        ],
+      ])("sends nothing when %s while the raid is recorded", async (_name, change) => {
+        const { env, join, push } = await watchingRaids();
+        const saveState = env.deps.saveState.getMockImplementation()!;
+        env.deps.saveState.mockImplementationOnce(async (...args) => {
+          await saveState(...args);
+          change(env);
+        });
+        push.emitRaid("raid-1");
+        await env.rawController.settleBackgroundWork();
+        expect(env.state.raidJoins?.twitch).toEqual(["raid-1"]);
+        expect(join).not.toHaveBeenCalled();
+      });
+
       it("warns once and stops when Twitch no longer knows the request", async () => {
         const { env, join, push } = await watchingRaids(undefined, async () => {
           throw new RaidJoinUnsupportedError("Twitch no longer knows the JoinRaid request");

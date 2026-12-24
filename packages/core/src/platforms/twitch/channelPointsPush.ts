@@ -767,7 +767,11 @@ function raidNotice(
   const raid = message?.raid;
   if (!type || !isRecord(raid)) return undefined;
   if (typeof raid.id !== "string" || !RAID_ID.test(raid.id)) return undefined;
-  if (raid.source_id !== undefined && String(raid.source_id) !== channelId) return undefined;
+  const source = raid.source_id;
+  if (source !== undefined && source !== channelId) {
+    // Compared as text only when it is a number: an object can throw here.
+    if (typeof source !== "number" || String(source) !== channelId) return undefined;
+  }
   return { type, raidId: raid.id, channelId };
 }
 

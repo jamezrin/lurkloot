@@ -1123,6 +1123,11 @@ describe("Twitch playback push", () => {
 
     it.each([
       ["another source channel", raidMessage("raid_update_v2", { ...raid, source_id: "999" })],
+      [
+        "a source that cannot become text",
+        raidMessage("raid_update_v2", { ...raid, source_id: { toString: null } }),
+      ],
+      ["a list as its source", raidMessage("raid_update_v2", { ...raid, source_id: ["123"] })],
       ["no raid", { type: "raid_update_v2" }],
       ["no id", raidMessage("raid_update_v2", { source_id: "123" })],
       ["an empty id", raidMessage("raid_update_v2", { ...raid, id: "" })],
@@ -1137,6 +1142,17 @@ describe("Twitch playback push", () => {
       socket.message(pubsubNotification(id, message));
       expect(onNotice).not.toHaveBeenCalled();
       expect(socket.closed).toBe(false);
+    });
+
+    it.each([
+      ["a number", 123],
+      ["left out", undefined],
+    ])("accepts a source that is %s", async (_name, source_id) => {
+      const onNotice = vi.fn();
+      const { socket } = await connected({ raid: { channelId: "123", onNotice } });
+      const id = confirm(socket, "raid.123");
+      socket.message(pubsubNotification(id, raidMessage("raid_update_v2", { ...raid, source_id })));
+      expect(onNotice).toHaveBeenCalledOnce();
     });
 
     it("drops a message for a channel it has left", async () => {
