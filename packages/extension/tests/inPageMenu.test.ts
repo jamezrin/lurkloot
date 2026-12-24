@@ -1,13 +1,14 @@
 import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const subscribe = vi.fn();
 const sendMessage = vi.fn(async () => undefined);
 const storageGet = vi.fn(async () => ({}) as Record<string, unknown>);
 
 vi.mock("wxt/browser", () => ({
   browser: {
     runtime: { sendMessage, getURL: vi.fn(() => "https://extension/panel.html") },
-    storage: { local: { get: storageGet, set: vi.fn() }, onChanged: { addListener: vi.fn() } },
+    storage: { local: { get: storageGet, set: vi.fn() }, onChanged: { addListener: subscribe } },
     i18n: { getMessage: vi.fn(() => "") },
   },
 }));
@@ -93,10 +94,51 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 describe("in-page nav menu", () => {
+  it("removes the open UI and page listeners on opt-out and can remount", async () => {
+    setUpPage("https://www.twitch.tv/summit1g");
+    const removeDocument = vi.spyOn(document, "removeEventListener");
+    const removeWindow = vi.fn(window.removeEventListener.bind(window));
+    vi.stubGlobal("window", {
+      ...window,
+      Event: window.Event,
+      addEventListener: window.addEventListener.bind(window),
+      removeEventListener: removeWindow,
+    });
+    const disconnectSize = vi.spyOn(ResizeObserver.prototype, "disconnect");
+    const disconnectAnchor = vi.spyOn(MutationObserver.prototype, "disconnect");
+    await mount("twitch");
+    const change = subscribe.mock.lastCall![0];
+    const setPanel = (showInPagePanel: boolean) =>
+      change({ settings: { newValue: { showInPagePanel } } }, "local");
+    document.getElementById("lurkloot-nav-button")!.click();
+    await settle();
+    expect(document.querySelector("#lurkloot-panel iframe")).toBeTruthy();
+    caret().dispatchEvent(new window.Event("click", { bubbles: true }));
+    // Disable after the menu builds but before the next timer can fire.
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(menuItems()).toHaveLength(2);
+    const addDocument = vi.spyOn(document, "addEventListener");
+    setPanel(false);
+    await settle();
+    expect(document.querySelector('[id^="lurkloot-"]')).toBeNull();
+    expect(removeDocument).toHaveBeenCalledWith("click", expect.any(Function), true);
+    expect(removeDocument).toHaveBeenCalledWith("fullscreenchange", expect.any(Function));
+    expect(removeWindow).toHaveBeenCalledWith("resize", expect.any(Function));
+    expect(disconnectSize).toHaveBeenCalled();
+    expect(disconnectAnchor).toHaveBeenCalled();
+    expect(addDocument).not.toHaveBeenCalledWith("click", expect.any(Function), true);
+    setPanel(true);
+    await settle();
+    expect(document.querySelectorAll("#lurkloot-nav-button")).toHaveLength(1);
+    await openMenu();
+    expect(menuItems()).toHaveLength(2);
+  });
+
   it("offers to add the channel the page is about", async () => {
     setUpPage("https://www.twitch.tv/summit1g");
     await mount("twitch");
