@@ -2461,12 +2461,11 @@ export async function* decidePlatformTick(
     }
     // A refresh that threw is a failing tick, even while an older snapshot keeps
     // the tick farming: its progress numbers are stale, so the accrual arm above
-    // proves nothing. Auth failures belong to auth health, not this detector. An
-    // accrual precondition break later in the tick still overrides this.
-    if (
-      committedDiscovery.failure !== undefined
-      && !authHealthFromError(committedDiscovery.failure)
-    ) {
+    // proves nothing. That holds for a rejected sign-in too (#1482): only a tick
+    // whose own sign-in check passed gets here, so auth health has nothing to
+    // report and this detector is the only one that can. An accrual precondition
+    // break later in the tick still overrides this.
+    if (committedDiscovery.failure !== undefined) {
       observation = apiErrorObservation(committedDiscovery.failure);
     }
 
@@ -2996,6 +2995,10 @@ export async function* decidePlatformTick(
       const transition = applyPlatformAuthHealth(tick.state, platform, authHealth);
       tick.state = transition.state;
       if (transition.event) emit(transition.event);
+      // The next sign-in check overwrites this health. Where it keeps passing,
+      // only the detector still knows that the farming work is refused (#1482);
+      // where it fails, the platform is suspended and the count starts over.
+      observation = apiErrorObservation(error);
       yield* suspendPlatformForAuthentication(tick, platform, previous);
       return;
     }
@@ -3212,7 +3215,7 @@ function isInBackoff(session: WatchSession): boolean {
   return !Number.isNaN(retryAt) && Date.now() < retryAt;
 }
 
-function nextRetryAfter(errorChecks: number): string {
+export function nextRetryAfter(errorChecks: number): string {
   const minutes = Math.min(MAX_PLATFORM_BACKOFF_MINUTES, 2 ** Math.max(0, errorChecks - 1));
   return new Date(Date.now() + minutes * 60 * 1000).toISOString();
 }

@@ -82,6 +82,7 @@ export function createTickRun<S extends EngineSettings>(
     | "releaseUncommittedWatchTabs"
     | "refreshAuthHealth"
     | "refreshDiscovery"
+    | "discoveryRejectionWait"
     | "reportAuthSetupFailures"
     | "readState"
     | "reportBestEffort"
@@ -131,6 +132,7 @@ export function createTickRun<S extends EngineSettings>(
     releaseUncommittedWatchTabs,
     refreshAuthHealth,
     refreshDiscovery,
+    discoveryRejectionWait,
     reportAuthSetupFailures,
     readState,
     reportBestEffort,
@@ -359,10 +361,18 @@ export function createTickRun<S extends EngineSettings>(
     );
     // A ranking change, or a retry after a superseded tick, re-selects from the
     // discovery already held; only a platform without one refreshes.
-    const refreshPlatforms =
+    // One the platform keeps rejecting waits, unless the user asked (#1482).
+    const refreshPlatforms = (
       trigger === "ranking_changed" || trigger === "tick_superseded"
         ? discoveryPlatforms.filter((platform) => !discoverySnapshot(platform).snapshot)
-        : discoveryPlatforms;
+        : discoveryPlatforms
+    ).filter(
+      (platform) =>
+        trigger === "manual_tick"
+        || trigger === "manual_resume"
+        || trigger === "channel_switch"
+        || !discoveryRejectionWait(platform),
+    );
     const apply = (readDiscovery: typeof discoverySnapshot, persisted = onPersisted) =>
       applyDiscovery({
         tickContext,
