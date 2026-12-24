@@ -152,6 +152,10 @@ revision. Started checks drain and the ordinary directory path keeps its
 required-evidence rules. Every idle Watchlist entry requires an observation
 even when it is also probed for a campaign. If the idle check cannot obtain
 evidence from the shared response or its usual lookup, the refresh fails.
+A Kick channel that does not exist is an answer, not missing evidence: when both
+the channel API and the channel page return 404, it is observed as offline. The
+API's 404 alone is not enough, because Kick sends the same body for a channel
+route it does not have.
 
 Twitch batches public stream checks for the known pool once per revision and
 reuses them for category checks and idle Watchlist selection. For a regular
