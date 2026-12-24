@@ -10,6 +10,7 @@ import type {
   WatchStreakEntry,
   WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
+import type { StreamLanguage } from "@lurkloot/shared/streamLanguages";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { LogLevel } from "@lurkloot/shared/logging";
@@ -26,6 +27,13 @@ import {
   type TablessWatchController,
   type WatchContext,
 } from "../../core/tablessWatch";
+import { LanguageLookupStreak } from "../languageLookupStreak";
+import {
+  STREAM_LANGUAGES_OPERATION,
+  twitchLanguageLookup,
+  twitchStreamLanguage,
+  type TwitchStreamLanguagesData,
+} from "./streamLanguages";
 import { FollowedChannelsCache, followedChannelFailureCause } from "../followedChannels";
 import type { WebSocketFactory } from "../../core/webSocket";
 import type { ChatPresenceClient } from "../../core/chatPresence";
@@ -37,6 +45,7 @@ import {
   type CandidateChannelSelection,
   type CandidateSelectionOptions,
   type ChannelPointsClaimOptions,
+  type ChannelLanguageLookup,
   type KnownChannelChecks,
   type PageFetcher,
   type PlatformAdapter,
@@ -283,6 +292,7 @@ const STREAM_INFO_QUERY = `query StreamInfo($channel: String!) {
     id
     displayName
     profileImageURL(width: 70)
+    broadcastSettings { language }
     stream { id type viewersCount game { id name } }
   }
 }`;
@@ -592,6 +602,7 @@ interface TwitchStreamInfoData {
     id?: string;
     displayName?: string;
     profileImageURL?: string;
+    broadcastSettings?: { language?: string | null } | null;
     stream?: {
       id?: string;
       type?: string;
@@ -807,6 +818,7 @@ export class TwitchDiscoveryState {
   // self-contained value object. Not readonly only so setAuthenticatedUser can
   // swap it wholesale — see there for why replacing beats clearing in place.
   followedChannels = new FollowedChannelsCache("twitch", "Twitch");
+  readonly languageLookup = new LanguageLookupStreak("twitch", "Twitch");
   // Reward campaigns (#904): replaced whole on an account switch, like the
   // follow list, so a read in flight for the old account cannot write into it.
   rewardCampaigns = new TwitchRewardCampaignCache();
@@ -2631,6 +2643,31 @@ export class TwitchAdapter implements PlatformAdapter {
       .filter((candidate): candidate is ChannelCandidate => Boolean(candidate));
   }
 
+  // Anonymous, like the stream checks: public data a rejected session must not
+  // hide, and no reason to mint an integrity token.
+  prepareLanguageLookup(
+    languages: readonly StreamLanguage[],
+    current?: ChannelCandidate,
+  ): ChannelLanguageLookup {
+    return twitchLanguageLookup(
+      languages,
+      current,
+      async (variables, query, signal) =>
+        (
+          await this.gql<TwitchStreamLanguagesData>(
+            STREAM_LANGUAGES_OPERATION,
+            "",
+            variables,
+            query,
+            "omit",
+            this.emit,
+            signal,
+          )
+        ).data,
+      this.discoveryState.languageLookup.reporter(this.emit),
+    );
+  }
+
   // A campaign that earns in several categories (a reward campaign) reads their
   // directories in order until it has enough channels, within a request cap:
   // the first categories it lists can be all but empty of Drops-enabled streams
@@ -3596,6 +3633,7 @@ export class TwitchAdapter implements PlatformAdapter {
   ): ChannelCheck {
     const stream = user.stream;
     const categoryId = stream?.game?.id;
+    const language = twitchStreamLanguage(user.broadcastSettings?.language);
     return {
       live: Boolean(stream),
       ...(!stream && this.streamEndReported(user.id ?? candidate.channelId)
@@ -3609,6 +3647,7 @@ export class TwitchAdapter implements PlatformAdapter {
         categoryId: categoryId ?? candidate.categoryId,
         categoryName: stream?.game?.name ?? candidate.categoryName,
         viewerCount: stream?.viewersCount ?? candidate.viewerCount,
+        ...(language ? { language } : {}),
         channelId: user.id ?? candidate.channelId,
         broadcastId: stream?.id ?? candidate.broadcastId,
         live: Boolean(stream),
@@ -3641,6 +3680,7 @@ export class TwitchAdapter implements PlatformAdapter {
       const stream = response.data?.user?.stream;
       const channelId = response.data?.user?.id;
       const actualCategoryId = stream?.game?.id;
+      const language = twitchStreamLanguage(response.data?.user?.broadcastSettings?.language);
       const categoryMatches = twitchStreamCategoryMatches(
         actualCategoryId,
         campaign,
@@ -3685,6 +3725,7 @@ export class TwitchAdapter implements PlatformAdapter {
           categoryId: actualCategoryId ?? channel.categoryId,
           categoryName: stream?.game?.name ?? channel.categoryName,
           viewerCount: stream?.viewersCount ?? channel.viewerCount,
+          ...(language ? { language } : {}),
           channelId: channelId ?? channel.channelId,
           broadcastId: broadcastId ?? channel.broadcastId,
         },

@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "Saat drop tersedia di beberapa saluran, pilih yang Anda ikuti atau ada di daftar pantau, bukan yang asing."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "Bahasa stream pilihan"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "Saat drop tersedia di beberapa saluran, memilih saluran yang siaran dalam bahasa pertama di daftar Anda, lalu bahasa berikutnya, daripada saluran dengan lebih banyak penonton. Tidak pernah membiarkan drop tanpa farming."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Bahasa pilihan $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "Tidak ada"
+  },
   "completedByRewardFilterTitle": {
     "message": "Selesaikan kampanye berdasarkan Hadiah untuk di-farm"
   },

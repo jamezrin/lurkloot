@@ -60,6 +60,7 @@ const MUTATIONS: Record<string, unknown> = {
   priorityMode: "lowest_availability",
   idleWatchlistFallbackOnly: false,
   preferKnownChannels: false,
+  preferredStreamLanguages: ["fr", "es"],
   completedByRewardFilter: true,
   keepFinishedCampaigns: false,
   offlineRetryLimit: 7,

@@ -189,6 +189,7 @@ account:
   `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`,
   `watchPauseSchedule` and `compatibility`.
 - In an account's entry: `enabled`, `autoClaim`, `priorityMode`, `preferKnownChannels`,
+  `preferredStreamLanguages`,
   `completedByRewardFilter`, `keepFinishedCampaigns`, `skipUnfinishableRewards`,
   `deadlineSafetyMarginMinutes`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`,
   `categoryMode`, `rewardFilter`, `campaignPins`, `excludedCampaignIds`, `campaignMode`, `pickedCampaignIds`,
@@ -258,6 +259,12 @@ followed channels, then other directory channels. Campaign allow lists and
 `excludedChannels` still apply to Drops. Setting `preferKnownChannels` to
 `false` skips the follow lookup and uses viewer count to rank campaign channels
 within the same allow-list priority.
+
+`preferredStreamLanguages` is an ordered list of up to three stream languages, such as
+`["fr", "es"]`, empty by default. Among the channels a campaign can be farmed on, one that
+streams in these languages comes after Watchlist and followed channels and before viewer
+count. It never leaves a campaign unfarmed. An unknown code is an error that lists the
+accepted ones.
 
 `watchSourcePriority` selects the first eligible watch source independently for
 each account. Twitch defaults to

@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "عند توفر drop على عدة قنوات، يتم اختيار قناة تتابعها أو مدرجة في قائمة المشاهدة بدلاً من قناة غير معروفة."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "لغات البث المفضلة"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "عند توفر drop على عدة قنوات، يتم اختيار قناة تبث باللغة الأولى في قائمتك، ثم التالية، قبل قناة ذات مشاهدين أكثر. ولا يترك أي drop دون فارم أبدًا."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "اللغة المفضلة $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "لا شيء"
+  },
   "completedByRewardFilterTitle": {
     "message": "إنهاء الحملات حسب المكافآت للفارم"
   },

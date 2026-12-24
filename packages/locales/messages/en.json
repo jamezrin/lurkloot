@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "When a drop is available on several channels, picks one you follow or listed in your Watchlist over an unfamiliar one."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "Preferred stream languages"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "When a drop is available on several channels, picks one streaming in your first language, then the next, over one with more viewers. Never leaves a drop unfarmed."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Preferred language $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "None"
+  },
   "completedByRewardFilterTitle": {
     "message": "Finish campaigns by Rewards to farm"
   },

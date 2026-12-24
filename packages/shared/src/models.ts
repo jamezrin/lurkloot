@@ -1,5 +1,6 @@
 import type { CriticalHealthState } from "./criticalHealth";
 import type { NotificationSettings } from "./notificationChannels";
+import type { ChannelLanguage, StreamLanguage } from "./streamLanguages";
 import type { WatchPauseSchedule } from "./watchPauseSchedule";
 
 /** Every supported platform, in display order. Derive platform lists from this, never a literal copy. */
@@ -233,6 +234,8 @@ export interface ChannelCandidate {
   isAclMatch?: boolean;
   viewerCount?: number;
   title?: string;
+  // Undefined until something has read it.
+  language?: ChannelLanguage;
   live?: boolean;
   profileImageUrl?: string;
   // Identifiers the tabless watcher needs to send watch heartbeats without a
@@ -689,6 +692,10 @@ export interface EngineSettings {
   // adapter's followed-channel lookup entirely, so a platform/account that never
   // wants the extra request can turn it off.
   preferKnownChannels: boolean;
+  // Stream languages in the user's order, at most three (streamLanguages.ts).
+  // Ranks a campaign's channels after preferKnownChannels and before viewer
+  // count, never a filter. Empty adds no request to discovery.
+  preferredStreamLanguages: StreamLanguage[];
   priorityMode: PriorityMode;
   platform: PlatformSettingsByPlatform;
   compatibility: CompatibilitySettings;

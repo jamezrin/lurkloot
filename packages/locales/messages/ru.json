@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "Если drop доступен на нескольких каналах, выбирает тот, на который вы подписаны или который есть в вашем списке просмотра, а не незнакомый канал."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "Предпочтительные языки трансляций"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "Если drop доступен на нескольких каналах, выбирает канал, который ведёт трансляцию на первом языке вашего списка, затем на следующем, а не канал с большим числом зрителей. Никогда не оставляет drop без фарма."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Предпочтительный язык $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "Нет"
+  },
   "completedByRewardFilterTitle": {
     "message": "Завершать кампании по Наградам для фарма"
   },

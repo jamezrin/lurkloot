@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "여러 채널에서 드롭이 가능할 때, 모르는 채널보다 팔로우하거나 시청 목록에 있는 채널을 선택합니다."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "선호하는 방송 언어"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "여러 채널에서 드롭이 가능할 때, 시청자가 더 많은 채널보다 목록의 첫 번째 언어로 방송하는 채널을, 그다음에는 두 번째 언어로 방송하는 채널을 선택합니다. 드롭을 파밍 없이 남겨두지 않습니다."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "선호 언어 $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "없음"
+  },
   "completedByRewardFilterTitle": {
     "message": "파밍할 보상 기준으로 캠페인 완료 처리"
   },

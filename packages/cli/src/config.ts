@@ -150,6 +150,10 @@ export function defaultConfigJsonc(): string {
       // Prefer a Watchlist or followed channel over a bigger anonymous one
       // when picking who to farm a campaign on.
       "preferKnownChannels": ${json(defaults.preferKnownChannels)},
+      // Up to three stream languages, best first, such as ["fr", "es"]. Among
+      // the channels a campaign can be farmed on, one in these languages comes
+      // after Watchlist and followed channels and before a bigger one.
+      "preferredStreamLanguages": ${json(defaults.preferredStreamLanguages)},
       // The app's Completed list: also list a campaign once every reward the
       // Rewards to farm choices cover is claimed. Display only.
       "completedByRewardFilter": ${json(defaults.completedByRewardFilter)},
@@ -258,6 +262,7 @@ export function defaultConfigJsonc(): string {
       "autoClaim": ${json(defaults.autoClaim)},
       "priorityMode": ${json(defaults.priorityMode)},
       "preferKnownChannels": ${json(defaults.preferKnownChannels)},
+      "preferredStreamLanguages": ${json(defaults.preferredStreamLanguages)},
       "completedByRewardFilter": ${json(defaults.completedByRewardFilter)},
       "keepFinishedCampaigns": ${json(defaults.keepFinishedCampaigns)},
       "skipUnfinishableRewards": ${json(defaults.skipUnfinishableRewards)},

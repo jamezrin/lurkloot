@@ -45,6 +45,13 @@ import {
   type WatchPauseSchedule,
 } from "@lurkloot/shared/watchPauseSchedule";
 import {
+  PREFERRED_STREAM_LANGUAGE_LIMIT,
+  STREAM_LANGUAGES,
+  isStreamLanguage,
+  normalizePreferredStreamLanguages,
+  type StreamLanguage,
+} from "@lurkloot/shared/streamLanguages";
+import {
   PLATFORMS,
   type CompatibilitySettings,
   type EngineSettings,
@@ -72,6 +79,8 @@ export interface CliSettings {
   // See EngineSettings.preferKnownChannels. Applies to campaign channel
   // selection the same way headless as in the extension.
   preferKnownChannels: boolean;
+  // See EngineSettings.preferredStreamLanguages.
+  preferredStreamLanguages: StreamLanguage[];
   // See EngineSettings.completedByRewardFilter. Display only: the app UI's
   // Completed list reads it; nothing headless does.
   completedByRewardFilter: boolean;
@@ -113,6 +122,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   priorityMode: DEFAULT_SETTINGS.priorityMode,
   idleWatchlistFallbackOnly: DEFAULT_SETTINGS.idleWatchlistFallbackOnly,
   preferKnownChannels: DEFAULT_SETTINGS.preferKnownChannels,
+  preferredStreamLanguages: [...DEFAULT_SETTINGS.preferredStreamLanguages],
   completedByRewardFilter: DEFAULT_SETTINGS.completedByRewardFilter,
   keepFinishedCampaigns: DEFAULT_SETTINGS.keepFinishedCampaigns,
   offlineRetryLimit: DEFAULT_SETTINGS.offlineRetryLimit,
@@ -147,6 +157,7 @@ const CLI_SETTING_KEYS = new Set<string>([
   "priorityMode",
   "idleWatchlistFallbackOnly",
   "preferKnownChannels",
+  "preferredStreamLanguages",
   "completedByRewardFilter",
   "keepFinishedCampaigns",
   "offlineRetryLimit",
@@ -377,6 +388,20 @@ export function redactCliSettingsForDisplay<S extends Pick<CliSettings, "notific
     }
   }
   return { ...settings, notifications };
+}
+
+// A code Lurkloot does not know would be dropped and prefer nothing.
+function streamLanguageOffenders(raw: unknown): CliSettingsOffender[] {
+  const path = "preferredStreamLanguages";
+  if (!Array.isArray(raw) || !raw.every(isStreamLanguage)) {
+    return [{ path, message: `"${path}" must be an array of: ${STREAM_LANGUAGES.join(", ")}` }];
+  }
+  if (raw.length > PREFERRED_STREAM_LANGUAGE_LIMIT) {
+    return [
+      { path, message: `"${path}" takes at most ${PREFERRED_STREAM_LANGUAGE_LIMIT} languages` },
+    ];
+  }
+  return [];
 }
 
 // A kind the platform does not support is accepted on purpose: the v8 migration
@@ -616,6 +641,8 @@ function parseMigratedCliSettings(
     offenders.push(...twitchExtensionOffenders(value.twitchExtensions));
   if (value.watchPauseSchedule !== undefined)
     offenders.push(...watchPauseScheduleOffenders(value.watchPauseSchedule));
+  if (value.preferredStreamLanguages !== undefined)
+    offenders.push(...streamLanguageOffenders(value.preferredStreamLanguages));
   // Strict for the same reason: a typo would silently send nothing. The
   // channel's messages never quote the value, which is a credential.
   const notifications = parseNotificationSettings(value.notifications);
@@ -639,6 +666,7 @@ function parseMigratedCliSettings(
       DEFAULT_CLI_SETTINGS.idleWatchlistFallbackOnly,
     ),
     preferKnownChannels: booleanOr(v.preferKnownChannels, DEFAULT_CLI_SETTINGS.preferKnownChannels),
+    preferredStreamLanguages: normalizePreferredStreamLanguages(v.preferredStreamLanguages),
     completedByRewardFilter: booleanOr(
       v.completedByRewardFilter,
       DEFAULT_CLI_SETTINGS.completedByRewardFilter,

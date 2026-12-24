@@ -25,6 +25,7 @@ describe("setting scopes", () => {
         "deadlineSafetyMarginMinutes",
         "platform",
         "preferKnownChannels",
+        "preferredStreamLanguages",
         "completedByRewardFilter",
         "keepFinishedCampaigns",
         "priorityMode",

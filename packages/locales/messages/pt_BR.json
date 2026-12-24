@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "Quando um drop está disponível em vários canais, escolhe um que você segue ou que está na sua Lista de visualização em vez de um desconhecido."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "Idiomas de transmissão preferidos"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "Quando um drop está disponível em vários canais, escolhe um que transmite no primeiro idioma da sua lista, depois no seguinte, em vez de um com mais espectadores. Nunca deixa um drop sem farming."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Idioma preferido $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "Nenhum"
+  },
   "completedByRewardFilterTitle": {
     "message": "Concluir campanhas por Recompensas para farmar"
   },

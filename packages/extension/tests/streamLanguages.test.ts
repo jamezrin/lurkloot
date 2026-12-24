@@ -1,0 +1,501 @@
+import { describe, expect, it, vi } from "vitest";
+import { collectDiscoverySnapshot } from "@lurkloot/core/discoverySnapshot";
+import { SafeFetchError } from "@lurkloot/core/fetchError";
+import { type KickAdapter, KickDiscoveryState } from "@lurkloot/core/kick";
+import { selectWatchTargetFromSnapshot } from "@lurkloot/core/scheduler";
+import { type TwitchAdapter, TwitchDiscoveryState } from "@lurkloot/core/twitch";
+import type { EventEmitter } from "@lurkloot/shared/events";
+import type {
+  ChannelCandidate,
+  DropCampaign,
+  ExtensionSettings,
+  Platform,
+  WatchSession,
+} from "@lurkloot/shared/models";
+import { mergeSettings } from "@lurkloot/shared/settings";
+import {
+  normalizePreferredStreamLanguages,
+  STREAM_LANGUAGES,
+  type StreamLanguage,
+} from "@lurkloot/shared/streamLanguages";
+import { kickStreamLanguage } from "../../core/src/platforms/kick/streamLanguages";
+import { twitchStreamLanguage } from "../../core/src/platforms/twitch/streamLanguages";
+import { jsonFetcher, kickAdapter, twitchAdapter } from "./helpers/adapters";
+
+interface Stream {
+  login: string;
+  // Lowercase code as Kick writes it; the fake Twitch uppercases it.
+  language: string;
+  viewers: number;
+  category?: string;
+}
+
+// The English channels that fill a whole directory page.
+const busy: Stream[] = Array.from({ length: 25 }, (_, index) => ({
+  login: `busy${index}`,
+  language: "en",
+  viewers: 10_000 - index,
+}));
+
+function campaign(platform: Platform, overrides: Partial<DropCampaign> = {}): DropCampaign {
+  return {
+    id: "campaign",
+    platform,
+    name: "Campaign",
+    status: "active",
+    categoryId: "13",
+    slug: "game",
+    gameName: "Game",
+    rewards: [
+      {
+        id: "reward",
+        name: "Reward",
+        requiredMinutes: 600,
+        watchedMinutes: 0,
+        status: "locked",
+        requirement: "watch",
+        isWatchBased: true,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function settingsFor(
+  platform: Platform,
+  languages: StreamLanguage[],
+  overrides: Partial<ExtensionSettings> = {},
+): ExtensionSettings {
+  const settings = mergeSettings({
+    preferredStreamLanguages: languages,
+    preferKnownChannels: false,
+    ...overrides,
+  });
+  settings.platform[platform].enabled = true;
+  return settings;
+}
+
+const byViewers = (left: Stream, right: Stream) => right.viewers - left.viewers;
+
+// A platform with these streams live, whose requests are recorded by kind.
+function platformWith(
+  platform: Platform,
+  live: () => Stream[],
+  { failLanguages = false, page = {} as Record<string, string> } = {},
+) {
+  const requests: string[] = [];
+  const events: string[] = [];
+  const emit: EventEmitter = (event) => {
+    if (event.category === "diagnostic" && event.level === "warn") events.push(event.message);
+  };
+  // Hosts rebuild the adapter every tick and keep these.
+  const kickState = new KickDiscoveryState();
+  const twitchState = new TwitchDiscoveryState();
+  const kick = () =>
+    kickAdapter(
+      jsonFetcher((raw) => {
+        const url = new URL(raw);
+        if (url.pathname === "/api/v1/livestreams") {
+          const language = url.searchParams.get("language");
+          requests.push(language ? `language:${language}` : "directory");
+          if (language && failLanguages)
+            throw new SafeFetchError({ kind: "http_error", status: 500 });
+          return {
+            data: {
+              livestreams: live()
+                .filter(
+                  (stream) => (stream.category ?? "13") === url.searchParams.get("category_id"),
+                )
+                .filter((stream) => !language || stream.language === language)
+                .sort(byViewers)
+                .slice(0, 25)
+                .map((stream) => ({
+                  channel: { slug: stream.login },
+                  category: { id: Number(stream.category ?? "13") },
+                  viewer_count: stream.viewers,
+                  language: stream.language,
+                })),
+            },
+          };
+        }
+        const login = url.pathname.split("/").at(-2)!;
+        requests.push(`check:${login}`);
+        const stream = live().find((entry) => entry.login === login);
+        return {
+          id: 1,
+          livestream: stream
+            ? {
+                id: 2,
+                is_live: true,
+                categories: [{ id: Number(stream.category ?? "13") }],
+                viewer_count: stream.viewers,
+                language:
+                  page[login]
+                  ?? new Intl.DisplayNames(["en"], { type: "language" }).of(stream.language),
+              }
+            : null,
+        };
+      }),
+      undefined,
+      emit,
+      { discoveryState: kickState },
+    );
+  const node = (stream: Stream, withLanguage: boolean) => ({
+    node: {
+      id: `stream-${stream.login}`,
+      viewersCount: stream.viewers,
+      broadcaster: {
+        id: `id-${stream.login}`,
+        login: stream.login,
+        ...(withLanguage ? { broadcastSettings: { language: stream.language.toUpperCase() } } : {}),
+      },
+    },
+  });
+  const twitch = () =>
+    twitchAdapter(
+      jsonFetcher((_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        const answer = (request: { operationName: string; variables: any }) => {
+          requests.push(request.operationName);
+          const { variables } = request;
+          const inGame = (id: string) =>
+            live()
+              .filter((stream) => (stream.category ?? "13") === id)
+              .sort(byViewers);
+          if (request.operationName === "DirectoryPage_Game")
+            return {
+              data: {
+                game: {
+                  streams: {
+                    edges: inGame("13")
+                      .slice(0, 25)
+                      .map((stream) => node(stream, false)),
+                  },
+                },
+              },
+            };
+          if (request.operationName === "StreamLanguages") {
+            if (failLanguages) return { errors: [{ message: "Cannot query field" }] };
+            const languages = Object.keys(variables).filter((key) => /^o\d/.test(key));
+            return {
+              data: {
+                users: variables.logins.map((login: string) => {
+                  const stream = live().find((entry) => entry.login === login);
+                  return stream
+                    ? { login, broadcastSettings: { language: stream.language.toUpperCase() } }
+                    : null;
+                }),
+                g0: Object.fromEntries(
+                  languages.map((key, index) => [
+                    `l${index}`,
+                    {
+                      edges: inGame(variables.g0)
+                        .filter(
+                          (stream) =>
+                            stream.language.toUpperCase()
+                            === variables[key].broadcasterLanguages[0],
+                        )
+                        .slice(0, 8)
+                        .map((stream) => node(stream, true)),
+                    },
+                  ]),
+                ),
+              },
+            };
+          }
+          if (request.operationName === "StreamInfo") {
+            const stream = live().find((entry) => entry.login === variables.channel);
+            return {
+              data: {
+                user: {
+                  id: `id-${variables.channel}`,
+                  broadcastSettings: { language: stream?.language.toUpperCase() ?? null },
+                  stream: stream
+                    ? {
+                        id: `stream-${stream.login}`,
+                        viewersCount: stream.viewers,
+                        game: { id: stream.category ?? "13" },
+                      }
+                    : null,
+                },
+              },
+            };
+          }
+          throw new Error(`Unexpected ${request.operationName}`);
+        };
+        return Array.isArray(body) ? body.map(answer) : answer(body);
+      }),
+      undefined,
+      { strictCampaignAvailability: false, discoveryState: twitchState },
+      emit,
+    );
+  const adapter = (): KickAdapter | TwitchAdapter => (platform === "kick" ? kick() : twitch());
+  return { requests, events, adapter };
+}
+
+async function refresh(
+  platform: Platform,
+  fake: ReturnType<typeof platformWith>,
+  settings: ExtensionSettings,
+  {
+    session,
+    campaigns = [campaign(platform)],
+  }: {
+    session?: WatchSession;
+    campaigns?: DropCampaign[];
+  } = {},
+) {
+  fake.requests.length = 0;
+  const adapter = fake.adapter();
+  vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue(campaigns);
+  const result = await collectDiscoverySnapshot(
+    adapter,
+    session,
+    new AbortController().signal,
+    Date.now,
+    settings.preferKnownChannels,
+    [],
+    undefined,
+    settings,
+  );
+  const { decision } = await selectWatchTargetFromSnapshot({
+    snapshot: { ...result, platform, revision: 1, observedAt: Date.now() },
+    previous: session ?? { platform, status: "idle", offlineChecks: 0 },
+    previousCampaigns: [],
+    settings,
+  });
+  return decision;
+}
+
+const watching = (
+  platform: Platform,
+  channel: ChannelCandidate,
+  overrides: Partial<WatchSession> = {},
+): WatchSession => ({
+  platform,
+  status: "watching",
+  watchMode: "tabless",
+  channel,
+  campaignId: "campaign",
+  rewardId: "reward",
+  offlineChecks: 0,
+  lastHeartbeatOk: true,
+  lastHeartbeatAt: new Date().toISOString(),
+  ...overrides,
+});
+
+const LANGUAGE_REQUEST = /^(language:|StreamLanguages)/;
+const languageRequests = (requests: string[]) =>
+  requests.filter((request) => LANGUAGE_REQUEST.test(request));
+
+describe("the stream language list", () => {
+  it("keeps up to three known languages in the user's order", () => {
+    expect(normalizePreferredStreamLanguages(["fr", "xx", "fr", "es", 3, "de", "en"])).toEqual([
+      "fr",
+      "es",
+      "de",
+    ]);
+    expect(normalizePreferredStreamLanguages("fr")).toEqual([]);
+  });
+
+  it("reads every language back from the names Kick gives it", () => {
+    const names = new Intl.DisplayNames(["en"], { type: "language" });
+    for (const language of STREAM_LANGUAGES) {
+      if (language === "ase" || language === "zh-HK") continue;
+      expect(kickStreamLanguage(names.of(language))).toBe(language);
+    }
+    expect(kickStreamLanguage("Norwegian Bokmål")).toBe("no");
+    expect(kickStreamLanguage("nb")).toBe("no");
+    expect(kickStreamLanguage("Somali")).toBe("other");
+    expect(kickStreamLanguage(null)).toBe("other");
+    expect(kickStreamLanguage(undefined)).toBeUndefined();
+  });
+
+  it("maps Twitch's own codes", () => {
+    expect(twitchStreamLanguage("TL")).toBe("fil");
+    expect(twitchStreamLanguage("ASL")).toBe("ase");
+    expect(twitchStreamLanguage("ZH_HK")).toBe("zh-HK");
+    expect(twitchStreamLanguage("OTHER")).toBe("other");
+    expect(twitchStreamLanguage(undefined)).toBeUndefined();
+  });
+});
+
+describe.each(["twitch", "kick"] as const)("preferred stream languages on %s", (platform) => {
+  const french: Stream = { login: "french", language: "fr", viewers: 30 };
+  const spanish: Stream = { login: "spanish", language: "es", viewers: 900 };
+
+  it("finds a preferred language below the busiest channels", async () => {
+    const fake = platformWith(platform, () => [...busy, spanish, french]);
+    const decision = await refresh(platform, fake, settingsFor(platform, ["fr", "es"]));
+    expect(decision.channel?.username).toBe("french");
+    expect(languageRequests(fake.requests)).toHaveLength(1);
+  });
+
+  it("goes on to the next language when the first has no live channel", async () => {
+    const fake = platformWith(platform, () => [...busy, spanish]);
+    const decision = await refresh(platform, fake, settingsFor(platform, ["fr", "es"]));
+    expect(decision.channel?.username).toBe("spanish");
+    expect(languageRequests(fake.requests)).toHaveLength(platform === "twitch" ? 1 : 2);
+  });
+
+  it("picks by viewers when no channel streams in the languages", async () => {
+    const fake = platformWith(platform, () => busy);
+    const decision = await refresh(platform, fake, settingsFor(platform, ["fr", "es", "de"]));
+    expect(decision.channel?.username).toBe("busy0");
+  });
+
+  it("asks nothing extra with no language set", async () => {
+    const fake = platformWith(platform, () => [...busy, french]);
+    const decision = await refresh(platform, fake, settingsFor(platform, []));
+    expect(decision.channel?.username).toBe("busy0");
+    expect(fake.requests).toEqual(
+      platform === "twitch" ? ["DirectoryPage_Game"] : ["directory", "check:busy0"],
+    );
+  });
+
+  it("never watches a blocked channel for its language", async () => {
+    const settings = settingsFor(platform, ["fr"]);
+    settings.platform[platform].excludedChannels = ["french"];
+    const other = { login: "other-french", language: "fr", viewers: 5 };
+    const fake = platformWith(platform, () => [...busy, french, other]);
+    expect((await refresh(platform, fake, settings)).channel?.username).toBe("other-french");
+  });
+
+  it("only reorders the channels of an allow list", async () => {
+    const fake = platformWith(platform, () => [...busy, french, spanish]);
+    const allowed = campaign(platform, { allowedChannels: ["busy0", "busy1", "spanish"] });
+    const decision = await refresh(platform, fake, settingsFor(platform, ["fr", "es"]), {
+      campaigns: [allowed],
+    });
+    expect(decision.channel?.username).toBe("spanish");
+    // Twitch's channel checks tell the language already.
+    expect(languageRequests(fake.requests)).toEqual(
+      platform === "twitch" ? [] : ["language:fr", "language:es"],
+    );
+  });
+
+  it("goes on without the languages when the lookup fails", async () => {
+    const fake = platformWith(platform, () => [...busy, french], { failLanguages: true });
+    const settings = settingsFor(platform, ["fr", "es", "de"]);
+    for (let tick = 0; tick < 3; tick += 1) {
+      const decision = await refresh(platform, fake, settings);
+      expect(decision.channel?.username).toBe("busy0");
+      expect(languageRequests(fake.requests)).toHaveLength(1);
+    }
+    // One warning for the streak, not one per refresh.
+    expect(fake.events).toEqual([expect.stringContaining("stream-language lookup failed")]);
+  });
+
+  it("looks up three categories at most, the farmed campaign's first", async () => {
+    const fake = platformWith(platform, () =>
+      ["13", "14", "15", "16", "17"].flatMap((category) =>
+        busy.map((stream) => ({ ...stream, login: `${stream.login}-${category}`, category })),
+      ),
+    );
+    const campaigns = ["13", "14", "15", "16", "17"].flatMap((categoryId) =>
+      ["a", "b"].map((name) => campaign(platform, { id: `${categoryId}-${name}`, categoryId })),
+    );
+    await refresh(platform, fake, settingsFor(platform, ["fr", "es", "de"]), { campaigns });
+    expect(languageRequests(fake.requests)).toHaveLength(platform === "twitch" ? 3 : 9);
+  });
+
+  it("moves a running drop to a better language once, and never back and forth", async () => {
+    const live = new Map([...busy, spanish].map((stream) => [stream.login, stream]));
+    const fake = platformWith(platform, () => [...live.values()]);
+    const settings = settingsFor(platform, ["fr", "es"]);
+    let session: WatchSession | undefined;
+    const watched: string[] = [];
+    // Six hours of one-minute refreshes, with viewer counts that keep changing.
+    for (let tick = 0; tick < 360; tick += 1) {
+      if (tick === 60) live.set("french", french);
+      if (tick === 120) live.set("french-2", { login: "french-2", language: "fr", viewers: 9_000 });
+      if (tick === 240) live.delete("french");
+      if (live.has("french")) live.set("french", { ...french, viewers: 10 + ((tick * 7) % 50) });
+      const campaigns = [campaign(platform)];
+      campaigns[0]!.rewards[0]!.watchedMinutes = tick;
+      const decision = await refresh(platform, fake, settings, {
+        ...(session ? { session } : {}),
+        campaigns,
+      });
+      const channel = decision.channel!;
+      if (channel.username !== watched.at(-1)) watched.push(channel.username);
+      session = watching(platform, channel, {
+        lastWatchedMinutes: tick,
+        offlineChecks:
+          session && channel.username === session.channel?.username && !live.has(channel.username)
+            ? session.offlineChecks + 1
+            : 0,
+      });
+      expect(languageRequests(fake.requests).length).toBeLessThanOrEqual(2);
+    }
+    expect(watched).toEqual(["spanish", "french", "french-2"]);
+  });
+
+  it("notices when a channel only the lookup found goes offline", async () => {
+    let live = [...busy, french];
+    const fake = platformWith(platform, () => live);
+    const settings = settingsFor(platform, ["fr"]);
+    const { channel } = await refresh(platform, fake, settings);
+    expect(channel?.username).toBe("french");
+    live = busy;
+    const session = watching(platform, channel!, {
+      offlineChecks: settings.offlineRetryLimit - 1,
+    });
+    const decision = await refresh(platform, fake, settings, { session });
+    expect(decision.channel?.username).toBe("busy0");
+    expect(decision.reasonCode).toBe("channel_offline");
+  });
+
+  it("does not leave a channel whose language is still unread", async () => {
+    const unread = { platform, username: "busy3", url: "https://example.com/busy3" };
+    const fake = platformWith(platform, () => [...busy, french]);
+    const settings = settingsFor(platform, ["fr"]);
+    const session = watching(platform, unread);
+    const kept = await refresh(platform, fake, settings, { session });
+    expect(kept.channel).toMatchObject({ username: "busy3", language: "en" });
+    const moved = await refresh(platform, fake, settings, {
+      session: watching(platform, kept.channel!),
+    });
+    expect(moved.channel?.username).toBe("french");
+    expect(moved.reasonCode).toBe("target_changed");
+  });
+
+  it("ranks a followed channel above a preferred language", async () => {
+    const settings = settingsFor(platform, ["fr"], { preferKnownChannels: true });
+    const fake = platformWith(platform, () => [...busy, french]);
+    const adapter = fake.adapter;
+    fake.adapter = () => {
+      const next = adapter();
+      vi.spyOn(next, "listFollowedChannels").mockResolvedValue(["busy7"]);
+      return next;
+    };
+    expect((await refresh(platform, fake, settings)).channel?.username).toBe("busy7");
+    const session = watching(platform, {
+      platform,
+      username: "busy7",
+      url: `https://example.com/busy7`,
+      language: "en",
+    });
+    expect((await refresh(platform, fake, settings, { session })).channel?.username).toBe("busy7");
+  });
+});
+
+describe("Kick's two views of a stream's language", () => {
+  it("does not trade channels when the channel page disagrees with the list", async () => {
+    const streams = [
+      ...busy,
+      { login: "one", language: "fr", viewers: 30 },
+      { login: "two", language: "fr", viewers: 20 },
+    ];
+    const fake = platformWith("kick", () => streams, {
+      page: { one: "English", two: "English" },
+    });
+    const settings = settingsFor("kick", ["fr"]);
+    let session: WatchSession | undefined;
+    for (let tick = 0; tick < 10; tick += 1) {
+      const decision = await refresh("kick", fake, settings, session ? { session } : {});
+      expect(decision.channel?.username).toBe("one");
+      session = watching("kick", decision.channel!);
+    }
+  });
+});

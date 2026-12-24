@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "Коли дроп доступний на кількох каналах, обирає той, на який ви підписані або який є у списку перегляду, а не незнайомий."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "Бажані мови трансляцій"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "Коли дроп доступний на кількох каналах, обирає той, що транслює першою мовою вашого списку, потім наступною, а не канал із більшою кількістю глядачів. Ніколи не залишає дроп без фарму."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Бажана мова $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "Немає"
+  },
   "completedByRewardFilterTitle": {
     "message": "Завершувати кампанії за Нагородами для фарму"
   },

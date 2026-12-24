@@ -16,6 +16,7 @@
     "./ranking": "./src/ranking.ts",
     "./messages": "./src/messages.ts",
     "./settings": "./src/settings.ts",
+    "./streamLanguages": "./src/streamLanguages.ts",
     "./watchSources": "./src/watchSources.ts",
     "./blockedChannels": "./src/blockedChannels.ts",
     "./watchStreaks": "./src/watchStreaks.ts",

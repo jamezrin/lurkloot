@@ -141,6 +141,41 @@ observed channels. Campaigns with a channel allow list use that list. Disabling
 the preference skips follow lookup and expansion. Watchlist checks remain
 available.
 
+`preferredStreamLanguages` (empty by default, at most three) ranks a campaign's
+channels by language after `preferKnownChannels` and before viewer count. The
+one list of languages is `@lurkloot/shared/streamLanguages`. Each adapter maps
+it to its platform's codes in its own `streamLanguages.ts` and puts what the
+platform said on `ChannelCandidate.language`: undefined means nobody has read
+it, `other` means it is known not to be a listed language. An unread language
+ranks last in selection and never makes the current watch leave.
+
+The busiest-channel listing can miss every channel in a preferred language, so
+an adapter may offer `prepareLanguageLookup`. The collector starts one per
+refresh, only with languages set, and asks it about three categories at most:
+the farmed campaign's, then those of the highest ranked farmable campaigns.
+Campaigns of one category share its answer.
+
+- **Twitch** makes one anonymous request per category for all languages, so
+  three per refresh at most. The game directory does not say which language a
+  stream has, so the same request reads it for the listed channels and the
+  current one. A channel in neither list is no longer taken to be live and gets
+  an ordinary stream check. Campaigns with an allow list need no lookup: the
+  stream checks they already make read the language.
+- **Kick** filters by one language per request. It goes down the user's order
+  and stops at the first language with a usable channel, so one to three
+  requests per category and nine per refresh at most. A listing that is not
+  full, or that already has a channel in the best language, needs none. For an
+  allow list the same requests tell which allowed channels to check first
+  (`allowListLanguageLookup`). They add no channel to it.
+
+A found channel is an ordinary candidate afterwards, with the same checks. A
+failed lookup ends the lookups of that refresh, warns once per streak
+(`LanguageLookupStreak`) and leaves the ranking to what is known: it never
+fails the refresh. Kick's channel page and its stream lists can name different
+languages for one stream. What the list said wins, or two such channels would
+take the watch from each other. `streamLanguages.test.ts` covers the budgets
+and drives six hours of refreshes.
+
 Kick's `checkChannels` batch runs ordinary candidates in directory order and
 stops that chain at the first valid match. Known directory candidates receive
 their own best-effort observations so selection can rank them. Outside channels
@@ -2275,7 +2310,7 @@ strategy, then name and id, and last the unlinked campaigns of a platform set to
 farm them last. Channel ordering within the selected campaign is also shared.
 Allow-listed channels rank first. With `preferKnownChannels` (on by default),
 Watchlist channels rank ahead of live follows, and live follows rank ahead of
-other channels. Viewer count breaks ties. Per-platform blocked channels
+other channels. `preferredStreamLanguages` breaks ties, then viewer count. Per-platform blocked channels
 (`excludedChannels`) are never watched: they filter campaign, supplemental
 provider and idle Watchlist candidates, stop a watch already on one, and keep
 watch streaks off them. The streak job reloads settings after fetching the list
@@ -2285,12 +2320,12 @@ is the one check; only a watch the user starts ignores it. The per-platform
 narrow eligibility before ranking.
 
 The same channel ranking holds while a drop is farmed (#1209). When a channel
-of a better rank is observed live for the campaign being farmed, the current
+of a better rank, a preferred stream language included, is observed live for the campaign being farmed, the current
 watch moves to it (`higher_priority_watchlist` for a Watchlist channel,
-`target_changed` for a follow). The fast path that keeps the top campaign
+`target_changed` for a follow or a language). The fast path that keeps the top campaign
 without a search first looks for such a channel in the selection view
-(`knownChannelLiveForCampaign`), and `shouldKeepWatching` stops a same-campaign
-watch for one (`knownChannelRanking`). Only a strictly better rank moves the
+(`preferredChannelLiveForCampaign`), and `shouldKeepWatching` stops a same-campaign
+watch for one (`preferredChannelRanking`). Only a strictly better rank moves the
 watch, so two channels of one rank never trade places, and drop progress, which
 belongs to the account, is kept. As in selection, the allow list outranks
 preference: a known channel outside it never takes over from an allow-listed
@@ -2322,7 +2357,7 @@ the no-progress rotation (#400) moved it away, so the session records a
   every half hour costs minutes each time.
 - **Release.** An entry goes once its reward earns a minute while that channel
   is watched, even when the watch moves away on the same tick.
-- **Selection.** `knownChannelRanking` never hands a held channel the watch,
+- **Selection.** `preferredChannelRanking` never hands a held channel the watch,
   and full selection ranks it last for that reward, as it ranks the channel
   that just stalled. Both stay reachable as a last resort, so selection still
   falls back to them when no other channel qualifies.

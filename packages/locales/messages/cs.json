@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "Když je drop na více kanálech, vybere ten, který sledujete nebo máte v seznamu sledování, místo neznámého."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "Preferované jazyky streamů"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "Když je drop na více kanálech, vybere kanál vysílající v prvním jazyce ze seznamu, pak v dalším, dříve než kanál s více diváky. Drop nikdy nenechá bez farmení."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Preferovaný jazyk $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "Žádný"
+  },
   "completedByRewardFilterTitle": {
     "message": "Dokončit kampaně podle Odměn k farmení"
   },

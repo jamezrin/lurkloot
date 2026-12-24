@@ -47,6 +47,17 @@ describe("parseCliSettings", () => {
     expect(settings.platform.kick.watchlistChannels).toEqual(["new"]);
   });
 
+  it("takes up to three known stream languages and rejects anything else", () => {
+    expect(parseCliSettings({}).preferredStreamLanguages).toEqual([]);
+    const settings = parseCliSettings({ preferredStreamLanguages: ["fr", "zh-HK"] });
+    expect(toEngineSettings(settings).preferredStreamLanguages).toEqual(["fr", "zh-HK"]);
+    for (const invalid of ["fr", ["french"], ["FR"], ["en", "fr", "es", "de"]]) {
+      expect(() => parseCliSettings({ preferredStreamLanguages: invalid })).toThrow(
+        "preferredStreamLanguages",
+      );
+    }
+  });
+
   it("defaults preferKnownChannels to on and honors an explicit override", () => {
     expect(DEFAULT_CLI_SETTINGS.preferKnownChannels).toBe(true);
     const all = ["item", "badge", "emote"];

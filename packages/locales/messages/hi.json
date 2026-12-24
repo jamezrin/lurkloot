@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "जब कोई drop कई चैनलों पर उपलब्ध हो, तो किसी अनजान चैनल के बजाय ऐसा चैनल चुनता है जिसे आप फ़ॉलो करते हैं या जो आपकी वॉचलिस्ट में है।"
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "पसंदीदा स्ट्रीम भाषाएँ"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "जब कोई drop कई चैनलों पर उपलब्ध हो, तो ज़्यादा दर्शकों वाले चैनल के बजाय ऐसा चैनल चुनता है जो आपकी सूची की पहली भाषा में स्ट्रीम हो रहा हो, फिर अगली भाषा में। कोई drop कभी भी फ़ार्मिंग के बिना नहीं छोड़ता।"
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "पसंदीदा भाषा $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "कोई नहीं"
+  },
   "completedByRewardFilterTitle": {
     "message": "फ़ार्म करने वाले रिवॉर्ड के अनुसार अभियान पूरे करें"
   },

@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "ドロップが複数チャンネルで配信中のとき、フォロー中またはウォッチリストのチャンネルを未知のチャンネルより選びます。"
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "優先する配信言語"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "ドロップが複数チャンネルで配信中のとき、視聴者数の多いチャンネルより、リストの1番目の言語で配信しているチャンネルを、次に2番目、というように選びます。ドロップをファームなしのまま残すことはありません。"
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "優先言語 $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "なし"
+  },
   "completedByRewardFilterTitle": {
     "message": "ファームする報酬でキャンペーンを完了扱いにする"
   },

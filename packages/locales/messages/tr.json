@@ -818,6 +818,18 @@
   "preferKnownChannelsDescription": {
     "message": "Bir drop birden fazla kanalda mevcut olduğunda, tanımadığınız bir kanal yerine takip ettiğiniz veya izleme listesi kanallarınızdan birini seçer."
   },
+  "preferredStreamLanguagesTitle": {
+    "message": "Tercih edilen yayın dilleri"
+  },
+  "preferredStreamLanguagesDescription": {
+    "message": "Bir drop birden fazla kanalda mevcut olduğunda, daha çok izleyicisi olan bir kanal yerine, listenizdeki ilk dilde yayın yapan, sonra sıradaki dilde yayın yapan kanalı seçer. Bir dropu asla farm yapılmadan bırakmaz."
+  },
+  "preferredStreamLanguagePlace": {
+    "message": "Tercih edilen dil $1"
+  },
+  "preferredStreamLanguageNone": {
+    "message": "Yok"
+  },
   "completedByRewardFilterTitle": {
     "message": "Kampanyaları Farmlanacak ödüllere göre tamamla"
   },

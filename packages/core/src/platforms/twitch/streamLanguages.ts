@@ -1,0 +1,258 @@
+import type { ChannelCandidate, DropCampaign } from "@lurkloot/shared/models";
+import {
+  STREAM_LANGUAGES,
+  type ChannelLanguage,
+  type StreamLanguage,
+} from "@lurkloot/shared/streamLanguages";
+import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
+import type { ChannelLanguageLookup, FoundChannelLanguages } from "../adapter";
+
+// Twitch's `Language` enum, checked against the live schema. An unknown value
+// fails the whole request, so the languages only Kick has are never sent.
+const TWITCH_CODES: Partial<Record<StreamLanguage, string>> = {
+  "ar": "AR",
+  "ase": "ASL",
+  "bg": "BG",
+  "ca": "CA",
+  "cs": "CS",
+  "da": "DA",
+  "de": "DE",
+  "el": "EL",
+  "en": "EN",
+  "es": "ES",
+  "fi": "FI",
+  "fil": "TL",
+  "fr": "FR",
+  "hi": "HI",
+  "hu": "HU",
+  "id": "ID",
+  "it": "IT",
+  "ja": "JA",
+  "ko": "KO",
+  "ms": "MS",
+  "nl": "NL",
+  "no": "NO",
+  "pl": "PL",
+  "pt": "PT",
+  "ro": "RO",
+  "ru": "RU",
+  "sk": "SK",
+  "sv": "SV",
+  "th": "TH",
+  "tr": "TR",
+  "uk": "UK",
+  "vi": "VI",
+  "zh": "ZH",
+  "zh-HK": "ZH_HK",
+};
+const BY_TWITCH_CODE = new Map(
+  STREAM_LANGUAGES.flatMap((language) => {
+    const code = TWITCH_CODES[language];
+    return code ? [[code, language] as const] : [];
+  }),
+);
+
+export function twitchStreamLanguage(value: unknown): ChannelLanguage | undefined {
+  if (value === undefined) return undefined;
+  return (typeof value === "string" && BY_TWITCH_CODE.get(value.toUpperCase())) || "other";
+}
+
+export const STREAM_LANGUAGES_OPERATION = "StreamLanguages";
+// Streams read per language and game, and how many of them a campaign takes on.
+const FOUND_CHANNEL_LIMIT = 8;
+// Matches the directories a campaign of several categories reads.
+const GAME_LIMIT = 4;
+
+export interface TwitchStreamLanguagesData {
+  users?: Array<{
+    login?: string;
+    broadcastSettings?: { language?: string | null } | null;
+  } | null> | null;
+  // g0, g1…: the games, each with l0, l1…: its streams per language.
+  [game: `g${number}`]: Record<`l${number}`, { edges?: Array<StreamEdge> | null } | null> | null;
+}
+
+interface StreamEdge {
+  node?: {
+    id?: string;
+    title?: string;
+    viewersCount?: number;
+    broadcaster?: {
+      id?: string;
+      login?: string;
+      displayName?: string;
+      profileImageURL?: string;
+      broadcastSettings?: { language?: string | null } | null;
+    } | null;
+  } | null;
+}
+
+// The game directory filters by language but does not say which language a
+// stream has. This one query answers both for a campaign: the language of the
+// channels it already lists, and the top Drops-enabled streams per preferred
+// language. The filter goes by the broadcaster's setting, not by the stream's
+// own `language`, which can differ.
+function twitchStreamLanguagesQuery(games: number, languages: number): string {
+  const range = (count: number) => Array.from({ length: count }, (_, index) => index);
+  const variables = [
+    "$logins: [String!]!",
+    ...range(games).map((game) => `$g${game}: ID!`),
+    ...range(languages).map((language) => `$o${language}: GameStreamOptions!`),
+  ];
+  const streams = range(languages)
+    .map(
+      (language) =>
+        `    l${language}: streams(first: ${FOUND_CHANNEL_LIMIT}, options: $o${language}) { ...LanguageStreams }`,
+    )
+    .join("\n");
+  return `query ${STREAM_LANGUAGES_OPERATION}(${variables.join(", ")}) {
+  users(logins: $logins) { login broadcastSettings { language } }
+${range(games)
+  .map((game) => `  g${game}: game(id: $g${game}) {\n${streams}\n  }`)
+  .join("\n")}
+}
+fragment LanguageStreams on StreamConnection {
+  edges {
+    node {
+      id
+      title
+      viewersCount
+      broadcaster {
+        id
+        login
+        displayName
+        profileImageURL(width: 50)
+        broadcastSettings { language }
+      }
+    }
+  }
+}`;
+}
+
+// One request per category of the refresh, however many languages there are.
+export function twitchLanguageLookup(
+  languages: readonly StreamLanguage[],
+  current: ChannelCandidate | undefined,
+  request: (
+    variables: Record<string, unknown>,
+    query: string,
+    signal?: AbortSignal,
+  ) => Promise<TwitchStreamLanguagesData | undefined>,
+  report: (error: unknown) => void,
+): ChannelLanguageLookup {
+  const wanted = languages.flatMap((language) => {
+    const code = TWITCH_CODES[language];
+    return code ? [{ language, code }] : [];
+  });
+  const answers = new Map<string, Promise<TwitchStreamLanguagesData | undefined>>();
+  let failed = false;
+  return {
+    async find(campaign, listed, { signal, skip }) {
+      // Checking the channels of an allow list tells their language, and one
+      // Drops-enabled stream in the whole directory leaves nothing to choose.
+      if (wanted.length === 0 || campaign.allowedChannels?.length || listed.length < 2)
+        return undefined;
+      const games = campaignGames(campaign, listed);
+      if (games.length === 0) return undefined;
+      const key = games.map(({ id }) => id).join(",");
+      let answer = answers.get(key);
+      if (!answer) {
+        if (failed) return undefined;
+        const logins = new Set(listed.map(({ username }) => username.toLowerCase()));
+        if (current) logins.add(current.username.toLowerCase());
+        answer = request(
+          {
+            logins: [...logins],
+            ...Object.fromEntries(games.map(({ id }, index) => [`g${index}`, id])),
+            ...Object.fromEntries(
+              wanted.map(({ code }, index) => [
+                `o${index}`,
+                {
+                  sort: "VIEWER_COUNT",
+                  broadcasterLanguages: [code],
+                  systemFilters: ["DROPS_ENABLED"],
+                },
+              ]),
+            ),
+          },
+          twitchStreamLanguagesQuery(games.length, wanted.length),
+          signal,
+        );
+        answers.set(key, answer);
+      }
+      let data: TwitchStreamLanguagesData | undefined;
+      try {
+        data = await answer;
+        if (!data) throw new Error("Twitch returned no stream languages");
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (!failed) report(error);
+        failed = true;
+        return undefined;
+      }
+      return parseTwitchStreamLanguages(data, campaign, games, wanted, skip);
+    },
+  };
+}
+
+// The categories the listing came from: a campaign of several names more than
+// it reads, and some have no Drops-enabled stream at all.
+function campaignGames(
+  campaign: DropCampaign,
+  listed: readonly ChannelCandidate[],
+): Array<{ id: string; name?: string }> {
+  const listedIds = new Set(listed.map(({ categoryId }) => categoryId));
+  const games = campaign.categories
+    ? campaign.categories.filter(({ id }) => listedIds.has(id))
+    : campaign.categoryId
+      ? [{ id: campaign.categoryId, name: campaign.gameName }]
+      : [];
+  return games.filter(({ id }) => /^\d+$/.test(id)).slice(0, GAME_LIMIT);
+}
+
+function parseTwitchStreamLanguages(
+  data: TwitchStreamLanguagesData,
+  campaign: DropCampaign,
+  games: ReadonlyArray<{ id: string; name?: string }>,
+  wanted: ReadonlyArray<{ language: StreamLanguage }>,
+  skip: ReadonlySet<string>,
+): FoundChannelLanguages {
+  const languages = new Map<string, ChannelLanguage>();
+  const read = (login: string, settings?: { language?: string | null } | null) => {
+    const language = twitchStreamLanguage(settings?.language);
+    if (language) languages.set(login.toLowerCase(), language);
+    return language;
+  };
+  for (const user of data.users ?? []) if (user?.login) read(user.login, user.broadcastSettings);
+  const channels: ChannelCandidate[] = [];
+  wanted.forEach(({ language }, languageIndex) => {
+    games.forEach((game, gameIndex) => {
+      for (const edge of data[`g${gameIndex}`]?.[`l${languageIndex}`]?.edges ?? []) {
+        const node = edge.node;
+        const broadcaster = node?.broadcaster;
+        if (!node || !broadcaster?.login) continue;
+        const login = broadcaster.login.toLowerCase();
+        // The directory can lag behind a channel that changed its language.
+        if (read(login, broadcaster.broadcastSettings) !== language || skip.has(login)) continue;
+        channels.push({
+          platform: "twitch",
+          username: login,
+          displayName: broadcaster.displayName ?? broadcaster.login,
+          profileImageUrl: safeHttpsUrl(broadcaster.profileImageURL),
+          url: `https://www.twitch.tv/${broadcaster.login}`,
+          campaignId: campaign.id,
+          categoryId: game.id,
+          categoryName: game.name,
+          isAclMatch: false,
+          viewerCount: node.viewersCount,
+          title: node.title,
+          language,
+          live: true,
+          channelId: broadcaster.id,
+          broadcastId: node.id,
+        });
+      }
+    });
+  });
+  return { languages, channels: channels.slice(0, FOUND_CHANNEL_LIMIT) };
+}
