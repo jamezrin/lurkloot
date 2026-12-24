@@ -68,6 +68,7 @@ describe("the webhook's body", () => {
     const published = [
       "reward_earned",
       "reward_claimed",
+      "code_expiring",
       "challenge_reward",
       "no_drops_left",
       "sign_in_needed",

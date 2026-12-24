@@ -215,6 +215,45 @@
   "completedRemoveAllConfirm": {
     "message": "Удалить все навсегда?"
   },
+  "rewardCodesTitle": {
+    "message": "Коды наград"
+  },
+  "rewardCodeExpires": {
+    "message": "Истекает $1"
+  },
+  "rewardCodeShow": {
+    "message": "Показать код"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 не вернул код. Попробуйте ещё раз или найдите его в своём инвентаре дропов."
+  },
+  "rewardCodeCopy": {
+    "message": "Копировать код"
+  },
+  "rewardCodeCopied": {
+    "message": "Скопировано"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Не удалось скопировать код. Выделите его и скопируйте вручную."
+  },
+  "rewardCodeRedeem": {
+    "message": "Активировать"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Отметить как активированный"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Отметить как неактивированный"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Показать активированные ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Скрыть активированные"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 не показывает Lurkloot ваши коды наград. Найдите их в своём инвентаре дропов."
+  },
   "settingsTitle": {
     "message": "Настройки"
   },
@@ -1487,6 +1526,15 @@
   "notificationCodeReadyMessage": {
     "message": "Найдите код для $1 в своём инвентаре дропов на $2."
   },
+  "notificationCodeExpiring": {
+    "message": "Код скоро истечёт"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Ваш код для $1 истечёт меньше чем через день. Активируйте его до этого."
+  },
+  "notificationCodeExpires": {
+    "message": "Истекает $1"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },
@@ -2650,6 +2698,21 @@
   },
   "channelPointsOffHint": {
     "message": "На этом канале выключены баллы канала, поэтому за просмотр баллы не начисляются. Lurkloot всё равно следит за ним из списка просмотра, когда стрим идёт."
+  },
+  "channelPointsBalance": {
+    "message": "Баллы канала: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Баллы канала: $1, последняя проверка $2"
+  },
+  "channelPointsUnread": {
+    "message": "Баллы канала ещё не проверены"
+  },
+  "channelPointsNone": {
+    "message": "Нет баллов"
+  },
+  "channelPointsNoneHint": {
+    "message": "На этом канале нет баллов канала."
   },
   "watchlistStreakToggle": {
     "message": "Поддерживать серию просмотра на $1"

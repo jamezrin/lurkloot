@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BACKGROUND_JOBS,
   ACCOUNT_PROGRESS_ALARM_NAME,
+  CHANNEL_POINTS_BALANCE_ALARM_NAME,
   WATCHLIST_STATUS_ALARM_NAME,
   WATCH_STREAK_ALARM_NAME,
+  REWARD_CODES_ALARM_NAME,
   KICK_ALARM_NAME,
   KICK_CHALLENGES_ALARM_NAME,
   KICK_DROP_CLAIMS_ALARM_NAME,
@@ -399,7 +401,9 @@ describe.each(CAPABILITY_SETS)("background controller contract: $name host", (ca
       WATCH_ALARM_NAME,
       ACCOUNT_PROGRESS_ALARM_NAME,
       WATCHLIST_STATUS_ALARM_NAME,
+      CHANNEL_POINTS_BALANCE_ALARM_NAME,
       WATCH_STREAK_ALARM_NAME,
+      REWARD_CODES_ALARM_NAME,
     ];
 
     // Behavior change (#590): the CLI registers the one-minute channel-points
@@ -431,6 +435,9 @@ describe.each(CAPABILITY_SETS)("background controller contract: $name host", (ca
           periodInMinutes: 1,
         });
         expect(host.jobs.scheduled.get(WATCHLIST_STATUS_ALARM_NAME)).toEqual({
+          periodInMinutes: 1,
+        });
+        expect(host.jobs.scheduled.get(CHANNEL_POINTS_BALANCE_ALARM_NAME)).toEqual({
           periodInMinutes: 1,
         });
         expect(host.jobs.scheduled.get(WATCH_STREAK_ALARM_NAME)).toEqual({

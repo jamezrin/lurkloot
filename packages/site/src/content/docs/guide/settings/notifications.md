@@ -16,11 +16,11 @@ They send the same alerts the **Notifications** settings turn on:
 
 | Alert | When |
 | --- | --- |
-| **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. |
+| **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. Also once when a [reward code](/guide/farming/twitch-reward-campaigns#code-rewards) you have not marked as redeemed is about to expire, if Twitch gives its expiry date. |
 | **No drops left** | Every active campaign on a platform is used up. When you farm [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick), only those count. |
 | **Problems** | An account needs to sign in again, or farming on a platform keeps failing. |
 
-Each alert names the platform and, when known, the username of the account it is about. For a reward, Discord, ntfy and Telegram also show the game and when the campaign ends, when they are known. Discord adds the reward's picture, or the game's box art when the reward has none. So does ntfy, but only its Android app shows it, and only when it is a JPEG or PNG. Turning an alert off under **Notifications** stops it everywhere.
+Each alert names the platform and, when known, the username of the account it is about. For a reward, Discord, ntfy and Telegram also show the game and when the campaign ends, when they are known. Discord adds the reward's picture, or the game's box art when the reward has none. So does ntfy, but only its Android app shows it, and only when it is a JPEG or PNG. An alert about a reward code shows the game and when the code expires, never the code itself. Turning an alert off under **Notifications** stops it everywhere.
 
 ## When something needs you
 
@@ -90,7 +90,7 @@ Each alert is one `POST` request with a body like this:
 | Field | What it holds |
 | --- | --- |
 | `version` | `1`. It only changes if a field is renamed or removed, or comes to mean something else. New fields can appear without a new version. |
-| `type` | What happened: `reward_earned` (a reward is ready), `reward_claimed`, `challenge_reward` (a Kick daily challenge), `no_drops_left`, `sign_in_needed` (an account needs to sign in again), `farming_stopped` (farming on a platform keeps failing), or `test` from **Send test**. Later versions of Lurkloot can add more, so ignore the ones you do not know. |
+| `type` | What happened: `reward_earned` (a reward is ready), `reward_claimed`, `challenge_reward` (a Kick daily challenge), `code_expiring` (a reward code is about to expire), `no_drops_left`, `sign_in_needed` (an account needs to sign in again), `farming_stopped` (farming on a platform keeps failing), or `test` from **Send test**. Later versions of Lurkloot can add more, so ignore the ones you do not know. |
 | `platform` | `twitch` or `kick`. Left out of a test. |
 | `account` | The account's username. Left out when Lurkloot does not know it. |
 | `title` and `text` | The alert in words. Show them, but do not compare them: the wording can change. |

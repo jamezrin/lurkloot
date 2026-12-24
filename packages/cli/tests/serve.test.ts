@@ -307,6 +307,8 @@ describe("control plane message allow-list", () => {
         "exportDiagnostics",
         "setTwitchExtensionEnabled",
         "getSnapshot",
+        "markRewardCodeRedeemed",
+        "revealRewardCode",
         "saveSettings",
         "searchCategories",
         "selectRewardLane",
@@ -331,6 +333,21 @@ describe("control plane message allow-list", () => {
     { type: "claimReward", platform: "twitch", campaignId: "c", rewardId: "r" },
     { type: "selectRewardLane", platform: "twitch", campaignId: "c", track: "t", lane: "l" },
     { type: "switchChannel", platform: "twitch", channel: "someone" },
+    {
+      type: "revealRewardCode",
+      platform: "twitch",
+      accountId: "a",
+      campaignId: "c",
+      rewardId: "r",
+    },
+    {
+      type: "markRewardCodeRedeemed",
+      platform: "twitch",
+      accountId: "a",
+      campaignId: "c",
+      rewardId: "r",
+      redeemed: true,
+    },
     { type: "searchCategories", platform: "twitch", query: "valorant" },
     { type: "dismissCriticalFailure", platform: "kick" },
     { type: "removeCompletedCampaigns", platform: "twitch", campaignIds: ["c"] },
@@ -507,6 +524,27 @@ describe("control plane message allow-list", () => {
       ['{"type":"setPlatformEnabled","platform":"kick","enabled":"yes"}', 400, "invalid_message"],
       ['{"type":"setAutomation","platform":"kick"}', 400, "invalid_message"],
       ['{"type":"removeCompletedCampaigns","platform":"kick"}', 400, "invalid_message"],
+      [
+        '{"type":"revealRewardCode","platform":"twitch","accountId":"a","rewardId":"r"}',
+        400,
+        "invalid_message",
+      ],
+      // Whose list was shown is required.
+      [
+        '{"type":"revealRewardCode","platform":"twitch","campaignId":"c","rewardId":"r"}',
+        400,
+        "invalid_message",
+      ],
+      [
+        '{"type":"markRewardCodeRedeemed","platform":"twitch","campaignId":"c","rewardId":"r","redeemed":true}',
+        400,
+        "invalid_message",
+      ],
+      [
+        '{"type":"markRewardCodeRedeemed","platform":"twitch","accountId":"a","campaignId":"c","rewardId":"r"}',
+        400,
+        "invalid_message",
+      ],
       [
         '{"type":"removeCompletedCampaigns","platform":"kick","campaignIds":[7]}',
         400,

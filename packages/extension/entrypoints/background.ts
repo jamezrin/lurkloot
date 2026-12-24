@@ -139,6 +139,19 @@ const kickRealtimeFetcher = createKickFetcher({
   background: (url, init) => fetchKickInBackground<unknown>(url, init),
 });
 const KICK_PAGE_CONTEXT_URL = "https://kick.com/drops/inventory";
+// Channel points balances are only shown (#1455), so they fall back to a Kick
+// page that is already open and never open one. They are also no evidence for or
+// against the managed page: they neither keep it nor retire it.
+const kickBalanceFetcher = createKickFetcher({
+  background: (url, init) => fetchKickInBackground<unknown>(url, init),
+  pageFetch: (url, init) =>
+    fetchJsonInPage<unknown>(KICK_PAGE_CONTEXT_URL, url, init, {
+      retainPageContext: { platform: "kick" },
+      existingContextOnly: true,
+      inspectDocument: inspectKickDocument,
+      challengeError: kickHttpChallenge,
+    }),
+});
 const TWITCH_EXTENSION_LANE_KEY = "twitchExtensionLane";
 const createBrowserWebSocket: WebSocketFactory = (url) =>
   new WebSocket(url) as unknown as WebSocketLike;
@@ -305,6 +318,7 @@ function createExtensionAdapter(
             discoveryState: kickDiscoveryState,
             realtime: { connection: kickRealtime, kickOrigin: true },
             realtimeFetcher: kickRealtimeFetcher,
+            balanceFetcher: kickBalanceFetcher,
           },
           emit,
         );

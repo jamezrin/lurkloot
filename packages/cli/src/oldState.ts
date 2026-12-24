@@ -143,6 +143,19 @@ const ENTRIES: Record<
     lastCheckedAt: text,
     channels: entriesOf(shape({ checkedAt: text, status: optional(isRecord) })),
   }),
+  channelPointsBalances: shape({
+    accountId: text,
+    retryAt: optional(text),
+    channels: entriesOf(
+      shape({
+        checkedAt: text,
+        points: optional(count),
+        fetchedAt: optional(text),
+        noPoints: optional(flag),
+        channelId: optional(text),
+      }),
+    ),
+  }),
   campaignSearchBackoffs: shape({ campaignId: text, retryAt: text, fingerprint: text }),
   campaignHolds: Array.isArray,
   removedCampaigns: Array.isArray,
@@ -167,6 +180,7 @@ const ENTRIES: Record<
   }),
   secondChannels: shape({ accountId: text, channelId: text, login: text, sent: count }),
   raidJoins: listOf(text),
+  rewardCodes: shape({ accountId: text, checkedAt: text, records: listOf(isRecord) }),
   chatPresence: shape({ state: text }),
 };
 

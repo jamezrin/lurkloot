@@ -1,11 +1,6 @@
 import React from "react";
 import { AlertTriangle, Ban, CircleOff, Flame } from "lucide-react";
-import type {
-  PlatformAuthHealth,
-  WatchStreakDayOutcome,
-  WatchStreakDefault,
-  WatchStreakList,
-} from "@lurkloot/shared/models";
+import type { WatchStreakDayOutcome, WatchStreakDefault } from "@lurkloot/shared/models";
 import {
   channelStreakRun,
   dayKeyToDate,
@@ -57,17 +52,6 @@ export interface IdleWatchlistStreaks {
   history?: WatchStreakHistory;
   onToggle(login: string, kept: boolean): void;
   onDefaultChange(value: WatchStreakDefault): void;
-}
-
-/** The list when it is the signed-in account's. A probe that could not tell who
- * is signed in keeps the last one. */
-export function signedInStreakList(
-  list: WatchStreakList | undefined,
-  auth: PlatformAuthHealth,
-): WatchStreakList | undefined {
-  if (auth.status === "missing_credentials" || auth.status === "invalid_credentials")
-    return undefined;
-  return auth.accountId === undefined || auth.accountId === list?.accountId ? list : undefined;
 }
 
 /** The "Keep streaks on" setting, the same one as in Settings. */

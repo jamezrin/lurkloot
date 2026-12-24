@@ -19,11 +19,6 @@ export function safeKickRouteHost(url: string): KickRouteHost {
 export class KickRouteState {
   private readonly routes = new Map<KickRouteHost, KickRoute>();
 
-  // Whether the last request to `host` had to go through a page-context tab.
-  usesPage(host: KickRouteHost): boolean {
-    return this.routes.get(host) === "page";
-  }
-
   report(emit: EventEmitter, host: KickRouteHost, route: KickRoute, detail: string): void {
     const previous = this.routes.get(host);
     if (previous === route) return;

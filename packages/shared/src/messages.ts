@@ -54,6 +54,27 @@ export type CoreRuntimeMessage =
   // `channel` is the login the user saw when they asked: if the watch has left
   // it meanwhile, nothing more is done. Answers ChannelSwitchResult.
   | { type: "switchChannel"; platform: Platform; channel: string }
+  // Asks the platform for one reward's code (#1454). Answers RewardCodeReveal, the
+  // only thing that ever carries a code, and nothing keeps it. `accountId` is the
+  // account of the list the user was shown (RewardCodeList), here and below: the
+  // account can change before the next snapshot, and a request for another one is
+  // refused.
+  | {
+      type: "revealRewardCode";
+      platform: Platform;
+      accountId: string;
+      campaignId: string;
+      rewardId: string;
+    }
+  // The user's word that a reward's code is redeemed, or that it is not after all.
+  | {
+      type: "markRewardCodeRedeemed";
+      platform: Platform;
+      accountId: string;
+      campaignId: string;
+      rewardId: string;
+      redeemed: boolean;
+    }
   | { type: "searchCategories"; platform: Platform; query: string }
   | { type: "tickNow" }
   | { type: "resumeAfterManualClose"; platform: Platform }
@@ -179,6 +200,10 @@ export type ChannelSwitchResult =
   // No drop is being watched, or the one the user asked about ended or gave way
   // to another meanwhile.
   | { outcome: "not_watching" };
+
+// The reply to `revealRewardCode` (#1454). It holds a bearer value: show it, and
+// never store, log or report it.
+export type RewardCodeReveal = { ok: true; code: string } | { ok: false };
 
 export interface CategorySearchResult {
   categories: CategorySelection[];

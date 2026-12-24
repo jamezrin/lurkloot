@@ -13,6 +13,7 @@ import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
 import { useCampaignHistoryClock } from "./campaignHistoryClock";
+import { useChannelPointsBalanceClock } from "./channelPointsBalanceClock";
 import { shownCampaignHolds, useCampaignHoldClock } from "./campaignHoldClock";
 import { RotateCcw } from "lucide-react";
 import type {
@@ -23,6 +24,7 @@ import type {
   CliCredentialBlob,
   DiagnosticsExport,
   ChannelSwitchResult,
+  RewardCodeReveal,
   RewardLaneSelection,
   RuntimeMessage,
   RuntimeSnapshot,
@@ -36,6 +38,7 @@ import type {
   ExtensionSettings,
   LanguageOverride,
   Platform,
+  RewardCodeRecord,
   PlatformSettings,
   TwitchExtensionProviderId,
   WatchSourceId,
@@ -60,7 +63,14 @@ import {
   togglePickPatch,
   type CampaignChoicePatch,
 } from "@lurkloot/shared/campaignPicks";
-import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
+import { signedInAccountOnly } from "@lurkloot/shared/platformState";
+import { signedInRewardCodes } from "@lurkloot/shared/rewardCodes";
+import {
+  applySubscriptionMarks,
+  isCodeReward,
+  isRewardObtained,
+  subscriptionMarkKey,
+} from "@lurkloot/shared/rewards";
 import {
   type SkippedRewardSettings,
   toggleSkippedRewardPatch,
@@ -94,6 +104,7 @@ import { createTranslator, needsFallbackCatalog } from "./translator";
 import { type PopupHostViewFrame, type PopupView, viewForHost, viewForPlatform } from "./shell";
 import { DEFAULT_HOST_CAPABILITIES, HostCapabilitiesContext } from "./hostCapabilities";
 import { GamesPanel } from "./games";
+import { RewardCodesSection } from "./rewardCodes";
 import {
   GITHUB_STAR_NUDGE_MIN_DAYS,
   GUIDE_URL,
@@ -131,6 +142,7 @@ import {
   replacePlatformPins,
   unpinCampaign,
   streamerItemFromFallback,
+  watchlistPointsView,
   withWatchlistPictures,
 } from "./viewModels";
 import { IconButton, cn, scrollIntoPanel } from "./primitives";
@@ -169,7 +181,6 @@ import { CriticalFailurePanel } from "./criticalFailure";
 import { openHttpsLink } from "./links";
 import { RunSwitch } from "./controls";
 import { IdleWatchlistPanel } from "./idleWatchlist";
-import { signedInStreakList } from "./watchStreakHistory";
 import { AccountProgressSlot } from "./accountProgress";
 import { CombinedDropsPage } from "./combinedDrops";
 import { canSwitchChannel } from "./channelSwitch";
@@ -1503,6 +1514,35 @@ export function PopupFrame({
     }
   }
 
+  async function markRewardCodeRedeemed(
+    accountId: string,
+    { campaignId, rewardId }: RewardCodeRecord,
+    redeemed: boolean,
+  ): Promise<boolean> {
+    const visits = accountVisitsRef.current;
+    try {
+      const next = await sendChange<RuntimeSnapshot>({
+        type: "markRewardCodeRedeemed",
+        platform,
+        accountId,
+        campaignId,
+        rewardId,
+        redeemed,
+      });
+      if (!isForShownAccount(next, visits)) return true;
+      snapshotRequestGenerationRef.current += 1;
+      setSnapshot(snapshotWithMergedSettings(next));
+      // A mark that was refused leaves the record as it was.
+      const record = signedInRewardCodes(next.state, platform)?.records.find(
+        (each) => each.campaignId === campaignId && each.rewardId === rewardId,
+      );
+      return Boolean(record?.redeemedAt) === redeemed;
+    } catch (error) {
+      console.error("Failed to mark a reward code", error);
+      return false;
+    }
+  }
+
   async function refreshNow(): Promise<void> {
     if (!snapshot || refreshing) return;
     const visits = accountVisitsRef.current;
@@ -1615,6 +1655,7 @@ export function PopupFrame({
     snapshot?.state.secondChannels?.[platform],
   );
   useCampaignHistoryClock(snapshot?.state.campaignHistory?.[platform]);
+  useChannelPointsBalanceClock(snapshot?.state.channelPointsBalances?.[platform]);
   useCampaignHoldClock(snapshot, platform);
 
   if (!snapshot) {
@@ -1889,6 +1930,13 @@ export function PopupFrame({
       snapshot.state.watchlistStatus?.[platform],
       watchlistStatusNow,
       secondChannel,
+      watchlistPointsView(
+        snapshot.state.channelPointsBalances?.[platform],
+        snapshot.state.authHealth[platform],
+        settings.platform[platform].enabled,
+        username,
+        watchlistStatusNow,
+      ),
     ),
   );
   const screenshotWatchlist = watchlistShot
@@ -2021,17 +2069,44 @@ export function PopupFrame({
       onSearchCategories={(query) => searchCategories(platform, query)}
     />
   );
+  const rewardCodes = signedInRewardCodes(snapshot.state, platform);
   const completedPanel = (
-    <CompletedPanel
-      platform={platform}
-      accountId={historyAccountId}
-      campaigns={campaigns}
-      gameMap={gameMap}
-      focus={campaignFocus}
-      refreshing={refreshing}
-      onRefreshCampaign={() => refreshNow()}
-      onRemove={removeCompletedCampaigns}
-    />
+    <div className="space-y-3">
+      <RewardCodesSection
+        // A code shown for one account must not stay for the next one.
+        key={JSON.stringify([platform, rewardCodes?.accountId, snapshot.accountKeys?.[platform]])}
+        platform={platform}
+        list={rewardCodes}
+        hasCodeRewards={listedCampaigns.some(({ rewards }) =>
+          rewards.some((reward) => isCodeReward(reward) && isRewardObtained(reward)),
+        )}
+        onReveal={async ({ campaignId, rewardId }) =>
+          rewardCodes
+            ? sendRead<RewardCodeReveal>({
+                type: "revealRewardCode",
+                platform,
+                accountId: rewardCodes.accountId,
+                campaignId,
+                rewardId,
+              })
+            : { ok: false }
+        }
+        onMarkRedeemed={async (record, redeemed) =>
+          rewardCodes !== undefined
+          && markRewardCodeRedeemed(rewardCodes.accountId, record, redeemed)
+        }
+      />
+      <CompletedPanel
+        platform={platform}
+        accountId={historyAccountId}
+        campaigns={campaigns}
+        gameMap={gameMap}
+        focus={campaignFocus}
+        refreshing={refreshing}
+        onRefreshCampaign={() => refreshNow()}
+        onRemove={removeCompletedCampaigns}
+      />
+    </div>
   );
   const queueContent = (
     <>
@@ -2384,7 +2459,7 @@ export function PopupFrame({
                 choice: streakChoice,
                 rows: withWatchlistPictures(
                   watchStreakRows(
-                    signedInStreakList(
+                    signedInAccountOnly(
                       snapshot.state.watchStreakLists?.[platform],
                       snapshot.state.authHealth[platform],
                     ),

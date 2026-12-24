@@ -41,6 +41,7 @@ import type {
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import {
   type ChannelCandidate,
+  type ChannelPointsBalances,
   type ExtensionSettings,
   type Platform,
   type PlatformAuthHealth,
@@ -60,6 +61,7 @@ import {
 import { isRecord } from "@lurkloot/shared/records";
 import { pickPlatformState } from "@lurkloot/shared/platformState";
 import { applySettingsPatch, DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
+import { rewardCodeKey } from "@lurkloot/shared/rewardCodes";
 import {
   accountHasSetting,
   accountOwnSettings,
@@ -84,6 +86,8 @@ const SUPPORTED: Partial<Record<RuntimeMessage["type"], { platform: boolean }>> 
   removeCompletedCampaigns: { platform: true },
   selectRewardLane: { platform: true },
   switchChannel: { platform: true },
+  revealRewardCode: { platform: true },
+  markRewardCodeRedeemed: { platform: true },
   searchCategories: { platform: true },
   tickNow: { platform: false },
   dismissCriticalFailure: { platform: true },
@@ -128,6 +132,8 @@ interface FixtureAccount extends OwnSettings {
   stopped: boolean;
   activityCleared: boolean;
   removedCampaignIds: string[];
+  // The reward codes marked as redeemed, by campaign and reward.
+  redeemedCodes: Set<string>;
 }
 
 interface FixtureDeviceLogin extends DeviceLoginView {
@@ -185,6 +191,7 @@ function createAccount(platform: Platform, settings: OwnSettings): FixtureAccoun
     stopped: process.env.LURKLOOT_FIXTURE_STOPPED === id,
     activityCleared: false,
     removedCampaignIds: [],
+    redeemedCodes: new Set(),
     ...settings,
   };
   accounts.push(account);
@@ -278,6 +285,7 @@ function error(
 const unknownAccount = () => error(404, "unknown_account", "There is no such account");
 
 function authHealthOf({
+  id,
   signedIn,
   rejected,
   unchecked,
@@ -288,7 +296,7 @@ function authHealthOf({
   const checkedAt = new Date().toISOString();
   return rejected
     ? { status: "invalid_credentials", checkedAt, reasonCode: "credentials_rejected" }
-    : { status: "healthy", checkedAt, ...(login ? { login } : {}) };
+    : { status: "healthy", checkedAt, accountId: id, ...(login ? { login } : {}) };
 }
 
 // A platform's first account watches what the demo watches. Any other one
@@ -336,11 +344,23 @@ function settingsOf({ platform, own, block }: FixtureAccount): ExtensionSettings
   };
 }
 
+// So that a balance shown with its age can be seen.
+function withFailedBalanceRead(
+  balances: ChannelPointsBalances | undefined,
+  login: string,
+): ChannelPointsBalances | undefined {
+  const entry = balances?.channels[login];
+  if (!balances || !entry) return balances;
+  const fetchedAt = new Date(Date.parse(entry.checkedAt) - 3 * 60 * 60_000).toISOString();
+  return { ...balances, channels: { ...balances.channels, [login]: { ...entry, fetchedAt } } };
+}
+
 // Unlike serve's, an account that is paused or signed out keeps its campaigns,
 // so there is something to look at.
 async function stateOf(account: FixtureAccount): Promise<SchedulerState> {
   const { platform, removedCampaignIds } = account;
   const { state } = await demo.send<RuntimeSnapshot>({ type: "getSnapshot" });
+  const codes = state.rewardCodes?.[platform];
   return pickPlatformState(
     {
       ...state,
@@ -349,6 +369,25 @@ async function stateOf(account: FixtureAccount): Promise<SchedulerState> {
         [platform]: state.campaigns[platform].filter(({ id }) => !removedCampaignIds.includes(id)),
       },
       sessions: { ...state.sessions, [platform]: sessionOf(account, state.sessions[platform]) },
+      ...(codes
+        ? {
+            rewardCodes: {
+              [platform]: {
+                ...codes,
+                accountId: account.id,
+                records: codes.records.map((record) =>
+                  account.redeemedCodes.has(rewardCodeKey(record))
+                    ? { ...record, redeemedAt: new Date().toISOString() }
+                    : record,
+                ),
+              },
+            },
+          }
+        : {}),
+      channelPointsBalances: {
+        ...state.channelPointsBalances,
+        twitch: withFailedBalanceRead(state.channelPointsBalances?.twitch, "nightrunlive"),
+      },
       lastTickAt: new Date(Date.now() - 42_000).toISOString(),
       authHealth: { ...state.authHealth, [platform]: authHealthOf(account) },
     },
@@ -437,6 +476,14 @@ async function handleMessage(id: string, body: unknown): Promise<Answer> {
     case "removeCompletedCampaigns":
       account.removedCampaignIds.push(...message.campaignIds);
       return { status: 200, body: { result: await snapshot(account) } };
+    case "markRewardCodeRedeemed":
+      // Like serve, only for the account whose list was shown.
+      if (message.accountId === account.id) {
+        if (message.redeemed) account.redeemedCodes.add(rewardCodeKey(message));
+        else account.redeemedCodes.delete(rewardCodeKey(message));
+      }
+      return { status: 200, body: { result: await snapshot(account) } };
+    case "revealRewardCode":
     case "searchCategories":
       return { status: 200, body: { result: await demo.send(message) } };
     case "selectRewardLane":

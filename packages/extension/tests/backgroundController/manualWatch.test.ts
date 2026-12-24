@@ -439,7 +439,7 @@ describe("background controller", () => {
       expect.objectContaining({
         username: "secondcreator",
       }),
-      { signal: expect.any(AbortSignal) },
+      { signal: expect.any(AbortSignal), onBalance: expect.any(Function) },
     );
 
     await env.controller.handleMessage(

@@ -781,6 +781,18 @@ describe("The second channel's bonus", () => {
     expect(run.claim.mock.calls[0]![1]).not.toHaveProperty("claimId");
   });
 
+  it("stores the balance the look answers with", async () => {
+    const run = scenario();
+    run.claim.mockImplementation(async (_channel, options) => {
+      const accountId = run.env.state.authHealth.twitch.accountId!;
+      options?.onBalance?.({ login: "a", channelId: "a-id", accountId, points: 730 });
+      return false;
+    });
+    await run.minutes(3);
+    await settle(run);
+    expect(run.env.state.channelPointsBalances?.twitch?.channels.a).toMatchObject({ points: 730 });
+  });
+
   it("is not claimed for a live connection that was replaced while it waited", async () => {
     const run = scenario();
     await run.env.controller.ensureAlarm();

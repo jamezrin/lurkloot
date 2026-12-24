@@ -4,7 +4,7 @@ import {
   adapterFromDiscoverySnapshot,
   collectDiscoverySnapshot,
 } from "@lurkloot/core/discoverySnapshot";
-import { SafeFetchError } from "@lurkloot/core/fetchError";
+import { ManagedPageContextBlockedError, SafeFetchError } from "@lurkloot/core/fetchError";
 import { createKickFetcher, type KickAdapter, KickDiscoveryState } from "@lurkloot/core/kick";
 import { languagesForReward } from "@lurkloot/core/noProgressHold";
 import { selectWatchTargetFromSnapshot } from "@lurkloot/core/scheduler";
@@ -930,18 +930,25 @@ describe("Kick lookups and page-context tabs", () => {
     })),
   };
   // The worker reads what `blocked` lets it; a page tab reads everything.
-  async function lookup(blocked: (url: string) => boolean) {
+  async function lookup(blocked: (url: string) => boolean, open: boolean) {
     const discoveryState = new KickDiscoveryState();
     const background = vi.fn(async (url: string) => {
       if (blocked(url)) throw new SafeFetchError({ kind: "network_error" });
       return livestreams;
     });
     const pageFetch = vi.fn(async (_url: string) => livestreams);
+    const openPageFetch = vi.fn(async (_url: string) => {
+      if (!open) throw new ManagedPageContextBlockedError();
+      return livestreams;
+    });
     const adapter = kickAdapter(
       createKickFetcher({ background, pageFetch, routeState: discoveryState.routeDiagnostics }),
       undefined,
       undefined,
-      { discoveryState, realtimeFetcher: createKickFetcher({ background }) },
+      {
+        discoveryState,
+        balanceFetcher: createKickFetcher({ background, pageFetch: openPageFetch }),
+      },
     );
     vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue([campaign("kick")]);
     vi.spyOn(adapter, "checkChannels").mockImplementation(async (requests) => ({
@@ -962,15 +969,18 @@ describe("Kick lookups and page-context tabs", () => {
       undefined,
       settingsFor("kick", ["fr"]),
     );
-    return pageFetch.mock.calls.map(([url]) => new URL(url).searchParams.get("language"));
+    const asked = (page: typeof pageFetch) =>
+      page.mock.calls.map(([url]) => new URL(url).searchParams.get("language"));
+    return { mayOpen: asked(pageFetch), open: asked(openPageFetch) };
   }
 
   it("never open a tab of their own", async () => {
-    expect(await lookup((url) => url.includes("language="))).toEqual([]);
+    const { mayOpen } = await lookup(() => true, false);
+    expect(mayOpen).toEqual([null]);
   });
 
-  it("use the tab Kick is already read through", async () => {
-    expect(await lookup(() => true)).toEqual([null, "fr"]);
+  it("use a page that is already open", async () => {
+    expect(await lookup(() => true, true)).toEqual({ mayOpen: [null], open: ["fr"] });
   });
 });
 

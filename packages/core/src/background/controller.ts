@@ -18,6 +18,7 @@ import { createDiscoverySignals } from "./discoverySignals";
 import { createHeartbeatCoordinator } from "./heartbeat";
 import { createFarmingSessions } from "./farmingSessions";
 import { createAccountProgress } from "./accountProgress";
+import { createChannelPointsBalances } from "./channelPointsBalances";
 import { createWatchlistStatus } from "./watchlistStatus";
 import { createWatchStreakLane } from "./watchStreakLane";
 import { createKickRuntime } from "./kickRuntime";
@@ -27,6 +28,7 @@ import { createManualWatch } from "./manualWatch";
 import { createMessageHandler } from "./messages";
 import { createRemovedCampaigns } from "./removedCampaigns";
 import { bindProblemAlerts } from "./problemAlerts";
+import { createRewardCodes } from "./rewardCodes";
 import { createReporting } from "./reporting";
 import { createSettingsTransitions } from "./settingsTransitions";
 import { createStateCommit } from "./stateCommit";
@@ -53,7 +55,9 @@ export {
   KICK_CHALLENGES_ALARM_NAME,
   ACCOUNT_PROGRESS_ALARM_NAME,
   WATCHLIST_STATUS_ALARM_NAME,
+  CHANNEL_POINTS_BALANCE_ALARM_NAME,
   WATCH_STREAK_ALARM_NAME,
+  REWARD_CODES_ALARM_NAME,
   TWITCH_INTEGRITY_ALARM_NAME,
   WATCH_PAUSE_ALARM_NAME,
   TWITCH_INTEGRITY_REFRESH_LEAD_MS,
@@ -159,7 +163,9 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createWatchPause(ports, { lifecycleSlice }, calls),
     ...createNotifications(ports, { lifecycleSlice }, calls),
     ...createWatchlistStatus(ports, { lifecycleSlice }, calls),
+    ...createChannelPointsBalances(ports, { lifecycleSlice }, calls),
     ...createWatchStreakLane(ports, { lifecycleSlice }, calls),
+    ...createRewardCodes(ports, { lifecycleSlice }, calls),
     ...createFarmingSessions(ports, calls),
     ...createAuthHealth(ports, tabRegistry, calls),
     ...createManualWatch(ports, { tabRegistry, lifecycleSlice }, calls),

@@ -20,6 +20,7 @@ import type {
 export type NotificationType =
   | "reward_earned"
   | "reward_claimed"
+  | "code_expiring"
   | "challenge_reward"
   | "no_drops_left"
   // The platform no longer accepts the sign-in.
@@ -55,6 +56,8 @@ export interface RewardNotificationDetails {
 interface NotificationPayloads {
   reward_earned: RewardNotificationDetails;
   reward_claimed: RewardNotificationDetails;
+  // A code about to expire (#1454): `ends` is when. Never carries the code.
+  code_expiring: RewardNotificationDetails;
   challenge_reward: { imageUrl?: string };
   no_drops_left: Record<never, never>;
   sign_in_needed: Record<never, never>;

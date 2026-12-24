@@ -74,15 +74,33 @@ describe("@lurkloot/core browser-free boundary", () => {
     ).toEqual([]);
   });
 
-  // The streak lane serves any adapter with a WatchStreakSource (#1272). What a
-  // platform does differently belongs in its source.
+  // The streak lane serves any adapter with a WatchStreakSource (#1272), and the
+  // balance service any with fetchChannelPointsBalance (#1455). What a platform
+  // does differently belongs in its adapter.
   it.each([
     "background/watchStreakLane.ts",
+    "background/channelPointsBalances.ts",
     "core/watchStreaks.ts",
     "core/watchCreditSlots.ts",
     "core/secondChannel.ts",
   ])("names no platform in %s", (file) => {
     expect(readFileSync(join(coreSrc, file), "utf8")).not.toMatch(/twitch|kick/i);
+  });
+
+  it("writes channel points balances only from the balance service", () => {
+    const users = tsFiles(coreSrc)
+      .filter((file) =>
+        /channelPointsBalances(?!")/.test(readFileSync(file, "utf8").replace(/^import .*$/gm, "")),
+      )
+      .map((file) => file.slice(coreSrc.length + 1))
+      .sort();
+    // platformState.ts only classifies the key for merging, and types.ts names
+    // the file in a comment. Farming reads none of it.
+    expect(users).toEqual([
+      "background/channelPointsBalances.ts",
+      "background/platformState.ts",
+      "background/types.ts",
+    ]);
   });
 
   it("writes streak state only from the streak lane", () => {
@@ -145,6 +163,36 @@ describe("@lurkloot/core browser-free boundary", () => {
       const method = source.slice(start, source.indexOf("\n  }\n", start));
       expect(method, name).not.toMatch(/gqlWithIntegrityRetry|readWithIntegrityRetry/);
     }
+  });
+
+  // A reward code is a bearer value (#1454): only the answer to a user's
+  // request may carry one, and no background request may open a page for it.
+  it("asks for a reward code only in the service that answers the user", () => {
+    const users = (pattern: RegExp) =>
+      tsFiles(coreSrc)
+        .filter((file) => pattern.test(readFileSync(file, "utf8")))
+        .map((file) => file.slice(coreSrc.length + 1))
+        .sort();
+    expect(users(/\.reveal\(/)).toEqual(["background/rewardCodes.ts"]);
+    expect(users(/rewardCodes: \{ \.\.\./)).toEqual(["background/rewardCodes.ts"]);
+    for (const file of ["background/rewardCodes.ts", "core/rewardCodes.ts"])
+      expect(readFileSync(join(coreSrc, file), "utf8")).not.toMatch(/twitch|kick/i);
+    const twitch = readFileSync(join(coreSrc, "platforms/twitch/index.ts"), "utf8");
+    const start = twitch.indexOf("readonly rewardCodes: RewardCodeSource");
+    expect(start).toBeGreaterThan(0);
+    expect(twitch.slice(start, twitch.indexOf("\n  });\n", start))).not.toMatch(
+      /IntegrityRetry\(|this\.emit/,
+    );
+  });
+
+  // As for the streaks: a balance is only shown.
+  it("reads a channel points balance as a plain attempt", () => {
+    const source = readFileSync(join(coreSrc, "platforms/twitch/index.ts"), "utf8");
+    const start = source.indexOf("async fetchChannelPointsBalance(");
+    expect(start).toBeGreaterThan(0);
+    const method = source.slice(start, source.indexOf("\n  }\n", start));
+    expect(method).toContain("this.gql<");
+    expect(method).not.toMatch(/IntegrityRetry|ensureIntegrity/);
   });
 
   it("never imports a message catalog, so diagnostics cannot become localized", () => {

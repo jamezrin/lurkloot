@@ -67,6 +67,8 @@ const SUPPORTED_MESSAGES = {
   removeCompletedCampaigns: { platform: true, writesSettings: false },
   selectRewardLane: { platform: true, writesSettings: false },
   switchChannel: { platform: true, writesSettings: false },
+  revealRewardCode: { platform: true, writesSettings: false },
+  markRewardCodeRedeemed: { platform: true, writesSettings: false },
   searchCategories: { platform: true, writesSettings: false },
   tickNow: { platform: false, writesSettings: false },
   // Sends a test message through a notification channel's saved setup (#1214).
@@ -500,6 +502,19 @@ function messageFieldError(
           && Object.values(value.owners).every((owner) => typeof owner === "string"))
         ? undefined
         : "removeCompletedCampaigns owners must map campaign ids to account ids";
+    case "revealRewardCode":
+      return typeof value.accountId === "string"
+        && typeof value.campaignId === "string"
+        && typeof value.rewardId === "string"
+        ? undefined
+        : "revealRewardCode needs a string accountId, campaignId and rewardId";
+    case "markRewardCodeRedeemed":
+      return typeof value.accountId === "string"
+        && typeof value.campaignId === "string"
+        && typeof value.rewardId === "string"
+        && typeof value.redeemed === "boolean"
+        ? undefined
+        : "markRewardCodeRedeemed needs a string accountId, campaignId and rewardId and a boolean redeemed";
     case "getActivity": {
       if (value.category !== "activity" && value.category !== "diagnostic")
         return "getActivity needs category activity or diagnostic";

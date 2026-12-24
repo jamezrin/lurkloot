@@ -912,6 +912,54 @@ export interface CampaignHistoryEntry {
   accountId?: string;
 }
 
+// A completed reward that came with a code (#1454). The code itself is worth
+// something to whoever has it, so it is never kept: it is asked for again each
+// time the user wants it.
+export interface RewardCodeRecord {
+  campaignId: string;
+  rewardId: string;
+  rewardName: string;
+  gameName?: string;
+  // Where the code is redeemed. https only, and never one that holds the code.
+  redeemUrl?: string;
+  // When the code was found, and when it expires, if it does.
+  foundAt?: string;
+  expiresAt?: string;
+  // The user's word that they redeemed it.
+  redeemedAt?: string;
+  // When the reminder for it was raised. There is one per code.
+  remindedAt?: string;
+  // Since when the inventory no longer lists it. It is hidden, but its marks
+  // are kept for a while in case it comes back.
+  missingSince?: string;
+}
+
+// What asking about one completed reward has led to so far.
+export interface RewardCodeProgress {
+  // Answers that count towards giving up on it.
+  attempts: number;
+  askedAt?: string;
+  // The platform refused the last question about it.
+  refused?: true;
+  // Its campaign is known to give a code.
+  coded?: true;
+  // Not asked about again.
+  done?: true;
+}
+
+// The codes of one account. A list of another account replaces it.
+export interface RewardCodeList {
+  accountId: string;
+  // Stamped before every read, so one that fails or is cut short is not
+  // repeated at once.
+  checkedAt: string;
+  // Reads in a row the platform did not answer. Absent after one it did.
+  failures?: number;
+  records: RewardCodeRecord[];
+  // By rewardCodeKey: the rewards asked about, or never worth asking about.
+  progress?: Record<string, RewardCodeProgress>;
+}
+
 export interface SchedulerState {
   // Host transient summaries are attached to snapshots, not restored as an
   // active provider session. Provider credentials never belong in this state.
@@ -947,6 +995,9 @@ export interface SchedulerState {
   // Whether each Watchlist channel is live, read on its own job for the
   // Watchlist's badges. Display only: farming never reads it.
   watchlistStatus?: Partial<Record<Platform, WatchlistStatusPoll>>;
+  // The account's channel points on each Watchlist channel, read and written
+  // only by the channel points balance service. Display only.
+  channelPointsBalances?: Partial<Record<Platform, ChannelPointsBalances>>;
   campaignSearchBackoffs?: Partial<Record<Platform, CampaignSearchBackoff>>;
   // Campaigns whose watch time is not credited, and until when each is set
   // aside (#1448). Kept across restarts, so one does not start over.
@@ -985,6 +1036,9 @@ export interface SchedulerState {
   // joined twice across a reconnect or a restart (#1457). Written only by the
   // channel-points service, before it sends the request.
   raidJoins?: Partial<Record<Platform, string[]>>;
+  // The rewards of each platform's account that come with a code, without the
+  // code. Written only by the reward-code service (#1454).
+  rewardCodes?: Partial<Record<Platform, RewardCodeList>>;
   lastTickAt?: string;
   // ISO timestamp recorded once by the background on install; drives the
   // time-based rate/review nudge. Undefined means "unknown" (pre-feature state).
@@ -1122,6 +1176,32 @@ export interface WatchlistStatusPoll {
   lastCheckedAt: string;
   // Keyed by lowercase login; only channels still in the Watchlist.
   channels: Record<string, WatchlistChannelStatusEntry>;
+}
+
+// What is known of the account's channel points on one Watchlist channel.
+export interface ChannelPointsBalanceEntry {
+  // When the channel was last asked about, answered or not.
+  checkedAt: string;
+  // The last balance the platform gave. Zero is a balance. Unset until one was
+  // read, and once the platform says the channel has no points.
+  points?: number;
+  // When `points` or `noPoints` was read. Older than `checkedAt` when the last
+  // read failed.
+  fetchedAt?: string;
+  // The platform answered that the channel has no channel points.
+  noPoints?: true;
+  // The platform's id for the channel, when it gives one: live events name
+  // the channel by it alone.
+  channelId?: string;
+}
+
+export interface ChannelPointsBalances {
+  // The account the balances belong to. They never cross accounts.
+  accountId: string;
+  // Nothing is asked before this: set when a read failed or was refused.
+  retryAt?: string;
+  // Keyed by lowercase login; only channels still in the Watchlist.
+  channels: Record<string, ChannelPointsBalanceEntry>;
 }
 
 export interface AccountProgressPoll {

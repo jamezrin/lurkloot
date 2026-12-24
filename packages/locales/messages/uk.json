@@ -215,6 +215,45 @@
   "completedRemoveAllConfirm": {
     "message": "Видалити все назавжди?"
   },
+  "rewardCodesTitle": {
+    "message": "Коди нагород"
+  },
+  "rewardCodeExpires": {
+    "message": "Закінчується $1"
+  },
+  "rewardCodeShow": {
+    "message": "Показати код"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 не повернув код. Спробуйте ще раз або знайдіть його у своєму інвентарі дропів."
+  },
+  "rewardCodeCopy": {
+    "message": "Копіювати код"
+  },
+  "rewardCodeCopied": {
+    "message": "Скопійовано"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Не вдалося скопіювати код. Виділіть його і скопіюйте вручну."
+  },
+  "rewardCodeRedeem": {
+    "message": "Активувати"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Позначити як активований"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Позначити як неактивований"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Показати активовані ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Сховати активовані"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 не показує Lurkloot ваші коди нагород. Знайдіть їх у своєму інвентарі дропів."
+  },
   "settingsTitle": {
     "message": "Налаштування"
   },
@@ -1487,6 +1526,15 @@
   "notificationCodeReadyMessage": {
     "message": "Знайдіть код для $1 у своєму інвентарі дропів на $2."
   },
+  "notificationCodeExpiring": {
+    "message": "Код незабаром закінчиться"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Ваш код для $1 закінчиться менш ніж за день. Активуйте його до того."
+  },
+  "notificationCodeExpires": {
+    "message": "Закінчується $1"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },
@@ -2650,6 +2698,21 @@
   },
   "channelPointsOffHint": {
     "message": "На цьому каналі вимкнено бали каналу, тож перегляд не приносить балів. Lurkloot усе одно стежить за ним зі списку перегляду, коли канал у мережі."
+  },
+  "channelPointsBalance": {
+    "message": "Бали каналу: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "Бали каналу: $1, остання перевірка $2"
+  },
+  "channelPointsUnread": {
+    "message": "Бали каналу ще не перевірено"
+  },
+  "channelPointsNone": {
+    "message": "Немає балів"
+  },
+  "channelPointsNoneHint": {
+    "message": "На цьому каналі немає балів каналу."
   },
   "watchlistStreakToggle": {
     "message": "Підтримувати серію перегляду на $1"

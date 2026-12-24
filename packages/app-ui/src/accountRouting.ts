@@ -51,6 +51,8 @@ const ROUTES: Record<
   removeCompletedCampaigns: "platform",
   selectRewardLane: "platform",
   switchChannel: "platform",
+  revealRewardCode: "platform",
+  markRewardCodeRedeemed: "platform",
   searchCategories: "platform",
   dismissCriticalFailure: "platform",
   getActivity: "platform",
@@ -76,6 +78,7 @@ const CHANGES: ReadonlySet<RuntimeMessage["type"]> = new Set([
   "removeCompletedCampaigns",
   "selectRewardLane",
   "switchChannel",
+  "markRewardCodeRedeemed",
   "dismissCriticalFailure",
   "resumeAfterManualClose",
 ]);
@@ -89,13 +92,15 @@ const FOR_SHOWN_ACCOUNT: ReadonlySet<RuntimeMessage["type"]> = new Set([
   "clearActivity",
 ]);
 
-// The messages that read one account's history. The popup shows the answer under
-// the account it asked about, and a cursor is of one history, so these go to
-// that account or fail. Without one they go to the platform's account.
+// The messages that read one account's history, or one of its reward codes. The
+// popup shows the answer under the account it asked about, and a cursor is of
+// one history, so these go to that account or fail. Without one they go to the
+// platform's account.
 const READS_OF_SHOWN_ACCOUNT: ReadonlySet<RuntimeMessage["type"]> = new Set([
   "getActivity",
   "getActivitySessions",
   "exportDiagnostics",
+  "revealRewardCode",
 ]);
 
 export interface AccountRouter {

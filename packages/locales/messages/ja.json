@@ -215,6 +215,45 @@
   "completedRemoveAllConfirm": {
     "message": "すべて完全に削除しますか？"
   },
+  "rewardCodesTitle": {
+    "message": "報酬コード"
+  },
+  "rewardCodeExpires": {
+    "message": "有効期限 $1"
+  },
+  "rewardCodeShow": {
+    "message": "コードを表示"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 からコードを取得できませんでした。もう一度試すか、ドロップ インベントリで確認してください。"
+  },
+  "rewardCodeCopy": {
+    "message": "コードをコピー"
+  },
+  "rewardCodeCopied": {
+    "message": "コピーしました"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "コードをコピーできませんでした。選択して手動でコピーしてください。"
+  },
+  "rewardCodeRedeem": {
+    "message": "引き換える"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "引き換え済みにする"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "未引き換えにする"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "引き換え済みを表示 ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "引き換え済みを非表示"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 が報酬コードを Lurkloot に表示していません。ドロップ インベントリで確認してください。"
+  },
   "settingsTitle": {
     "message": "設定"
   },
@@ -1487,6 +1526,15 @@
   "notificationCodeReadyMessage": {
     "message": "$2 のドロップ インベントリで $1 のコードを確認してください。"
   },
+  "notificationCodeExpiring": {
+    "message": "コードの期限が近づいています"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "$1 のコードは1日以内に期限切れになります。それまでに引き換えてください。"
+  },
+  "notificationCodeExpires": {
+    "message": "有効期限 $1"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },
@@ -2650,6 +2698,21 @@
   },
   "channelPointsOffHint": {
     "message": "このチャンネルはチャンネルポイントをオフにしているため、視聴してもポイントは貯まりません。配信中であれば、Lurkloot はウォッチリストからこのチャンネルを引き続き監視します。"
+  },
+  "channelPointsBalance": {
+    "message": "チャンネルポイント: $1"
+  },
+  "channelPointsBalanceStale": {
+    "message": "チャンネルポイント: $1、最終確認 $2"
+  },
+  "channelPointsUnread": {
+    "message": "チャンネルポイントは未確認です"
+  },
+  "channelPointsNone": {
+    "message": "ポイントなし"
+  },
+  "channelPointsNoneHint": {
+    "message": "このチャンネルにはチャンネルポイントがありません。"
   },
   "watchlistStreakToggle": {
     "message": "$1 の視聴ストリークを維持"
