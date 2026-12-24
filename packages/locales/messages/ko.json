@@ -807,7 +807,7 @@
     "message": "채팅 ID"
   },
   "notificationChannelTelegramChatIdInvalid": {
-    "message": "채팅 ID가 아닙니다. 그룹이면 마이너스 기호로 시작하는 숫자이고, 공개 채널이면 @name입니다."
+    "message": "채팅 ID가 아닙니다. 채팅 ID는 숫자이며, 그룹이면 마이너스 기호로 시작합니다. 공개 채널이면 @name입니다."
   },
   "notificationChannelTelegramUnauthorized": {
     "message": "Telegram이 이 봇 토큰을 받아들이지 않습니다. @BotFather에서 다시 복사하세요."

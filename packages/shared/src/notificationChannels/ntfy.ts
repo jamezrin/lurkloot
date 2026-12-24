@@ -34,6 +34,12 @@ const ACCESS_TOKEN = /^tk_[-_A-Za-z0-9]{10,125}$/;
 
 export function parseNtfyTopicUrl(text: string): NtfyTopic | undefined {
   const url = parseServerUrl(text);
+  // The public server has https, so an http address of it is a slip. A server
+  // of the user's own may have none, and that is theirs to decide.
+  if (url && /^ntfy\.sh\.?$/.test(url.hostname)) {
+    url.hostname = "ntfy.sh";
+    url.protocol = "https:";
+  }
   const topic = url && !url.search ? TOPIC_PATH.exec(url.pathname)?.[1] : undefined;
   return url && topic ? { origin: url.origin, topic } : undefined;
 }

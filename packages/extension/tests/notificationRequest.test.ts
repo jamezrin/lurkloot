@@ -171,6 +171,50 @@ describe("postNotification", () => {
     await expect(outcome).resolves.toEqual({ kind: "timeout" });
   });
 
+  // As a host's fetch does it: the body fails, and also when the signal aborts.
+  const limited = (fails: boolean, headers?: Record<string, string>) =>
+    vi.fn<NotificationFetch>(async (_url, { signal }) => {
+      const body = new ReadableStream({
+        start(controller) {
+          signal!.addEventListener("abort", () => controller.error(signal!.reason));
+          if (fails) controller.error(new TypeError("terminated"));
+        },
+      });
+      return new Response(body, { status: 429, headers });
+    });
+  const waitInBody = {
+    url: URL_WITH_SECRET,
+    body: {},
+    read: delivered,
+    retryAfterSeconds: (json: unknown) => json,
+  };
+
+  it("keeps a rate limit whose answer cannot be read", async () => {
+    await expect(postNotification(limited(true), waitInBody, signal())).resolves.toEqual({
+      kind: "rate_limited",
+      status: 429,
+      retryAfterMs: 60_000,
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2026-12-24T10:00:00Z");
+    const date = { "retry-after": "Thu, 24 Dec 2026 10:05:00 GMT" };
+    await expect(postNotification(limited(true, date), waitInBody, signal())).resolves.toEqual({
+      kind: "rate_limited",
+      status: 429,
+      retryAfterMs: 300_000,
+    });
+  });
+
+  it("still ends a rate limit's stalled answer at the timeout and on an abort", async () => {
+    await expect(postNotification(limited(false), waitInBody, signal(), 10)).resolves.toEqual({
+      kind: "timeout",
+    });
+    const stop = new AbortController();
+    const outcome = postNotification(limited(false), waitInBody, stop.signal);
+    setTimeout(() => stop.abort(), 5);
+    await expect(outcome).resolves.toEqual({ kind: "aborted" });
+  });
+
   it("carries nothing of an error that quotes the address", async () => {
     const fetch = vi.fn<NotificationFetch>(async () => {
       throw new TypeError(`Failed to parse URL from ${URL_WITH_SECRET}`, {

@@ -170,9 +170,11 @@ export function NotificationChannelSettings<C>({
       )
       .map(({ key }) => key);
     const tokens = spec.fields.filter(({ key, sentTo }) => sentTo && next[sentTo] && !next[key]);
-    const removed = tokens.some(
-      ({ key }) => last[key] && before[key] === last[key] && !kept.includes(key),
-    );
+    // Only beside a change of the address, sent from here or shown by the host:
+    // another client may have removed just the token.
+    const removed = tokens
+      .filter(({ sentTo }) => [before, last].some((was) => was[sentTo!] !== next[sentTo!]))
+      .some(({ key }) => last[key] && before[key] === last[key] && !kept.includes(key));
     setSecretRemoved((shownAlready) => removed || (shownAlready && tokens.length > 0));
     shown.current = next;
     // A setup changed from elsewhere, as by a reset: the last test's answer is

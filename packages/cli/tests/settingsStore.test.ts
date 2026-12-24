@@ -669,6 +669,38 @@ async function change(
   return settings;
 }
 
+// An older version refuses a config with a channel it does not know, even an
+// empty one, so a channel nobody set up must not appear in the file (#1450).
+describe.each([
+  ["old", BASE_CONFIG],
+  ["old, from an older version", '{ "settings": { "pollIntervalMinutes": 5 } }'],
+  [
+    "old, from an older version, with Discord",
+    `{ "settings": { "notifications": { "discord": { "webhookUrl": "${WEBHOOK}" } } } }`,
+  ],
+  ["accounts", ACCOUNTS_CONFIG],
+])("notification channels in a config of the %s layout", (_layout, text) => {
+  const channels = () => Object.keys(readRaw().settings.notifications ?? {});
+
+  it("are written only once they are used", async () => {
+    writeFileSync(configPath, text, "utf8");
+    const before = channels();
+    const store = createAccountsConfigStore(configPath);
+    await change(store, TWITCH, (settings) => {
+      settings.pollIntervalMinutes = 20;
+    });
+    expect(channels()).toEqual(before);
+    await change(store, TWITCH, (settings) => {
+      settings.notifications.discord.webhookUrl = WEBHOOK.replace("1234", "4321");
+    });
+    expect(channels()).toEqual(["discord"]);
+    await change(store, TWITCH, (settings) => {
+      settings.notifications.ntfy.topicUrl = "https://ntfy.example/drops-4711";
+    });
+    expect(channels()).toEqual(["discord", "ntfy"]);
+  });
+});
+
 describe.each([
   ["old", BASE_CONFIG],
   ["accounts", ACCOUNTS_CONFIG],

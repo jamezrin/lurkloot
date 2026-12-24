@@ -599,6 +599,23 @@ describe("ntfy, Telegram and JSON webhook settings (#1450)", () => {
     expect(view.status()).toBe("");
   });
 
+  it("say nothing of the server when another client removed only the token", async () => {
+    const view = mount(ntfy, {
+      config: { topicUrl: "", accessToken: "" },
+      storedFields: ["topicUrl", "accessToken"],
+    });
+    view.rerender({ topicUrl: "", accessToken: "" }, ["topicUrl"]);
+    expect(view.field("accessToken").value).toBe("");
+    expect(view.status()).toBe("");
+    // Nor after a change of the topic here that kept it.
+    view.rerender({ topicUrl: "", accessToken: "" }, ["topicUrl", "accessToken"]);
+    await act(async () => type(view.field("topicUrl"), TOPIC));
+    view.rerender({ topicUrl: TOPIC, accessToken: "" }, ["topicUrl", "accessToken"]);
+    view.rerender({ topicUrl: "", accessToken: "" }, ["topicUrl", "accessToken"]);
+    view.rerender({ topicUrl: "", accessToken: "" }, ["topicUrl"]);
+    expect(view.status()).toBe("");
+  });
+
   it("say nothing of a token the user removed", async () => {
     const view = mount(ntfy, {
       config: { topicUrl: "", accessToken: "" },

@@ -2691,7 +2691,9 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   that it happened. The settings hub writes a changed channel as a whole, so an address is never
   saved beside a token it was not set with. The host cannot see an address whose save failed, or
   is still queued: `NotificationChannelSettings` keeps that address in its field, says that it was
-  not saved, and sends it along with a token typed beside it, never the token alone.
+  not saved, and sends it along with a token typed beside it, never the token alone. One limit
+  stays: settings have no revision a save could name, so when another client moves the address
+  after this one last read it, a token typed here goes to the new address.
 - **Adapter.** `packages/core/src/notifications/` holds the contract (`types.ts`), the adapters
   (`adapters/<id>.ts`) and the registry (`registry.ts`, typed so each id has exactly one
   adapter). `NotificationAdapter.configure(settings)` is synchronous and pure: it parses its own
@@ -2778,8 +2780,8 @@ block of the host's address, which must back off and recover instead of latching
 The others (#1450), each in `packages/shared/src/notificationChannels/<id>.ts` and
 `packages/core/src/notifications/adapters/<id>.ts`:
 
-- **ntfy** takes a topic URL (`<origin>/<topic>`; a server is always at the root of its host) and
-  an optional access token, and publishes as JSON to the origin with the token as a bearer
+- **ntfy** takes a topic URL (`<origin>/<topic>`; a server is always at the root of its host, and
+  ntfy.sh is always read as https) and an optional access token, and publishes as JSON to the origin with the token as a bearer
   header. A 401, a 403 with an ntfy error code and a topic name it refuses latch the channel off.
   Any other 403, and a 404, can come from a proxy in front of the server, so they back off. A 2xx
   that is not a published message is not a delivery.

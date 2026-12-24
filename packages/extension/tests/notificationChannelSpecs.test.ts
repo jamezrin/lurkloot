@@ -28,6 +28,10 @@ describe("ntfy settings", () => {
     ["https://ntfy.sh/my_Topic-1", "https://ntfy.sh/my_Topic-1"],
     ["  https://ntfy.sh/drops/\n", "https://ntfy.sh/drops"],
     ["HTTPS://NTFY.sh:443/drops", "https://ntfy.sh/drops"],
+    // The public server has https, so nothing is ever sent to it in the clear.
+    ["http://ntfy.sh/drops", "https://ntfy.sh/drops"],
+    ["HTTP://NTFY.sh:80/drops", "https://ntfy.sh/drops"],
+    ["http://ntfy.sh./drops", "https://ntfy.sh/drops"],
     ["http://192.168.1.20:8090/drops", "http://192.168.1.20:8090/drops"],
     ["http://ntfy.lan/drops", "http://ntfy.lan/drops"],
     ["http://[fd00::20]:8090/drops", "http://[fd00::20]:8090/drops"],
@@ -256,7 +260,7 @@ describe("a saved secret and the server it belongs to", () => {
     ["another host", "https://ntfy.sh/drops", "https://ntfy.example/drops"],
     ["a host that only starts the same", "https://ntfy.sh/drops", "https://ntfy.sh.evil.example/d"],
     ["another port", "http://nas.lan:80/drops", "http://nas.lan:8090/drops"],
-    ["the same host without encryption", "https://ntfy.sh/drops", "http://ntfy.sh/drops"],
+    ["the same host without encryption", "https://ntfy.example/drops", "http://ntfy.example/drops"],
     ["no address", "https://ntfy.sh/drops", ""],
     ["a first address", "", "https://ntfy.sh/drops"],
   ])("drops the token when the address moves to %s", (_, from, to) => {
@@ -266,6 +270,7 @@ describe("a saved secret and the server it belongs to", () => {
   it.each([
     ["another topic there", "https://ntfy.sh/other"],
     ["the same address written differently", " HTTPS://NTFY.SH:443/drops/ "],
+    ["the public server without encryption, which is read with it", "http://ntfy.sh/drops"],
   ])("keeps the token for %s", (_, to) => {
     expect(patched("https://ntfy.sh/drops", { topicUrl: to })).toEqual({ topicUrl: to });
   });

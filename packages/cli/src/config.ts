@@ -94,7 +94,8 @@ export function defaultConfigJsonc(): string {
     "criticalFailurePromptEnabled": ${json(defaults.criticalFailurePromptEnabled)},
     "notifyRewardEarned": ${json(defaults.notifyRewardEarned)},
     "notifyNoDropsLeft": ${json(defaults.notifyNoDropsLeft)},
-    // Also post those alerts to other places. A blank value turns one off.
+    // Also post those alerts to other places. One without its address, bot
+    // token or chat is off.
     // These addresses and tokens let whoever has them post there, so keep this
     // file private, or set the variable named beside each one instead, which
     // takes precedence.

@@ -1111,6 +1111,8 @@ how to set each channel up, and documents the webhook's JSON body.
   together: `LURKLOOT_NTFY_ACCESS_TOKEN` alone is an error, and with
   `LURKLOOT_NTFY_TOPIC_URL` alone a token in `config.json` is not used.
 - Redirects are never followed, on any channel: enter the final address.
+- An older version refuses a config with a channel it does not know, even an empty
+  one. Before you go back to one, remove the `ntfy`, `telegram` and `webhook` blocks.
 - `serve` answers `{ "type": "testNotificationChannel", "channel": "discord" }` (or
   `ntfy`, `telegram`, `webhook`; the app's **Send test**) with `{ ok: true }` or
   `{ ok: false, reason }`, plus the `status` the service answered with and, when the

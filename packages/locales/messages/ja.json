@@ -807,7 +807,7 @@
     "message": "チャット ID"
   },
   "notificationChannelTelegramChatIdInvalid": {
-    "message": "チャット ID ではありません。グループの場合はマイナス記号で始まる数字、または公開チャンネルの @name です。"
+    "message": "チャット ID ではありません。チャット ID は数字です（グループの場合はマイナス記号で始まります）。または公開チャンネルの @name です。"
   },
   "notificationChannelTelegramUnauthorized": {
     "message": "Telegram がこのボットトークンを受け付けません。@BotFather からもう一度コピーしてください。"

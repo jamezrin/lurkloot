@@ -67,7 +67,9 @@ async function retryAfterMs(
   const header = response.headers.get("retry-after")?.trim();
   const seconds = header ? Number(header) : Number.NaN;
   if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds * 1000);
-  const inBody = retryAfterSeconds?.(await readJson(response));
+  // An answer that breaks off is still a rate limit. An abort and the timeout
+  // end the wait in postNotification, whatever becomes of the body.
+  const inBody = retryAfterSeconds?.(await readJson(response).catch(() => undefined));
   if (typeof inBody === "number" && inBody >= 0) return Math.ceil(inBody * 1000);
   // Date.parse reads a bare number such as "-1" as a year.
   const date = header && Number.isNaN(seconds) ? Date.parse(header) : Number.NaN;

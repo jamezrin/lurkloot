@@ -23,7 +23,7 @@ Each alert names the platform and, when known, the username of the account that 
 
 ## Set one up in the app
 
-In the [desktop app](/guide/desktop/using) or the CLI's [web app](/guide/headless/app), find **Notifications** in Settings and fill in the fields of the service you want. A field is saved once its value is valid. Clear it to turn that service off.
+In the [desktop app](/guide/desktop/using) or the CLI's [web app](/guide/headless/app), find **Notifications** in Settings and fill in the fields of the service you want. A field is saved once its value is valid. To turn a service off, clear its address (for ntfy, that is **Topic URL**), or either field of the Telegram bot. Clearing only ntfy's access token leaves ntfy on.
 
 The app never shows a saved address or token again, even one from `config.json`: the field stays masked, and you can paste a new value over it. The Telegram chat ID is the exception, because it opens nothing without the bot's token.
 
@@ -49,7 +49,7 @@ Anyone who has the URL can post to that channel, so treat it like a password. If
 
 On ntfy.sh, anyone who knows the name of an open topic can read it and post to it. Your alerts can hold your Twitch or Kick username, so pick a long name nobody would guess, or protect the topic.
 
-An access token only goes to the server you saved it for. When you change the topic's URL to another server, Lurkloot removes the saved token and says so. Enter the new server's token if it needs one. Changing only the topic's name keeps the token.
+An access token only goes to the server you saved it for. When you change the topic's URL to another server, Lurkloot removes the saved token and says so. Enter the new server's token if it needs one. Changing only the topic's name keeps the token. A token sent to an `http://` address can be read by others on that network, so use `https://` when your server has it.
 
 ## Telegram
 

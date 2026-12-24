@@ -331,7 +331,9 @@ function ordered(
 // Writes every setting in the current schema form: the current schemaVersion,
 // legacy aliases migrated away, `enabledLogLevels` (still accepted, with its
 // deprecation warning) kept as written. Keys that stay keep their place and
-// comments, and the rest of the file is untouched.
+// comments, and the rest of the file is untouched. A notification channel that
+// is not set up is left out unless the file has it: an older version refuses a
+// config with a channel it does not know (#1450).
 function rewriteSettingsBlock(file: ConfigFile, target: CliSettings): string {
   const rawSettings = file.raw.settings;
   const nested = (block: NestedKey) => {
@@ -340,7 +342,14 @@ function rewriteSettingsBlock(file: ConfigFile, target: CliSettings): string {
     for (const [platform, entry] of Object.entries(
       ordered(existing, target[block] as unknown as Record<string, unknown>),
     )) {
-      out[platform] = ordered(valueAt(existing, [platform]), entry as Record<string, unknown>);
+      const written = valueAt(existing, [platform]);
+      if (
+        block === "notifications"
+        && written === undefined
+        && isDeepStrictEqual(entry, valueAt(DEFAULT_CLI_SETTINGS, [block, platform]))
+      )
+        continue;
+      out[platform] = ordered(written, entry as Record<string, unknown>);
     }
     return out;
   };
