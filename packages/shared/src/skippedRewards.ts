@@ -5,8 +5,10 @@ import { asRecord } from "./records";
 // shortens (skips of campaigns without an end).
 export const MAX_SKIPPED_REWARDS = 500;
 
-// Rewards can stay claimable for a day after the campaign's end.
-const FORGET_AFTER_END_MS = 24 * 60 * 60_000;
+// Long, because a campaign can be extended while no save notes its new end. A
+// skip kept too long costs nothing, but one forgotten too early farms what the
+// user refused.
+const FORGET_AFTER_END_MS = 30 * 24 * 60 * 60_000;
 
 export type SkippedRewardSettings = Pick<PlatformSettings, "skippedRewards">;
 type SkippedRewardPatch = Required<SkippedRewardSettings>;
@@ -69,22 +71,26 @@ export function withoutCampaignSkipsPatch(
   };
 }
 
-// Whether the campaign of a skip ended long enough ago to be gone. One stored
-// without an end never is.
-export function hasSkipExpired({ endsAt }: SkippedReward, now: number): boolean {
-  return endsAt !== undefined && Date.parse(endsAt) + FORGET_AFTER_END_MS <= now;
-}
-
-// The skips without those of campaigns that are gone: expired, and listed
-// nowhere (`listedCampaignIds`). Absence alone proves nothing, since a failed
-// refresh or a lost sign-in empties the list; nor does the end, which a platform
-// can move.
-export function forgetSkippedRewards(
-  skips: readonly SkippedReward[],
-  listedCampaignIds: ReadonlySet<string>,
+// The skips as they stand now. One whose campaign is listed (`listedEnds`, its
+// end by campaign id) takes over that end, since a platform can move it. One
+// whose campaign is listed nowhere goes once that end is long past. Neither is
+// proof on its own: a failed refresh or a lost sign-in empties the list too. An
+// unchanged list is returned as it was.
+export function refreshSkippedRewards(
+  skips: SkippedReward[],
+  listedEnds: ReadonlyMap<string, string | undefined>,
   now: number,
 ): SkippedReward[] {
-  return skips.filter(
-    (skip) => !hasSkipExpired(skip, now) || listedCampaignIds.has(skip.campaignId),
-  );
+  const kept = skips.flatMap((skip): SkippedReward[] => {
+    if (!listedEnds.has(skip.campaignId)) {
+      const gone = skip.endsAt && Date.parse(skip.endsAt) + FORGET_AFTER_END_MS <= now;
+      return gone ? [] : [skip];
+    }
+    const endsAt = listedEnds.get(skip.campaignId);
+    if (!endsAt || endsAt === skip.endsAt || Number.isNaN(Date.parse(endsAt))) return [skip];
+    return [{ ...skip, endsAt }];
+  });
+  return kept.length === skips.length && kept.every((skip, index) => skip === skips[index])
+    ? skips
+    : kept;
 }

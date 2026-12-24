@@ -217,8 +217,8 @@ export function defaultConfigJsonc(): string {
       // "Mark as subscribed".
       "subscribedRewardMarks": ${json(twitch.subscribedRewardMarks ?? [])},
       // Rewards not to farm, as { "campaignId", "rewardId", "endsAt" }: "Skip"
-      // on a reward in the app adds them. Once "endsAt" has passed and the
-      // campaign is gone, serve removes the entry.
+      // on a reward in the app adds them. About a month after "endsAt", once
+      // the campaign is no longer listed, serve removes the entry.
       "skippedRewards": ${json(twitch.skippedRewards ?? [])},
       // A once-a-day reward whose window is open today goes ahead of other
       // campaigns. When true, a campaign about to end goes first instead if
@@ -296,8 +296,8 @@ export function defaultConfigJsonc(): string {
       // "Mark as subscribed".
       "subscribedRewardMarks": ${json(kick.subscribedRewardMarks ?? [])},
       // Rewards not to farm, as { "campaignId", "rewardId", "endsAt" }: "Skip"
-      // on a reward in the app adds them. Once "endsAt" has passed and the
-      // campaign is gone, serve removes the entry.
+      // on a reward in the app adds them. About a month after "endsAt", once
+      // the campaign is no longer listed, serve removes the entry.
       "skippedRewards": ${json(kick.skippedRewards ?? [])},
       // Join each watched channel's chat (impersonate, impit and cycletls transports).
       "alwaysEnterChat": ${json(kick.alwaysEnterChat ?? false)},

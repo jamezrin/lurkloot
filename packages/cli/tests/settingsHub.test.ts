@@ -1,6 +1,8 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DEFAULT_STATE } from "@lurkloot/core/defaults";
+import { createTabRegistry } from "@lurkloot/core/tabRegistry";
 import type { EngineSettings, Platform } from "@lurkloot/shared/models";
 import { splitSettingsPatch } from "@lurkloot/shared/settingScopes";
 import {
@@ -13,6 +15,7 @@ import type { Logger } from "../src/logger";
 import { createSettingsHub, SETTINGS_TURN_MS, type SettingsHub } from "../src/runtime/settingsHub";
 import type { AccountsSettingsStore } from "../src/settingsDocument";
 import { CliSettingsStoreError, createAccountsConfigStore } from "../src/settingsStore";
+import { createStateTransaction } from "../../core/src/background/stateTransaction";
 import { memorySettings } from "./helpers/settings";
 
 const SECRET = "AbC_def-1234567890123456";
@@ -369,6 +372,35 @@ describe("a settings hub write", () => {
     expect(memory.of("kick")).toMatchObject({ pollIntervalMinutes: 9, autoClaim: false });
     expect(memory.of("twitch").autoClaim).toBe(true);
     expect(await kick.view.load()).toMatchObject({ pollIntervalMinutes: 9, autoClaim: false });
+  });
+
+  // The same through the engine's own commit, which brings the skipped rewards
+  // up to date on the way: the hub knows the patched settings by identity.
+  it("does not undo it when the adopting engine also forgets a skipped reward", async () => {
+    const { memory, hub, twitch } = setup();
+    const gone = { campaignId: "gone", rewardId: "reward", endsAt: "2020-01-01T00:00:00Z" };
+    const view = hub.view("kick-2", "kick");
+    await view.save(
+      overlaySettingsPatch(await view.load(), { platform: { kick: { skippedRewards: [gone] } } }),
+    );
+    const transaction = createStateTransaction<EngineSettings>({
+      loadSettings: view.load,
+      saveSettings: view.save,
+      applySettingsPatch: view.applyPatch,
+      loadState: async () => structuredClone(DEFAULT_STATE),
+      saveState: async () => {},
+      tabRegistry: createTabRegistry(),
+    });
+    hub.register("kick-2", (patch) =>
+      transaction.withSettingsLock(async () => {
+        const commit = await transaction.prepareSettingsCommit(() => patch);
+        memory.edit({ pollIntervalMinutes: 9 });
+        await transaction.saveSettingsCommit(commit);
+      }),
+    );
+    await twitch.write({ pollIntervalMinutes: 3 });
+    expect(memory.of("kick-2").pollIntervalMinutes).toBe(9);
+    expect(memory.of("kick-2").platform.kick.skippedRewards).toEqual([]);
   });
 
   it("passes on a tick with the changed keys, or alone when there are none", async () => {

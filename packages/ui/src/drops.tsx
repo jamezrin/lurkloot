@@ -1920,7 +1920,8 @@ function RewardTile({
             <div className="mt-1 text-meta font-semibold leading-tight text-amber-600 dark:text-amber-400">
               {t("rewardMissed")}
             </div>
-          ) : reward.ineligibilityReason === "insufficient_time" ? (
+          ) : reward.ineligibilityReason === "insufficient_time"
+            && (!reward.skipped || reward.skippedButNeeded) ? (
             <div className="mt-1 text-meta font-semibold leading-tight text-amber-600 dark:text-amber-400">
               {t("insufficientTimeRemaining")}
             </div>

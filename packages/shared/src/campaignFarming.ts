@@ -146,6 +146,12 @@ export function farmingRewardFilter(
   );
 }
 
+// The rewards of the campaign that farming works toward under these settings:
+// neither skipped nor of a type left out, plus those a wanted one needs first.
+export function farmedRewards(campaign: DropCampaign, settings: EngineSettings): DropReward[] {
+  return rewardsInFarmingScope(campaign, farmingRewardFilter(campaign, settings));
+}
+
 export function evaluateCampaignFarming(
   campaign: DropCampaign,
   settings: EngineSettings,

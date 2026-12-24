@@ -32,6 +32,7 @@ import {
 } from "@lurkloot/shared/rewardFilter";
 import {
   evaluateCampaignFarming,
+  farmedRewards,
   farmingRewardFilter,
   rewardsInFarmingScope,
   type CampaignFarmingEvaluation,
@@ -744,7 +745,10 @@ function onlySubscriptionCampaigns(campaigns: DropCampaign[], settings: EngineSe
       const remainingRewards = campaign.rewards.filter(
         (reward) => !isRewardObtained(reward) && reward.status !== "claimable",
       );
-      return remainingRewards.length > 0 && remainingRewards.every(isSubscriptionReward);
+      if (!remainingRewards.every(isSubscriptionReward)) return false;
+      // One the user skipped, or leaves out by type, is not waited for.
+      const farmed = farmedRewards(campaign, settings);
+      return remainingRewards.some((reward) => farmed.includes(reward));
     })
   );
 }
@@ -2886,6 +2890,9 @@ async function shouldKeepWatching(
     return stopWatching("Current channel is blocked", "channel_excluded");
   }
   if (previous.rewardId && nextDecision.reward?.id !== previous.rewardId) {
+    // Skipped, or its type left out: the user's choice, not a better reward.
+    if (previousReward && !farmedRewards(previousCampaign!, settings).includes(previousReward))
+      return stopWatching("Current reward is no longer farmed", "target_changed");
     const { reason, reasonCode } = classifyRewardSwitch(nextDecision);
     return stopWatching(reason, reasonCode);
   }

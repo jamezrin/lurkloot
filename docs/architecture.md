@@ -2074,13 +2074,17 @@ id, never by benefit, since several rewards can grant one benefit.
 campaign with only skipped rewards of the farmed types left is skipped with
 `rewards_skipped`. Hosts change the list only through the patches in
 `@lurkloot/shared/skippedRewards`. Each entry records when its campaign ends:
-`prepareSettingsCommit` drops the ones past it for a day whose campaign neither
-the stored list nor the finished-campaign history has
-(`forgetSkippedRewards`). It does so with every settings save and at startup,
-never on a tick: only a save can add a skip, so the list cannot grow between
-them, and `lurkloot run`, which drops every save, has nothing to repeat. A
-failed or partial refresh forgets nothing while the campaign runs. The list is
-also capped (`MAX_SKIPPED_REWARDS`), for campaigns without an end.
+`prepareSettingsCommit` updates that end from the listed campaign, and drops the
+entries 30 days past it whose campaign neither the stored list nor the
+finished-campaign history has (`refreshSkippedRewards`). It does so with every
+settings save and at startup, never on a tick: only a save can add a skip, so
+the list cannot grow between them, and `lurkloot run`, which drops every save,
+has nothing to repeat. The rule errs on the late side, because a campaign can be
+extended and one refresh can miss it. It changes the settings object
+`applySettingsPatch` returned rather than a copy, since the CLI's settings hub
+knows that object by identity. The list is also capped (`MAX_SKIPPED_REWARDS`).
+The no-drops-left alert, the Watchlist's subscription-only suppression and the
+CLI's subscription-wait log judge the same rewards (`farmedRewards`).
 Claiming is not narrowed by either. Only a pin counts as an explicit override for keep-watching — a
 favourite ranks what is picked next but never abandons earned progress.
 - Tab/playback behavior: `tablessMode`, `muteFarmingTabs`, `keepFarmingVideosUnmuted`, `pauseOnManualWatch`, `autoCloseFinishedDrops`, `offlineRetryLimit`.

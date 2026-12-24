@@ -570,8 +570,8 @@ export interface ChatPresenceStatus {
 export interface SkippedReward {
   campaignId: string;
   rewardId: string;
-  // When the campaign ended as known at the skip. Past it, a campaign that is no
-  // longer listed is gone, and the skip with it (forgetSkippedRewards).
+  // When the campaign ends, as last known. Long past it, a campaign that is no
+  // longer listed is gone, and the skip with it (refreshSkippedRewards).
   endsAt?: string;
 }
 

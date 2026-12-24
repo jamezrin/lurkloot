@@ -122,7 +122,7 @@ describe("skipping the reward being farmed", () => {
     expect(env.state.sessions.twitch.status).toBe("idle");
     expect(env.watchTabs.twitch.open.mock.calls.length).toBe(opened);
     expect(env.deps.saveSettings.mock.calls.length).toBe(saves);
-    expect(skipsOf(env)).toEqual([skip("unwanted")]);
+    expect(skipsOf(env)).toEqual([skip("unwanted", { endsAt: "2999-01-01T00:00:00.000Z" })]);
   });
 
   it("still claims a skipped reward that became ready anyway", async () => {
@@ -143,9 +143,76 @@ describe("skipping the reward being farmed", () => {
   });
 });
 
+describe("what the user is told after a skip", () => {
+  const wanted = () => reward("wanted", { status: "claimed", watchedMinutes: 60 });
+  const alerts = (env: Env) =>
+    env.deps.createNotification.mock.calls.filter(([{ title }]) => title === "No drops left");
+
+  it.each(["all", "picked"] as const)(
+    "sends No drops left once, when only skipped rewards remain (%s)",
+    async (campaignMode) => {
+      const settings = twitchOnly([], { notifyNoDropsLeft: true });
+      Object.assign(settings.platform.twitch, { campaignMode, pickedCampaignIds: [CAMPAIGN] });
+      const env = reporting(settings, [campaign([wanted(), reward("unwanted")])]);
+      await env.controller.tick(["twitch"]);
+      expect(alerts(env)).toHaveLength(0);
+      await saveSkips(env, [skip("unwanted")]);
+      for (let count = 0; count < 5; count += 1) await env.controller.tick(["twitch"]);
+      expect(alerts(env)).toHaveLength(1);
+    },
+  );
+
+  it("does not send it while a skipped reward is farmed for a wanted one", async () => {
+    const second = reward("second", {
+      status: "locked",
+      preconditionRewardIds: ["first"],
+      preconditionsMet: false,
+    });
+    const env = reporting(twitchOnly([skip("first")], { notifyNoDropsLeft: true }), [
+      campaign([reward("first"), second]),
+    ]);
+    await env.controller.tick(["twitch"]);
+    expect(env.state.sessions.twitch.rewardId).toBe("first");
+    expect(alerts(env)).toHaveLength(0);
+  });
+
+  it("does not call the next reward a higher-priority one", async () => {
+    const env = reporting(twitchOnly(), [campaign([reward("first"), reward("second")])]);
+    await env.controller.tick(["twitch"]);
+    await saveSkips(env, [skip("first")]);
+    const stops = env.deps.reportEvents.mock.calls.flatMap(([events]) =>
+      events.filter((event) => event.category === "activity" && event.code === "farming_stopped"),
+    );
+    expect(stops).toMatchObject([{ data: { rewardId: "first", reason: "target_changed" } }]);
+  });
+
+  it("lets the Watchlist run when the only subscription reward left is skipped", async () => {
+    const subscription = reward("subscription", {
+      status: "locked",
+      requirement: "subscription",
+      isWatchBased: false,
+      requiredSubs: 1,
+      requiredMinutes: 0,
+      watchedMinutes: 0,
+    });
+    const settings = twitchOnly();
+    settings.platform.twitch.watchlistChannels = ["friend"];
+    const env = reporting(settings, [
+      campaign([wanted(), subscription], { eligibility: "waiting_for_subscription" }),
+    ]);
+    await env.controller.tick(["twitch"]);
+    expect(env.state.sessions.twitch.status).toBe("idle");
+    await saveSkips(env, [skip("subscription")]);
+    expect(env.state.sessions.twitch).toMatchObject({
+      status: "watching",
+      channel: { username: "friend" },
+    });
+  });
+});
+
 describe("forgetting the skips of a campaign that is gone", () => {
   const ended = (days: number) => new Date(Date.now() - days * DAY).toISOString();
-  const gone = skip("reward", { campaignId: "gone", endsAt: ended(2) });
+  const gone = skip("reward", { campaignId: "gone", endsAt: ended(31) });
   const kept = skip("unwanted", { endsAt: "2999-01-01T00:00:00.000Z" });
   const running = () => [campaign([reward("wanted"), reward("unwanted")])];
 
@@ -180,20 +247,39 @@ describe("forgetting the skips of a campaign that is gone", () => {
     expect(skipsOf(env)).toEqual([kept]);
   });
 
-  it("keeps the skips of a campaign that was extended, or that Completed still lists", async () => {
+  it("does not follow one refresh that misses a campaign whose end was moved", async () => {
+    // Moved by longer than a skip outlives its campaign, and seen by one save.
+    const env = reporting(twitchOnly([skip("unwanted", { endsAt: ended(60) })]), running());
+    await env.controller.tick(["twitch"]);
+    await save(env, { notifyRewardEarned: true });
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+    await save(env, { notifyRewardEarned: false });
+    expect(skipsOf(env)).toEqual([kept]);
+  });
+
+  it("does not follow a missed campaign days past the end no save saw move", async () => {
     const extended = skip("unwanted", { endsAt: ended(3) });
-    const finished = skip("reward", { campaignId: "finished", endsAt: ended(30) });
-    const env = reporting(twitchOnly([extended, finished]), running());
+    const env = reporting(twitchOnly([extended]), []);
+    await env.controller.tick(["twitch"]);
+    await save(env, { notifyRewardEarned: true });
+    expect(skipsOf(env)).toEqual([extended]);
+  });
+
+  it("keeps the skips of a campaign that Completed still lists", async () => {
+    const endsAt = ended(60);
+    const finished = skip("reward", { campaignId: "finished", endsAt });
+    const env = reporting(twitchOnly([finished]), running());
     env.state.campaignHistory = {
       twitch: [
         {
           accountId: "viewer",
-          campaign: campaign([reward("reward")], { id: "finished", status: "expired" }),
+          campaign: campaign([reward("reward")], { id: "finished", status: "expired", endsAt }),
         },
       ],
     } as never;
     await env.controller.tick(["twitch"]);
     await save(env, { notifyRewardEarned: true }, false);
-    expect(skipsOf(env)).toEqual([extended, finished]);
+    expect(skipsOf(env)).toEqual([finished]);
   });
 });

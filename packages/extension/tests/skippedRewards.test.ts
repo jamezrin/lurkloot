@@ -21,9 +21,9 @@ import {
   parseSettingsImportPayload,
 } from "@lurkloot/shared/settingsExport";
 import {
-  forgetSkippedRewards,
   MAX_SKIPPED_REWARDS,
   normalizeSkippedRewards,
+  refreshSkippedRewards,
   toggleSkippedRewardPatch,
   withoutCampaignSkipsPatch,
 } from "@lurkloot/shared/skippedRewards";
@@ -274,7 +274,7 @@ describe("the stored list", () => {
   });
 });
 
-describe("forgetting skips", () => {
+describe("bringing the stored skips up to date", () => {
   const now = Date.parse("2026-12-20T00:00:00.000Z");
   const skip = (campaignId: string, endsAt?: string): SkippedReward => ({
     campaignId,
@@ -283,15 +283,29 @@ describe("forgetting skips", () => {
   });
   const at = (offset: number) => new Date(now + offset).toISOString();
 
-  it("forgets a campaign that ended over a day ago and is listed nowhere", () => {
-    const skips = [skip("gone", at(-2 * DAY)), skip("running", at(DAY))];
-    expect(forgetSkippedRewards(skips, new Set(), now)).toEqual([skip("running", at(DAY))]);
+  it("forgets a campaign that ended over a month ago and is listed nowhere", () => {
+    const skips = [skip("gone", at(-31 * DAY)), skip("running", at(DAY))];
+    expect(refreshSkippedRewards(skips, new Map(), now)).toEqual([skip("running", at(DAY))]);
   });
 
-  it("keeps one that is still listed, one that just ended, and one without an end", () => {
-    // Extended after the skip, kept in Completed, missing from one bad refresh,
-    // or skipped by hand in a config file.
-    const skips = [skip("listed", at(-9 * DAY)), skip("justEnded", at(-DAY / 2)), skip("noEnd")];
-    expect(forgetSkippedRewards(skips, new Set(["listed"]), now)).toEqual(skips);
+  it("keeps the very list while nothing changed", () => {
+    // Kept in Completed, missing from one refresh, or without an end.
+    const old = at(-90 * DAY);
+    const skips = [skip("listed", old), skip("missing", at(-29 * DAY)), skip("noEnd")];
+    expect(refreshSkippedRewards(skips, new Map([["listed", old]]), now)).toBe(skips);
+  });
+
+  it("takes over the end a listed campaign was moved to, and never loses one", () => {
+    const skips = [skip("moved", at(-DAY)), skip("noEnd"), skip("unreadable", at(DAY))];
+    const listed = new Map([
+      ["moved", at(9 * DAY)],
+      ["noEnd", undefined],
+      ["unreadable", "soon"],
+    ]);
+    expect(refreshSkippedRewards(skips, listed, now)).toEqual([
+      skip("moved", at(9 * DAY)),
+      skip("noEnd"),
+      skip("unreadable", at(DAY)),
+    ]);
   });
 });

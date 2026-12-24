@@ -55,7 +55,7 @@ See [Subscription rewards](/guide/farming/subscription-rewards).
 
 ## Skip one reward
 
-To leave out a single reward, open its campaign and press **Skip** on the reward. It then says **Skipped**, and **Undo** in the same place brings it back. Only that reward is skipped, whatever its type. The rest of the campaign is farmed as before, and its watch time and reward count no longer include the skipped one.
+To leave out a single reward, open its campaign and press **Skip** on the reward. It then says **Skipped**, and **Undo** in the same place brings it back. Only that reward is skipped, whatever its type. The rest of the campaign is farmed as before, and its watch time and reward count no longer include the skipped one. Rewards of a type you don't farm still count there.
 
 You can skip the reward being farmed: Lurkloot moves on to the next one you want, and the progress you have is kept. Rewards that are earned, or of a type you don't farm, have no **Skip** button.
 
@@ -63,7 +63,7 @@ You can skip the reward being farmed: Lurkloot moves on to the next one you want
 - **Another reward needs it first:** Lurkloot still farms it, and the reward says so.
 - **Only skipped rewards are left:** the campaign leaves the Queue. It moves to **Skipped**, where **Undo skips** brings all its rewards back, or to **Completed** if [you list finished campaigns that way](#campaigns-you-are-done-with).
 
-Lurkloot forgets a skip once its campaign is over and no longer listed.
+Lurkloot forgets a skip about a month after its campaign ends, once the campaign is no longer listed.
 
 ## Campaigns without a linked account
 
@@ -129,7 +129,7 @@ Rewards you skip one by one are saved per account in `skippedRewards`:
 }
 ```
 
-Twitch and Kick do not show those IDs, so skip from the app rather than by hand. `endsAt` is when the campaign ends. Leave it out and the skip is kept until you remove it.
+Twitch and Kick do not show those IDs, so skip from the app rather than by hand. `endsAt` is when the campaign ends. Lurkloot fills it in and updates it if the campaign is extended.
 
 For Kick, use the same keys under `"kick"` instead of `"twitch"`.
 

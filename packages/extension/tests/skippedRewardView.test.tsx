@@ -263,6 +263,25 @@ describe("skipping in the popup", () => {
     expect(container.querySelector("[data-reward-skip], [data-reward-skip-needed]")).toBeNull();
   });
 
+  it("does not warn that a skipped reward runs out of time", async () => {
+    const { container, open } = await openPopup(
+      [
+        campaign([
+          reward("a", { availableUntil: new Date(Date.now() + 60_000).toISOString() }),
+          reward("b"),
+        ]),
+      ],
+      { skippedRewards: [] },
+    );
+    open();
+    const tile = () => container.querySelector('[data-ui="reward"]')?.textContent;
+    expect(tile()).toContain("Insufficient time remaining");
+    act(() => container.querySelector<HTMLButtonElement>("[data-reward-skip]")!.click());
+    await settle();
+    expect(container.querySelector("[data-reward-skipped]")).not.toBeNull();
+    expect(tile()).not.toContain("Insufficient time remaining");
+  });
+
   it("says a skipped reward is still farmed when another one needs it", async () => {
     const { container, open } = await openPopup(
       [

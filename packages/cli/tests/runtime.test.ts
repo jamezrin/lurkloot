@@ -8,6 +8,7 @@ import { formatCliEvent, reportCliEvents } from "../src/events";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { createLogger } from "../src/logger";
 import { formatDiscoveredCampaign, subscriptionWaitKeys } from "../src/runtime/status";
+import { DEFAULT_ENGINE_SETTINGS } from "@lurkloot/shared/settings";
 import { applySubscriptionMarks } from "@lurkloot/shared/rewards";
 
 function dropReward(overrides: Partial<DropReward>): DropReward {
@@ -355,7 +356,9 @@ describe("CLI campaign status reporting", () => {
       "  ◦ Combo Crate — requires 60 minutes watched (subscription marked); progress 15/60 minutes",
       "  ◦ Purple Duffel Bag — subscription marked",
     ]);
-    expect([...subscriptionWaitKeys([applySubscriptionMarks(campaign, marks)])]).toEqual([]);
+    expect([
+      ...subscriptionWaitKeys([applySubscriptionMarks(campaign, marks)], DEFAULT_ENGINE_SETTINGS),
+    ]).toEqual([]);
   });
 
   it("formats subscription requirements without inventing partial progress", () => {
@@ -442,7 +445,7 @@ describe("CLI campaign status reporting", () => {
       ],
     });
 
-    expect([...subscriptionWaitKeys([campaign])]).toEqual([
+    expect([...subscriptionWaitKeys([campaign], DEFAULT_ENGINE_SETTINGS)]).toEqual([
       [
         "twitch:arc-raiders-summer:duffel",
         "Waiting for 1 qualifying subscription: Purple Duffel Bag from ARC Raiders Summer Drops",
@@ -530,14 +533,10 @@ describe("CLI campaign status reporting", () => {
     });
 
     expect([
-      ...subscriptionWaitKeys([
-        waiting,
-        mixed,
-        upcoming,
-        expired,
-        unlinked,
-        eligibleSubscriptionOnly,
-      ]),
+      ...subscriptionWaitKeys(
+        [waiting, mixed, upcoming, expired, unlinked, eligibleSubscriptionOnly],
+        DEFAULT_ENGINE_SETTINGS,
+      ),
     ]).toEqual([
       [
         "twitch:mixed:mixed-sub",
