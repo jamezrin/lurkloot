@@ -608,6 +608,9 @@
   "expired": {
     "message": "منقضی‌شده"
   },
+  "campaignSetAside": {
+    "message": "تا $1 کنار گذاشته شد، چون تماشای آن هیچ پیشرفتی در دراپ نداشت. کمپین‌های دیگر اولویت دارند."
+  },
   "excluded": {
     "message": "کنارگذاشته‌شده"
   },
@@ -1609,6 +1612,9 @@
   },
   "activityFarmingStopped": {
     "message": "فارم‌کردن $1 از $2 متوقف شد: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 تا $2 کنار گذاشته شد: تماشای آن هیچ پیشرفتی در دراپ نداشت."
   },
   "activityRewardClaimed": {
     "message": "$1 از $2 دریافت شد."

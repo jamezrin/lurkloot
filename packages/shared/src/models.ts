@@ -872,6 +872,9 @@ export interface SchedulerState {
   // Watchlist's badges. Display only: farming never reads it.
   watchlistStatus?: Partial<Record<Platform, WatchlistStatusPoll>>;
   campaignSearchBackoffs?: Partial<Record<Platform, CampaignSearchBackoff>>;
+  // Campaigns whose watch time is not credited, and until when each is set
+  // aside (#1448). Kept across restarts, so one does not start over.
+  campaignHolds?: Partial<Record<Platform, CampaignHold[]>>;
   campaigns: Record<Platform, DropCampaign[]>;
   // Campaigns the user removed from Completed for good. While one is finished
   // or expired it is never stored in `campaigns` again. Kept through a reset of
@@ -1047,6 +1050,33 @@ export interface CampaignSearchBackoff {
   campaignId: string;
   retryAt: string;
   fingerprint: string;
+}
+
+// A campaign being watched whose reward is not credited (#1448), kept from the
+// first watched minute that credited nothing until one is credited. Once the
+// evidence is enough, the campaign is set aside until `until`: every other
+// campaign goes first. Read through campaignHolds.ts in shared; the scheduler
+// is the only writer.
+export interface CampaignHold {
+  campaignId: string;
+  // The reward that was being earned. Another one starts over.
+  rewardId: string;
+  accountId?: string;
+  // The highest reading seen without credit. Only a higher one is credit: the
+  // reading can drop once the watch leaves, because it then comes from the
+  // platform's slower inventory.
+  watchedMinutes: number;
+  // Watch time that credited nothing since the last hold ended.
+  uncreditedMs: number;
+  // Channels it was watched on without credit (lowercased logins), tried after
+  // the ones that were not, so each new round goes on where the last ended.
+  channels: string[];
+  // How often it was set aside. Each new hold is twice as long as the last.
+  holds: number;
+  until?: string;
+  // The pins above the campaign, absent when it is not pinned. The user moving
+  // it up ends the hold.
+  pinsAbove?: string[];
 }
 
 export interface WatchDecision {

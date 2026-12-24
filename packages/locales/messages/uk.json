@@ -608,6 +608,9 @@
   "expired": {
     "message": "Минулі"
   },
+  "campaignSetAside": {
+    "message": "Відкладено до $1, бо перегляд не дав прогресу дропів. Інші кампанії йдуть першими."
+  },
   "excluded": {
     "message": "Виключені"
   },
@@ -1609,6 +1612,9 @@
   },
   "activityFarmingStopped": {
     "message": "Фарм $1 з $2 зупинено: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Кампанію $1 відкладено до $2: перегляд не дав прогресу дропів."
   },
   "activityRewardClaimed": {
     "message": "Отримано $1 з $2."

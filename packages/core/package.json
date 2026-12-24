@@ -33,6 +33,7 @@
     "./heartbeatCadence": "./src/core/heartbeatCadence.ts",
     "./discoverySnapshot": "./src/core/discoverySnapshot.ts",
     "./noProgressHold": "./src/core/noProgressHold.ts",
+    "./campaignHolds": "./src/core/campaignHolds.ts",
     "./watchCreditSlots": "./src/core/watchCreditSlots.ts",
     "./watchStreaks": "./src/core/watchStreaks.ts",
     "./removedCampaigns": "./src/core/removedCampaigns.ts",

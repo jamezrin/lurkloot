@@ -1,4 +1,5 @@
 import { campaignAccountId } from "@lurkloot/shared/campaignFilters";
+import { campaignsSetAside } from "@lurkloot/shared/campaignHolds";
 import {
   PLATFORMS,
   type EngineSettings,
@@ -172,6 +173,12 @@ export function createDiscovery<S extends EngineSettings>(
               tickAdapter?.onRankedPrefix
                 ? (snapshot) => tickAdapter.onRankedPrefix!({ ...snapshot, accountId }, signal)
                 : undefined,
+              new Map(
+                (state.campaignHolds?.[platform] ?? []).map(({ campaignId, channels }) => [
+                  campaignId,
+                  channels,
+                ]),
+              ),
             );
             return { ...result, accountId };
           } finally {
@@ -254,6 +261,8 @@ export function createDiscovery<S extends EngineSettings>(
     state: SchedulerState,
   ): string {
     const session = state.sessions[platform];
+    const accountId = campaignAccountId(state.authHealth[platform]);
+    const campaignHolds = state.campaignHolds?.[platform];
     return JSON.stringify({
       discovery: {
         campaigns: snapshot.campaigns.map(({ campaign, candidates }) => ({
@@ -267,7 +276,16 @@ export function createDiscovery<S extends EngineSettings>(
       },
       persistedCampaigns: state.campaigns[platform],
       campaignSearchBackoff: state.campaignSearchBackoffs?.[platform],
-      accountId: campaignAccountId(state.authHealth[platform]),
+      campaignHolds,
+      // Changes by itself when a hold ends.
+      campaignsSetAside: [
+        ...campaignsSetAside(
+          campaignHolds,
+          { pins: settings.platform[platform].campaignPins, accountId },
+          Date.now(),
+        ).keys(),
+      ],
+      accountId,
       settings,
       target: {
         status: session.status,
@@ -355,6 +373,7 @@ export function createDiscovery<S extends EngineSettings>(
       signal: input.signal,
       previousBackoff: input.state.campaignSearchBackoffs?.[input.platform],
       bypassBackoff: selectionBypassesBackoff(input.trigger),
+      campaignHolds: input.state.campaignHolds?.[input.platform],
     });
     discoverySlice.discoveryEvents[input.platform].push({
       category: "diagnostic",

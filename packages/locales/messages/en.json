@@ -608,6 +608,9 @@
   "expired": {
     "message": "Expired"
   },
+  "campaignSetAside": {
+    "message": "Set aside until $1, because watching it earned no drop progress. Other campaigns go first."
+  },
   "excluded": {
     "message": "Excluded"
   },
@@ -1609,6 +1612,9 @@
   },
   "activityFarmingStopped": {
     "message": "Stopped farming $1 from $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Set aside $1 until $2: watching it earned no drop progress."
   },
   "activityRewardClaimed": {
     "message": "Claimed $1 from $2."

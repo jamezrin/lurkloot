@@ -608,6 +608,9 @@
   "expired": {
     "message": "समाप्त"
   },
+  "campaignSetAside": {
+    "message": "$1 तक टाला गया, क्योंकि इसे देखने से कोई ड्रॉप प्रगति नहीं मिली। अन्य अभियान पहले चलेंगे।"
+  },
   "excluded": {
     "message": "हटाया गया"
   },
@@ -1609,6 +1612,9 @@
   },
   "activityFarmingStopped": {
     "message": "$2 से $1 जुटाना रोका गया: $3।"
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 को $2 तक टाला गया: इसे देखने से कोई ड्रॉप प्रगति नहीं मिली।"
   },
   "activityRewardClaimed": {
     "message": "$2 से $1 प्राप्त किया गया।"

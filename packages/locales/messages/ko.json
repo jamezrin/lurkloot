@@ -608,6 +608,9 @@
   "expired": {
     "message": "만료됨"
   },
+  "campaignSetAside": {
+    "message": "$1까지 보류했습니다. 시청해도 드롭 진행이 없었기 때문입니다. 다른 캠페인을 먼저 진행합니다."
+  },
   "excluded": {
     "message": "제외됨"
   },
@@ -1609,6 +1612,9 @@
   },
   "activityFarmingStopped": {
     "message": "$1 파밍을 $2에서 중지했습니다: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 캠페인을 $2까지 보류했습니다: 시청해도 드롭 진행이 없었습니다."
   },
   "activityRewardClaimed": {
     "message": "$1을(를) $2에서 수령했습니다."

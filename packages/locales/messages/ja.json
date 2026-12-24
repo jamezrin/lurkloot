@@ -608,6 +608,9 @@
   "expired": {
     "message": "期限切れ"
   },
+  "campaignSetAside": {
+    "message": "$1 まで保留しました。視聴してもドロップ進捗が得られなかったためです。他のキャンペーンを優先します。"
+  },
   "excluded": {
     "message": "除外"
   },
@@ -1609,6 +1612,9 @@
   },
   "activityFarmingStopped": {
     "message": "$1 を $2 からファーム停止: $3。"
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 を $2 まで保留: 視聴してもドロップ進捗がありませんでした。"
   },
   "activityRewardClaimed": {
     "message": "$1 を $2 から受け取りました。"

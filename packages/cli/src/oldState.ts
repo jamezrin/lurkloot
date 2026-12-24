@@ -143,6 +143,7 @@ const ENTRIES: Record<
     channels: entriesOf(shape({ checkedAt: text, status: optional(isRecord) })),
   }),
   campaignSearchBackoffs: shape({ campaignId: text, retryAt: text, fingerprint: text }),
+  campaignHolds: Array.isArray,
   removedCampaigns: Array.isArray,
   campaignHistory: Array.isArray,
   campaignAccounts: text,

@@ -918,8 +918,9 @@ describe("collectDiscoverySnapshot", () => {
     const other = candidate("other");
 
     async function observed(
-      session: NonNullable<SchedulerState["sessions"]["kick"]>,
+      session: SchedulerState["sessions"]["kick"] | undefined,
       offline: string[] = [],
+      tried: string[] = [],
     ) {
       const checkChannels = vi.fn(async (requests: ChannelCheckRequest[]) => {
         const checks: Array<ChannelCheck | undefined> = [];
@@ -949,6 +950,12 @@ describe("collectDiscoverySnapshot", () => {
         new AbortController().signal,
         () => 1_000,
         false,
+        [],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        new Map([[campaign.id, tried]]),
       );
       return result.campaigns[0]?.candidates.map(
         ({ candidate, live }) => `${candidate.username}${live ? "" : " (offline)"}`,
@@ -997,6 +1004,22 @@ describe("collectDiscoverySnapshot", () => {
       expect(await observed(stallingWithHeld(), ["other"])).toEqual([
         "current",
         "other (offline)",
+        "held",
+      ]);
+    });
+
+    // #1448: a campaign that was set aside goes on with the channels it has
+    // not tried, so discovery has to reach them.
+    it("checks channels tried without credit last, the one tried longest ago first", async () => {
+      expect(await observed(undefined, [], [])).toEqual(["held"]);
+      expect(await observed(undefined, [], ["held"])).toEqual(["current"]);
+      expect(await observed(undefined, [], ["current", "other", "held"])).toEqual(["current"]);
+    });
+
+    it("still checks the current channel first when it was tried before", async () => {
+      expect(await observed(watchingCurrent(), [], ["current"])).toEqual(["current"]);
+      expect(await observed(watchingCurrent(), ["current"], ["current"])).toEqual([
+        "current (offline)",
         "held",
       ]);
     });

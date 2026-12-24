@@ -608,6 +608,9 @@
   "expired": {
     "message": "Abgelaufen"
   },
+  "campaignSetAside": {
+    "message": "Bis $1 zurückgestellt, weil das Zuschauen keinen Drop-Fortschritt brachte. Andere Kampagnen kommen zuerst."
+  },
   "excluded": {
     "message": "Ausgeschlossen"
   },
@@ -1609,6 +1612,9 @@
   },
   "activityFarmingStopped": {
     "message": "$1 aus $2 wird nicht mehr gesammelt: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 bis $2 zurückgestellt: Zuschauen brachte keinen Drop-Fortschritt."
   },
   "activityRewardClaimed": {
     "message": "$1 aus $2 wurde abgeholt."

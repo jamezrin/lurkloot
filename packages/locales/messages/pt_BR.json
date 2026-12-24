@@ -608,6 +608,9 @@
   "expired": {
     "message": "Expiradas"
   },
+  "campaignSetAside": {
+    "message": "Adiada até $1, porque assistir a ela não gerou progresso de drops. As outras campanhas vêm primeiro."
+  },
   "excluded": {
     "message": "Excluídas"
   },
@@ -1609,6 +1612,9 @@
   },
   "activityFarmingStopped": {
     "message": "Coleta de $1 em $2 interrompida: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 adiada até $2: assistir a ela não gerou progresso de drops."
   },
   "activityRewardClaimed": {
     "message": "$1 de $2 foi resgatado."
