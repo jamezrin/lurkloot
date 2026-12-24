@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 ने टेस्ट संदेश स्वीकार नहीं किया।"
   },
+  "notificationChannelNotSaved": {
+    "message": "सहेजा नहीं जा सका: $1। फिर से कोशिश करने के लिए फ़ील्ड में Enter दबाएँ।"
+  },
   "notificationChannelSecretRemoved": {
     "message": "सहेजा गया ऐक्सेस टोकन पिछले सर्वर का था, इसलिए उसे हटा दिया गया। अगर इस सर्वर को उसकी ज़रूरत है तो इसके लिए वाला टोकन दर्ज करें।"
   },

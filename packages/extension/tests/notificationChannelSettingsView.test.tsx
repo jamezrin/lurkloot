@@ -614,6 +614,123 @@ describe("ntfy, Telegram and JSON webhook settings (#1450)", () => {
     expect(view.status()).toBe("");
   });
 
+  describe("keep a new token from the previous server", () => {
+    const OTHER_TOPIC = "https://other.example/drops-4711";
+    const STORED = { topicUrl: "", accessToken: "" };
+    const notSaved = `Could not save: ${t("notificationChannelNtfyTopicUrl")}. Press Enter in the field to try again.`;
+    const mountStored = () =>
+      mount(ntfy, { config: STORED, storedFields: ["topicUrl", "accessToken"] });
+    // The app shows a change before it is stored, and what is stored after.
+    const showSent = (view: ReturnType<typeof mountStored>) =>
+      view.rerender({ topicUrl: OTHER_TOPIC, accessToken: "" }, ["topicUrl", "accessToken"]);
+    const showStored = (view: ReturnType<typeof mountStored>) =>
+      view.rerender({ ...STORED }, ["topicUrl", "accessToken"]);
+    const failing = () => {
+      let fail!: () => void;
+      const save = new Promise<undefined>((_, reject) => {
+        fail = () => reject(new Error("config_busy"));
+      });
+      return { save, fail: () => act(async () => fail()) };
+    };
+
+    it("when the address could not be saved", async () => {
+      const { field, onChange, status, button } = mountStored();
+      onChange.mockRejectedValueOnce(new Error("config_busy"));
+      await act(async () => type(field("topicUrl"), OTHER_TOPIC));
+      expect(field("topicUrl").value).toBe(OTHER_TOPIC);
+      expect(status()).toBe(notSaved);
+      expect(button.disabled).toBe(true);
+      await act(async () => type(field("accessToken"), TOKEN));
+      expect(onChange).toHaveBeenCalledTimes(2);
+      expect(onChange).toHaveBeenLastCalledWith({ topicUrl: OTHER_TOPIC, accessToken: TOKEN });
+      expect(status()).toBe("");
+    });
+
+    it.each(["before", "after"])(
+      "when the app shows the stored setup again %s the failure",
+      async (order) => {
+        const view = mountStored();
+        const { save, fail } = failing();
+        view.onChange.mockReturnValueOnce(save);
+        type(view.field("topicUrl"), OTHER_TOPIC);
+        showSent(view);
+        act(() => view.field("accessToken").focus());
+        input(view.field("accessToken"), "tk_AbC");
+        if (order === "before") showStored(view);
+        await fail();
+        if (order === "after") showStored(view);
+        // Not the mask of the previous server's address.
+        expect(view.field("topicUrl").value).toBe(OTHER_TOPIC);
+        expect(view.field("accessToken").value).toBe("tk_AbC");
+        expect(view.status()).toBe(notSaved);
+        await act(async () => type(view.field("accessToken"), TOKEN));
+        expect(view.onChange).toHaveBeenLastCalledWith({
+          topicUrl: OTHER_TOPIC,
+          accessToken: TOKEN,
+        });
+      },
+    );
+
+    it("when the address is still being saved", async () => {
+      const view = mountStored();
+      const { save, fail } = failing();
+      view.onChange.mockReturnValueOnce(save);
+      type(view.field("topicUrl"), OTHER_TOPIC);
+      showSent(view);
+      await act(async () => type(view.field("accessToken"), TOKEN));
+      expect(view.onChange).toHaveBeenLastCalledWith({ topicUrl: OTHER_TOPIC, accessToken: TOKEN });
+      // The second save stored both, so the first one's failure says nothing.
+      await fail();
+      expect(view.status()).toBe("");
+    });
+
+    it("when both could not be saved", async () => {
+      const { field, onChange, status } = mountStored();
+      onChange.mockRejectedValue(new Error("config_busy"));
+      await act(async () => type(field("topicUrl"), OTHER_TOPIC));
+      await act(async () => type(field("accessToken"), TOKEN));
+      expect(status()).toContain(t("notificationChannelNtfyTopicUrl"));
+      expect(status()).toContain(t("notificationChannelNtfyAccessToken"));
+      onChange.mockResolvedValue(undefined);
+      await act(async () => pressEnter(field("accessToken"), TOKEN));
+      expect(onChange).toHaveBeenLastCalledWith({ topicUrl: OTHER_TOPIC, accessToken: TOKEN });
+      expect(status()).toBe("");
+    });
+
+    it("and keep a first one being typed when its address could not be saved", async () => {
+      const view = mount(ntfy, { config: STORED });
+      const { save, fail } = failing();
+      view.onChange.mockReturnValueOnce(save);
+      type(view.field("topicUrl"), OTHER_TOPIC);
+      view.rerender({ topicUrl: OTHER_TOPIC, accessToken: "" });
+      act(() => view.field("accessToken").focus());
+      input(view.field("accessToken"), "tk_AbC");
+      await fail();
+      view.rerender({ ...STORED });
+      expect(view.field("topicUrl").value).toBe(OTHER_TOPIC);
+      expect(view.field("accessToken").value).toBe("tk_AbC");
+      expect(view.status()).toBe(notSaved);
+    });
+
+    it("and send it alone once its address is stored", async () => {
+      const view = mountStored();
+      await act(async () => type(view.field("topicUrl"), OTHER_TOPIC));
+      showSent(view);
+      view.rerender({ ...STORED }, ["topicUrl"]);
+      await act(async () => type(view.field("accessToken"), TOKEN));
+      expect(view.onChange).toHaveBeenLastCalledWith({ accessToken: TOKEN });
+    });
+
+    it("and drop an unsaved address when the settings are reset elsewhere", async () => {
+      const view = mountStored();
+      view.onChange.mockRejectedValueOnce(new Error("config_busy"));
+      await act(async () => type(view.field("topicUrl"), OTHER_TOPIC));
+      view.rerender({ ...STORED }, []);
+      expect(view.field("topicUrl").value).toBe("");
+      expect(view.status()).toBe("");
+    });
+  });
+
   it.each([
     [{ ok: false, reason: "unauthorized", status: 401 }, "notificationChannelNtfyUnauthorized"],
     [
@@ -672,5 +789,16 @@ describe("ntfy, Telegram and JSON webhook settings (#1450)", () => {
     expect(await after({ ok: false, reason: "network" })).toBe(
       "Could not reach Telegram. Check the connection and try again.",
     );
+  });
+
+  it("does not ask for another address when a fixed service redirects", async () => {
+    const { button, status } = mountDiscord(WEBHOOK, undefined, async () => ({
+      ok: false,
+      reason: "unavailable",
+      status: 302,
+      problem: "redirect",
+    }));
+    await click(button);
+    expect(status()).toBe("Could not reach Discord. Check the connection and try again.");
   });
 });

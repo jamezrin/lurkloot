@@ -46,7 +46,9 @@ function failureText(
   >,
   { reason, problem, status }: Extract<NotificationTestResult, { ok: false }>,
 ): string {
-  if (problem === "redirect") return t("notificationChannelTestRedirected");
+  // Of a fixed service, a redirect says nothing about the setup: it is as good
+  // as not reached, which its reason says below.
+  if (problem === "redirect" && spec.ownServer) return t("notificationChannelTestRedirected");
   if (problem === "destination") return t(spec.destinationKey ?? spec.unauthorizedKey);
   if (problem === "access" || reason === "unauthorized" || reason === "invalid_config")
     return t(spec.unauthorizedKey);
@@ -79,6 +81,9 @@ function valuesOf<C>(
   );
 }
 
+const without = (values: Values, keys: readonly string[]): Values =>
+  Object.fromEntries(Object.entries(values).filter(([key]) => !keys.includes(key)));
+
 // One notification channel's settings (#1214), drawn from its spec: an input
 // per field and a Send test button. Only hosts that can send to channels show
 // this (capability notificationChannels). A secret field is masked, and a value
@@ -89,7 +94,10 @@ function valuesOf<C>(
 // shows a mask, which is never saved, so saving another setting keeps it,
 // typing a new value replaces it and clearing the field removes it. The host
 // also removes a token whose address moved to another server; this only says
-// so. The test always sends the saved setup, never an unsaved draft.
+// so. What the host cannot see is an address that was not saved: a token typed
+// beside one is saved together with it, never alone, since the host would take
+// it for the server it still has. The test always sends the saved setup, never
+// an unsaved draft.
 export function NotificationChannelSettings<C>({
   spec,
   config,
@@ -101,7 +109,8 @@ export function NotificationChannelSettings<C>({
   config: C;
   managedFields: readonly string[];
   storedFields?: readonly string[];
-  // Only the field that changed, in the channel's canonical form.
+  // Only the field that changed, in the channel's canonical form, and with a
+  // token the address it is for when that is not known to be saved.
   onChange(patch: Partial<C>): void | Promise<void>;
 }) {
   const t = useT();
@@ -125,9 +134,14 @@ export function NotificationChannelSettings<C>({
   // What storage last acknowledged, per field: a failed save rolls back to
   // it, never to a value an earlier save that also failed only sent.
   const acknowledged = useRef<Values>(saved);
-  // The latest save sent, and whether it is still pending: a host may show the
-  // new value before it is stored, and a test must not send the old setup.
+  // What the last save of a field could not store. The field keeps it as its
+  // draft, to be tried again, whatever the host shows meanwhile.
+  const [failed, setFailed] = useState<Values>({});
+  // The latest save sent, overall and per field, and whether one is still
+  // pending: a host may show the new value before it is stored, and a test must
+  // not send the old setup.
   const saveRun = useRef(0);
+  const fieldRun = useRef<Record<string, number>>({});
   const pendingSaves = useRef(0);
   const [saving, setSaving] = useState(false);
   // The latest test started. Editing a field supersedes it, and a superseded
@@ -135,16 +149,25 @@ export function NotificationChannelSettings<C>({
   const testRun = useRef(0);
   // A new saved setup replaces the drafts; keyed by content, since the config
   // object is rebuilt on every snapshot. A field the user is still working on
-  // keeps its draft: the one with the focus, and one whose own value is as it
-  // was, since then it is another field that was saved.
+  // keeps its draft: the one with the focus, one whose own value is as it was,
+  // since then it is another field that was saved, and one whose save failed,
+  // when the host only shows what it had before.
   useEffect(() => {
     const next = JSON.parse(savedKey) as Values;
     const before = committed.current;
     const last = shown.current;
-    const kept = spec.fields
-      .filter(({ sentTo }) => !sentTo || next[sentTo] !== "")
+    const editing = spec.fields
       .filter(({ key }) => drafts[key] !== before[key])
-      .filter(({ key }) => focused.current === key || next[key] === last[key])
+      .filter(
+        ({ key }) =>
+          focused.current === key
+          || next[key] === last[key]
+          || (failed[key] === drafts[key] && next[key] === acknowledged.current[key]),
+      );
+    const kept = editing
+      .filter(
+        ({ sentTo }) => !sentTo || next[sentTo] !== "" || editing.some(({ key }) => key === sentTo),
+      )
       .map(({ key }) => key);
     const tokens = spec.fields.filter(({ key, sentTo }) => sentTo && next[sentTo] && !next[key]);
     const removed = tokens.some(
@@ -180,6 +203,14 @@ export function NotificationChannelSettings<C>({
   const withoutAddress = ({ sentTo }: NotificationChannelField) =>
     sentTo !== undefined && (!drafts[sentTo] || invalid.includes(sentTo));
 
+  // The address shown beside a token, unless the host is known to have it.
+  const unsavedAddress = ({ sentTo }: NotificationChannelField): Values => {
+    const address = sentTo && drafts[sentTo];
+    return address && address !== STORED_SECRET_MASK && address !== acknowledged.current[sentTo]
+      ? { [sentTo]: address }
+      : {};
+  };
+
   const commit = (field: NotificationChannelField, value: string) => {
     // Unchanged, the stored mask among them: nothing to save.
     if (value === committed.current[field.key]) {
@@ -198,24 +229,45 @@ export function NotificationChannelSettings<C>({
     const next = String((parsed.config as unknown as Record<string, unknown>)[field.key] ?? "");
     setDrafts((current) => ({ ...current, [field.key]: next }));
     if (next === committed.current[field.key]) return;
-    committed.current = { ...committed.current, [field.key]: next };
+    const sent: Values = { ...unsavedAddress(field), [field.key]: next };
+    const keys = Object.keys(sent);
+    committed.current = { ...committed.current, ...sent };
     testRun.current += 1;
     setTest({ kind: "idle" });
     const run = ++saveRun.current;
+    for (const key of keys) fieldRun.current[key] = run;
+    setFailed((current) => without(current, keys));
     pendingSaves.current += 1;
     setSaving(true);
-    // A save that fails leaves the field uncommitted, so it can be tried again.
-    Promise.resolve(onChange({ [field.key]: next } as Partial<C>))
+    Promise.resolve(onChange(sent as Partial<C>))
       .then(
         () => {
-          acknowledged.current = { ...acknowledged.current, [field.key]: next };
+          acknowledged.current = { ...acknowledged.current, ...sent };
         },
+        // A save that fails leaves its fields uncommitted, so they can be tried
+        // again, unless a later save has them too: that one decides.
         () => {
-          if (committed.current[field.key] === next)
-            committed.current = {
-              ...committed.current,
-              [field.key]: acknowledged.current[field.key] ?? "",
-            };
+          const stored = acknowledged.current;
+          const unsaved = keys.filter((key) => fieldRun.current[key] === run);
+          committed.current = {
+            ...committed.current,
+            ...Object.fromEntries(
+              unsaved
+                .filter((key) => committed.current[key] === sent[key])
+                .map((key) => [key, stored[key] ?? ""]),
+            ),
+          };
+          setFailed((current) => ({
+            ...current,
+            ...Object.fromEntries(unsaved.map((key) => [key, sent[key]!])),
+          }));
+          // The host may already show the stored value in the field again.
+          setDrafts((current) => ({
+            ...current,
+            ...Object.fromEntries(
+              unsaved.filter((key) => current[key] === stored[key]).map((key) => [key, sent[key]!]),
+            ),
+          }));
         },
       )
       .finally(() => {
@@ -255,26 +307,30 @@ export function NotificationChannelSettings<C>({
   const canTest =
     configured && !unsaved && !saving && invalid.length === 0 && test.kind !== "sending";
   const firstInvalid = spec.fields.find((field) => invalid.includes(field.key));
+  const notSaved = spec.fields
+    .filter(({ key }) => key in failed && drafts[key] === failed[key])
+    .filter(({ key }) => drafts[key] !== committed.current[key])
+    .map((field) => t(field.labelKey ?? spec.titleKey));
+  const list = listFormat(locale, { type: "conjunction" });
   const variables = spec.fields.filter(managed).map((field) => field.env ?? spec.label);
   const status = firstInvalid
     ? { text: t(firstInvalid.invalidKey), failed: true }
-    : test.kind === "done"
-      ? test.result.ok
-        ? { text: t("notificationChannelTestSent"), failed: false }
-        : { text: failureText(t, spec, test.result), failed: true }
-      : test.kind === "error"
-        ? { text: t("notificationChannelTestFailed", spec.label), failed: true }
-        : secretRemoved
-          ? { text: t("notificationChannelSecretRemoved"), failed: false }
-          : variables.length > 0
-            ? {
-                text: t(
-                  "notificationChannelEnvironmentNote",
-                  listFormat(locale, { type: "conjunction" }).format(variables),
-                ),
-                failed: false,
-              }
-            : undefined;
+    : notSaved.length > 0
+      ? { text: t("notificationChannelNotSaved", list.format(notSaved)), failed: true }
+      : test.kind === "done"
+        ? test.result.ok
+          ? { text: t("notificationChannelTestSent"), failed: false }
+          : { text: failureText(t, spec, test.result), failed: true }
+        : test.kind === "error"
+          ? { text: t("notificationChannelTestFailed", spec.label), failed: true }
+          : secretRemoved
+            ? { text: t("notificationChannelSecretRemoved"), failed: false }
+            : variables.length > 0
+              ? {
+                  text: t("notificationChannelEnvironmentNote", list.format(variables)),
+                  failed: false,
+                }
+              : undefined;
 
   const testButton = (
     <button

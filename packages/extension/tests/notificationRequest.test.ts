@@ -68,9 +68,15 @@ describe("postNotification", () => {
 
   it.each([
     ["a number of seconds", "2.5", undefined, 2500],
-    ["a date", new Date(Date.parse("2026-12-24T10:00:30Z")).toUTCString(), undefined, 30_000],
-    ["a date gone by", new Date(0).toUTCString(), undefined, 0],
     ["the body, when the header says nothing", "soon", { wait: 4 }, 4000],
+    ["the body, when the header is negative", "-1", { wait: 4 }, 4000],
+    ["the body before a date", "Thu, 24 Dec 2026 10:05:00 GMT", { wait: 4 }, 4000],
+    ["a date", "Thu, 24 Dec 2026 10:05:00 GMT", undefined, 300_000],
+    // A clock that is off must not make it retry sooner than without one.
+    ["a minute, when the date is sooner", "Thu, 24 Dec 2026 10:00:30 GMT", undefined, 60_000],
+    ["a minute, when the date is gone by", new Date(0).toUTCString(), undefined, 60_000],
+    ["a minute, when the header is no wait", "-1", undefined, 60_000],
+    ["a minute, when the header never ends", "Infinity", undefined, 60_000],
     ["a minute, when neither does", undefined, { wait: "x" }, 60_000],
   ])("reads a rate limit's wait from %s", async (_, header, body, retryAfterMs) => {
     vi.useFakeTimers({ toFake: ["Date"] });

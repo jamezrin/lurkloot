@@ -57,22 +57,23 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-// Retry-After is a number of seconds or a date. Unknown means a minute.
+// How long a 429 asks to wait: Retry-After's seconds, else what the service puts
+// in the body. A date instead of seconds depends on both clocks, so it can only
+// lengthen the minute that stands for an unknown wait.
 async function retryAfterMs(
   response: Response,
   { retryAfterSeconds }: NotificationRequest,
 ): Promise<number> {
   const header = response.headers.get("retry-after")?.trim();
-  if (header) {
-    const seconds = Number(header);
-    if (seconds >= 0) return Math.ceil(seconds * 1000);
-    const date = Date.parse(header);
-    if (!Number.isNaN(date)) return Math.max(date - Date.now(), 0);
-  }
-  const seconds = retryAfterSeconds?.(await readJson(response));
-  return typeof seconds === "number" && seconds >= 0
-    ? Math.ceil(seconds * 1000)
-    : DEFAULT_RETRY_AFTER_MS;
+  const seconds = header ? Number(header) : Number.NaN;
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds * 1000);
+  const inBody = retryAfterSeconds?.(await readJson(response));
+  if (typeof inBody === "number" && inBody >= 0) return Math.ceil(inBody * 1000);
+  // Date.parse reads a bare number such as "-1" as a year.
+  const date = header && Number.isNaN(seconds) ? Date.parse(header) : Number.NaN;
+  return Number.isNaN(date)
+    ? DEFAULT_RETRY_AFTER_MS
+    : Math.max(date - Date.now(), DEFAULT_RETRY_AFTER_MS);
 }
 
 async function readOutcome(

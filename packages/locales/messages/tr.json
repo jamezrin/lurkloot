@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 test mesajını kabul etmedi."
   },
+  "notificationChannelNotSaved": {
+    "message": "Kaydedilemedi: $1. Tekrar denemek için alanda Enter tuşuna basın."
+  },
   "notificationChannelSecretRemoved": {
     "message": "Kaydedilmiş erişim token'ı önceki sunucuya aitti, bu yüzden silindi. Bu sunucu gerektiriyorsa onun token'ını girin."
   },

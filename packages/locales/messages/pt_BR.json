@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 não aceitou a mensagem de teste."
   },
+  "notificationChannelNotSaved": {
+    "message": "Não foi possível salvar: $1. Pressione Enter no campo para tentar novamente."
+  },
   "notificationChannelSecretRemoved": {
     "message": "O token de acesso salvo era do servidor anterior, por isso foi removido. Informe o do novo servidor, se ele precisar de um."
   },

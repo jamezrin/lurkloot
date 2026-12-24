@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 hat die Testnachricht nicht angenommen."
   },
+  "notificationChannelNotSaved": {
+    "message": "Konnte nicht gespeichert werden: $1. Drück im Feld die Eingabetaste, um es erneut zu versuchen."
+  },
   "notificationChannelSecretRemoved": {
     "message": "Das gespeicherte Zugriffstoken gehörte zum vorherigen Server und wurde deshalb entfernt. Gib das Token für diesen Server ein, falls er eines braucht."
   },

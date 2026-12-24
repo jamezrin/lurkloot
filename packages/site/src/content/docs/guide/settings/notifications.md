@@ -19,7 +19,7 @@ They send the same alerts the **Notifications** settings turn on:
 | **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. |
 | **No drops left** | Every active campaign on a platform is used up. When you farm [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick), only those count. |
 
-Each alert names the platform and, when known, the username of the account that earned the reward or ran out of drops. Discord, ntfy and Telegram also show the game and when the campaign ends, when they are known. Discord and ntfy add the reward's picture, or the game's box art when the reward has none. Turning an alert off under **Notifications** stops it everywhere.
+Each alert names the platform and, when known, the username of the account that earned the reward or ran out of drops. Discord, ntfy and Telegram also show the game and when the campaign ends, when they are known. Discord adds the reward's picture, or the game's box art when the reward has none. So does ntfy, but only its Android app shows it, and only when it is a JPEG or PNG. Turning an alert off under **Notifications** stops it everywhere.
 
 ## Set one up in the app
 

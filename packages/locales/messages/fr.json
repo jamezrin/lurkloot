@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 n’a pas accepté le message de test."
   },
+  "notificationChannelNotSaved": {
+    "message": "Impossible d’enregistrer : $1. Appuyez sur Entrée dans le champ pour réessayer."
+  },
   "notificationChannelSecretRemoved": {
     "message": "Le jeton d’accès enregistré appartenait au serveur précédent ; il a donc été supprimé. Saisissez celui de ce serveur s’il en a besoin."
   },

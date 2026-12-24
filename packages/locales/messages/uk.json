@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 не прийняв тестове повідомлення."
   },
+  "notificationChannelNotSaved": {
+    "message": "Не вдалося зберегти: $1. Натисніть Enter у полі, щоб спробувати ще раз."
+  },
   "notificationChannelSecretRemoved": {
     "message": "Збережений токен доступу належав попередньому серверу, тому його видалено. Введіть токен для цього сервера, якщо він потрібен."
   },

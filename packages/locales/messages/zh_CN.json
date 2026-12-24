@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 未接受测试消息。"
   },
+  "notificationChannelNotSaved": {
+    "message": "无法保存：$1。请在该输入框中按回车键重试。"
+  },
   "notificationChannelSecretRemoved": {
     "message": "已保存的访问令牌属于之前的服务器，因此已被移除。如果此服务器需要，请输入此服务器的令牌。"
   },

@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 testovací zprávu nepřijal."
   },
+  "notificationChannelNotSaved": {
+    "message": "Nepodařilo se uložit: $1. Zkuste to znovu stisknutím klávesy Enter v poli."
+  },
   "notificationChannelSecretRemoved": {
     "message": "Uložený přístupový token patřil k předchozímu serveru, proto byl odstraněn. Pokud ho tento server vyžaduje, zadejte jeho token."
   },

@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 がテストメッセージを受け付けませんでした。"
   },
+  "notificationChannelNotSaved": {
+    "message": "保存できませんでした: $1。入力欄で Enter キーを押して、もう一度お試しください。"
+  },
   "notificationChannelSecretRemoved": {
     "message": "保存されていたアクセストークンは以前のサーバー用だったため、削除されました。このサーバーで必要な場合は、そのトークンを入力してください。"
   },

@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 non ha accettato il messaggio di prova."
   },
+  "notificationChannelNotSaved": {
+    "message": "Impossibile salvare: $1. Premi Invio nel campo per riprovare."
+  },
   "notificationChannelSecretRemoved": {
     "message": "Il token di accesso salvato era per il server precedente, quindi è stato rimosso. Inserisci quello di questo server, se ne richiede uno."
   },

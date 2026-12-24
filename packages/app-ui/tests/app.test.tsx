@@ -547,6 +547,55 @@ describe("app over the control plane", () => {
     );
   });
 
+  it("never saves a token for the previous server when the new address was not saved", async () => {
+    const client = fixtureClient();
+    const request = client.request;
+    let busy = false;
+    const saves: unknown[] = [];
+    client.request = ((method, path, body) => {
+      const message = body as { type?: string; settingsPatch?: { notifications?: unknown } };
+      if (message?.type === "saveSettings") {
+        saves.push(message.settingsPatch?.notifications);
+        if (busy) return Promise.reject(new ControlPlaneError(503, "config_busy", "busy"));
+      }
+      return request(method, path, body);
+    }) as typeof client.request;
+    const { container } = await mountApp(client);
+    await openAllAccountsSettings(container);
+    const channel = () =>
+      container.querySelector('[data-notification-channel="ntfy"]') as HTMLElement;
+    const field = (key: string) =>
+      channel().querySelector(`[data-notification-field="${key}"]`) as HTMLInputElement;
+    const enter = (key: string, value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          field(key),
+          value,
+        );
+        field(key).dispatchEvent(new Event("input", { bubbles: true }));
+        field(key).dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      });
+    const status = () => channel().querySelector("[data-notification-status]")?.textContent;
+    await vi.waitFor(() => expect(channel()).not.toBeNull());
+    await enter("topicUrl", "https://ntfy.example/drops-4711");
+    await vi.waitFor(() => expect(field("topicUrl").value).toMatch(/^•+$/));
+    busy = true;
+    await enter("topicUrl", "https://other.example/drops-4711");
+    await vi.waitFor(() => expect(status()).toContain(text("notificationChannelNtfyTopicUrl")));
+    expect(field("topicUrl").value).toBe("https://other.example/drops-4711");
+    busy = false;
+    await enter("accessToken", "tk_AbCdEf0123456789AbCdEf0123456");
+    await vi.waitFor(() => expect(field("accessToken").value).toMatch(/^•+$/));
+    expect(saves.at(-1)).toEqual({
+      ntfy: {
+        topicUrl: "https://other.example/drops-4711",
+        accessToken: "tk_AbCdEf0123456789AbCdEf0123456",
+      },
+    });
+    expect(field("topicUrl").value).toMatch(/^•+$/);
+    expect(status()).toBe("");
+  });
+
   it("keeps a Discord webhook set by serve's environment read-only", async () => {
     const client = fixtureClient();
     const request = client.request;

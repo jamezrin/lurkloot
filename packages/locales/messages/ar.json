@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "لم يقبل $1 رسالة الاختبار."
   },
+  "notificationChannelNotSaved": {
+    "message": "تعذّر الحفظ: $1. اضغط Enter في الحقل لتحاول مرة أخرى."
+  },
   "notificationChannelSecretRemoved": {
     "message": "كان رمز الوصول المحفوظ للخادم السابق، لذلك أُزيل. أدخل الرمز الخاص بهذا الخادم إن كان يحتاج إليه."
   },

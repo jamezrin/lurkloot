@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1: 테스트 메시지를 받아들이지 않았습니다."
   },
+  "notificationChannelNotSaved": {
+    "message": "저장하지 못했습니다: $1. 입력란에서 Enter를 눌러 다시 시도하세요."
+  },
   "notificationChannelSecretRemoved": {
     "message": "저장된 액세스 토큰은 이전 서버의 것이었으므로 삭제되었습니다. 이 서버에 필요하다면 이 서버용 토큰을 입력하세요."
   },

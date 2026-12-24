@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 tidak menerima pesan tes."
   },
+  "notificationChannelNotSaved": {
+    "message": "Tidak dapat menyimpan: $1. Tekan Enter di kolom untuk mencoba lagi."
+  },
   "notificationChannelSecretRemoved": {
     "message": "Token akses yang tersimpan milik server sebelumnya, jadi token itu dihapus. Masukkan token untuk server ini jika dibutuhkan."
   },

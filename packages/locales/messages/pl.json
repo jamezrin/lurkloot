@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "Usługa $1 nie przyjęła wiadomości testowej."
   },
+  "notificationChannelNotSaved": {
+    "message": "Nie udało się zapisać: $1. Naciśnij Enter w polu, aby spróbować ponownie."
+  },
   "notificationChannelSecretRemoved": {
     "message": "Zapisany token dostępu należał do poprzedniego serwera, więc został usunięty. Wpisz token dla tego serwera, jeśli jest potrzebny."
   },

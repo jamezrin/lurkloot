@@ -2689,7 +2689,9 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   server of their own. `applyCliSettingsPatch` (`packages/cli/src/settingsStore.ts`), which every
   settings change `serve` takes goes through, is the one place that applies it; the UI only says
   that it happened. The settings hub writes a changed channel as a whole, so an address is never
-  saved beside a token it was not set with.
+  saved beside a token it was not set with. The host cannot see an address whose save failed, or
+  is still queued: `NotificationChannelSettings` keeps that address in its field, says that it was
+  not saved, and sends it along with a token typed beside it, never the token alone.
 - **Adapter.** `packages/core/src/notifications/` holds the contract (`types.ts`), the adapters
   (`adapters/<id>.ts`) and the registry (`registry.ts`, typed so each id has exactly one
   adapter). `NotificationAdapter.configure(settings)` is synchronous and pure: it parses its own
@@ -2731,7 +2733,9 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   answers `rate_limited` once that is spent), and answers `NotificationTestResult`: `{ ok: true }`
   or `{ ok: false, reason, status?, problem? }`. A channel with a server of the user's choice lets
   whoever controls the control plane send this fixed message to any address the host can reach,
-  its own network included, and learn the status. It never answers with what the server said.
+  its own network included, and learn the status, the problem, a 429's wait (`retryAfterSeconds`),
+  and a refused connection (`network`) from one that got no answer (`timeout`), which the time the
+  answer takes would tell anyway. It never answers with what the server said.
 - **CLI environment.** A spec field with an `env` variable (Discord's
   `LURKLOOT_DISCORD_WEBHOOK_URL`) can be set from the environment (`packages/cli/src/notificationEnv.ts`).
   It is validated at startup and wins over `config.json`: `withNotificationEnvOverride` lays it

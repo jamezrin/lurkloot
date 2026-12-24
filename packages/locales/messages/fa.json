@@ -857,6 +857,9 @@
   "notificationChannelTestFailed": {
     "message": "$1 پیام آزمایشی را نپذیرفت."
   },
+  "notificationChannelNotSaved": {
+    "message": "ذخیره نشد: $1. برای دوباره امتحان کردن، در فیلد Enter را بزنید."
+  },
   "notificationChannelSecretRemoved": {
     "message": "توکن دسترسی ذخیره‌شده مربوط به سرور قبلی بود، پس حذف شد. اگر این سرور به آن نیاز دارد، توکن آن را وارد کنید."
   },
