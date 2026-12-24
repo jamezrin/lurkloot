@@ -1850,7 +1850,7 @@ tested too (#598).
 | Lock order, nested commits, commit results, hooks and settings effects | `stateTransaction.test.ts`; `backgroundController/stateCommit.test.ts` ("calls after-commit hooks…") |
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
 | Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
-| The second Watchlist channel: nothing is sent with the option off; its event is never the third channel in 115 seconds, across switches and restarts in the middle of a minute; a due streak takes the place at once; a day of failures touches no session, auth health or backoff; its bonus is claimed after the farmed channel's and opens no page (#1458) | `backgroundController/secondChannel.test.ts`; `secondChannel.test.ts` (the choice and the stored record); `watchCreditSlots.test.ts` ("a spare place"); `adapters.test.ts` (the single claim attempt) |
+| The second Watchlist channel: nothing is sent with the option off; its event is never the third channel in 115 seconds, across switches and restarts in the middle of a minute; a due streak takes the place at once; a day of failures touches no session, auth health or backoff; its bonus is claimed after the farmed channel's and opens no page (#1458) | `backgroundController/secondChannel.test.ts`; `secondChannel.test.ts` (the choice and the stored record); `watchCreditSlots.test.ts` ("a spare place"); `adapters.test.ts` (a claim renews no token and is only for the channel watched) |
 
 ## Runtime Messages
 
@@ -2638,24 +2638,34 @@ the scheduler does not know about it, and the farmed channel is chosen and watch
   events too many. They earn nothing. After a sleep of under 10 minutes the lane may also run before a
   stream the user plays has reported again, which can cost one event.
 - **State.** `state.secondChannels` holds one `SecondChannelWatch` per platform: the account, the
-  channel, the events of this stay and the last one's time. Only the lane writes it, before each
-  event, on the state the choice was made from. It merges as `global`. After a restart it seeds the
-  ledger, where only a channel's newest event counts, so a minute is never sent twice.
+  channel, the events attempted in this stay and the last attempt's time. Only the lane writes it,
+  before each event, on the state the choice was made from, so a failed event counts too. It merges
+  as `global`. After a restart it seeds the ledger, where only a channel's newest event counts, so a
+  minute is never sent twice.
+- **Turning it off.** The lane reads the setting once a run, so an event being prepared at that moment
+  may still go out. A claim waiting or under way is aborted.
 - **Bonus.** With **Auto-claim channel points** on, the channel-points service claims it
   (`claimSecondChannelPoints`). It looks after the first event of a stay and then every 5th, or every
   15th while Hermes confirms the claims topic, which announces this channel's bonuses as well. The
   claims have a gate of their own that waits for the farmed channel's claim and never delays it. They
-  use `bestEffort`: one attempt with the integrity token already held, no renewal, no retry and no
-  page. Without a valid token the bonus is missed until the next look.
-- **Requests.** Per hour, at most 60 events, 12 looks and about 4 claims; with Hermes, 60, 4 and 4.
-  None with the option off, and none while nothing is farmed.
+  use `bestEffort`: the integrity token already held, no renewal and no page. The GQL transport still
+  repeats a request once after a transient error, or with the full query when Twitch does not know the
+  stored one. Without a valid token the bonus is missed until the next look. A look claims nothing
+  when Twitch answers for another channel id, and an announced bonus is dropped when the connection
+  that announced it has been replaced.
+- **Requests.** Per hour on one channel: 60 events, 12 looks and about 4 claims; with Hermes, 60, 4
+  and 4. Each new stay looks once more. In the worst case, a new channel every two minutes, that is 30
+  looks, but then also only 30 events. None with the option off, and none while nothing is farmed.
 - **Failures.** A failed event or claim is a debug diagnostic: never an auth status, a platform error,
-  a backoff or a critical failure. Three failed events in a row stop it for 30 minutes.
+  a backoff or a critical failure. Three failed events in a row stop it for 30 minutes. The count is
+  only in memory, so a restart ends the rest and allows three more failures, after the 115 silent
+  seconds. A runtime restarted at the worst moments, every four minutes, fails about 45 times an hour,
+  which is still less than the 60 events of a working channel.
 - **Showing it.** Earned points arrive on Hermes and are recorded per channel, so Activity needs
   nothing new. `channelIdentity` takes the name from `watchlistStatus` instead of asking for it. The
   Watchlist marks the channel **Also watching** while `secondChannelWatched`
-  (`@lurkloot/shared/secondChannel`) says its last event is under 150 seconds old, so the label can
-  outlast the place by that long.
+  (`@lurkloot/shared/secondChannel`) says its last event was attempted under 150 seconds ago, so the
+  label can outlast the place by that long and also shows while events fail.
 - **Known limit.** The extension sees the user's own watching only in the browser it runs in, and the
   hosts that run the CLI see none of it. A third channel then competes for the two places. The guide
   says so. Credit for ordinary points on a second channel beside a farmed drop, over hours, has not
