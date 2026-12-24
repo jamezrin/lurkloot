@@ -3026,6 +3026,12 @@
   "appDismiss": {
     "message": "Dispensar"
   },
+  "appUpdateAvailable": {
+    "message": "O Lurkloot $1 já está disponível."
+  },
+  "appUpdateHow": {
+    "message": "Como atualizar"
+  },
   "appDesktopUpdateReady": {
     "message": "O Lurkloot $1 está pronto para instalar."
   },

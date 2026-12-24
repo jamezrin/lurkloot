@@ -3026,6 +3026,12 @@
   "appDismiss": {
     "message": "बंद करें"
   },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 जारी हो गया है।"
+  },
+  "appUpdateHow": {
+    "message": "अपडेट कैसे करें"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 इंस्टॉल होने के लिए तैयार है।"
   },

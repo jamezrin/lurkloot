@@ -3026,6 +3026,12 @@
   "appDismiss": {
     "message": "Dismiss"
   },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 is out."
+  },
+  "appUpdateHow": {
+    "message": "How to update"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 is ready to install."
   },

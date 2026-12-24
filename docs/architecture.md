@@ -37,7 +37,8 @@ Package-qualified paths below are written as `packages/<package>/...` when owner
 The CLI selects its runtime backend once at startup. `packages/cli/src/runtimeStorage.ts`
 owns the factory registry and derives the valid `storage` config values from it. A backend
 provides separate `DocumentStore` instances for scheduler state, activity,
-diagnostics, UI preferences, the accounts Pause all paused and Twitch Extension cooldowns, and a close operation. A shared
+diagnostics, UI preferences, the accounts Pause all paused, the last update check and Twitch Extension
+cooldowns, and a close operation. A shared
 `schedulerStore` wraps the state document and normalizes it with `mergeSchedulerState`. The
 loop accepts a backend name or one complete injected store. A missing
 document reads as undefined. Other failures reach the owner, which handles validation, versioning,
@@ -152,6 +153,10 @@ revision. Started checks drain and the ordinary directory path keeps its
 required-evidence rules. Every idle Watchlist entry requires an observation
 even when it is also probed for a campaign. If the idle check cannot obtain
 evidence from the shared response or its usual lookup, the refresh fails.
+A Kick channel that does not exist is an answer, not missing evidence: when both
+the channel API and the channel page return 404, it is observed as offline. The
+API's 404 alone is not enough, because Kick sends the same body for a channel
+route it does not have.
 
 Twitch batches public stream checks for the known pool once per revision and
 reuses them for category checks and idle Watchlist selection. For a regular
@@ -1137,6 +1142,29 @@ guards its rules:
   may have come first. The account list samples `switchPending` before loading settings so a
   late save during the read cannot make an earlier value look settled.
 
+**The update check** (`packages/cli/src/runtime/updateCheck.ts`, #1452) belongs to the loop too, so there
+is one per process whatever the number of accounts, and none for `run --once`. It asks GitHub for the
+latest stable release and only tells: a log line, and `update` in `GET /v1/accounts`, which the app
+turns into a notice. `packages/cli/tests/updateCheck.test.ts` guards its rules:
+
+- Nothing waits for it. It starts a minute after the loop, on timers that keep no process alive, and
+  `close` gives up on a request under way. A failure is one debug line.
+- The time of a request is saved in the `updateCheck` document before the request is sent, and the
+  next one is due 8 hours after it, whichever process sends it. If the time cannot be saved, there is
+  no request, so a container that restarts in a loop cannot ask each time. One recreated without its
+  data does ask again, on each start that lasts a minute.
+- The document names the last version the log announced apart from the latest one, which can be the
+  version that ran before the user went back. It is saved before the line is written, so that a failed
+  save does not repeat the line. Only an older release that becomes the latest again is named again.
+- The request has no cookie, version, account or install identifier and follows no redirect. Of the
+  answer only a tag of the form `vX.Y.Z` counts. The version comes from it, and the link is made from the
+  fixed repository address and that version, never copied from the answer.
+- `LURKLOOT_UPDATE_CHECK=0` and `"updateCheck": false` each turn it off for the whole run. The
+  desktop shell and the Android app set the variable, because they have updaters of their own;
+  `desktopBoundary.test.ts` keeps its name the same there.
+
+A release candidate has the version of the release it is for, so it cannot tell that release from itself.
+
 The lane saves a provider switch with a `saveSettings` message from inside
 `setTwitchExtensionEnabled`. Engines that share settings pass `SettingsHub.write` as
 `saveExtensionSettings`, so that inner save goes through the hub. The outer message must not, or it
@@ -1593,7 +1621,7 @@ latest release on foreground entry at most daily and on demand. Only an
 uploaded APK matching the canonical repository, stable tag and filename with a
 higher version code is offered. A user tap opens the browser and Android owns
 installation and signature enforcement. Neither the engine nor the WebView
-receives update metadata. The checker records the lookup when it starts,
+receives update metadata, and `start.cjs` switches the CLI's own update check off. The checker records the lookup when it starts,
 so backgrounding the activity cannot reset the daily limit. AndroidReleaseTest covers version ordering and asset selection.
 
 The ongoing notification reads the CLI's authenticated account list every
@@ -1657,7 +1685,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   notice and uses defaults while allowing future saves. Only desktop defaults to an expanded
   sidebar at every width. The access token stays in session storage.
   The version 1 document stores `sidebar`, `language`, `platform`, `appearance`,
-  `collapsedSections` and `platformSwitch` as native JSON values. The server validates edits, serializes writes
+  `collapsedSections`, `platformSwitch` and `dismissedUpdate` as native JSON values. The server validates edits, serializes writes
   and merges individual theme and section fields. It omits unknown keys from responses,
   preserves them on disk and refuses to overwrite a newer document version.
   The Streaks tab's view, `watchStreakView`, is stored the same way and merged field by field.
@@ -1676,7 +1704,8 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   variable, so a CLI user's shell cannot point it at another token or credential override.
   Then `LURKLOOT_SERVE_TOKEN` (32 random bytes, fresh for each app launch and kept across
   restarts within it) is added. The token never appears
-  on a command line or in a log.
+  on a command line or in a log. `LURKLOOT_UPDATE_CHECK=0` is added too: the shell has its own
+  updater, so serve must not check for a version or show its notice.
 - **Token.** A main-frame initialization script writes the token to sessionStorage under the
   app UI's `lurkloot.app.serveToken` key, before the page loads, on plain-HTTP loopback origins
   only. The window never asks for it, and nothing else on the machine can use the API.
@@ -1796,7 +1825,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   `scripts/release.mjs` writes it into the crate, failing `check` when the two differ.
   `desktopBoundary.test.ts`, which runs in `pnpm check` on every pull request, also keeps the
   names the shell repeats from TypeScript in step: the sessionStorage key, `LURKLOOT_SERVE_TOKEN`,
-  serve's flags, the ready line, and the sign-in window's host signal, event, link fragment, route
+  `LURKLOOT_UPDATE_CHECK`, serve's flags, the ready line, and the sign-in window's host signal, event, link fragment, route
   and redirect URI.
 
 ### Characterization coverage
@@ -2109,7 +2138,10 @@ malformed version was never written by any build, so it is migrated from version
 0 and written back. The in-page panel's content script reads two keys raw,
 because the migrations would double its bundle. After startup it derives panel
 visibility from storage change values and retains only the setting and tab ownership
-flags. A connected nav button relies on resize and detachment notifications instead
+flags. The panel defaults to off and respects saved preferences. When disabled
+or managed, it removes its UI, page listeners, observers and pending layout timer.
+The storage subscription stays active so the panel can return without a reload
+(`inPageMenu.test.ts`). A connected nav button relies on resize and detachment notifications instead
 of reading layout on unrelated DOM updates. See `inPagePanel.test.ts`.
 
 Reading the CLI's JSONC file never rewrites it, so its diagnostics surface as startup
@@ -2354,6 +2386,9 @@ Temporary page-context tabs are reference-counted per origin and removed after t
 Kick may retain an extension-owned page-context tab when its service-worker fetch is rejected. One extension-host tracker receives successful route callbacks from every Kick fetcher, including the controller-lifetime tabless watcher, and drains only after scheduler state persists; residual evidence is discarded on every uncommitted tick exit. A fallback always resets recovery immediately, including on an incomplete cycle; only a complete, error-free direct cycle advances it once, regardless of request count. After the configurable number of consecutive direct cycles (three by default, 1–10 in Advanced settings), the extension verifies and closes that exact managed tab. Unreadable ownership is retained for a safe retry. While recovery closes a tab, the owner keeps tracking it and prevents a fallback from opening a replacement until closure is confirmed. The counter is persisted with scheduler state so service-worker restarts do not reset or resurrect ownership. The engine drives recovery through the host's `PageContextPort` (#598): `recover(platform, { countBackgroundSuccess }, emit)` after a committed cycle, and `discardRecoveryEvidence(platform)` on an uncommitted exit. The extension's port (`createExtensionTabPorts`) holds the tracker, applies the configured threshold and runs the registry's recovery rule. The CLI has no browser page-context tabs and does not expose this setting.
 
 ## Platform Origins and the Socket Host
+
+`platformRequestPrivacy.test.ts` checks both background auth probes for product identifiers
+and browser identity overrides, and limits platform header rules to Origin.
 
 The extension never presents its own `chrome-extension://` or `moz-extension://` origin to Twitch or Kick (#792). Chrome attaches it to every non-GET request and every WebSocket handshake, whatever the fetch mode, so the browser rewrites it instead.
 
@@ -3309,7 +3344,9 @@ same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) sends
 `RuntimeMessage` through the account router, and the Accounts page (`src/accounts/`) drives the routes of each
 account. The app polls `GET /v1/accounts` every five seconds and after a change of what an account is
 doing, since a snapshot says nothing of the accounts that are not shown. The switcher and the Accounts
-page both show that one list (`latest` and `subscribe` of `src/auth.ts`). On a 401 `unauthorized` the client asks the user to
+page both show that one list (`latest` and `subscribe` of `src/auth.ts`). A newer version of the CLI
+comes with that list (`update`). `App.tsx` shows it in the corner of the app's notices until it is
+dismissed, and keeps the dismissed version as a UI preference (`DISMISSED_UPDATE_KEY`). On a 401 `unauthorized` the client asks the user to
 sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
 `src/signIn.tsx`). With nothing chosen it first asks how: a password (the access token and a new
 one) or the access token (recorded for every browser); with a password chosen it asks for that;

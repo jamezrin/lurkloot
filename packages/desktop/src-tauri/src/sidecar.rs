@@ -46,6 +46,11 @@ pub struct SidecarSpec {
     pub log_path: PathBuf,
 }
 
+/// The switch of `serve`'s check for a newer version (`UPDATE_CHECK_ENV` in
+/// packages/cli/src/runtime/updateCheck.ts). This app has an updater of its
+/// own (`updates.rs`), so `serve` must not ask GitHub or show its notice too.
+pub const UPDATE_CHECK_ENV: &str = "LURKLOOT_UPDATE_CHECK";
+
 /// The arguments the desktop app starts `serve` with.
 pub fn serve_args(config_path: &std::path::Path) -> Vec<OsString> {
     let mut args: Vec<OsString> = [
@@ -66,7 +71,8 @@ pub fn serve_args(config_path: &std::path::Path) -> Vec<OsString> {
 
 /// The environment `serve` runs with: this process's own, without any
 /// `LURKLOOT_*` or `SA_*` variable a CLI user's shell may have set (a token,
-/// credential overrides), plus the launch's token.
+/// credential overrides), plus the launch's token and the update check
+/// switched off.
 pub fn serve_env(
     inherited: impl IntoIterator<Item = (OsString, OsString)>,
     token: &str,
@@ -76,6 +82,7 @@ pub fn serve_env(
         .filter(|(key, _)| !is_scrubbed(key))
         .collect();
     env.push((crate::token::SERVE_TOKEN_ENV.into(), token.into()));
+    env.push((UPDATE_CHECK_ENV.into(), "0".into()));
     env
 }
 
@@ -576,6 +583,7 @@ mod tests {
             ("LURKLOOT_SERVE_TOKEN", "someone-elses"),
             ("lurkloot_log", "debug"),
             ("SA_TWITCH_AUTH_TOKEN", "secret"),
+            ("LURKLOOT_UPDATE_CHECK", "1"),
             ("HOME", "/home/me"),
         ]
         .map(|(k, v)| (OsString::from(k), OsString::from(v)));
@@ -595,6 +603,7 @@ mod tests {
                 ("PATH", "/usr/bin"),
                 ("HOME", "/home/me"),
                 ("LURKLOOT_SERVE_TOKEN", "fresh-token"),
+                ("LURKLOOT_UPDATE_CHECK", "0"),
             ]
             .map(|(k, v)| (k.to_owned(), v.to_owned()))
         );

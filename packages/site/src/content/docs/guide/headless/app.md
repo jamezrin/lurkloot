@@ -11,6 +11,8 @@ On a phone, the bottom bar opens **Queue**, **Games**, **Watchlist** and **Setti
 
 Changes you make there are saved to the CLI's `config.json` straight away, and apply without a restart.
 
+When a newer version is out, a small notice says so. See [New versions](/guide/headless/overview#new-versions).
+
 ## Opening it
 
 Start `lurkloot serve`, or the Docker Compose setup in [Run the CLI with Docker](/guide/headless/docker), and open `http://127.0.0.1:8420/` on the same machine.

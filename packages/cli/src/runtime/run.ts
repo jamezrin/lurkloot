@@ -25,6 +25,7 @@ import { type AccountEngine, createAccountEngine } from "./accountEngine";
 import { createPauseAll, type PauseAll } from "./pauseAll";
 import { createSettingsHub, type SettingsHub } from "./settingsHub";
 import { createSupervisor, type Supervisor } from "./supervisor";
+import { startUpdateCheck, type UpdateCheck, type UpdateCheckOptions } from "./updateCheck";
 
 // Something long-lived that runs beside the farming loop, such as the `serve`
 // control plane. The loop starts it before the first tick and closes it first
@@ -81,8 +82,12 @@ export interface RunOptions {
     supervisor: Supervisor,
     preferences: DocumentStore,
     pauseAll: PauseAll,
+    updates: UpdateCheck | undefined,
   ) => Promise<FarmingHost>;
   diagnosticSecrets?: () => DiagnosticSecrets;
+  // Checks GitHub now and then for a newer version of the one given
+  // (updateCheck.ts). Without it, or with `once`, no such request is made.
+  updateCheck?: UpdateCheckOptions;
   // The notification channel fields the environment sets, such as
   // LURKLOOT_DISCORD_WEBHOOK_URL, already validated (notificationEnv.ts). They
   // override the config's, are never saved, and are left out of the settings
@@ -217,12 +222,17 @@ async function runWithStorage(options: RunOptions, storage: RuntimeStorage): Pro
     document: storage.pausedAccounts,
     logger,
   });
+  const updates =
+    options.updateCheck && !options.once
+      ? startUpdateCheck({ ...options.updateCheck, document: storage.updateCheck, logger })
+      : undefined;
   try {
     await farm(options, supervisor, () =>
-      options.startHost?.(supervisor, storage.preferences, pauseAll),
+      options.startHost?.(supervisor, storage.preferences, pauseAll, updates),
     );
   } finally {
-    // Its last writes, before the storage closes.
+    // Their last writes, before the storage closes.
+    await updates?.close();
     await pauseAll.settled();
   }
 }

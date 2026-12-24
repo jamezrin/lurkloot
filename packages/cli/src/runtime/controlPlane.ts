@@ -16,6 +16,7 @@ import {
   isNotificationChannelId,
   NOTIFICATION_CHANNEL_IDS,
 } from "@lurkloot/shared/notificationChannels";
+import { readSwitch } from "../environment";
 import type { Logger } from "../logger";
 import { CliSettingsStoreError } from "../settingsStore";
 import { serveAppAsset } from "./appAssets";
@@ -146,22 +147,6 @@ export interface ServeBinding {
   insecure?: true;
 }
 
-// Reads an on/off variable. Anything else is refused, so a typo neither opens
-// the server nor leaves the user guessing why it is closed.
-function readSwitch(name: string, value: string | undefined): boolean {
-  switch (value?.trim().toLowerCase() ?? "") {
-    case "1":
-    case "true":
-      return true;
-    case "":
-    case "0":
-    case "false":
-      return false;
-    default:
-      throw new ServeConfigError(`${name} must be 1 or 0`);
-  }
-}
-
 // Validates the bind before anything starts: a non-loopback host needs an
 // access token, trusted networks or the insecure switch, and a token must be
 // long enough to be one.
@@ -188,9 +173,14 @@ export function resolveServeBinding(input: {
   } catch (error) {
     throw new ServeConfigError(`${SERVE_TRUSTED_NETWORKS_ENV}: ${errorMessage(error)}`);
   }
+  let insecure: boolean | undefined;
+  try {
+    insecure = readSwitch(SERVE_INSECURE_ENV, env[SERVE_INSECURE_ENV]);
+  } catch (error) {
+    throw new ServeConfigError(errorMessage(error));
+  }
   // Wins over both, so it works beside the token compose.yaml requires.
-  if (readSwitch(SERVE_INSECURE_ENV, env[SERVE_INSECURE_ENV]))
-    return { host, port, insecure: true };
+  if (insecure) return { host, port, insecure: true };
   const trusted = trustedNetworks.ranges.length > 0;
   if (!isLoopbackHost(host) && !token && !trusted)
     throw new ServeConfigError(

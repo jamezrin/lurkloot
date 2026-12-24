@@ -149,9 +149,18 @@ export interface AccountView {
   deviceLogin: DeviceLoginView | null;
 }
 
+/** A stable release newer than the version serve runs. Both fields are made from
+ * a checked version number, never copied from what GitHub answered. */
+export interface AvailableUpdate {
+  version: string;
+  notesUrl: string;
+}
+
 /** The answer to `GET /v1/accounts`. */
 export interface AccountsAnswer {
   version: string;
+  // Absent when there is none, and where serve does not check.
+  update?: AvailableUpdate;
   serverPreferences?: boolean;
   // Per notification channel (#1214), the fields serve's environment sets, such
   // as LURKLOOT_DISCORD_WEBHOOK_URL: read-only in the app. Never a value.

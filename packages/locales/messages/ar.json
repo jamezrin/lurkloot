@@ -3026,6 +3026,12 @@
   "appDismiss": {
     "message": "إغلاق"
   },
+  "appUpdateAvailable": {
+    "message": "صدر Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "كيفية التحديث"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 جاهز للتثبيت."
   },
