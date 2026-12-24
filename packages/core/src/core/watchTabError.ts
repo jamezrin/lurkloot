@@ -1,3 +1,4 @@
+import type { ManagedWatchTab } from "@lurkloot/shared/models";
 import type { SafeFetchFailure } from "./fetchError";
 
 // The host's WatchTabPort throws this when a watch tab shows something other
@@ -10,8 +11,13 @@ export class UnusableWatchTabError extends Error {
   readonly failure: SafeFetchFailure;
   readonly tabId: number;
   readonly openedManagedTab: boolean;
+  readonly unclosedTab?: ManagedWatchTab;
 
-  constructor(tabId: number, failure: SafeFetchFailure, options: { openedManagedTab: boolean }) {
+  constructor(
+    tabId: number,
+    failure: SafeFetchFailure,
+    options: { openedManagedTab: boolean; unclosedTab?: ManagedWatchTab },
+  ) {
     const detail = [
       failure.reason,
       failure.reference === undefined ? undefined : `reference ${failure.reference}`,
@@ -23,5 +29,6 @@ export class UnusableWatchTabError extends Error {
     this.failure = failure;
     this.tabId = tabId;
     this.openedManagedTab = options.openedManagedTab;
+    this.unclosedTab = options.unclosedTab;
   }
 }

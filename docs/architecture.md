@@ -2817,7 +2817,7 @@ Watch-tab preparation:
 - Briefly activates newly created, retargeted, missing-telemetry, stale-telemetry, or unhealthy-playback tabs when `keepFarmingVideosUnmuted` is enabled, then restores the previously active tab. This primes players that defer loading until foregrounded.
 - Stores extension-managed tab ids in scheduler state so stale managed tabs can be cleaned up without closing arbitrary matching user tabs.
 - Does not open a replacement while a stale managed tab it could not close is still open; the tick fails into the platform backoff instead.
-- Checks what the tab rendered when the platform supplies a `PageDocumentInspector` (Kick's `inspectKickDocument` in `src/core/kickPageDocument.ts`, wired per platform in `background.ts`; #794). Kick can serve its security-policy JSON in place of the channel page. A new tab that fails the check is closed at once. Either way the port throws `UnusableWatchTabError` (`@lurkloot/core/watchTabError`).
+- Checks what the tab rendered when the platform supplies a `PageDocumentInspector` (Kick's `inspectKickDocument` in `src/core/kickPageDocument.ts`, wired per platform in `background.ts`; #794). Kick can serve its security-policy JSON in place of the channel page. The host attempts to close a new tab that fails inspection immediately. If `closeOwnedTab` reports it still open, the error carries its managed handle in `unclosedTab`. Either way the port throws `UnusableWatchTabError` (`@lurkloot/core/watchTabError`).
 
 The scheduler treats `UnusableWatchTabError` as a platform error, not an authentication failure: the auth probe takes a different route and would report healthy on the next tick, reopening the tab every minute. It stops the rejected tab under the host's close policy, so the retry loads a fresh page, takes the exponential platform backoff, and counts a tab it opened only to reject toward the managed-tab breaker. The backoff spaces those opens too far apart to reach the churn limit, so a rejection that never lifts would reopen a tab every 30 minutes forever. Once the sustained failure flags the platform (`no_progress`, about 45 minutes in), the next rejected open calls `holdManagedTabBreaker`. The platform then stays parked until the user dismisses the prompt. With the critical-failure prompt turned off there is no breaker, and the platform keeps retrying at the backoff cap.
 
@@ -2826,6 +2826,8 @@ When a managed watch tab is manually closed, `background.ts` notifies the contro
 Stopping behavior depends on ownership and settings:
 
 - Extension-managed watch tabs are closed when `autoCloseFinishedDrops` allows it.
+- A refused close keeps both the session tab ID and the managed handle across pauses, sign-out, idle decisions and switches to tabless watching. The next stop retries the same tab. A resumed tab watch can reuse it.
+- A rejected document that could not be closed is marked `pendingClose` on its managed handle. After backoff, the scheduler retries cleanup before selecting a channel. Even a successful retry waits until the next tick to select a replacement. This holds with the critical-failure prompt off as well.
 - Reused user tabs are unmuted, unpinned, and left open.
 
 ## Watch streaks (#897, #1272)

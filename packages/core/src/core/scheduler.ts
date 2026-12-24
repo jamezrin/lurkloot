@@ -2125,24 +2125,17 @@ async function* suspendPlatformForAuthentication(
   platform: Platform,
   previous: WatchSession,
 ): AsyncGenerator<SchedulerEffect, void, unknown> {
-  try {
-    yield* yieldEffect({ type: "stopWatchTab", platform, session: previous });
-  } catch (error) {
-    emitDiagnostic(
-      tick.emit,
-      platform,
-      "warn",
-      error instanceof Error ? error.message : "Could not stop watch tab",
-    );
-  }
-  tick.state.sessions[platform] = clearedWatchSession(previous, {
-    status: "paused",
-    retryAfter: undefined,
-    message: "Authentication unavailable",
-    reasonCode: "authentication_unhealthy",
-  });
+  const tab = yield* stopWatchTab(tick, platform, previous);
+  tick.state.sessions[platform] = {
+    ...clearedWatchSession(previous, {
+      status: "paused",
+      retryAfter: undefined,
+      message: "Authentication unavailable",
+      reasonCode: "authentication_unhealthy",
+    }),
+    ...tab,
+  };
   tick.state.campaigns[platform] = [];
-  tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
   tick.state.managedPageContextTabs = yield* yieldEffect({
     type: "releasePageContexts",
     platform,
@@ -2203,15 +2196,17 @@ export async function* decidePlatformTick(
     // recovering on this (or any later) tick. Checked before every other gate
     // so nothing re-opens a tab behind the user's back.
     if (tick.state.manualClosePause?.[platform]) {
-      yield* yieldEffect({ type: "stopWatchTab", platform, session: previous });
-      tick.state.sessions[platform] = clearedWatchSession(previous, {
-        status: "paused",
-        errorChecks: 0,
-        retryAfter: undefined,
-        message: "Farming tab closed",
-        reasonCode: "manual_tab_close",
-      });
-      tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
+      const tab = yield* stopWatchTab(tick, platform, previous);
+      tick.state.sessions[platform] = {
+        ...clearedWatchSession(previous, {
+          status: "paused",
+          errorChecks: 0,
+          retryAfter: undefined,
+          message: "Farming tab closed",
+          reasonCode: "manual_tab_close",
+        }),
+        ...tab,
+      };
       tick.state.managedPageContextTabs = yield* yieldEffect({
         type: "releasePageContexts",
         platform,
@@ -2228,15 +2223,17 @@ export async function* decidePlatformTick(
     }
 
     if (pausedForManualWatch(settings, tick.state, platform)) {
-      yield* yieldEffect({ type: "stopWatchTab", platform, session: previous });
-      tick.state.sessions[platform] = clearedWatchSession(previous, {
-        status: "paused",
-        errorChecks: 0,
-        retryAfter: undefined,
-        message: "Manual watch detected",
-        reasonCode: "manual_watch",
-      });
-      tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
+      const tab = yield* stopWatchTab(tick, platform, previous);
+      tick.state.sessions[platform] = {
+        ...clearedWatchSession(previous, {
+          status: "paused",
+          errorChecks: 0,
+          retryAfter: undefined,
+          message: "Manual watch detected",
+          reasonCode: "manual_watch",
+        }),
+        ...tab,
+      };
       tick.state.managedPageContextTabs = yield* yieldEffect({
         type: "releasePageContexts",
         platform,
@@ -2258,16 +2255,18 @@ export async function* decidePlatformTick(
       // enabled; this one being off while the other still farms stays a
       // platform-scoped stop. Both reason codes remain meaningful.
       const automationOff = !isFarmingActive(settings);
-      yield* yieldEffect({ type: "stopWatchTab", platform, session: previous });
+      const tab = yield* stopWatchTab(tick, platform, previous);
       tick.state.campaigns[platform] = [];
-      tick.state.sessions[platform] = clearedWatchSession(previous, {
-        status: "paused",
-        errorChecks: 0,
-        retryAfter: undefined,
-        message: "Automation disabled",
-        reasonCode: automationOff ? "automation_disabled" : "platform_disabled",
-      });
-      tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
+      tick.state.sessions[platform] = {
+        ...clearedWatchSession(previous, {
+          status: "paused",
+          errorChecks: 0,
+          retryAfter: undefined,
+          message: "Automation disabled",
+          reasonCode: automationOff ? "automation_disabled" : "platform_disabled",
+        }),
+        ...tab,
+      };
       tick.state.managedPageContextTabs = yield* yieldEffect({
         type: "releasePageContexts",
         platform,
@@ -2568,6 +2567,14 @@ export async function* decidePlatformTick(
       return;
     }
 
+    // A rejected page cannot be reused. Spend this tick on its cleanup, even
+    // when the breaker is disabled. Selection may resume on the following tick.
+    if (tick.state.managedWatchTabs?.[platform]?.pendingClose) {
+      const tab = yield* stopWatchTab(tick, platform, previous);
+      tick.state.sessions[platform] = { ...previous, ...tab };
+      return;
+    }
+
     const selectionStartedAt = Date.now();
     const retentionCampaigns = discoveryFailed
       ? [
@@ -2749,11 +2756,10 @@ export async function* decidePlatformTick(
       );
       emitDiagnostic(emit, platform, decisionLevel, decision.reason);
     }
-    if (decision.action === "idle") {
-      yield* yieldEffect({ type: "stopWatchTab", platform, session: previous });
-      tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
-    }
     const session = sessionForDecision(decision, previous, shouldKeep);
+    if (decision.action === "idle") {
+      Object.assign(session, yield* stopWatchTab(tick, platform, previous));
+    }
     session.noProgressChannels = nextNoProgressChannels(
       previous,
       shouldKeep,
@@ -2780,16 +2786,14 @@ export async function* decidePlatformTick(
       // The `finally` below still applies the tick's observation, which is what
       // prunes the churn window and eventually releases the breaker.
       if (settings.criticalFailurePromptEnabled && isManagedTabBreakerOpen(tick.state, platform)) {
-        yield* yieldEffect({ type: "stopWatchTab", platform, session: previous });
-        tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
+        const tab = yield* stopWatchTab(tick, platform, previous);
         tick.state.sessions[platform] = {
           ...session,
           status: "idle",
           lastCheckedAt: new Date().toISOString(),
           message: "Paused after repeated tab reopening",
           reasonCode: "critical_failure",
-          tabId: undefined,
-          tabManagedByExtension: undefined,
+          ...tab,
           watchMode: undefined,
           tablessHeartbeat: undefined,
         };
@@ -2821,8 +2825,7 @@ export async function* decidePlatformTick(
       if (useTabless) {
         // Tabless: no video tab. Close any tab we previously opened for this
         // platform; the controller starts/keeps the heartbeat watcher.
-        yield* yieldEffect({ type: "stopWatchTab", platform, session: previous });
-        tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
+        const tab = yield* stopWatchTab(tick, platform, previous);
         session.watchMode = "tabless";
         session.tablessFallback = false;
         session.tablessFallbackAt = undefined;
@@ -2831,9 +2834,8 @@ export async function* decidePlatformTick(
         const recovered = previous.watchMode === "tabless" && previous.lastHeartbeatOk === true;
         session.tablessFallbackAttempts =
           sameChannel && !recovered ? previous.tablessFallbackAttempts : undefined;
-        session.tabId = undefined;
+        Object.assign(session, tab);
         session.watchTabOpenedAt = undefined;
-        session.tabManagedByExtension = undefined;
         // Carry heartbeat health across the same tabless channel. A switch or a
         // retry from a fallback tab starts over, so the failures that caused
         // the fallback cannot send the retry straight back to a tab.
@@ -3106,45 +3108,59 @@ function updateCampaignHolds(
   });
 }
 
-// Stops the watch for the daily pause (#1162) and returns the session without
-// it, leaving its status and backoff alone for the gate that ends the tick. A
-// tab the extension opened is closed whatever the auto-close setting says:
-// handing it back would unmute a stream inside the window the user set aside,
-// and a resume would open a second tab beside it. A close that fails keeps the
-// tab owned, so the next paused tick retries it and a resume closes it before
-// opening a replacement. No tab is opened here, so a persistent failure only
-// retries the close.
+// A stopped session can still own a tab. Keep both handles until the browser
+// confirms closure or hands the tab back under the user's auto-close policy.
+async function* stopWatchTab(
+  tick: SchedulerTickDraft,
+  platform: Platform,
+  previous: WatchSession,
+  forceClose = false,
+): AsyncGenerator<SchedulerEffect, Pick<WatchSession, "tabId" | "tabManagedByExtension">, unknown> {
+  const managed = tick.state.managedWatchTabs?.[platform];
+  const session =
+    managed && previous.tabId === undefined
+      ? { ...previous, tabId: managed.tabId, tabManagedByExtension: true }
+      : previous;
+  let outcome: WatchTabStopOutcome;
+  try {
+    outcome = yield* yieldEffect({
+      type: "stopWatchTab",
+      platform,
+      session,
+      ...(forceClose || managed?.pendingClose ? { closeManagedTab: true as const } : {}),
+    });
+  } catch (error) {
+    emitDiagnostic(
+      tick.emit,
+      platform,
+      "warn",
+      error instanceof Error ? error.message : "Could not stop watch tab",
+    );
+    outcome = "still_open";
+  }
+  if (outcome === "still_open" && session.tabId !== undefined && session.tabManagedByExtension) {
+    return { tabId: session.tabId, tabManagedByExtension: true };
+  }
+  tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
+  return { tabId: undefined, tabManagedByExtension: undefined };
+}
+
+// The daily pause always closes managed tabs. Handing one back would unmute
+// the stream during the pause. Preserve status and backoff for the next gate.
 async function* stopWatchForScheduledPause(
   tick: SchedulerTickDraft,
   platform: Platform,
   previous: WatchSession,
 ): AsyncGenerator<SchedulerEffect, WatchSession, unknown> {
-  const outcome = yield* yieldEffect({
-    type: "stopWatchTab",
-    platform,
-    session: previous,
-    closeManagedTab: true,
-  });
-  const stopped = clearedWatchSession(previous, {
-    status: previous.status,
-    message: previous.message,
-    reasonCode: previous.reasonCode,
-  });
-  if (outcome === "still_open" && previous.tabId !== undefined) {
-    emitDiagnostic(
-      tick.emit,
-      platform,
-      "warn",
-      `Could not close watch tab ${previous.tabId} for the daily watch pause; retrying on the next tick`,
-    );
-    return {
-      ...stopped,
-      tabId: previous.tabId,
-      tabManagedByExtension: previous.tabManagedByExtension,
-    };
-  }
-  tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
-  return stopped;
+  const tab = yield* stopWatchTab(tick, platform, previous, true);
+  return {
+    ...clearedWatchSession(previous, {
+      status: previous.status,
+      message: previous.message,
+      reasonCode: previous.reasonCode,
+    }),
+    ...tab,
+  };
 }
 
 // A watch tab that showed something other than the channel page (#794). Reusing
@@ -3176,21 +3192,35 @@ async function* dropUnusableWatchTab(
       }
     }
   }
-  try {
-    yield* yieldEffect({ type: "stopWatchTab", platform, session: previous });
-  } catch (stopError) {
-    emitDiagnostic(
-      tick.emit,
-      platform,
-      "warn",
-      stopError instanceof Error ? stopError.message : "Could not stop watch tab",
-    );
+  // The host already attempted cleanup for a fresh tab. A reused tab still
+  // needs the normal stop policy, including handoff of a user's own tab.
+  let retained = error.unclosedTab;
+  if (!error.openedManagedTab) {
+    const tab = yield* stopWatchTab(tick, platform, previous);
+    if (tab.tabId !== undefined) {
+      retained = tick.state.managedWatchTabs?.[platform];
+      if (!retained && previous.channel) {
+        retained = {
+          platform,
+          tabId: tab.tabId,
+          channelUrl: previous.channel.url,
+          ownedByExtension: true,
+        };
+      }
+    }
   }
-  tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
+  if (retained) {
+    tick.state.managedWatchTabs = {
+      ...tick.state.managedWatchTabs,
+      [platform]: { ...retained, pendingClose: true },
+    };
+  } else {
+    tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
+  }
   return {
     ...previous,
-    tabId: undefined,
-    tabManagedByExtension: undefined,
+    tabId: retained?.tabId,
+    tabManagedByExtension: retained?.ownedByExtension,
     watchTabOpenedAt: undefined,
     playback: undefined,
     playbackChecks: 0,

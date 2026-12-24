@@ -452,6 +452,49 @@ describe("scheduler tick decisions from plain inputs", () => {
     });
   });
 
+  it.each(["manual", "disabled", "signed out", "idle", "tabless"])(
+    "retains a refused close while %s and releases it after a successful retry",
+    async (gate) => {
+      const drops = [campaign("drops", [reward("first")])];
+      const creator = channel("creator");
+      const first = await decide(input(drops, creator));
+      const stopped = input(gate === "idle" ? [] : drops, creator, {
+        state: first.tick.state,
+        settings: settings({ tablessMode: gate === "tabless" }),
+      });
+      if (gate === "manual")
+        stopped.state.manualWatch = {
+          twitch: {
+            platform: "twitch",
+            tabId: 42,
+            active: true,
+            checkedAt: new Date().toISOString(),
+          },
+        };
+      if (gate === "disabled") stopped.settings.platform.twitch.enabled = false;
+      if (gate === "signed out")
+        stopped.state.authHealth = {
+          ...state.authHealth,
+          twitch: { status: "missing_credentials" },
+        };
+      const refused = await decide(stopped, { stopWatchTab: () => "still_open" });
+      expect(refused.tick.state.managedWatchTabs?.twitch?.tabId).toBe(7);
+      expect(refused.tick.state.sessions.twitch).toMatchObject({
+        tabId: 7,
+        tabManagedByExtension: true,
+      });
+      const retry = await decide(
+        { ...stopped, state: refused.tick.state },
+        { stopWatchTab: () => "stopped" },
+      );
+      expect(retry.effects.find((effect) => effect.type === "stopWatchTab")).toMatchObject({
+        session: { tabId: 7 },
+      });
+      expect(retry.tick.state.managedWatchTabs?.twitch).toBeUndefined();
+      expect(retry.tick.state.sessions.twitch.tabId).toBeUndefined();
+    },
+  );
+
   describe("a watch tab that did not show the channel page (#794)", () => {
     const blocked = {
       kind: "security_policy_blocked" as const,
@@ -528,6 +571,61 @@ describe("scheduler tick decisions from plain inputs", () => {
       });
       expect(tick.state.managedWatchTabs?.twitch).toBeUndefined();
       expect(tick.state.criticalHealth?.twitch?.managedTabOpens ?? []).toHaveLength(0);
+    });
+
+    it("retries cleanup for hours without replacing a rejected tab beside the original", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const creator = channel("creator");
+        const tab = {
+          platform: "twitch" as const,
+          tabId: 9,
+          channelUrl: creator.url,
+          ownedByExtension: true as const,
+        };
+        const start = Date.UTC(2026, 6, 1);
+        let current = state;
+        let opens = 0;
+        const step = async (minute: number, close: boolean) => {
+          vi.setSystemTime(start + minute * 60_000);
+          const { tick, effects } = await decide(
+            input(drops(), creator, {
+              state: current,
+              settings: settings({ criticalFailurePromptEnabled: false }),
+            }),
+            {
+              openWatchTab: () => {
+                opens++;
+                throw new UnusableWatchTabError(9, blocked, {
+                  openedManagedTab: true,
+                  unclosedTab: tab,
+                });
+              },
+              stopWatchTab: () => (close ? "stopped" : "still_open"),
+            },
+          );
+          if (minute > 0 && minute <= 360) {
+            expect(effects.find((effect) => effect.type === "stopWatchTab")).toMatchObject({
+              session: { tabId: 9 },
+              closeManagedTab: true,
+            });
+          }
+          current = tick.state;
+        };
+        for (let minute = 0; minute < 360; minute++) {
+          await step(minute, false);
+          expect(current.managedWatchTabs?.twitch).toMatchObject(tab);
+          expect(current.sessions.twitch.tabId).toBe(9);
+        }
+        await step(360, true);
+        expect(current.managedWatchTabs?.twitch).toBeUndefined();
+        expect(current.sessions.twitch.tabId).toBeUndefined();
+        expect(opens).toBe(1);
+        await step(361, false);
+        expect(opens).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("does not reopen the tab on the next tick", async () => {

@@ -1098,6 +1098,21 @@ describe("tab manager", () => {
       expect(browser.tabs.remove).toHaveBeenCalledWith(9);
     });
 
+    it("reports a rejected new tab the browser could not close", async () => {
+      const browser = inspectedBrowser({ usable: false, failure: blockedFailure });
+      browser.tabs.remove.mockRejectedValue(new Error("Tabs cannot be edited right now"));
+      browser.tabs.get.mockResolvedValue({ ...reusedKickTab, id: 9 });
+
+      await expect(
+        openPinnedMutedTabWithBrowser(registry, browser, kickChannel, undefined, {
+          inspectDocument: inspectKickDocument,
+        }),
+      ).rejects.toMatchObject({
+        openedManagedTab: true,
+        unclosedTab: { tabId: 9, channelUrl: kickChannel.url, ownedByExtension: true },
+      });
+    });
+
     it("rejects a reused tab without closing or replacing it, leaving that to the scheduler", async () => {
       const browser = inspectedBrowser({ usable: false, failure: blockedFailure });
       browser.tabs.get.mockResolvedValue(reusedKickTab);

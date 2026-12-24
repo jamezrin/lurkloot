@@ -400,15 +400,13 @@ export async function openPinnedMutedTabWithBrowser(
     }
     tabOptions.signal?.throwIfAborted();
   } catch (error) {
-    // Nothing will commit a tab whose preparation failed or was cancelled (a
-    // host reset aborts the tick), so it is closed here rather than left open
-    // with no record of it.
-    if (browserApi.tabs.remove) {
-      try {
-        await closeTab(registry, browserApi, tab.id, "extension-cleanup");
-      } catch {
-        // The new managed tab may already have been closed independently.
-      }
+    // Cleanup must run even when the signal that cancelled preparation has fired.
+    const closed = await closeOwnedTab(registry, browserApi, tab.id, "extension-cleanup");
+    if (closed.outcome === "open" && error instanceof UnusableWatchTabError) {
+      throw new UnusableWatchTabError(tab.id, error.failure, {
+        openedManagedTab: true,
+        unclosedTab: managedTab(channel, tab.id),
+      });
     }
     throw error;
   }

@@ -418,6 +418,8 @@ export type WatchReasonCode =
   | "permission_missing";
 
 export interface ManagedWatchTab {
+  // A rejected document is only eligible for cleanup, never for reuse.
+  pendingClose?: true;
   platform: Platform;
   tabId: number;
   channelUrl: string;
