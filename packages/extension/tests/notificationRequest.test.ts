@@ -1,0 +1,178 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { postNotification } from "@lurkloot/core/notifications/request";
+import type {
+  NotificationDeliveryOutcome,
+  NotificationFetch,
+} from "@lurkloot/core/notifications/types";
+
+// The one POST every notification channel makes (#1450): what it sends, that
+// it never follows a redirect, and how it bounds an answer it cannot trust.
+
+const URL_WITH_SECRET = "https://example.com/hook/s3cret-t0ken";
+const signal = () => new AbortController().signal;
+const delivered = (status: number): NotificationDeliveryOutcome => ({ kind: "delivered", status });
+
+const respond = (status: number, body: BodyInit | null = null, headers?: Record<string, string>) =>
+  vi.fn<NotificationFetch>(async () => new Response(body, { status, headers }));
+
+describe("postNotification", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("posts JSON with the channel's own headers, no credentials, referrer or cache", async () => {
+    const fetch = respond(200);
+    await postNotification(
+      fetch,
+      {
+        url: URL_WITH_SECRET,
+        headers: { authorization: "Bearer x" },
+        body: { a: "ä" },
+        read: delivered,
+      },
+      signal(),
+    );
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe(URL_WITH_SECRET);
+    expect(init).toMatchObject({
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer x" },
+      body: '{"a":"ä"}',
+      credentials: "omit",
+      redirect: "manual",
+      referrerPolicy: "no-referrer",
+      cache: "no-store",
+    });
+  });
+
+  it.each([301, 302, 303, 307, 308])(
+    "never follows a %i, and says it is a redirect",
+    async (status) => {
+      const read = vi.fn(delivered);
+      const fetch = respond(status, null, { location: "https://elsewhere.example/" });
+      await expect(
+        postNotification(fetch, { url: URL_WITH_SECRET, body: {}, read }, signal()),
+      ).resolves.toEqual({ kind: "unavailable", status, problem: "redirect" });
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(read).not.toHaveBeenCalled();
+    },
+  );
+
+  it("recognizes a redirect a browser's fetch hides", async () => {
+    const opaque = { type: "opaqueredirect", status: 0, headers: new Headers(), body: null };
+    const fetch = vi.fn<NotificationFetch>(async () => opaque as unknown as Response);
+    await expect(
+      postNotification(fetch, { url: URL_WITH_SECRET, body: {}, read: delivered }, signal()),
+    ).resolves.toEqual({ kind: "unavailable", problem: "redirect" });
+  });
+
+  it.each([
+    ["a number of seconds", "2.5", undefined, 2500],
+    ["a date", new Date(Date.parse("2026-12-24T10:00:30Z")).toUTCString(), undefined, 30_000],
+    ["a date gone by", new Date(0).toUTCString(), undefined, 0],
+    ["the body, when the header says nothing", "soon", { wait: 4 }, 4000],
+    ["a minute, when neither does", undefined, { wait: "x" }, 60_000],
+  ])("reads a rate limit's wait from %s", async (_, header, body, retryAfterMs) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2026-12-24T10:00:00Z");
+    const fetch = respond(
+      429,
+      body ? JSON.stringify(body) : null,
+      header ? { "retry-after": header } : undefined,
+    );
+    await expect(
+      postNotification(
+        fetch,
+        {
+          url: URL_WITH_SECRET,
+          body: {},
+          read: delivered,
+          retryAfterSeconds: (json) => (json as { wait?: unknown } | undefined)?.wait,
+        },
+        signal(),
+      ),
+    ).resolves.toEqual({ kind: "rate_limited", status: 429, retryAfterMs });
+  });
+
+  const readJson = async (body: BodyInit | null) => {
+    let seen: unknown = "unread";
+    await postNotification(
+      respond(200, body),
+      {
+        url: URL_WITH_SECRET,
+        body: {},
+        read: async (status, json) => {
+          seen = await json();
+          return delivered(status);
+        },
+      },
+      signal(),
+    );
+    return seen;
+  };
+
+  it("reads a JSON answer, and nothing from one that is empty, broken or too long", async () => {
+    await expect(readJson('{"id":"é"}')).resolves.toEqual({ id: "é" });
+    await expect(readJson(null)).resolves.toBeUndefined();
+    await expect(readJson("<html>")).resolves.toBeUndefined();
+    await expect(readJson(JSON.stringify("x".repeat(100_000)))).resolves.toBeUndefined();
+  });
+
+  it("stops reading an answer that never ends", async () => {
+    let pulled = 0;
+    const cancel = vi.fn();
+    const endless = new ReadableStream({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(8192));
+      },
+      cancel,
+    });
+    await expect(readJson(endless)).resolves.toBeUndefined();
+    expect(pulled).toBeLessThan(20);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("leaves an answer it does not need unread, and lets it go", async () => {
+    const cancel = vi.fn();
+    const fetch = vi.fn<NotificationFetch>(
+      async () => new Response(new ReadableStream({ cancel }), { status: 200 }),
+    );
+    await expect(
+      postNotification(fetch, { url: URL_WITH_SECRET, body: {}, read: delivered }, signal()),
+    ).resolves.toEqual({ kind: "delivered", status: 200 });
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("ends a stalled answer at the timeout", async () => {
+    vi.useFakeTimers();
+    const stalled = vi.fn<NotificationFetch>(
+      async () => new Response(new ReadableStream({ start() {} }), { status: 200 }),
+    );
+    const outcome = postNotification(
+      stalled,
+      {
+        url: URL_WITH_SECRET,
+        body: {},
+        read: async (status, json) => {
+          await json();
+          return delivered(status);
+        },
+      },
+      signal(),
+    );
+    await vi.advanceTimersByTimeAsync(8_000);
+    await expect(outcome).resolves.toEqual({ kind: "timeout" });
+  });
+
+  it("carries nothing of an error that quotes the address", async () => {
+    const fetch = vi.fn<NotificationFetch>(async () => {
+      throw new TypeError(`Failed to parse URL from ${URL_WITH_SECRET}`, {
+        cause: new Error(URL_WITH_SECRET),
+      });
+    });
+    await expect(
+      postNotification(fetch, { url: URL_WITH_SECRET, body: {}, read: delivered }, signal()),
+    ).resolves.toEqual({ kind: "network" });
+  });
+});

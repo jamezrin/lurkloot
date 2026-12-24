@@ -767,11 +767,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Itu bukan URL webhook Discord. Salin dari pengaturan Integrasi saluran; URL-nya diawali dengan https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "Topik ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Kirim juga peringatan di atas ke topik ntfy, di ntfy.sh atau di server Anda sendiri. Siapa pun yang tahu URL topik terbuka bisa membacanya, jadi pilih nama topik yang sulit ditebak."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "URL topik"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "Itu bukan URL topik. Isinya alamat server dan nama topik, seperti https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Token akses (hanya jika topik membutuhkannya)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "Itu bukan token akses ntfy. Salin dari akun ntfy Anda; token itu diawali tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "Server ntfy menolak akses ke topik ini. Periksa token akses, dan apakah token itu boleh menulis ke topik."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "Alamat ini tidak menerima pesan sebagai topik ntfy. Periksa URL topik."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Bot Telegram"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Kirim juga peringatan di atas ke obrolan Telegram, dari bot Anda sendiri. Buat bot dengan @BotFather, lalu kirimi bot pesan atau tambahkan ke grup."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Token bot"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "Itu bukan token bot. Salin dari @BotFather; isinya angka, titik dua, dan kode panjang."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "ID obrolan"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "Itu bukan ID obrolan. ID berupa angka, yang diawali tanda minus untuk grup, atau @name dari kanal publik."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram tidak menerima token bot ini. Salin lagi dari @BotFather."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "Bot tidak bisa menulis di obrolan ini. Periksa ID obrolan, dan pastikan Anda sudah mengirim pesan ke bot atau menambahkannya ke grup."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "Webhook JSON"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Kirim juga setiap peringatan di atas sebagai JSON ke alamat milik Anda, seperti server otomasi rumah. Tempel URL-nya, atau biarkan kosong."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot tidak bisa memakai alamat ini. Alamat harus diawali http:// atau https://, dan tidak boleh berisi nama pengguna, kata sandi, atau #."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "Server menolak akses. Periksa apakah URL sudah lengkap, dengan kunci yang dibutuhkannya."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "Server tidak punya apa-apa di alamat ini. Periksa URL."
+  },
   "notificationChannelTestButton": {
     "message": "Kirim tes"
   },
   "notificationChannelTestSent": {
-    "message": "Pesan tes terkirim. Periksa saluran tersebut."
+    "message": "Pesan tes terkirim. Periksa apakah sudah sampai."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord tidak lagi menerima webhook ini. Mungkin sudah dihapus; tempel URL baru."
@@ -782,8 +845,20 @@
   "notificationChannelTestUnreachable": {
     "message": "Tidak bisa terhubung ke $1. Periksa koneksi lalu coba lagi."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Tidak bisa menghubungi server. Periksa alamatnya, dan pastikan server berjalan serta bisa dijangkau dari tempat Lurkloot berjalan."
+  },
+  "notificationChannelTestServerError": {
+    "message": "Server menjawab dengan galat $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "Alamat ini dialihkan ke alamat lain, yang tidak diikuti Lurkloot. Masukkan alamat akhirnya."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 tidak menerima pesan tes."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "Token akses yang tersimpan milik server sebelumnya, jadi token itu dihapus. Masukkan token untuk server ini jika dibutuhkan."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Diatur oleh $1 di tempat Lurkloot berjalan. Ubah di sana."

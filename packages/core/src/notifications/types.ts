@@ -1,3 +1,4 @@
+import type { NotificationSetupProblem } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";
 import type {
   NotificationChannelId,
@@ -14,6 +15,8 @@ import type {
 // Named EngineNotification rather than Notification: core compiles with the
 // DOM library, where a missed import would silently resolve to the DOM global.
 
+// These names are public: the JSON webhook sends them, and people's automations
+// match on them. Add to them, and to the guide's list; never rename one.
 export type NotificationType =
   | "reward_earned"
   | "reward_claimed"
@@ -21,7 +24,7 @@ export type NotificationType =
   | "no_drops_left"
   | "test";
 
-interface NotificationBase<T extends NotificationType> {
+export interface NotificationBase<T extends NotificationType = NotificationType> {
   type: T;
   // The already-localized OS notification copy.
   title: string;
@@ -57,17 +60,18 @@ export type EngineNotification<T extends NotificationType = NotificationType> =
   T extends NotificationType ? NotificationBase<T> & NotificationPayloads[T] : never;
 
 // What one request to a channel came to. Never carries a URL, a token or an
-// error's message.
+// error's message. The kind decides what the owner does next. `problem` is only
+// for the user: what about the setup to check, when the answer says it.
 export type NotificationDeliveryOutcome =
   | { kind: "delivered"; status?: number }
   // The service says the setup no longer works (a deleted webhook, a revoked
   // token): the owner stops using it until it changes or a test succeeds.
-  | { kind: "unauthorized"; status?: number }
+  | { kind: "unauthorized"; status?: number; problem?: NotificationSetupProblem }
   | { kind: "rate_limited"; retryAfterMs: number; status?: number }
   // The service refused this message.
-  | { kind: "rejected"; status?: number }
-  // The service is down.
-  | { kind: "unavailable"; status?: number }
+  | { kind: "rejected"; status?: number; problem?: NotificationSetupProblem }
+  // The service is down, or answers in a way that may change by itself.
+  | { kind: "unavailable"; status?: number; problem?: NotificationSetupProblem }
   | { kind: "network" }
   | { kind: "timeout" }
   // The owner's signal aborted: shutdown or reset, nothing to report.

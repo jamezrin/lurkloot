@@ -80,6 +80,11 @@ const MUTATIONS: Record<string, unknown> = {
   },
   "notifications.discord.webhookUrl":
     "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456",
+  "notifications.ntfy.topicUrl": "https://ntfy.example/drops-4711",
+  "notifications.ntfy.accessToken": "tk_AbCdEf0123456789AbCdEf0123456",
+  "notifications.telegram.botToken": "123456789:AbCdEfGhIjKlMnOpQrStUvWxYz012345678",
+  "notifications.telegram.chatId": "-1001234567890",
+  "notifications.webhook.url": "https://hooks.example/lurkloot?key=1",
   "platform.twitch.enabled": false,
   "platform.twitch.watchSourcePriority": ["watchlist", "drops", "nopixel", "fortnite", "alienware"],
   "platform.twitch.watchlistChannels": ["alpha", "beta", "gamma"],

@@ -767,11 +767,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Это не URL вебхука Discord. Скопируйте его в настройках «Интеграции» канала; он начинается с https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "Тема ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Также отправлять оповещения выше в тему ntfy, на ntfy.sh или на собственном сервере. Любой, кто знает URL открытой темы, может её читать, поэтому выберите название темы, которое трудно угадать."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "URL темы"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "Это не URL темы. Он состоит из адреса сервера и названия темы, например https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Токен доступа (только если тема его требует)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "Это не токен доступа ntfy. Скопируйте его из своей учётной записи ntfy; он начинается с tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "Сервер ntfy отказал в доступе к этой теме. Проверьте токен доступа и то, что он разрешает запись в тему."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "Этот адрес не принял сообщение как тему ntfy. Проверьте URL темы."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Бот Telegram"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Также отправлять оповещения выше в чат Telegram, через собственного бота. Создайте бота через @BotFather, затем отправьте ему сообщение или добавьте его в группу."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Токен бота"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "Это не токен бота. Скопируйте его из @BotFather; он состоит из числа, двоеточия и длинного кода."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "ID чата"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "Это не ID чата. Это число, которое для группы начинается со знака минус, или @name публичного канала."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram не принимает этот токен бота. Скопируйте его из @BotFather ещё раз."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "Бот не может писать в этот чат. Проверьте ID чата и то, отправили ли вы боту сообщение или добавили его в группу."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON-вебхук"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Также отправлять каждое оповещение выше в формате JSON на ваш собственный адрес, например на сервер домашней автоматизации. Вставьте его URL или оставьте поле пустым."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot не может использовать этот адрес. Он должен начинаться с http:// или https:// и не должен содержать имя пользователя, пароль или #."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "Сервер отказал в доступе. Проверьте, что URL полный, вместе с ключом, если он нужен."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "По этому адресу на сервере ничего нет. Проверьте URL."
+  },
   "notificationChannelTestButton": {
     "message": "Отправить тест"
   },
   "notificationChannelTestSent": {
-    "message": "Тестовое сообщение отправлено. Проверьте канал."
+    "message": "Тестовое сообщение отправлено. Проверьте, что оно пришло."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord больше не принимает этот вебхук. Возможно, его удалили; вставьте новый URL."
@@ -782,8 +845,20 @@
   "notificationChannelTestUnreachable": {
     "message": "Не удалось подключиться к $1. Проверьте соединение и попробуйте снова."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Не удалось подключиться к серверу. Проверьте адрес, а также то, что сервер работает и доступен оттуда, где запущен Lurkloot."
+  },
+  "notificationChannelTestServerError": {
+    "message": "Сервер ответил ошибкой $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "Этот адрес перенаправляет на другой, на который Lurkloot не переходит. Введите конечный адрес."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 не принял тестовое сообщение."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "Сохранённый токен доступа относился к предыдущему серверу, поэтому он был удалён. Введите токен для этого сервера, если он нужен."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Задаётся переменной $1 там, где запущен Lurkloot. Измените её там."

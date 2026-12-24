@@ -767,11 +767,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Das ist keine Discord-Webhook-URL. Kopiere sie aus den Integrationen-Einstellungen des Kanals; sie beginnt mit https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "ntfy-Thema"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Schicke die Benachrichtigungen oben zusätzlich an ein ntfy-Thema, auf ntfy.sh oder auf deinem eigenen Server. Wer die URL eines offenen Themas kennt, kann es lesen. Wähle deshalb einen schwer zu erratenden Themennamen."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "Themen-URL"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "Das ist keine Themen-URL. Sie besteht aus der Adresse des Servers und dem Namen des Themas, zum Beispiel https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Zugriffstoken (nur, wenn das Thema eines braucht)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "Das ist kein ntfy-Zugriffstoken. Kopiere es aus deinem ntfy-Konto; es beginnt mit tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "Der ntfy-Server hat den Zugriff auf dieses Thema verweigert. Prüfe das Zugriffstoken und ob es in das Thema schreiben darf."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "Diese Adresse hat die Nachricht nicht als ntfy-Thema angenommen. Prüfe die Themen-URL."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram-Bot"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Schicke die Benachrichtigungen oben zusätzlich an einen Telegram-Chat, über deinen eigenen Bot. Erstelle den Bot mit @BotFather und schicke ihm dann eine Nachricht oder füge ihn zur Gruppe hinzu."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Bot-Token"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "Das ist kein Bot-Token. Kopiere es von @BotFather; es besteht aus einer Zahl, einem Doppelpunkt und einem langen Code."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "Chat-ID"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "Das ist keine Chat-ID. Sie besteht aus einer Zahl, die bei einer Gruppe mit einem Minuszeichen beginnt, oder aus dem @name eines öffentlichen Kanals."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram akzeptiert dieses Bot-Token nicht. Kopiere es noch einmal von @BotFather."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "Der Bot kann in diesen Chat nicht schreiben. Prüfe die Chat-ID und ob du dem Bot eine Nachricht geschickt oder ihn zur Gruppe hinzugefügt hast."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON-Webhook"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Schicke jede Benachrichtigung oben zusätzlich als JSON an eine eigene Adresse, zum Beispiel an einen Smart-Home-Server. Füge deren URL ein oder lass das Feld leer."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot kann diese Adresse nicht verwenden. Sie muss mit http:// oder https:// beginnen und darf keinen Benutzernamen, kein Passwort und kein # enthalten."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "Der Server hat den Zugriff verweigert. Prüfe, ob die URL vollständig ist, mit dem Schlüssel, den sie braucht."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "Der Server hat unter dieser Adresse nichts. Prüfe die URL."
+  },
   "notificationChannelTestButton": {
     "message": "Test senden"
   },
   "notificationChannelTestSent": {
-    "message": "Testnachricht gesendet. Prüfe den Kanal."
+    "message": "Testnachricht gesendet. Prüfe, ob sie angekommen ist."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord akzeptiert diesen Webhook nicht mehr. Er wurde vermutlich gelöscht; füge eine neue URL ein."
@@ -782,8 +845,20 @@
   "notificationChannelTestUnreachable": {
     "message": "Verbindung zu $1 nicht möglich. Prüfe die Verbindung und versuche es erneut."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Server läuft und von dort aus erreichbar ist, wo Lurkloot läuft."
+  },
+  "notificationChannelTestServerError": {
+    "message": "Der Server hat mit dem Fehler $1 geantwortet."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "Diese Adresse leitet auf eine andere weiter, der Lurkloot nicht folgt. Gib die endgültige Adresse ein."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 hat die Testnachricht nicht angenommen."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "Das gespeicherte Zugriffstoken gehörte zum vorherigen Server und wurde deshalb entfernt. Gib das Token für diesen Server ein, falls er eines braucht."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Festgelegt über $1 dort, wo Lurkloot läuft. Ändere es dort."

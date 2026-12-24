@@ -767,11 +767,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "این نشانی وب‌هوک Discord نیست. آن را از تنظیمات Integrations کانال کپی کنید؛ با https://discord.com/api/webhooks/ شروع می‌شود."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "موضوع ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "هشدارهای بالا را همچنین به یک موضوع ntfy ارسال کنید، روی ntfy.sh یا روی سرور خودتان. هرکس نشانی یک موضوع باز را داشته باشد می‌تواند آن را بخواند، پس نامی انتخاب کنید که حدس زدنش سخت باشد."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "نشانی موضوع"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "این نشانی موضوع نیست. نشانی سرور و نام موضوع است، مانند https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "توکن دسترسی (فقط اگر موضوع به آن نیاز دارد)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "این توکن دسترسی ntfy نیست. آن را از حساب ntfy خود کپی کنید؛ با tk_ شروع می‌شود."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "سرور ntfy دسترسی به این موضوع را رد کرد. توکن دسترسی را بررسی کنید و اینکه اجازهٔ نوشتن در موضوع را دارد."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "این نشانی پیام را به‌عنوان موضوع ntfy نپذیرفت. نشانی موضوع را بررسی کنید."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "ربات Telegram"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "هشدارهای بالا را همچنین به یک گفتگوی Telegram از ربات خودتان ارسال کنید. ربات را با @BotFather بسازید، سپس برایش پیامی بفرستید یا آن را به گروه اضافه کنید."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "توکن ربات"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "این توکن ربات نیست. آن را از @BotFather کپی کنید؛ یک عدد، یک دونقطه و یک کد بلند است."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "شناسهٔ گفتگو"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "این شناسهٔ گفتگو نیست. یک عدد است که برای گروه با علامت منفی شروع می‌شود، یا @name یک کانال عمومی."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram این توکن ربات را نمی‌پذیرد. دوباره آن را از @BotFather کپی کنید."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "ربات نمی‌تواند در این گفتگو بنویسد. شناسهٔ گفتگو را بررسی کنید و اینکه پیامی برای ربات فرستاده‌اید یا آن را به گروه اضافه کرده‌اید."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "وب‌هوک JSON"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "هر هشدار بالا را به‌صورت JSON به یک نشانی دلخواه خودتان هم بفرستید، مثلاً یک سرور خانهٔ هوشمند. نشانی آن را بچسبانید یا این بخش را خالی بگذارید."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot نمی‌تواند از این نشانی استفاده کند. باید با http:// یا https:// شروع شود و نام کاربری، رمز عبور یا # نداشته باشد."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "سرور دسترسی را رد کرد. بررسی کنید که نشانی کامل باشد، همراه با هر کلیدی که لازم دارد."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "سرور در این نشانی چیزی ندارد. نشانی را بررسی کنید."
+  },
   "notificationChannelTestButton": {
     "message": "ارسال آزمایشی"
   },
   "notificationChannelTestSent": {
-    "message": "پیام آزمایشی ارسال شد. کانال را بررسی کنید."
+    "message": "پیام آزمایشی ارسال شد. بررسی کنید که رسیده باشد."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord دیگر این وب‌هوک را نمی‌پذیرد. ممکن است حذف شده باشد؛ نشانی جدید را بچسبانید."
@@ -782,8 +845,20 @@
   "notificationChannelTestUnreachable": {
     "message": "اتصال به $1 برقرار نشد. اتصال را بررسی کنید و دوباره امتحان کنید."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "به سرور نرسیدیم. نشانی را بررسی کنید و اینکه سرور روشن باشد و از محلی که Lurkloot اجرا می‌شود در دسترس باشد."
+  },
+  "notificationChannelTestServerError": {
+    "message": "سرور با خطای $1 پاسخ داد."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "این نشانی به نشانی دیگری هدایت می‌شود که Lurkloot دنبال نمی‌کند. نشانی نهایی را وارد کنید."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 پیام آزمایشی را نپذیرفت."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "توکن دسترسی ذخیره‌شده مربوط به سرور قبلی بود، پس حذف شد. اگر این سرور به آن نیاز دارد، توکن آن را وارد کنید."
   },
   "notificationChannelEnvironmentNote": {
     "message": "با متغیر $1 در محلی که Lurkloot اجرا می‌شود تنظیم شده است. برای تغییر، همان‌جا آن را عوض کنید."

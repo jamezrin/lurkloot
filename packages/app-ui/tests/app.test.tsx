@@ -519,6 +519,34 @@ describe("app over the control plane", () => {
     );
   });
 
+  it("shows that a saved token did not follow its address to another server", async () => {
+    const { container } = await mountApp();
+    await openAllAccountsSettings(container);
+    const channel = () =>
+      container.querySelector('[data-notification-channel="ntfy"]') as HTMLElement;
+    const field = (key: string) =>
+      channel().querySelector(`[data-notification-field="${key}"]`) as HTMLInputElement;
+    const enter = (key: string, value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          field(key),
+          value,
+        );
+        field(key).dispatchEvent(new Event("input", { bubbles: true }));
+        field(key).dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      });
+    await vi.waitFor(() => expect(channel()).not.toBeNull());
+    await enter("topicUrl", "https://ntfy.example/drops-4711");
+    await enter("accessToken", "tk_AbCdEf0123456789AbCdEf0123456");
+    await vi.waitFor(() => expect(field("accessToken").value).toMatch(/^•+$/));
+    await enter("topicUrl", "https://other.example/drops-4711");
+    await vi.waitFor(() => expect(field("accessToken").value).toBe(""));
+    expect(field("topicUrl").value).not.toBe("");
+    expect(channel().querySelector("[data-notification-status]")?.textContent).toBe(
+      text("notificationChannelSecretRemoved"),
+    );
+  });
+
   it("keeps a Discord webhook set by serve's environment read-only", async () => {
     const client = fixtureClient();
     const request = client.request;

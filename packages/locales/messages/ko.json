@@ -767,11 +767,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Discord 웹후크 URL이 아닙니다. 채널의 연동 설정에서 복사하세요. URL은 https://discord.com/api/webhooks/ 로 시작합니다."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "ntfy 주제"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "위의 알림을 ntfy 주제로도 보냅니다. ntfy.sh나 직접 운영하는 서버를 사용할 수 있습니다. 공개 주제의 URL을 아는 사람은 누구나 읽을 수 있으므로, 추측하기 어려운 주제 이름을 고르세요."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "주제 URL"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "주제 URL이 아닙니다. 서버 주소와 주제 이름을 포함한 URL이어야 하며, 예를 들어 https://ntfy.sh/my-topic 같은 형식입니다."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "액세스 토큰 (주제에 필요한 경우에만)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "ntfy 액세스 토큰이 아닙니다. ntfy 계정에서 복사하세요. tk_로 시작합니다."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "ntfy 서버가 이 주제에 대한 접근을 거부했습니다. 액세스 토큰과 해당 주제에 쓸 권한이 있는지 확인하세요."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "이 주소가 메시지를 ntfy 주제로 받아들이지 않았습니다. 주제 URL을 확인하세요."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram 봇"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "위의 알림을 직접 만든 봇을 통해 Telegram 채팅으로도 보냅니다. @BotFather로 봇을 만든 다음, 봇에게 메시지를 보내거나 그룹에 추가하세요."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "봇 토큰"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "봇 토큰이 아닙니다. @BotFather에서 복사하세요. 숫자, 콜론, 긴 코드로 이루어져 있습니다."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "채팅 ID"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "채팅 ID가 아닙니다. 그룹이면 마이너스 기호로 시작하는 숫자이고, 공개 채널이면 @name입니다."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram이 이 봇 토큰을 받아들이지 않습니다. @BotFather에서 다시 복사하세요."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "봇이 이 채팅에 쓸 수 없습니다. 채팅 ID를 확인하고, 봇에게 메시지를 보냈는지 또는 그룹에 추가했는지 확인하세요."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON 웹후크"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "위의 각 알림을 JSON으로 직접 관리하는 주소로도 보냅니다. 예를 들어 홈 자동화 서버가 될 수 있습니다. URL을 붙여넣거나 비워 두세요."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot이 이 주소를 사용할 수 없습니다. http:// 또는 https://로 시작해야 하며, 사용자 이름, 비밀번호 또는 #이 없어야 합니다."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "서버가 접근을 거부했습니다. 필요한 키를 포함해 URL이 완전한지 확인하세요."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "서버의 이 주소에는 아무것도 없습니다. URL을 확인하세요."
+  },
   "notificationChannelTestButton": {
     "message": "테스트 전송"
   },
   "notificationChannelTestSent": {
-    "message": "테스트 메시지를 보냈습니다. 채널을 확인하세요."
+    "message": "테스트 메시지를 보냈습니다. 도착했는지 확인하세요."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord가 이 웹후크를 더 이상 받지 않습니다. 삭제되었을 수 있습니다. 새 URL을 붙여넣으세요."
@@ -782,8 +845,20 @@
   "notificationChannelTestUnreachable": {
     "message": "$1에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "서버에 연결할 수 없습니다. 주소를 확인하고, 서버가 실행 중이며 Lurkloot이 실행되는 곳에서 접근할 수 있는지 확인하세요."
+  },
+  "notificationChannelTestServerError": {
+    "message": "서버가 오류 $1로 응답했습니다."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "이 주소는 다른 주소로 리디렉션되는데, Lurkloot은 이를 따라가지 않습니다. 최종 주소를 입력하세요."
+  },
   "notificationChannelTestFailed": {
     "message": "$1: 테스트 메시지를 받아들이지 않았습니다."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "저장된 액세스 토큰은 이전 서버의 것이었으므로 삭제되었습니다. 이 서버에 필요하다면 이 서버용 토큰을 입력하세요."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Lurkloot이 실행되는 곳의 $1 환경 변수로 설정됩니다. 변경하려면 그곳에서 수정하세요."

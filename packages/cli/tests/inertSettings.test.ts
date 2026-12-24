@@ -144,6 +144,11 @@ const BACKING: Record<string, Backing> = {
   "notifications.discord.webhookUrl": engine(
     "controller notifications, also posted to the Discord webhook",
   ),
+  "notifications.ntfy.topicUrl": engine("controller notifications, also posted to the ntfy topic"),
+  "notifications.ntfy.accessToken": engine("the ntfy request's Authorization header"),
+  "notifications.telegram.botToken": engine("controller notifications, also sent by the bot"),
+  "notifications.telegram.chatId": engine("the chat the bot sends them to"),
+  "notifications.webhook.url": engine("controller notifications, also posted to the address"),
   "twitchExtensions.nopixel.enabled": engine("supplemental source selection and driver admission"),
   "twitchExtensions.nopixel.autoOpenPacks": engine("NoPixel driver pack opening"),
   "twitchExtensions.fortnite.enabled": engine("supplemental source selection and driver admission"),

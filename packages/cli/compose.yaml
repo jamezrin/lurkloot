@@ -22,9 +22,16 @@ services:
       # Optional: 1 turns the access check off for everyone who can reach the port,
       # over the token and the list above.
       LURKLOOT_SERVE_INSECURE: ${LURKLOOT_SERVE_INSECURE:-}
-      # Optional: also post reward and no-drops alerts to this Discord webhook.
-      # Set it in .env; empty leaves it off (or to settings.notifications.discord.webhookUrl).
+      # Optional: also send reward and no-drops alerts to these places. Set the ones
+      # you use in .env; an empty one leaves it to settings.notifications in config.json.
       LURKLOOT_DISCORD_WEBHOOK_URL: ${LURKLOOT_DISCORD_WEBHOOK_URL:-}
+      # The token only for a topic that needs one, and then beside the topic's URL here.
+      LURKLOOT_NTFY_TOPIC_URL: ${LURKLOOT_NTFY_TOPIC_URL:-}
+      LURKLOOT_NTFY_ACCESS_TOKEN: ${LURKLOOT_NTFY_ACCESS_TOKEN:-}
+      LURKLOOT_TELEGRAM_BOT_TOKEN: ${LURKLOOT_TELEGRAM_BOT_TOKEN:-}
+      LURKLOOT_TELEGRAM_CHAT_ID: ${LURKLOOT_TELEGRAM_CHAT_ID:-}
+      # Any http or https address, which gets each alert as JSON.
+      LURKLOOT_WEBHOOK_URL: ${LURKLOOT_WEBHOOK_URL:-}
     ports:
       - "127.0.0.1:8420:8420"
     volumes:

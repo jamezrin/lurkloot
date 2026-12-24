@@ -767,11 +767,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "هذا ليس رابط webhook لـ Discord. انسخه من إعدادات التكاملات في القناة؛ يبدأ بـ https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "موضوع ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "أرسل التنبيهات أعلاه أيضًا إلى موضوع ntfy، على ntfy.sh أو على خادمك الخاص. أي شخص يعرف رابط موضوع مفتوح يستطيع قراءته، لذا اختر اسمًا يصعب تخمينه."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "رابط الموضوع"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "هذا ليس رابط موضوع. هو عنوان الخادم مع اسم الموضوع، مثل https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "رمز الوصول (فقط إذا كان الموضوع يحتاج إليه)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "هذا ليس رمز وصول ntfy. انسخه من حسابك في ntfy؛ يبدأ بـ tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "رفض خادم ntfy الوصول إلى هذا الموضوع. تحقق من رمز الوصول، ومن أنه يسمح بالكتابة في الموضوع."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "لم يقبل هذا العنوان الرسالة كموضوع ntfy. تحقق من رابط الموضوع."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "بوت Telegram"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "أرسل التنبيهات أعلاه أيضًا إلى محادثة Telegram، عبر بوتك الخاص. أنشئ البوت عبر @BotFather، ثم أرسل إليه رسالة أو أضفه إلى المجموعة."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "رمز البوت"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "هذا ليس رمز بوت. انسخه من @BotFather؛ إنه رقم، ثم نقطتان، ثم رمز طويل."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "معرّف المحادثة"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "هذا ليس معرّف محادثة. هو رقم، يبدأ بعلامة الطرح للمجموعة، أو @name لقناة عامة."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "لا يقبل Telegram رمز البوت هذا. انسخه من @BotFather مرة أخرى."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "لا يستطيع البوت الكتابة في هذه المحادثة. تحقق من معرّف المحادثة، ومن أنك أرسلت إلى البوت رسالة أو أضفته إلى المجموعة."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "ويب هوك JSON"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "أرسل أيضًا كل تنبيه أعلاه بصيغة JSON إلى عنوان خاص بك، مثل خادم للتحكم المنزلي. الصق رابطه، أو اتركه فارغًا."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "لا يستطيع Lurkloot استخدام هذا العنوان. يجب أن يبدأ بـ http:// أو https://، ولا يحتوي على اسم مستخدم أو كلمة مرور أو #."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "رفض الخادم الوصول. تحقق من أن الرابط كامل، مع أي مفتاح يحتاجه."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "لا يوجد شيء على الخادم في هذا العنوان. تحقق من الرابط."
+  },
   "notificationChannelTestButton": {
     "message": "إرسال اختبار"
   },
   "notificationChannelTestSent": {
-    "message": "تم إرسال رسالة الاختبار. تحقق من القناة."
+    "message": "تم إرسال رسالة الاختبار. تحقق من وصولها."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "لم يعد Discord يقبل هذا الـ webhook. ربما تم حذفه؛ الصق رابطًا جديدًا."
@@ -782,8 +845,20 @@
   "notificationChannelTestUnreachable": {
     "message": "تعذّر الوصول إلى $1. تحقق من الاتصال وحاول مرة أخرى."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "تعذّر الوصول إلى الخادم. تحقق من العنوان، ومن أن الخادم يعمل ويمكن الوصول إليه من المكان الذي يعمل فيه Lurkloot."
+  },
+  "notificationChannelTestServerError": {
+    "message": "أجاب الخادم بالخطأ $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "يحوّل هذا العنوان إلى عنوان آخر، ولا يتبعه Lurkloot. أدخل العنوان النهائي."
+  },
   "notificationChannelTestFailed": {
     "message": "لم يقبل $1 رسالة الاختبار."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "كان رمز الوصول المحفوظ للخادم السابق، لذلك أُزيل. أدخل الرمز الخاص بهذا الخادم إن كان يحتاج إليه."
   },
   "notificationChannelEnvironmentNote": {
     "message": "يتم ضبطه عبر $1 حيث يعمل Lurkloot. غيّره من هناك."

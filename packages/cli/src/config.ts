@@ -94,13 +94,36 @@ export function defaultConfigJsonc(): string {
     "criticalFailurePromptEnabled": ${json(defaults.criticalFailurePromptEnabled)},
     "notifyRewardEarned": ${json(defaults.notifyRewardEarned)},
     "notifyNoDropsLeft": ${json(defaults.notifyNoDropsLeft)},
-    // Also post those alerts to other places. Discord: paste the channel
-    // webhook's URL (https://discord.com/api/webhooks/...), or leave it empty.
-    // It lets anyone who has it post there, so keep this file private, or set
-    // LURKLOOT_DISCORD_WEBHOOK_URL instead, which takes precedence.
+    // Also post those alerts to other places. A blank value turns one off.
+    // These addresses and tokens let whoever has them post there, so keep this
+    // file private, or set the variable named beside each one instead, which
+    // takes precedence.
     "notifications": {
+      // A channel webhook's URL, https://discord.com/api/webhooks/...
       "discord": {
+        // LURKLOOT_DISCORD_WEBHOOK_URL
         "webhookUrl": ${json(defaults.notifications.discord.webhookUrl)}
+      },
+      // A topic's URL on ntfy.sh or on your own server, and an access token if
+      // the topic needs one. Set both here or both as variables.
+      "ntfy": {
+        // LURKLOOT_NTFY_TOPIC_URL
+        "topicUrl": ${json(defaults.notifications.ntfy.topicUrl)},
+        // LURKLOOT_NTFY_ACCESS_TOKEN
+        "accessToken": ${json(defaults.notifications.ntfy.accessToken)}
+      },
+      // Your bot's token from @BotFather, and the chat it writes to: an ID, or
+      // the @name of a public channel or group.
+      "telegram": {
+        // LURKLOOT_TELEGRAM_BOT_TOKEN
+        "botToken": ${json(defaults.notifications.telegram.botToken)},
+        // LURKLOOT_TELEGRAM_CHAT_ID
+        "chatId": ${json(defaults.notifications.telegram.chatId)}
+      },
+      // An http or https address that gets each alert as JSON.
+      "webhook": {
+        // LURKLOOT_WEBHOOK_URL
+        "url": ${json(defaults.notifications.webhook.url)}
       }
     },
 

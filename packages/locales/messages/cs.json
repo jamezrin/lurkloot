@@ -767,11 +767,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Tohle není URL Discord webhooku. Zkopírujte ji z nastavení Integrace kanálu; začíná na https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "Téma ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Také posílat výše uvedená upozornění do tématu ntfy, na ntfy.sh nebo na vlastním serveru. Kdokoli, kdo zná URL otevřeného tématu, ho může číst, proto zvolte název, který se těžko uhodne."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "URL tématu"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "Tohle není URL tématu. Je to adresa serveru a název tématu, například https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Přístupový token (jen pokud ho téma vyžaduje)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "Tohle není přístupový token ntfy. Zkopírujte ho z vašeho účtu ntfy; začíná na tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "Server ntfy odmítl přístup k tomuto tématu. Zkontrolujte přístupový token a to, zda do tématu smí psát."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "Tato adresa nepřijala zprávu jako téma ntfy. Zkontrolujte URL tématu."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram bot"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Také posílat výše uvedená upozornění do chatu na Telegramu, z vlastního bota. Vytvořte bota přes @BotFather, pak mu pošlete zprávu nebo ho přidejte do skupiny."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Token bota"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "Tohle není token bota. Zkopírujte ho z @BotFather; je to číslo, dvojtečka a dlouhý kód."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "ID chatu"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "Tohle není ID chatu. Je to číslo, které u skupiny začíná mínusem, nebo @name veřejného kanálu."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram tento token bota nepřijímá. Zkopírujte ho znovu z @BotFather."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "Bot nemůže do tohoto chatu psát. Zkontrolujte ID chatu a to, že jste botovi poslali zprávu nebo ho přidali do skupiny."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON webhook"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Také posílat každé výše uvedené upozornění jako JSON na vlastní adresu, například na server domácí automatizace. Vložte její URL, nebo pole nechte prázdné."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot tuto adresu nemůže použít. Musí začínat na http:// nebo https:// a nesmí obsahovat uživatelské jméno, heslo ani #."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "Server přístup odmítl. Zkontrolujte, že URL je úplná, i s klíčem, pokud ho vyžaduje."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "Na této adrese server nic nemá. Zkontrolujte URL."
+  },
   "notificationChannelTestButton": {
     "message": "Odeslat test"
   },
   "notificationChannelTestSent": {
-    "message": "Testovací zpráva odeslána. Zkontrolujte kanál."
+    "message": "Testovací zpráva odeslána. Zkontrolujte, že dorazila."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord tento webhook už nepřijímá. Mohl být smazán; vložte novou URL."
@@ -782,8 +845,20 @@
   "notificationChannelTestUnreachable": {
     "message": "Spojení s $1 se nezdařilo. Zkontrolujte připojení a zkuste to znovu."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Server se nepodařilo kontaktovat. Zkontrolujte adresu a to, že server běží a je dostupný odtamtud, kde běží Lurkloot."
+  },
+  "notificationChannelTestServerError": {
+    "message": "Server odpověděl chybou $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "Tato adresa přesměrovává na jinou, na kterou Lurkloot nepřejde. Zadejte konečnou adresu."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 testovací zprávu nepřijal."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "Uložený přístupový token patřil k předchozímu serveru, proto byl odstraněn. Pokud ho tento server vyžaduje, zadejte jeho token."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Nastaveno přes $1 tam, kde Lurkloot běží. Změňte to tam."

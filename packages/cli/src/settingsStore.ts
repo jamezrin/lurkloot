@@ -10,6 +10,7 @@ import { overlaySettingsPatch, type SettingsPatch } from "@lurkloot/shared/setti
 import {
   isNotificationChannelId,
   NOTIFICATION_CHANNELS,
+  withoutMovedSecrets,
 } from "@lurkloot/shared/notificationChannels";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { asRecord, isRecord } from "@lurkloot/shared/records";
@@ -620,6 +621,18 @@ function withCanonicalNotifications(current: EngineSettings, patch: SettingsPatc
   return { ...patch, notifications: notifications as SettingsPatch["notifications"] };
 }
 
+// A notification channel's saved secret does not follow its address to another
+// server (#1450). Every settings change `serve` takes comes through here, so
+// this is the one place that decides it, whatever client sent the change.
+function withoutMovedNotificationSecrets(
+  current: EngineSettings,
+  patch: SettingsPatch,
+): SettingsPatch {
+  if (!patch.notifications) return patch;
+  const notifications = withoutMovedSecrets(current.notifications, patch.notifications);
+  return notifications === patch.notifications ? patch : { ...patch, notifications };
+}
+
 // Applies a settings patch for the CLI: the shared overlay, then the rules
 // save checks. See AccountsConfigStore.applyPatch.
 function applyCliSettingsPatch(current: EngineSettings, sent: SettingsPatch): EngineSettings {
@@ -627,7 +640,7 @@ function applyCliSettingsPatch(current: EngineSettings, sent: SettingsPatch): En
   if (!isRecord(input)) {
     throw new CliSettingsStoreError("invalid", "A settings patch must be a JSON object");
   }
-  const patch = withCanonicalNotifications(current, sent);
+  const patch = withoutMovedNotificationSecrets(current, withCanonicalNotifications(current, sent));
   const result = toEngineSettings(engineToCliSettings(overlaySettingsPatch(current, patch)));
   const offenders = patchOffenders(patch, result);
   if (offenders.length > 0) {

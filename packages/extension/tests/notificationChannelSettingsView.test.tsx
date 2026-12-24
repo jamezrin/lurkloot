@@ -405,12 +405,14 @@ const pager: NotificationChannelSpec<PagerConfig> = {
 };
 
 describe("a channel with several fields", () => {
-  it("renders a labelled, masked input per field and one test button", () => {
+  it("renders a visibly labelled, masked input per field and one test button", () => {
     const { container, field } = mount(pager, { config: { token: "", room: "" } });
+    const label = (input: HTMLInputElement) =>
+      container.querySelector(`label[for="${input.id}"]`)?.textContent;
     expect(field("token").type).toBe("password");
-    expect(field("token").getAttribute("aria-label")).toBe("pagerToken");
+    expect(label(field("token"))).toBe("pagerToken");
     expect(field("token").maxLength).toBe(40);
-    expect(field("room").getAttribute("aria-label")).toBe("pagerRoom");
+    expect(label(field("room"))).toBe("pagerRoom");
     expect(container.querySelectorAll("[data-notification-test]")).toHaveLength(1);
     expect(container.textContent).toContain("pagerTitle");
   });
@@ -475,5 +477,200 @@ describe("a channel with several fields", () => {
     );
     await click(button);
     expect(status()).toBe("pagerUnauthorized");
+  });
+});
+
+describe("ntfy, Telegram and JSON webhook settings (#1450)", () => {
+  const { ntfy, telegram, webhook } = NOTIFICATION_CHANNELS;
+  const TOPIC = "https://ntfy.example/drops-4711";
+  const TOKEN = "tk_AbCdEf0123456789AbCdEf0123456";
+  const BOT_TOKEN = "123456789:AbCdEfGhIjKlMnOpQrStUvWxYz012345678";
+  const input = (field: HTMLInputElement, value: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+  it("mask what is secret and show what is not", () => {
+    const { field, button } = mount(telegram, {
+      config: { botToken: "", chatId: "-1001234567890" },
+      storedFields: ["botToken"],
+    });
+    expect(field("botToken").type).toBe("password");
+    expect(field("botToken").value).toBe(STORED_SECRET_MASK);
+    expect(field("chatId").type).toBe("text");
+    expect(field("chatId").value).toBe("-1001234567890");
+    expect(button.disabled).toBe(false);
+  });
+
+  it("show a value the host sets when it is not a secret", () => {
+    const { field, status } = mount(telegram, {
+      config: { botToken: "", chatId: "42424242" },
+      managedFields: ["botToken", "chatId"],
+      storedFields: ["botToken"],
+    });
+    expect(field("botToken").value).toBe("");
+    expect(field("chatId").value).toBe("42424242");
+    expect(field("chatId").disabled).toBe(true);
+    // One sentence for both.
+    expect(status()).toBe(
+      "Set by LURKLOOT_TELEGRAM_BOT_TOKEN and LURKLOOT_TELEGRAM_CHAT_ID where Lurkloot runs. Change it there.",
+    );
+  });
+
+  it("can be tested only once the setup is complete", () => {
+    const half = { botToken: "", chatId: "" };
+    expect(mount(telegram, { config: half, storedFields: ["botToken"] }).button.disabled).toBe(
+      true,
+    );
+    expect(mount(telegram, { config: half, managedFields: ["botToken"] }).button.disabled).toBe(
+      true,
+    );
+    // The token of an ntfy topic is optional.
+    expect(
+      mount(ntfy, { config: { topicUrl: "", accessToken: "" }, storedFields: ["topicUrl"] }).button
+        .disabled,
+    ).toBe(false);
+  });
+
+  it("take an access token only once there is an address for it", () => {
+    const { field } = mount(ntfy, { config: { topicUrl: "", accessToken: "" } });
+    expect(field("accessToken").disabled).toBe(true);
+    // At once, so that Tab reaches it, but not beside an address that is wrong.
+    input(field("topicUrl"), TOPIC);
+    expect(field("accessToken").disabled).toBe(false);
+    type(field("topicUrl"), "nope");
+    expect(field("accessToken").disabled).toBe(true);
+  });
+
+  it("keep what is being typed when the save of another field arrives", async () => {
+    const { field, rerender, onChange } = mount(ntfy, {
+      config: { topicUrl: "", accessToken: "" },
+      storedFields: ["topicUrl", "accessToken"],
+    });
+    type(field("topicUrl"), TOPIC);
+    act(() => field("accessToken").focus());
+    input(field("accessToken"), "tk_AbC");
+    // The app shows the change at once, and then the host's answer, in which the
+    // old token did not move to the new server.
+    rerender({ topicUrl: TOPIC, accessToken: "" }, ["topicUrl", "accessToken"]);
+    rerender({ topicUrl: "", accessToken: "" }, ["topicUrl", "accessToken"]);
+    expect(field("accessToken").value).toBe("tk_AbC");
+    rerender({ topicUrl: "", accessToken: "" }, ["topicUrl"]);
+    await act(async () => {});
+    expect(field("accessToken").value).toBe("tk_AbC");
+    type(field("accessToken"), TOKEN);
+    expect(onChange).toHaveBeenLastCalledWith({ accessToken: TOKEN });
+  });
+
+  it("keep a value that does not parse when the save of another field arrives", () => {
+    const { field, rerender, status } = mount(telegram, { config: { botToken: "", chatId: "" } });
+    type(field("botToken"), BOT_TOKEN);
+    type(field("chatId"), "not a chat");
+    rerender({ botToken: BOT_TOKEN, chatId: "" });
+    rerender({ botToken: "", chatId: "" }, ["botToken"]);
+    expect(field("chatId").value).toBe("not a chat");
+    expect(status()).toBe(t("notificationChannelTelegramChatIdInvalid"));
+  });
+
+  it("drop an unsaved token with its address, as in a reset", () => {
+    const { field, rerender, status } = mount(ntfy, {
+      config: { topicUrl: TOPIC, accessToken: "" },
+    });
+    type(field("accessToken"), "nope");
+    expect(status()).toBe(t("notificationChannelNtfyAccessTokenInvalid"));
+    rerender({ topicUrl: "", accessToken: "" });
+    expect(field("accessToken").value).toBe("");
+    expect(status()).toBe("");
+  });
+
+  it("say so when the host removed the token of the previous server", async () => {
+    const view = mount(ntfy, {
+      config: { topicUrl: "", accessToken: "" },
+      storedFields: ["topicUrl", "accessToken"],
+    });
+    type(view.field("topicUrl"), TOPIC);
+    view.rerender({ topicUrl: TOPIC, accessToken: "" }, ["topicUrl"]);
+    view.rerender({ topicUrl: "", accessToken: "" }, ["topicUrl"]);
+    await act(async () => {});
+    expect(view.field("accessToken").value).toBe("");
+    expect(view.status()).toBe(t("notificationChannelSecretRemoved"));
+    type(view.field("accessToken"), TOKEN);
+    expect(view.status()).toBe("");
+  });
+
+  it("say nothing of a token the user removed", async () => {
+    const view = mount(ntfy, {
+      config: { topicUrl: "", accessToken: "" },
+      storedFields: ["topicUrl", "accessToken"],
+    });
+    type(view.field("accessToken"), "");
+    view.rerender({ topicUrl: "", accessToken: "" }, ["topicUrl"]);
+    await act(async () => {});
+    expect(view.status()).toBe("");
+    // Nor when the whole channel is turned off.
+    view.rerender({ topicUrl: "", accessToken: "" }, ["topicUrl", "accessToken"]);
+    view.rerender({ topicUrl: "", accessToken: "" }, []);
+    expect(view.status()).toBe("");
+  });
+
+  it.each([
+    [{ ok: false, reason: "unauthorized", status: 401 }, "notificationChannelNtfyUnauthorized"],
+    [
+      { ok: false, reason: "unauthorized", status: 400, problem: "destination" },
+      "notificationChannelNtfyTopicRefused",
+    ],
+    [
+      { ok: false, reason: "unavailable", status: 403, problem: "access" },
+      "notificationChannelNtfyUnauthorized",
+    ],
+    [
+      { ok: false, reason: "unavailable", status: 301, problem: "redirect" },
+      "notificationChannelTestRedirected",
+    ],
+    [{ ok: false, reason: "network" }, "notificationChannelTestAddressUnreachable"],
+    [{ ok: false, reason: "timeout" }, "notificationChannelTestAddressUnreachable"],
+  ] as const)("say what to fix after %j", async (result, key) => {
+    const { button, status } = mount(
+      ntfy,
+      { config: { topicUrl: TOPIC, accessToken: "" } },
+      async () => result as NotificationTestResult,
+    );
+    await click(button);
+    expect(messages[key]).toBeDefined();
+    expect(status()).toBe(t(key));
+  });
+
+  it("give the status of a server of the user's own", async () => {
+    for (const result of [
+      { ok: false, reason: "rejected", status: 422 },
+      { ok: false, reason: "unavailable", status: 502 },
+    ] as const) {
+      const { button, status } = mount(
+        webhook,
+        { config: { url: "https://hooks.example/" } },
+        async () => result,
+      );
+      await click(button);
+      expect(status()).toBe(`The server answered with error ${result.status}.`);
+    }
+  });
+
+  it("tell an unknown chat from a wrong bot token", async () => {
+    const config = { botToken: BOT_TOKEN, chatId: "42424242" };
+    const after = async (result: NotificationTestResult) => {
+      const { button, status } = mount(telegram, { config }, async () => result);
+      await click(button);
+      return status();
+    };
+    expect(
+      await after({ ok: false, reason: "unauthorized", status: 400, problem: "destination" }),
+    ).toBe(t("notificationChannelTelegramChatRefused"));
+    expect(await after({ ok: false, reason: "unauthorized", status: 401 })).toBe(
+      t("notificationChannelTelegramUnauthorized"),
+    );
+    expect(await after({ ok: false, reason: "network" })).toBe(
+      "Could not reach Telegram. Check the connection and try again.",
+    );
   });
 });
