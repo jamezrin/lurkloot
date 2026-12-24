@@ -766,8 +766,9 @@ export class KickAdapter implements PlatformAdapter {
   readonly allowListLanguageLookup = true as const;
 
   prepareLanguageLookup(languages: readonly StreamLanguage[]): ChannelLanguageLookup {
+    const lookups = this.discoveryState.languageLookup.begin(languages);
     return kickLanguageLookup(languages, (key, campaign, language, signal) =>
-      this.discoveryState.languageLookup.read(
+      lookups.read(
         key,
         () => this.readDirectory(campaign, language, { signal }, this.languageFetcher()),
         this.emit,

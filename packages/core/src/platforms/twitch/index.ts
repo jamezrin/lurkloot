@@ -2653,8 +2653,11 @@ export class TwitchAdapter implements PlatformAdapter {
     languages: readonly StreamLanguage[],
     current?: ChannelCandidate,
   ): ChannelLanguageLookup {
-    return twitchLanguageLookup(languages, current, (key, variables, query, signal) =>
-      this.discoveryState.languageLookup.read(
+    const lookups = this.discoveryState.languageLookup.begin(languages);
+    // Already known to have ended, so its replacement is looked for right away.
+    const ended = this.streamEndReported(current?.channelId);
+    return twitchLanguageLookup(languages, current, ended, (key, variables, query, signal) =>
+      lookups.read(
         key,
         async () => {
           const { data } = await this.gql<TwitchStreamLanguagesData>(

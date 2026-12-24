@@ -137,6 +137,7 @@ fragment LanguageStreams on StreamConnection {
 export function twitchLanguageLookup(
   languages: readonly StreamLanguage[],
   current: ChannelCandidate | undefined,
+  currentEnded: boolean,
   request: (
     key: string,
     variables: Record<string, unknown>,
@@ -180,16 +181,30 @@ export function twitchLanguageLookup(
       if (!answer) return undefined;
       const found = parseTwitchStreamLanguages(answer.value, campaign, games, wanted, skip);
       const better = found.channels.filter(
-        ({ language }) => streamLanguageRank(language, languages) < limit,
+        ({ language }) => currentEnded || streamLanguageRank(language, languages) < limit,
       );
       if (answer.fresh) return { ...found, channels: better, fresh: true };
       // An older answer no longer says the found channels are live, so they
       // need a stream check. Only the campaign being farmed is worth one every
       // refresh; the others get theirs once the watch comes to them.
-      const elsewhere = current?.campaignId !== undefined && current.campaignId !== campaign.id;
+      const unchecked = better.map((channel) => ({ ...channel, live: undefined }));
+      if (!current?.campaignId || current.campaignId === campaign.id)
+        return { ...found, channels: unchecked, fresh: false };
+      // Another campaign of the same game must be able to take over the watched
+      // channel, which the session knows to be live. If the answer misses it,
+      // the ones it has stand in, or the watch would leave the language.
+      const login = current.username.toLowerCase();
+      const watched = better.filter(({ username }) => username === login);
+      const sameGame = games.some(({ id }) => id === current.categoryId);
+      const preferred = streamLanguageRank(current.language, languages) < languages.length;
       return {
         ...found,
-        channels: elsewhere ? [] : better.map((channel) => ({ ...channel, live: undefined })),
+        channels:
+          watched.length > 0
+            ? watched.map((channel) => ({ ...channel, live: current.live }))
+            : sameGame && preferred && !listed.some(({ username }) => username === login)
+              ? unchecked
+              : [],
         fresh: false,
       };
     },

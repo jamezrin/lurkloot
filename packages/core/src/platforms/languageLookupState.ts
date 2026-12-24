@@ -1,6 +1,7 @@
 import { errorMessage } from "@lurkloot/shared/errors";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import type { Platform } from "@lurkloot/shared/models";
+import type { StreamLanguage } from "@lurkloot/shared/streamLanguages";
 import { diagnostic } from "./adapter";
 
 // Which channels stream in a language changes slowly, and discovery runs every
@@ -27,11 +28,24 @@ export class LanguageLookupState<T> {
   private failures = 0;
   private failedKey: string | undefined;
   private retryAt = 0;
+  private languages = "";
 
   constructor(
     private readonly platform: Platform,
     private readonly displayName: string,
   ) {}
+
+  // Starts a refresh. Another list of languages is worth asking for at once,
+  // whatever failed for the last one.
+  begin(languages: readonly StreamLanguage[]): this {
+    const key = languages.join();
+    if (key !== this.languages) {
+      this.languages = key;
+      this.failures = 0;
+      this.retryAt = 0;
+    }
+    return this;
+  }
 
   // The answer to `key`, from `request` when none is held. Undefined during the
   // pause after a failure. Requests run one at a time, so that pause also

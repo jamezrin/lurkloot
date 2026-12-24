@@ -157,7 +157,7 @@ Campaigns of one category share its answer. `LanguageLookupState`, on each
 platform's discovery state, holds every answer for ten minutes, "nobody live"
 included, and makes the requests one at a time. A failure pauses all lookups of
 the platform for ten minutes, doubling up to an hour, and warns once per
-streak. It never fails the refresh. Like the other discovery caches it lives in
+streak. Another list of languages ends the pause. It never fails the refresh. Like the other discovery caches it lives in
 memory, so a restarted worker asks again.
 
 - **Twitch** makes one anonymous request per category for all languages: 18 an
@@ -165,8 +165,13 @@ memory, so a restarted worker asks again.
   the same request reads it for the listed channels and the current one. A
   current channel in neither list is no longer taken to be live and gets an
   ordinary stream check. A held answer cannot say that a found channel is still
-  live: the farmed campaign's then get a stream check, the other campaigns' are
-  left out. Campaigns with an allow list need no lookup: the stream checks they
+  live: the farmed campaign's then get a stream check. Another campaign of the
+  same game keeps the watched channel as a candidate, so a change of campaign
+  does not leave it; other found channels wait for the next answer. While a
+  progress reading is flat, the farmed campaign also checks its found channels
+  for an alternative, up to eight in one batch request. That is about 5 extra
+  requests an hour with progress every minute, 30 with progress every two
+  minutes and 40 with every three. Campaigns with an allow list need no lookup: the stream checks they
   already make read the language. Those checks ask for it only while languages
   are set (`readStreamLanguages`).
 - **Kick** filters by one language per request. It goes down the user's order
@@ -188,8 +193,11 @@ held answers go.
 Two stalls on channels in preferred languages set the preference aside for that
 reward (`languagesForReward` in `noProgressHold.ts`). The count comes from the
 entries of the no-progress hold below, so it survives a restart and ends with
-the reward. Earning on another channel does not end it, or the next channel in
-the language would take the watch at once and stall too.
+the reward. A channel that earned during its watch does not count when it
+stalls, and once a channel in the language earns, the earlier stalls in that
+language stop counting and keep only their holds: platforms report progress
+late. Earning on a channel in another language does not end it, or the next
+channel in the preferred one would take the watch at once and stall too.
 `streamLanguages.test.ts` covers the budgets and drives hours of ticks.
 
 Kick's `checkChannels` batch runs ordinary candidates in directory order and

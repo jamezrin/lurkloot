@@ -89,7 +89,7 @@ import { pausedForManualWatch } from "./manualWatch";
 import { pausedBySchedule } from "./watchPause";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "./heartbeatCadence";
 import { selectionAdapterFromDiscoverySnapshot, type DiscoverySnapshot } from "./discoverySnapshot";
-import { heldLogins, languagesForReward, noProgressEntries } from "./noProgressHold";
+import { channelEarned, heldLogins, languagesForReward, noProgressEntries } from "./noProgressHold";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 const MAX_PLATFORM_BACKOFF_MINUTES = 30;
@@ -918,12 +918,20 @@ function nextNoProgressChannels(
       login: leaving,
       until: new Date(now + hold).toISOString(),
       stalls,
-      ...(previous.channel?.language ? { language: previous.channel.language } : {}),
+      // A channel that earned during this watch says nothing against its language.
+      ...(previous.channel?.language && !channelEarned(previous, campaigns)
+        ? { language: previous.channel.language }
+        : {}),
     });
   }
   // lastWatchedMinutes is only carried while the channel stays the same, so
   // progress since that reading was earned on `leaving`.
   if (leaving && sameReward && watchProgress(campaigns, previous).advanced) entries.delete(leaving);
+  // Its language earns, so the stalls in it keep only their holds.
+  const language = previous.channel?.language;
+  if (language && sameReward && channelEarned(previous, campaigns))
+    for (const [login, entry] of entries)
+      if (entry.language === language) entries.set(login, { ...entry, language: undefined });
   return entries.size > 0 ? { campaignId, rewardId, channels: [...entries.values()] } : undefined;
 }
 
@@ -1030,7 +1038,9 @@ async function selectWatchTarget(
       return languagesForReward(
         settings.preferredStreamLanguages,
         inScope(record) ? entries : [],
-        justStalled && inScope(previous) ? previous.channel : undefined,
+        justStalled && inScope(previous) && !channelEarned(previous, campaigns)
+          ? previous.channel
+          : undefined,
       );
     };
     const stalled = (campaign: DropCampaign, reward: DropReward) => {
@@ -2362,6 +2372,13 @@ export async function* decidePlatformTick(
       // previous one's stall count or its minutes baseline.
       session.noProgressChecks =
         shouldKeep.keep && sameChannel ? (shouldKeep.noProgressChecks ?? 0) : 0;
+      session.startMinutes =
+        shouldKeep.keep
+        && sameChannel
+        && previous.campaignId === session.campaignId
+        && previous.rewardId === session.rewardId
+          ? previous.startMinutes
+          : watchProgress(campaigns, session).watchedMinutes;
       session.lastWatchedMinutes =
         shouldKeep.keep && sameChannel ? shouldKeep.lastWatchedMinutes : undefined;
 

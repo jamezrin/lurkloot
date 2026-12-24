@@ -19,7 +19,7 @@ import {
   type PlatformAdapter,
 } from "../platforms/adapter";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { heldLogins, languagesForReward, noProgressEntries } from "./noProgressHold";
+import { channelEarned, heldLogins, languagesForReward, noProgressEntries } from "./noProgressHold";
 
 // Categories "Preferred stream languages" may ask the platform about in one
 // refresh: the campaign being farmed, then the highest ranked ones. Selection
@@ -236,7 +236,9 @@ export async function collectDiscoverySnapshot(
     languagesForReward(
       languages,
       stallsFor(campaign),
-      stallingFor(campaign) ? currentFor(campaign) : undefined,
+      session && stallingFor(campaign) && !channelEarned(session, campaigns)
+        ? currentFor(campaign)
+        : undefined,
     );
   const languageCampaigns =
     settings && languages.length > 0 && adapter.prepareLanguageLookup

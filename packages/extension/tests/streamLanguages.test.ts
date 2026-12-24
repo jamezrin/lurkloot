@@ -6,6 +6,7 @@ import {
 } from "@lurkloot/core/discoverySnapshot";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
 import { createKickFetcher, type KickAdapter, KickDiscoveryState } from "@lurkloot/core/kick";
+import { languagesForReward } from "@lurkloot/core/noProgressHold";
 import { selectWatchTargetFromSnapshot } from "@lurkloot/core/scheduler";
 import { type TwitchAdapter, TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import type { EventEmitter } from "@lurkloot/shared/events";
@@ -249,7 +250,7 @@ function platformWith(
       emit,
     );
   const adapter = (): KickAdapter | TwitchAdapter => (platform === "kick" ? kick() : twitch());
-  return { requests, events, adapter };
+  return { requests, events, adapter, twitchState };
 }
 
 async function refresh(
@@ -554,10 +555,13 @@ async function farm(
     earns = () => true,
     campaigns = [campaign(platform)],
     onMinute,
+    reported = (minutes) => minutes,
   }: {
     earns?: (login: string) => boolean;
     campaigns?: DropCampaign[];
     onMinute?: (minute: number) => void;
+    // The minutes the platform shows for the ones earned.
+    reported?: (earned: number, minute: number) => number;
   } = {},
 ) {
   const watched: Array<string | undefined> = [];
@@ -573,7 +577,7 @@ async function farm(
       ...entry,
       rewards: entry.rewards.map((reward) => ({
         ...reward,
-        watchedMinutes: earned.get(entry.id) ?? 0,
+        watchedMinutes: reported(earned.get(entry.id) ?? 0, minute),
       })),
     }));
     const adapter = fake.adapter() as PlatformAdapter;
@@ -646,6 +650,55 @@ describe.each(["twitch", "kick"] as const)("hours of farming by language on %s",
     });
     expect(new Set(watched)).toEqual(new Set(["french0", "french1"]));
     expect(earned).toBeGreaterThanOrEqual(170);
+  });
+
+  const froze = (minute: number, ...freezes: Array<[from: number, length: number]>) =>
+    freezes.some(([from, length]) => minute >= from && minute < from + length);
+  it.each([
+    { late: "in jumps of 4", reported: (earned: number) => earned - (earned % 4) },
+    { late: "in jumps of 5", reported: (earned: number) => earned - (earned % 5) },
+    {
+      late: "after one freeze of 8 minutes",
+      reported: (earned: number, minute: number) => (froze(minute, [60, 8]) ? 60 : earned),
+    },
+    {
+      late: "after two freezes",
+      reported: (earned: number, minute: number) =>
+        froze(minute, [60, 4]) ? 60 : froze(minute, [160, 4]) ? 160 : earned,
+    },
+  ])("keeps the preference when progress is reported late, $late", async ({ reported }) => {
+    const fake = platformWith(platform, () => [...busy, ...frenchStreams]);
+    const { watched, session } = await farm(platform, fake, settingsFor(platform, ["fr"]), 240, {
+      reported,
+    });
+    // Later on, all eight channels a Twitch lookup knows can be on hold, and
+    // the busiest one bridges until a hold ends.
+    expect(watched.slice(0, 35).filter((login) => !login?.startsWith("french"))).toEqual([]);
+    const entries = session.noProgressChannels?.channels ?? [];
+    expect(languagesForReward(["fr"], entries)).toEqual(["fr"]);
+  });
+
+  it("keeps the channel when the drop moves to another campaign of the game", async () => {
+    const fake = platformWith(platform, () => [...busy, ...frenchStreams]);
+    const campaigns = ["first", "second"].map((id) => campaign(platform, { id }));
+    const { watched, session } = await farm(platform, fake, settingsFor(platform, ["fr"]), 60, {
+      campaigns,
+      onMinute: (minute) => {
+        if (minute === 35) campaigns.splice(0, 1);
+      },
+    });
+    expect(session.campaignId).toBe("second");
+    expect(new Set(watched)).toEqual(new Set(["french0"]));
+  });
+
+  it("asks at once for another list after failures", async () => {
+    const fake = platformWith(platform, () => busy, { failLanguages: true });
+    await refresh(platform, fake, settingsFor(platform, ["fr"]));
+    advance(1);
+    await refresh(platform, fake, settingsFor(platform, ["fr"]));
+    expect(languageRequests(fake.requests)).toHaveLength(0);
+    await refresh(platform, fake, settingsFor(platform, ["es"]));
+    expect(languageRequests(fake.requests)).toHaveLength(1);
   });
 
   it("prefers the language again for the next reward", async () => {
@@ -777,6 +830,25 @@ describe("Kick lookups and page-context tabs", () => {
 
   it("use the tab Kick is already read through", async () => {
     expect(await lookup(() => true)).toEqual([null, "fr"]);
+  });
+});
+
+describe("Twitch stream-down pushes", () => {
+  it("move the watch straight to the next channel in the language", async () => {
+    let live = [
+      ...busy,
+      { login: "french", language: "fr", viewers: 90 },
+      { login: "french-2", language: "fr", viewers: 80 },
+    ];
+    const fake = platformWith("twitch", () => live);
+    const { watched } = await farm("twitch", fake, settingsFor("twitch", ["fr"]), 40, {
+      onMinute: (minute) => {
+        if (minute !== 25) return;
+        live = live.filter(({ login }) => login !== "french");
+        fake.twitchState.recordPlaybackNotice({ type: "stream-down", channelId: "id-french" });
+      },
+    });
+    expect(watched.slice(24)).toEqual(["french", ...Array(15).fill("french-2")]);
   });
 });
 

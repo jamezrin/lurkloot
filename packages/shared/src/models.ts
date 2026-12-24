@@ -293,6 +293,9 @@ export interface WatchSession {
   // this is what rotates off one that never pays out (#400).
   noProgressChecks?: number;
   lastWatchedMinutes?: number;
+  // The reward's minutes when this channel's watch began, so late progress still
+  // shows that the channel earned (channelEarned in noProgressHold.ts).
+  startMinutes?: number;
   // Channels the no-progress rotation moved this reward's watch away from
   // (lowercased logins), each held until `until` so a preferred channel that
   // does not pay out is not handed the watch straight back. The hold expires:
@@ -300,7 +303,8 @@ export interface WatchSession {
   // earns. `stalls` counts this reward's stalls on the channel and doubles each
   // new hold; an entry outlives its hold for that, and goes once the channel
   // earns. `language` is the one the channel had when it stalled: enough stalls
-  // in preferred languages set that preference aside for the reward. Kept while
+  // in preferred languages set that preference aside for the reward. Absent
+  // where that language earned, before the stall or since. Kept while
   // nothing is farmed, and cleared once a different campaign or reward is farmed.
   noProgressChannels?: {
     campaignId: string;
