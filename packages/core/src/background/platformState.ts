@@ -49,6 +49,7 @@ export const SCHEDULER_STATE_MERGE = {
   accountProgress: "optionalPlatform",
   watchlistStatus: "optionalPlatform",
   campaignSearchBackoffs: "optionalPlatform",
+  campaignHolds: "optionalPlatform",
   deadlineInfeasibleRewardIds: "optionalPlatform",
   lastTickAt: "newestTimestamp",
   twitchExtensions: "global",
@@ -59,12 +60,16 @@ export const SCHEDULER_STATE_MERGE = {
   watchStreaks: "global",
   watchStreakLists: "global",
   secondChannels: "global",
+  // Written only by the channel-points service, which commits outside the tick.
+  raidJoins: "global",
   // Written only by the farming-session reconcile, in a commit of its own; a
   // platform tick never owns it.
   farmingSessions: "global",
   // Written by the user's removals and by dropRemovedCampaigns, which every
   // commit runs on the merged state. A tick's copy may predate a removal.
   removedCampaigns: "global",
+  // Written only by problemAlerts.ts, from the commits it observes.
+  problemAlerts: "global",
   // Written only by stampObtainedRewards, which every commit runs on the merged
   // state. A tick's copy may predate a reward another commit stamped.
   obtainedRewardTimes: "global",

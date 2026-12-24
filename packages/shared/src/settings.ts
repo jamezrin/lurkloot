@@ -89,6 +89,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   pauseOnManualWatch: true,
   notifyRewardEarned: true,
   notifyNoDropsLeft: true,
+  notifyProblems: true,
   autoStartDropFarming: true,
   idleWatchlistFallbackOnly: true,
   preferKnownChannels: true,
@@ -116,6 +117,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       strictCampaignAvailability: false,
       endingBeforeDailyRewards: false,
       channelPointsPushClaim: true,
+      joinRaids: false,
       watchStreakDefault: "picked",
       watchStreakChannels: [],
       watchStreakIgnoredChannels: [],
@@ -194,7 +196,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   // installs are unaffected: they have persisted an explicit value already, and
   // no migration overrides it.
   diagnosticLogging: true,
-  showInPagePanel: true,
+  showInPagePanel: false,
 };
 
 // Normalizes the universal engine contract. The engine (packages/core) and any
@@ -222,6 +224,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
       value?.notifyNoDropsLeft,
       DEFAULT_ENGINE_SETTINGS.notifyNoDropsLeft,
     ),
+    notifyProblems: booleanOr(value?.notifyProblems, DEFAULT_ENGINE_SETTINGS.notifyProblems),
     autoStartDropFarming: booleanOr(
       value?.autoStartDropFarming,
       DEFAULT_ENGINE_SETTINGS.autoStartDropFarming,
@@ -288,6 +291,10 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         channelPointsPushClaim: booleanOr(
           platform?.twitch?.channelPointsPushClaim,
           DEFAULT_ENGINE_SETTINGS.platform.twitch.channelPointsPushClaim,
+        ),
+        joinRaids: booleanOr(
+          platform?.twitch?.joinRaids,
+          DEFAULT_ENGINE_SETTINGS.platform.twitch.joinRaids,
         ),
         ...normalizeWatchStreakSettings(platform?.twitch),
         watchlistSecondChannel: booleanOr(

@@ -25,6 +25,8 @@ export interface CliConfig {
   transport: Transport;
   storage?: StorageBackend;
   uiPreferences?: "browser" | "server";
+  // Whether run and serve look for a newer version. The default is yes.
+  updateCheck?: boolean;
   // Absolute, resolved relative to the config file's directory.
   authDir: string;
   document: CliSettingsDocument;
@@ -42,6 +44,7 @@ const CONFIG_KEYS = new Set<string>([
   "accounts",
   "storage",
   "uiPreferences",
+  "updateCheck",
 ]);
 
 function json(value: unknown): string {
@@ -67,6 +70,10 @@ export function defaultConfigJsonc(): string {
   // "storage": "sqlite",
   // The web app defaults to "browser". Share UI preferences across clients with:
   // "uiPreferences": "server",
+
+  // "run" and "serve" ask GitHub up to three times a day whether a newer version
+  // is out, and tell you. They never install it. To send no such request:
+  // "updateCheck": false,
 
   // Credentials are stored separately in this directory, relative to this file.
   "authDir": "auth",
@@ -94,6 +101,8 @@ export function defaultConfigJsonc(): string {
     "criticalFailurePromptEnabled": ${json(defaults.criticalFailurePromptEnabled)},
     "notifyRewardEarned": ${json(defaults.notifyRewardEarned)},
     "notifyNoDropsLeft": ${json(defaults.notifyNoDropsLeft)},
+    // An account has to sign in again, or the detector above flags a platform.
+    "notifyProblems": ${json(defaults.notifyProblems)},
     // Also post those alerts to other places. Discord: paste the channel
     // webhook's URL (https://discord.com/api/webhooks/...), or leave it empty.
     // It lets anyone who has it post there, so keep this file private, or set
@@ -232,6 +241,10 @@ export function defaultConfigJsonc(): string {
       // notifications on any sign-in. The one-minute check claims bonuses
       // while the points subscription is unavailable.
       "channelPointsPushClaim": ${json(twitch.channelPointsPushClaim)},
+      // When the channel being watched raids another one, join the raid. Twitch
+      // decides whether that gives bonus points. The watch does not move because
+      // of it. Needs Twitch's live Hermes connection.
+      "joinRaids": ${json(twitch.joinRaids)},
       // Advanced: only farm a campaign on channels Twitch's AvailableDrops
       // query lists it for. Twitch often omits farmable campaigns there, so
       // enabling this can leave drops unfarmed.
@@ -322,6 +335,8 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
     && data.uiPreferences !== "server"
   )
     throw new Error('uiPreferences must be "browser" or "server"');
+  if (data.updateCheck !== undefined && typeof data.updateCheck !== "boolean")
+    throw new Error("updateCheck must be true or false");
   const unknown = Object.keys(data).filter((key) => !CONFIG_KEYS.has(key));
   if (unknown.length > 0) {
     throw new Error(
@@ -368,6 +383,7 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
   return {
     transport: transport as Transport,
     ...(data.uiPreferences !== undefined ? { uiPreferences: data.uiPreferences } : {}),
+    ...(data.updateCheck !== undefined ? { updateCheck: data.updateCheck } : {}),
     ...(data.storage !== undefined ? { storage: parseStorageBackend(data.storage) } : {}),
     authDir,
     document,

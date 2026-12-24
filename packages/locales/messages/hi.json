@@ -608,6 +608,12 @@
   "expired": {
     "message": "समाप्त"
   },
+  "campaignSetAside": {
+    "message": "$1 तक टाला गया, क्योंकि इसे देखने से कोई ड्रॉप प्रगति नहीं मिली। अन्य अभियान पहले चलेंगे।"
+  },
+  "campaignSetAsideFarming": {
+    "message": "इसे देखने से कोई ड्रॉप प्रगति नहीं मिलती। फिर भी इसे देखा जा रहा है, क्योंकि अभी कुछ और फ़ार्म करने के लिए नहीं है।"
+  },
   "excluded": {
     "message": "हटाया गया"
   },
@@ -741,7 +747,7 @@
     "message": "एक्सटेंशन लोड होते ही फ़ार्मिंग शुरू करें।"
   },
   "notificationsDescription": {
-    "message": "रिवॉर्ड तैयार होने या अभियान समाप्त होने पर अलर्ट।"
+    "message": "इनाम, समाप्त कैंपेन और उन समस्याओं के बारे में अलर्ट जिन पर आपको ध्यान देना है।"
   },
   "settingsGroupNotifications": {
     "message": "सूचनाएँ"
@@ -757,6 +763,12 @@
   },
   "noDropsLeftDescription": {
     "message": "सभी सक्रिय कैंपेन समाप्त होने पर सूचित करें।"
+  },
+  "notifyProblemsTitle": {
+    "message": "समस्याएँ"
+  },
+  "notifyProblemsDescription": {
+    "message": "जब किसी खाते को फिर से साइन इन करना पड़े या फ़ार्म काम करना बंद कर दे, तो सूचित करें।"
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
@@ -1061,6 +1073,12 @@
   "channelPointsPushClaimDescription": {
     "message": "जैसे ही Twitch बोनस उपलब्ध कराए, उसे क्लेम करें। बंद करने पर जाँच केवल एक बार प्रति मिनट होगी।"
   },
+  "joinRaidsTitle": {
+    "message": "रेड में शामिल हों"
+  },
+  "joinRaidsDescription": {
+    "message": "जब देखा जा रहा चैनल किसी दूसरे चैनल पर रेड करे, तो उस रेड में शामिल हों। बोनस पॉइंट मिलेंगे या नहीं, यह Twitch तय करता है। इसकी वजह से Lurkloot दूसरे चैनल पर नहीं जाता।"
+  },
   "alwaysEnterChatTitle": {
     "message": "हमेशा चैनल चैट में शामिल हों"
   },
@@ -1322,11 +1340,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 पर फ़ार्म करने योग्य drops नहीं हैं。"
   },
+  "notificationSignInNeeded": {
+    "message": "साइन इन आवश्यक"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "आपका $1 खाता साइन आउट हो गया है। फ़ार्म जारी रखने के लिए $1 पर फिर से साइन इन करें।"
+  },
+  "notificationFarmingStopped": {
+    "message": "फ़ार्म काम नहीं कर रहा"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1 पर फ़ार्म लगातार विफल हो रहा है। क्या गड़बड़ हुई, यह देखने के लिए Lurkloot खोलें।"
+  },
   "notificationTestTitle": {
     "message": "Lurkloot टेस्ट संदेश"
   },
   "notificationTestMessage": {
-    "message": "इनाम और कोई Drops बाकी नहीं वाले अलर्ट यहाँ पोस्ट होंगे।"
+    "message": "Lurkloot अपने अलर्ट यहाँ पोस्ट करेगा।"
   },
   "notificationCampaignEnds": {
     "message": "$1 समाप्त होगा"
@@ -1609,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "$2 से $1 जुटाना रोका गया: $3।"
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 को $2 तक टाला गया: इसे देखने से कोई ड्रॉप प्रगति नहीं मिली।"
   },
   "activityRewardClaimed": {
     "message": "$2 से $1 प्राप्त किया गया।"
@@ -3031,6 +3064,12 @@
   },
   "appDismiss": {
     "message": "बंद करें"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 जारी हो गया है।"
+  },
+  "appUpdateHow": {
+    "message": "अपडेट कैसे करें"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 इंस्टॉल होने के लिए तैयार है।"

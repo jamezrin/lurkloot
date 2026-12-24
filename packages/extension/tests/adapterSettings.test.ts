@@ -117,6 +117,19 @@ describe("adapter-backed settings (#1090)", () => {
     },
   );
 
+  it("says that joining raids needs the live connection (#1457)", () => {
+    expect(
+      inertAdapterSettings(
+        "twitch",
+        settingsWith({ joinRaids: true }),
+        bareAdapter("twitch"),
+        CLI_CAPABILITIES,
+      ).map(({ message }) => message),
+    ).toEqual([
+      "Twitch on this host has no live push connection, so platform.twitch.joinRaids has no effect",
+    ]);
+  });
+
   it("leaves a setting whose host capability is missing to the host-wide report", () => {
     const settings = settingsWith({ alwaysEnterChat: true }, { alwaysEnterChat: true });
     const noChat = { ...CLI_CAPABILITIES, chatPresence: false };

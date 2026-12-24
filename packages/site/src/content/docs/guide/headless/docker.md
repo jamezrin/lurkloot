@@ -31,6 +31,8 @@ To open it from your other devices, see [Opening it from another machine](/guide
 
 To post alerts to Discord, add `LURKLOOT_DISCORD_WEBHOOK_URL=` and the webhook's URL as a line in `.env`, then run `docker compose up -d` again. See [Discord notifications](/guide/settings/discord-notifications).
 
+To stop Lurkloot from [checking for new versions](/guide/headless/config#checking-for-new-versions), add `LURKLOOT_UPDATE_CHECK=0` there the same way. A `compose.yaml` from before this setting does not pass it on. With one, add `LURKLOOT_UPDATE_CHECK: "0"` under `environment:` in that file instead.
+
 ## Without the web app
 
 Sign in first:
@@ -58,6 +60,8 @@ docker compose logs -f
 Without Compose, use `docker logs -f lurkloot`.
 
 ## Updating
+
+Lurkloot [tells you when a newer version is out](/guide/headless/overview#new-versions). To get it:
 
 ```bash
 docker compose pull && docker compose up -d

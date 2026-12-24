@@ -10,7 +10,8 @@
 // and one Kick account. Set LURKLOOT_FIXTURE_ACCOUNTS=none to start with none.
 // Set LURKLOOT_FIXTURE_TOKEN to make it require `Authorization: Bearer`, as a
 // non-loopback serve does, to try the access token prompt. Set
-// LURKLOOT_FIXTURE_STOPPED to an account's id to see it not running.
+// LURKLOOT_FIXTURE_STOPPED to an account's id to see it not running, and
+// LURKLOOT_FIXTURE_UPDATE to a version to see the notice that it is out.
 //
 // Whoever signs in is the account's own user, or somebody new when adding one.
 // The token in the pasted address (https://www.twitch.tv/#access_token=…) or in
@@ -539,8 +540,17 @@ async function listAccounts(): Promise<AccountsAnswer> {
     account.lateLogin = undefined;
     account.unchecked = false;
   }
+  const update = process.env.LURKLOOT_FIXTURE_UPDATE;
   return {
     version: demo.version,
+    ...(update
+      ? {
+          update: {
+            version: update,
+            notesUrl: `https://github.com/jamezrin/lurkloot/releases/tag/v${update}`,
+          },
+        }
+      : {}),
     // The fixture has no environment: every field is the app's to change.
     notificationChannels: Object.fromEntries(
       NOTIFICATION_CHANNEL_IDS.map((id) => [id, { environmentFields: [] }]),

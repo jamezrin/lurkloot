@@ -6,6 +6,8 @@ import type {
   ExtensionSettings,
   PlatformAuthHealth,
 } from "@lurkloot/shared/models";
+import type { PlatformAdapter } from "@lurkloot/core/adapter";
+import { RaidJoinUnsupportedError } from "@lurkloot/core/channelPointsPush";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import {
   allDiagnostics,
@@ -1042,6 +1044,340 @@ describe("background controller", () => {
       await env.rawController.settleBackgroundWork();
 
       expect(env.channelPointsPushFactory).not.toHaveBeenCalled();
+    });
+
+    // #1457: joining the raids of the watched channel.
+    describe("raids", () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      const save = (env: ReturnType<typeof harness>, twitch: Record<string, unknown>) =>
+        env.controller.handleMessage({
+          type: "saveSettings",
+          settingsPatch: { platform: { twitch } },
+        });
+
+      async function watchingRaids(
+        settings = pushSettings({ joinRaids: true }),
+        joinRaid: NonNullable<PlatformAdapter["joinRaid"]> = async () => undefined,
+      ) {
+        const env = harness(settings);
+        configureEligibleChannel(env, { channelId: "123" });
+        const join = vi.fn(joinRaid);
+        env.twitch.joinRaid = join;
+        await env.controller.ensureAlarm();
+        await env.rawController.settleBackgroundWork();
+        return { env, join, push: env.channelPointsPushController };
+      }
+
+      it("is off by default and follows no raid topic", async () => {
+        const { join, push } = await watchingRaids(pushSettings());
+        expect(DEFAULT_SETTINGS.platform.twitch.joinRaids).toBe(false);
+        expect(push.playback?.channelId).toBe("123");
+        expect(push.raid).toBeUndefined();
+        expect(join).not.toHaveBeenCalled();
+      });
+
+      it("joins on the first update and only once, however often it repeats", async () => {
+        const { env, join, push } = await watchingRaids();
+        for (let update = 0; update < 5; update += 1) push.emitRaid("raid-1");
+        await env.rawController.settleBackgroundWork();
+        push.emitRaid("raid-1");
+        push.emitRaid("raid-1", "raid-over");
+        await env.rawController.settleBackgroundWork();
+        expect(join).toHaveBeenCalledOnce();
+        expect(join).toHaveBeenCalledWith("raid-1", { signal: expect.any(AbortSignal) });
+        // It stays on the source: only the offline check may end the watch.
+        expect(env.state.sessions.twitch).toMatchObject({
+          status: "watching",
+          channel: { channelId: "123" },
+        });
+      });
+
+      it("records the raid before it asks Twitch, so a restart does not join again", async () => {
+        let recorded: unknown;
+        const first = await watchingRaids(undefined, async () => {
+          recorded = first.env.state.raidJoins?.twitch;
+        });
+        first.push.emitRaid("raid-1");
+        await first.env.rawController.settleBackgroundWork();
+        expect(recorded).toEqual(["raid-1"]);
+
+        const restarted = await watchingRaids();
+        restarted.env.state.raidJoins = structuredClone(first.env.state.raidJoins);
+        restarted.push.emitRaid("raid-1");
+        await restarted.env.rawController.settleBackgroundWork();
+        expect(restarted.join).not.toHaveBeenCalled();
+        restarted.push.emitRaid("raid-2");
+        await restarted.env.rawController.settleBackgroundWork();
+        expect(restarted.join).toHaveBeenCalledOnce();
+      });
+
+      it("remembers a raid it joined before another channel's", async () => {
+        const { env, join, push } = await watchingRaids();
+        for (const raidId of ["raid-1", "raid-2", "raid-1"]) {
+          push.emitRaid(raidId);
+          await env.rawController.settleBackgroundWork();
+        }
+        expect(join.mock.calls.map(([raidId]) => raidId)).toEqual(["raid-1", "raid-2"]);
+      });
+
+      it("keeps a short record", async () => {
+        const { env, push } = await watchingRaids();
+        for (let raid = 0; raid < 30; raid += 1) {
+          push.emitRaid(`raid-${raid}`);
+          await env.rawController.settleBackgroundWork();
+        }
+        expect(env.state.raidJoins?.twitch).toHaveLength(10);
+        expect(env.state.raidJoins?.twitch?.at(-1)).toBe("raid-29");
+      });
+
+      it("sends nothing when the record cannot be saved", async () => {
+        const { env, join, push } = await watchingRaids();
+        const saveState = env.deps.saveState.getMockImplementation()!;
+        let failures = 0;
+        env.deps.saveState.mockImplementation(async (state, ...rest) => {
+          // Only the first save of a raid fails: others can come before it.
+          if (state.raidJoins && failures++ === 0) throw new Error("disk full");
+          await saveState(state, ...rest);
+        });
+        push.emitRaid("raid-1");
+        await env.rawController.settleBackgroundWork();
+        push.emitRaid("raid-1");
+        await env.rawController.settleBackgroundWork();
+        expect(failures).toBe(1);
+        expect(join).not.toHaveBeenCalled();
+      });
+
+      it("sends nothing when the watch moves between the check and the record", async () => {
+        const { env, join, push } = await watchingRaids();
+        let reads = 0;
+        const load = env.deps.loadState.getMockImplementation()!;
+        env.deps.loadState.mockImplementation(async () => {
+          reads += 1;
+          const state = await load();
+          // The commit's own read follows the check's.
+          if (reads === 2) state.sessions.twitch.channel!.channelId = "456";
+          return state;
+        });
+        push.emitRaid("raid-1");
+        await env.rawController.settleBackgroundWork();
+        expect(reads).toBeGreaterThanOrEqual(2);
+        expect(join).not.toHaveBeenCalled();
+        expect(env.state.raidJoins).toBeUndefined();
+      });
+
+      it.each<[string, (env: ReturnType<typeof harness>) => void]>([
+        [
+          "raids are switched off",
+          (env) => {
+            env.settings.platform.twitch.joinRaids = false;
+          },
+        ],
+        [
+          "the daily pause begins",
+          (env) => {
+            const at = (offsetMs: number) =>
+              new Date(Date.now() + offsetMs).toISOString().slice(11, 16);
+            env.settings.watchPauseSchedule = {
+              enabled: true,
+              start: at(-60 * 60_000),
+              end: at(60 * 60_000),
+              timeZone: "UTC",
+            };
+          },
+        ],
+      ])("sends nothing when %s while the raid is recorded", async (_name, change) => {
+        const { env, join, push } = await watchingRaids();
+        const saveState = env.deps.saveState.getMockImplementation()!;
+        env.deps.saveState.mockImplementation(async (state, ...rest) => {
+          await saveState(state, ...rest);
+          if (state.raidJoins) change(env);
+        });
+        push.emitRaid("raid-1");
+        await env.rawController.settleBackgroundWork();
+        expect(env.state.raidJoins?.twitch).toEqual(["raid-1"]);
+        expect(join).not.toHaveBeenCalled();
+      });
+
+      it("warns once and stops when Twitch no longer knows the request", async () => {
+        const { env, join, push } = await watchingRaids(undefined, async () => {
+          throw new RaidJoinUnsupportedError("Twitch no longer knows the JoinRaid request");
+        });
+        for (let raid = 0; raid < 5; raid += 1) {
+          push.emitRaid(`raid-${raid}`);
+          await env.rawController.settleBackgroundWork();
+        }
+        expect(join).toHaveBeenCalledOnce();
+        expect(allDiagnostics(env).filter(({ message }) => /JoinRaid/.test(message))).toHaveLength(
+          1,
+        );
+        await env.controller.ensureAlarm();
+        await env.rawController.settleBackgroundWork();
+        expect(push.raid).toBeUndefined();
+        expect(push.playback?.channelId).toBe("123");
+      });
+
+      it("follows the setting without a restart", async () => {
+        const { env, join, push } = await watchingRaids(pushSettings());
+        await save(env, { joinRaids: true });
+        await env.rawController.settleBackgroundWork();
+        expect(push.raid?.channelId).toBe("123");
+        const stale = push.raid!;
+        await save(env, { joinRaids: false });
+        await env.rawController.settleBackgroundWork();
+        expect(push.raid).toBeUndefined();
+        // An update that was already on its way.
+        stale.onNotice({ type: "raid-update", raidId: "raid-1", channelId: "123" });
+        await env.rawController.settleBackgroundWork();
+        expect(join).not.toHaveBeenCalled();
+        expect(push.stops).toBe(0);
+      });
+
+      it("warns once when a host that suspends its live connection (the CLI) reports it down", async () => {
+        const { env, push } = await watchingRaids();
+        push.pointsAvailable = false;
+        for (let run = 0; run < 3; run += 1) {
+          await env.controller.ensureAlarm();
+          await env.rawController.settleBackgroundWork();
+        }
+        expect(
+          allDiagnostics(env).filter(({ message }) =>
+            message.includes("Raids cannot be joined meanwhile."),
+          ),
+        ).toEqual([expect.objectContaining({ level: "warn" })]);
+      });
+
+      it("does not need channel-points claiming", async () => {
+        const { env, join, push } = await watchingRaids(
+          pushSettings({
+            joinRaids: true,
+            autoClaimChannelPoints: false,
+            channelPointsPushClaim: false,
+          }),
+        );
+        push.emitRaid("raid-1");
+        await env.rawController.settleBackgroundWork();
+        expect(join).toHaveBeenCalledOnce();
+      });
+
+      it.each<[string, (env: ReturnType<typeof harness>) => void]>([
+        [
+          "another channel is watched",
+          (env) => configureEligibleChannel(env, { channelId: "456" }),
+        ],
+        [
+          "nothing is watched",
+          (env) => {
+            env.state.sessions.twitch = { platform: "twitch", status: "idle", offlineChecks: 0 };
+          },
+        ],
+        [
+          "the account is signed out",
+          (env) => {
+            env.state.authHealth = {
+              ...env.state.authHealth,
+              twitch: { status: "missing_credentials" },
+            };
+          },
+        ],
+        [
+          "the user is watching by themselves",
+          (env) => {
+            env.state.manualWatch = {
+              twitch: {
+                platform: "twitch",
+                active: true,
+                tabId: 9,
+                checkedAt: new Date().toISOString(),
+              },
+            };
+          },
+        ],
+        [
+          "the daily pause has begun",
+          (env) => {
+            const at = (offsetMs: number) =>
+              new Date(Date.now() + offsetMs).toISOString().slice(11, 16);
+            env.settings.watchPauseSchedule = {
+              enabled: true,
+              start: at(-60 * 60_000),
+              end: at(60 * 60_000),
+              timeZone: "UTC",
+            };
+          },
+        ],
+        [
+          "the platform is off",
+          (env) => {
+            env.settings.platform.twitch.enabled = false;
+          },
+        ],
+      ])("does nothing when %s", async (_name, change) => {
+        const { env, join, push } = await watchingRaids();
+        const raid = push.raid!;
+        change(env);
+        raid.onNotice({ type: "raid-update", raidId: "raid-1", channelId: "123" });
+        await env.rawController.settleBackgroundWork();
+        expect(join).not.toHaveBeenCalled();
+        expect(env.state.raidJoins).toBeUndefined();
+        // The topic goes with the next reconcile.
+        await env.controller.ensureAlarm();
+        await env.rawController.settleBackgroundWork();
+        expect(push.raid?.channelId).not.toBe("123");
+      });
+
+      it.each(["cancelled", "switched off", "signed out", "shut down"])(
+        "ends a join still on its way when it is %s",
+        async (how) => {
+          let signal: AbortSignal | undefined;
+          const { env, push } = await watchingRaids(
+            undefined,
+            (_raidId, options) =>
+              new Promise((_resolve, reject) => {
+                signal = options?.signal;
+                signal?.addEventListener("abort", () => reject(signal?.reason));
+              }),
+          );
+          push.emitRaid("raid-1");
+          await vi.waitFor(() => expect(signal).toBeDefined());
+          if (how === "cancelled") push.emitRaid("raid-1", "raid-over");
+          else if (how === "switched off") await save(env, { joinRaids: false });
+          else if (how === "signed out") await env.controller.invalidateAuthHealth("twitch");
+          else env.controller.shutdown();
+          await vi.waitFor(() => expect(signal?.aborted).toBe(true));
+          await env.rawController.settleBackgroundWork();
+          expect(
+            allDiagnostics(env).filter(
+              (event) => event.level === "warn" && /raid/i.test(event.message),
+            ),
+          ).toEqual([]);
+        },
+      );
+
+      it("reports a refusal once and never retries it, through hours of ticks", async () => {
+        const { env, join, push } = await watchingRaids(undefined, async () => {
+          throw new Error("Twitch refused the raid: NOT_ELIGIBLE");
+        });
+        vi.useFakeTimers({ toFake: ["Date"] });
+        for (let minute = 0; minute < 3 * 60; minute += 1) {
+          push.emitRaid("raid-1");
+          await env.controller.ensureAlarm();
+          await env.rawController.settleBackgroundWork();
+          vi.setSystemTime(Date.now() + 60_000);
+        }
+        expect(join).toHaveBeenCalledOnce();
+        expect(
+          allDiagnostics(env).filter(({ message }) => message.includes("NOT_ELIGIBLE")),
+        ).toHaveLength(1);
+        const session = env.state.sessions.twitch;
+        expect(session.status).toBe("watching");
+        expect(session.errorChecks ?? 0).toBe(0);
+        expect(session.retryAfter).toBeUndefined();
+        expect(env.state.authHealth.twitch.status).toBe("healthy");
+        expect(push.stops).toBe(0);
+      });
     });
 
     // #759: the same observer follows the watched channel's playback topic.

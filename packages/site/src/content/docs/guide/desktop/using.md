@@ -42,7 +42,7 @@ If you turn it off in your system's own startup settings (*Task Manager → Star
 
 ## Get alerts in Discord
 
-The desktop app has no desktop notifications. It can post to a Discord channel when a reward is earned or there is nothing left to farm: see [Discord notifications](/guide/settings/discord-notifications).
+The desktop app has no desktop notifications. It can post to a Discord channel when a reward is earned, there is nothing left to farm, or an account needs to sign in again: see [Discord notifications](/guide/settings/discord-notifications).
 
 ## Your settings and sign-ins
 

@@ -242,21 +242,18 @@ async function start(): Promise<void> {
     (stored[SETTINGS_KEY] as Partial<ExtensionSettings> | undefined)?.showInPagePanel === true;
   managed ??= isManagedTab(stored[STATE_KEY] as Partial<SchedulerState> | undefined);
   update();
+}
 
-  // Twitch and Kick both put the player into the Fullscreen API. A floating
-  // panel over fullscreen video is intrusive, and on Twitch it is drawn above
-  // the player controls.
-  document.addEventListener("fullscreenchange", () => {
-    applyVisibility();
-    queueEnsureButton();
-  });
-  window.addEventListener("resize", () => {
-    fitPanel();
-    clampIntoViewport();
-    // Crossing a responsive breakpoint swaps which nav is rendered, and no
-    // mutation accompanies it.
-    queueEnsureButton();
-  });
+function onFullscreenChange(): void {
+  applyVisibility();
+  queueEnsureButton();
+}
+
+function onResize(): void {
+  fitPanel();
+  clampIntoViewport();
+  // Crossing a responsive breakpoint can swap navs without a DOM mutation.
+  queueEnsureButton();
 }
 
 async function reconcile(next: boolean): Promise<void> {
@@ -266,6 +263,8 @@ async function reconcile(next: boolean): Promise<void> {
     teardown();
     return;
   }
+  document.addEventListener("fullscreenchange", onFullscreenChange);
+  window.addEventListener("resize", onResize);
   watchAnchor();
   ensureButton();
   if ((await readUi())?.open) await openPanel();
@@ -284,6 +283,10 @@ function isManagedTab(state: Partial<SchedulerState> | undefined): boolean {
 }
 
 function teardown(): void {
+  document.removeEventListener("fullscreenchange", onFullscreenChange);
+  window.removeEventListener("resize", onResize);
+  clearTimeout(queuedEnsureButton);
+  queuedEnsureButton = undefined;
   closeMenu();
   anchorObserver?.disconnect();
   anchorObserver = undefined;
@@ -293,9 +296,6 @@ function teardown(): void {
   button?.remove();
   button = undefined;
   closePanel();
-  panel?.remove();
-  panel = undefined;
-  frame = undefined;
 }
 
 /* -------------------------------------------------------------- nav button */
@@ -666,9 +666,9 @@ async function buildMenu(): Promise<void> {
   menu.style.left = `${Math.round(Math.max(8, Math.min(anchor.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8)))}px`;
   syncExpanded();
   buttons[0]?.focus();
-  // Registered after this click finishes, so the click that opened the menu
-  // cannot immediately close it again.
-  setTimeout(() => document.addEventListener("click", onDocumentClick, true), 0);
+  // The opening click has already passed document capture. Register now
+  // so closeMenu can always remove the listener, even in the same turn.
+  document.addEventListener("click", onDocumentClick, true);
 }
 
 function onDocumentClick(event: MouseEvent): void {
@@ -740,12 +740,11 @@ function watchAnchor(): void {
 // no anchor is rendered — Kick's theatre mode collapses both of its navs —
 // there is no placed button to short-circuit on, so it would otherwise run
 // against every chat message.
-let queuedEnsureButton = false;
+let queuedEnsureButton: ReturnType<typeof setTimeout> | undefined;
 function queueEnsureButton(): void {
   if (queuedEnsureButton || !enabled) return;
-  queuedEnsureButton = true;
-  setTimeout(() => {
-    queuedEnsureButton = false;
+  queuedEnsureButton = setTimeout(() => {
+    queuedEnsureButton = undefined;
     if (enabled) ensureButton();
   }, 250);
 }

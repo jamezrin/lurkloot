@@ -72,6 +72,7 @@ const MUTATIONS: Record<string, unknown> = {
   criticalFailurePromptEnabled: false,
   notifyRewardEarned: false,
   notifyNoDropsLeft: false,
+  notifyProblems: false,
   watchPauseSchedule: {
     enabled: true,
     start: "22:30",
@@ -105,6 +106,7 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.twitch.strictCampaignAvailability": true,
   "platform.twitch.endingBeforeDailyRewards": true,
   "platform.twitch.channelPointsPushClaim": false,
+  "platform.twitch.joinRaids": true,
   "platform.twitch.watchStreakDefault": "watchlist",
   "platform.twitch.watchStreakChannels": ["alpha"],
   "platform.twitch.watchStreakIgnoredChannels": ["gamma"],

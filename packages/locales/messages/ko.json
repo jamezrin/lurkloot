@@ -608,6 +608,12 @@
   "expired": {
     "message": "만료됨"
   },
+  "campaignSetAside": {
+    "message": "$1까지 보류했습니다. 시청해도 드롭 진행이 없었기 때문입니다. 다른 캠페인을 먼저 진행합니다."
+  },
+  "campaignSetAsideFarming": {
+    "message": "시청해도 드롭 진행은 쌓이지 않습니다. 지금은 다른 파밍할 항목이 없어서 계속 시청 중입니다."
+  },
   "excluded": {
     "message": "제외됨"
   },
@@ -741,7 +747,7 @@
     "message": "확장 프로그램이 로드되면 바로 파밍을 시작합니다."
   },
   "notificationsDescription": {
-    "message": "보상을 받을 수 있거나 캠페인이 끝날 때 알립니다."
+    "message": "보상, 끝난 캠페인, 확인이 필요한 문제에 대한 알림."
   },
   "settingsGroupNotifications": {
     "message": "알림"
@@ -757,6 +763,12 @@
   },
   "noDropsLeftDescription": {
     "message": "활성 캠페인이 모두 소진되면 알립니다."
+  },
+  "notifyProblemsTitle": {
+    "message": "문제"
+  },
+  "notifyProblemsDescription": {
+    "message": "계정을 다시 로그인해야 하거나 파밍이 작동하지 않으면 알립니다."
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord 웹후크"
@@ -1061,6 +1073,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Twitch에서 보너스를 제공하는 즉시 수령합니다. 끄면 1분에 한 번만 확인합니다."
   },
+  "joinRaidsTitle": {
+    "message": "레이드 참여"
+  },
+  "joinRaidsDescription": {
+    "message": "시청 중인 채널이 다른 채널로 레이드하면 그 레이드에 참여합니다. 보너스 포인트 지급 여부는 Twitch가 결정합니다. Lurkloot은 이 때문에 다른 채널로 이동하지 않습니다."
+  },
   "alwaysEnterChatTitle": {
     "message": "항상 채널 채팅 참여"
   },
@@ -1322,11 +1340,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1에 파밍할 적격 드롭이 없습니다."
   },
+  "notificationSignInNeeded": {
+    "message": "로그인 필요"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "$1 계정이 로그아웃되었습니다. 파밍을 계속하려면 $1에 다시 로그인하세요."
+  },
+  "notificationFarmingStopped": {
+    "message": "파밍이 작동하지 않습니다"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1에서 파밍이 계속 실패하고 있습니다. Lurkloot를 열어 무엇이 잘못됐는지 확인하세요."
+  },
   "notificationTestTitle": {
     "message": "Lurkloot 테스트 메시지"
   },
   "notificationTestMessage": {
-    "message": "보상 및 남은 드롭 없음 알림이 이곳에 게시됩니다."
+    "message": "Lurkloot의 알림이 이곳에 게시됩니다."
   },
   "notificationCampaignEnds": {
     "message": "$1 종료"
@@ -1609,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "$1 파밍을 $2에서 중지했습니다: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 캠페인을 $2까지 보류했습니다: 시청해도 드롭 진행이 없었습니다."
   },
   "activityRewardClaimed": {
     "message": "$1을(를) $2에서 수령했습니다."
@@ -3031,6 +3064,12 @@
   },
   "appDismiss": {
     "message": "닫기"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1이(가) 출시되었습니다."
+  },
+  "appUpdateHow": {
+    "message": "업데이트 방법"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 설치할 준비가 되었습니다."

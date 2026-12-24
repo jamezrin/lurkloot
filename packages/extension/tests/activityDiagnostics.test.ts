@@ -33,6 +33,13 @@ const EVENTS = {
     platform: "twitch",
     data: { ...TARGET, reason: "channel_offline" },
   },
+  campaign_set_aside: {
+    category: "activity",
+    code: "campaign_set_aside",
+    level: "warn",
+    platform: "twitch",
+    data: { ...TARGET, until: "2026-12-24T12:30:00.000Z", minutes: 16 },
+  },
   reward_claimed: {
     category: "activity",
     code: "reward_claimed",
@@ -144,6 +151,9 @@ describe("activity diagnostics", () => {
     );
     expect(activityDiagnostic(EVENTS.farming_stopped).message).toBe(
       'Stopped farming "Golden Hat" from campaign "Summer Campaign" (campaign campaign-1, reward reward-1): reason=channel_offline',
+    );
+    expect(activityDiagnostic(EVENTS.campaign_set_aside).message).toBe(
+      'Set aside "Golden Hat" from campaign "Summer Campaign" (campaign campaign-1, reward reward-1) until 2026-12-24T12:30:00.000Z: 16 minutes of watching credited nothing',
     );
     expect(activityDiagnostic(EVENTS.reward_claimed).message).toBe(
       'Claimed "Golden Hat" from campaign "Summer Campaign" (campaign campaign-1, reward reward-1) via manual claim',
