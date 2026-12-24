@@ -157,6 +157,7 @@ describe("settings registry", () => {
         "general.appearance.inPagePanel",
         "general.notifications.rewardEarned",
         "general.notifications.noDropsLeft",
+        "general.notifications.problems",
         "general.drops.strategy",
         "general.drops.autoClaim",
         "general.drops.skipUnfinishable",

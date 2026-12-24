@@ -741,7 +741,7 @@
     "message": "Beginnt mit Farming, sobald die Erweiterung geladen ist."
   },
   "notificationsDescription": {
-    "message": "Benachrichtigungen, wenn Belohnungen bereit sind oder Kampagnen enden."
+    "message": "Benachrichtigungen zu Belohnungen, beendeten Kampagnen und Problemen, die deine Aufmerksamkeit brauchen."
   },
   "settingsGroupNotifications": {
     "message": "Benachrichtigungen"
@@ -757,6 +757,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Benachrichtigen, wenn alle aktiven Kampagnen erschöpft sind."
+  },
+  "notifyProblemsTitle": {
+    "message": "Probleme"
+  },
+  "notifyProblemsDescription": {
+    "message": "Benachrichtigen, wenn sich ein Konto erneut anmelden muss oder das Farmen nicht mehr funktioniert."
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord-Webhook"
@@ -1322,11 +1328,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 hat keine geeigneten Drops zum Farmen."
   },
+  "notificationSignInNeeded": {
+    "message": "Anmeldung erforderlich"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Dein $1-Konto ist abgemeldet. Melde dich erneut bei $1 an, um weiter zu farmen."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farmen funktioniert nicht mehr"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Das Farmen auf $1 schlägt weiter fehl. Öffne Lurkloot, um zu sehen, was schiefging."
+  },
   "notificationTestTitle": {
     "message": "Lurkloot-Testnachricht"
   },
   "notificationTestMessage": {
-    "message": "Benachrichtigungen zu Belohnungen und zu fehlenden Drops werden hier gepostet."
+    "message": "Lurkloot veröffentlicht hier seine Benachrichtigungen."
   },
   "notificationCampaignEnds": {
     "message": "Endet $1"

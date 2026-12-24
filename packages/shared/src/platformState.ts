@@ -14,6 +14,7 @@ const OWNERS: Record<keyof SchedulerState, "platform" | "twitch" | "shared"> = {
   authHealth: "platform",
   campaigns: "platform",
   criticalHealth: "platform",
+  problemAlerts: "platform",
   managedWatchTabs: "platform",
   managedPageContextTabs: "platform",
   manualWatch: "platform",

@@ -198,7 +198,9 @@ export function createNotifications<S extends EngineSettings>(
     // this alert instead of queueing it into the new generation.
     const generation = resetGeneration;
     // A rename during an await or retry must not change who earned this reward.
-    const accountName = port?.accountName?.()?.trim();
+    // A host that names its account knows best: it says nothing when the sign-in
+    // may be somebody else's by now. Without one, the alert's own name counts.
+    const accountName = (port?.accountName ? port.accountName() : notification.accountName)?.trim();
     const sender = accountName ? { accountName } : {};
     if (notification.type !== "test") {
       try {
@@ -213,7 +215,7 @@ export function createNotifications<S extends EngineSettings>(
     }
     queueNotification(
       settings,
-      accountName ? { ...notification, ...sender } : notification,
+      { ...notification, accountName: accountName || undefined },
       generation,
     );
   }

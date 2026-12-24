@@ -290,7 +290,7 @@ describe("Discord alerts through the controller", () => {
       status: 404,
     });
     expect(postedHeadings(env.deps.notificationFetch!)).toEqual([
-      "### Lurkloot test message\nReward and no-drops alerts will be posted here.",
+      "### Lurkloot test message\nLurkloot will post its alerts here.",
     ]);
 
     // Latched: an alert sends nothing.
@@ -469,6 +469,16 @@ describe("notification delivery owner", () => {
       message: "m1",
       accountName: "nightowl",
     });
+  });
+
+  it("uses an alert's own account name only on a host that names none itself", async () => {
+    const channel = fakeAdapter("shared", delivered);
+    const hook = owner(channel.adapter);
+    const alert = { ...hook.alert(), accountName: "earlier-user" };
+    hook.accountName.mockReturnValue(undefined);
+    await hook.send(alert);
+    expect(channel.notify.mock.calls[0]![0].accountName).toBeUndefined();
+    expect(hook.hostNotify).toHaveBeenLastCalledWith({ title: "Reward earned", message: "m1" });
   });
 
   it("shows the OS notification first, then queues for every configured channel", async () => {

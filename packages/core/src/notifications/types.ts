@@ -19,6 +19,10 @@ export type NotificationType =
   | "reward_claimed"
   | "challenge_reward"
   | "no_drops_left"
+  // The platform no longer accepts the sign-in.
+  | "sign_in_needed"
+  // The critical failure detector flagged the platform.
+  | "farming_stopped"
   | "test";
 
 interface NotificationBase<T extends NotificationType> {
@@ -28,7 +32,8 @@ interface NotificationBase<T extends NotificationType> {
   message: string;
   // Identifies the event across ticks, for deduplication.
   key?: string;
-  // Captured by the delivery owner, never part of the deduplication key.
+  // The delivery owner replaces it with the host's own name for the account, if
+  // the host has one. Never part of the deduplication key.
   accountName?: string;
   platform?: Platform;
 }
@@ -49,6 +54,8 @@ interface NotificationPayloads {
   reward_claimed: RewardNotificationDetails;
   challenge_reward: { imageUrl?: string };
   no_drops_left: Record<never, never>;
+  sign_in_needed: Record<never, never>;
+  farming_stopped: Record<never, never>;
   test: Record<never, never>;
 }
 

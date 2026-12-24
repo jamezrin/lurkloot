@@ -1,6 +1,6 @@
 ---
 title: Discord notifications
-description: Have the desktop app or the CLI post reward and no-drops alerts to a Discord channel.
+description: Have the desktop app or the CLI post reward, no-drops and problem alerts to a Discord channel.
 sidebar:
   order: 6
 support:
@@ -17,8 +17,18 @@ They post the same alerts the **Notifications** settings turn on:
 | --- | --- |
 | **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. |
 | **No drops left** | Every active campaign on a platform is used up. When you farm [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick), only those count. |
+| **Problems** | An account needs to sign in again, or farming on a platform keeps failing. |
 
-Each alert shows the platform’s color and, when known, the username of the account that earned the reward or ran out of drops. A drop reward alert shows the reward, plus, when they are known, its picture (or the game's box art when the reward has none), the game, and when the campaign ends. A Kick daily challenge alert shows the card won, with its picture when there is one, and no game or campaign end. A no-drops alert leaves out the reward, picture, game and campaign end. Turning an alert off under **Notifications** stops it on Discord too.
+Each alert shows the platform’s color and, when known, the username of the account it is about. A drop reward alert shows the reward, plus, when they are known, its picture (or the game's box art when the reward has none), the game, and when the campaign ends. A Kick daily challenge alert shows the card won, with its picture when there is one, and no game or campaign end. No-drops and problem alerts leave out the reward, picture, game and campaign end. Turning an alert off under **Notifications** stops it on Discord too.
+
+## When something needs you
+
+Problem alerts are useful where nobody has the app open, such as a server:
+
+- *Sign-in needed*: Twitch or Kick has refused the account's sign-in for about ten minutes. Sign in to that account again under **Accounts** in the app, or with `lurkloot auth`. A network failure or an outage does not raise it, and neither does signing an account out yourself.
+- *Farming stopped working*: Lurkloot kept failing on that platform for a long time. Open the app, or read the log, to see what went wrong.
+
+Each problem is posted once, even if Lurkloot restarts. If the account is signed out and farming fails too, only *Sign-in needed* is posted.
 
 ## Get a webhook URL
 
@@ -37,11 +47,14 @@ In the [desktop app](/guide/desktop/using) or the CLI's [web app](/guide/headles
 
 ## In config.json
 
-The setting is `webhookUrl` under `notifications.discord` in [`config.json`](/guide/headless/config):
+The setting is `webhookUrl` under `notifications.discord`, and the alerts are `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems`, in [`config.json`](/guide/headless/config):
 
 ```jsonc title="config.json"
 {
   "settings": {
+    "notifyRewardEarned": true,
+    "notifyNoDropsLeft": true,
+    "notifyProblems": true,
     "notifications": {
       "discord": {
         "webhookUrl": "https://discord.com/api/webhooks/123456789012345678/your-webhook-token"

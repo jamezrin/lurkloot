@@ -5,6 +5,7 @@ import {
   type PlatformAuthMessageKey,
   type PlatformAuthReasonCode,
   type PlatformAuthStatus,
+  type PlatformProblemAlerts,
   type SchedulerState,
 } from "@lurkloot/shared/models";
 import { normalizeCriticalHealth } from "@lurkloot/shared/criticalHealth";
@@ -167,6 +168,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
   const obtainedRewardTimes = normalizeObtainedRewardTimes(stored?.obtainedRewardTimes);
   const campaignHistory = normalizeCampaignHistory(stored?.campaignHistory);
   const campaignAccounts = normalizeCampaignAccounts(stored?.campaignAccounts);
+  const problemAlerts = normalizeProblemAlerts(stored?.problemAlerts);
   return {
     ...DEFAULT_STATE,
     ...operationalState,
@@ -189,7 +191,32 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
     ...(obtainedRewardTimes ? { obtainedRewardTimes } : { obtainedRewardTimes: undefined }),
     ...(campaignHistory ? { campaignHistory } : { campaignHistory: undefined }),
     ...(campaignAccounts ? { campaignAccounts } : { campaignAccounts: undefined }),
+    ...(problemAlerts ? { problemAlerts } : { problemAlerts: undefined }),
   };
+}
+
+function normalizeProblemAlerts(value: unknown): SchedulerState["problemAlerts"] {
+  if (!isRecord(value)) return undefined;
+  const normalized: NonNullable<SchedulerState["problemAlerts"]> = {};
+  for (const platform of PLATFORMS) {
+    const stored = value[platform];
+    if (!isRecord(stored)) continue;
+    const record: PlatformProblemAlerts = {};
+    if (isRecord(stored.account)) {
+      const { id, login } = stored.account;
+      record.account = {
+        ...(isAuthIdentityValue(id) ? { id } : {}),
+        ...(isAuthIdentityValue(login) ? { login } : {}),
+      };
+    }
+    for (const key of ["refusedSince", "signInToldAt", "acceptedSince"] as const) {
+      const at = normalizedIsoTimestamp(stored[key]);
+      if (at) record[key] = at;
+    }
+    if (typeof stored.toldFailure === "string") record.toldFailure = stored.toldFailure;
+    if (Object.keys(record).length > 0) normalized[platform] = record;
+  }
+  return Object.keys(normalized).length > 0 ? normalized : undefined;
 }
 
 function currentSessionReasonCodes(

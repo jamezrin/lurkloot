@@ -741,7 +741,7 @@
     "message": "Começa o farming assim que a extensão carrega."
   },
   "notificationsDescription": {
-    "message": "Alertas quando recompensas estão prontas ou campanhas terminam."
+    "message": "Alertas sobre recompensas, campanhas encerradas e problemas que precisam da sua atenção."
   },
   "settingsGroupNotifications": {
     "message": "Notificações"
@@ -757,6 +757,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Notificar quando todas as campanhas ativas forem esgotadas."
+  },
+  "notifyProblemsTitle": {
+    "message": "Problemas"
+  },
+  "notifyProblemsDescription": {
+    "message": "Notificar quando uma conta precisar entrar de novo ou o farm parar de funcionar."
   },
   "notificationChannelDiscordTitle": {
     "message": "Webhook do Discord"
@@ -1322,11 +1328,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 não tem drops elegíveis para farmar."
   },
+  "notificationSignInNeeded": {
+    "message": "Login necessário"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Sua conta $1 foi desconectada. Entre novamente em $1 para continuar farmando."
+  },
+  "notificationFarmingStopped": {
+    "message": "O farm parou de funcionar"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "O farm em $1 continua falhando. Abra o Lurkloot para ver o que deu errado."
+  },
   "notificationTestTitle": {
     "message": "Mensagem de teste do Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Alertas de recompensa e de nenhum drop restante serão publicados aqui."
+    "message": "O Lurkloot publicará seus alertas aqui."
   },
   "notificationCampaignEnds": {
     "message": "Termina $1"

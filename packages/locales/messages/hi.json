@@ -741,7 +741,7 @@
     "message": "एक्सटेंशन लोड होते ही फ़ार्मिंग शुरू करें।"
   },
   "notificationsDescription": {
-    "message": "रिवॉर्ड तैयार होने या अभियान समाप्त होने पर अलर्ट।"
+    "message": "इनाम, समाप्त कैंपेन और उन समस्याओं के बारे में अलर्ट जिन पर आपको ध्यान देना है।"
   },
   "settingsGroupNotifications": {
     "message": "सूचनाएँ"
@@ -757,6 +757,12 @@
   },
   "noDropsLeftDescription": {
     "message": "सभी सक्रिय कैंपेन समाप्त होने पर सूचित करें।"
+  },
+  "notifyProblemsTitle": {
+    "message": "समस्याएँ"
+  },
+  "notifyProblemsDescription": {
+    "message": "जब किसी खाते को फिर से साइन इन करना पड़े या फ़ार्म काम करना बंद कर दे, तो सूचित करें।"
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
@@ -1322,11 +1328,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 पर फ़ार्म करने योग्य drops नहीं हैं。"
   },
+  "notificationSignInNeeded": {
+    "message": "साइन इन आवश्यक"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "आपका $1 खाता साइन आउट हो गया है। फ़ार्म जारी रखने के लिए $1 पर फिर से साइन इन करें।"
+  },
+  "notificationFarmingStopped": {
+    "message": "फ़ार्म काम नहीं कर रहा"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1 पर फ़ार्म लगातार विफल हो रहा है। क्या गड़बड़ हुई, यह देखने के लिए Lurkloot खोलें।"
+  },
   "notificationTestTitle": {
     "message": "Lurkloot टेस्ट संदेश"
   },
   "notificationTestMessage": {
-    "message": "इनाम और कोई Drops बाकी नहीं वाले अलर्ट यहाँ पोस्ट होंगे।"
+    "message": "Lurkloot अपने अलर्ट यहाँ पोस्ट करेगा।"
   },
   "notificationCampaignEnds": {
     "message": "$1 समाप्त होगा"

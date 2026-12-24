@@ -741,7 +741,7 @@
     "message": "Начинает фарм, как только расширение загрузится."
   },
   "notificationsDescription": {
-    "message": "Оповещения, когда награды готовы или кампании завершаются."
+    "message": "Оповещения о наградах, завершённых кампаниях и проблемах, требующих вашего внимания."
   },
   "settingsGroupNotifications": {
     "message": "Уведомления"
@@ -757,6 +757,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Уведомлять, когда все активные кампании исчерпаны."
+  },
+  "notifyProblemsTitle": {
+    "message": "Проблемы"
+  },
+  "notifyProblemsDescription": {
+    "message": "Уведомлять, когда аккаунту нужно войти снова или фарм перестаёт работать."
   },
   "notificationChannelDiscordTitle": {
     "message": "Вебхук Discord"
@@ -1322,11 +1328,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "На $1 нет подходящих drops для фарма."
   },
+  "notificationSignInNeeded": {
+    "message": "Нужен вход"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Ваш аккаунт $1 вышел из системы. Войдите в $1 снова, чтобы продолжить фарм."
+  },
+  "notificationFarmingStopped": {
+    "message": "Фарм перестал работать"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Фарм на $1 продолжает выдавать ошибки. Откройте Lurkloot, чтобы узнать причину."
+  },
   "notificationTestTitle": {
     "message": "Тестовое сообщение Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Оповещения о наградах и о том, что drops закончились, будут публиковаться здесь."
+    "message": "Lurkloot будет публиковать здесь свои оповещения."
   },
   "notificationCampaignEnds": {
     "message": "Закончится $1"

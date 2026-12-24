@@ -741,7 +741,7 @@
     "message": "ابدأ الفارم بمجرد تحميل الإضافة."
   },
   "notificationsDescription": {
-    "message": "تنبيهات عند جاهزية المكافآت أو انتهاء الحملات."
+    "message": "تنبيهات عن المكافآت والحملات المنتهية والمشكلات التي تحتاج إلى تدخلك."
   },
   "settingsGroupNotifications": {
     "message": "الإشعارات"
@@ -757,6 +757,12 @@
   },
   "noDropsLeftDescription": {
     "message": "إشعار عند نفاد كل الحملات النشطة."
+  },
+  "notifyProblemsTitle": {
+    "message": "المشكلات"
+  },
+  "notifyProblemsDescription": {
+    "message": "إشعار عند الحاجة إلى تسجيل الدخول مجددًا أو توقف الفارم عن العمل."
   },
   "notificationChannelDiscordTitle": {
     "message": "ويب هوك Discord"
@@ -1322,11 +1328,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "لا توجد Drops مؤهلة للفارم على $1."
   },
+  "notificationSignInNeeded": {
+    "message": "يلزم تسجيل الدخول"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "تم تسجيل الخروج من حسابك على $1. سجّل الدخول إلى $1 مجددًا لمواصلة الفارم."
+  },
+  "notificationFarmingStopped": {
+    "message": "توقف الفارم عن العمل"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "يستمر فشل الفارم على $1. افتح Lurkloot لمعرفة ما الخطأ."
+  },
   "notificationTestTitle": {
     "message": "رسالة اختبار من Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "ستُنشر تنبيهات المكافآت وتنبيهات نفاد Drops هنا."
+    "message": "ستُنشر تنبيهات Lurkloot هنا."
   },
   "notificationCampaignEnds": {
     "message": "ينتهي $1"

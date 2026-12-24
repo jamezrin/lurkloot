@@ -39,7 +39,13 @@ const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationChallengeClaimed: "Challenge reward claimed",
   notificationChallengeReward: "You won a $1 card from your $2 challenge.",
   notificationTestTitle: "Lurkloot test message",
-  notificationTestMessage: "Reward and no-drops alerts will be posted here.",
+  notificationSignInNeeded: "Sign-in needed",
+  notificationSignInNeededMessage:
+    "Your $1 account is signed out. Sign in to $1 again to keep farming.",
+  notificationFarmingStopped: "Farming stopped working",
+  notificationFarmingStoppedMessage:
+    "Farming on $1 keeps failing. Open Lurkloot to see what went wrong.",
+  notificationTestMessage: "Lurkloot will post its alerts here.",
   notificationCampaignEnds: "Ends $1",
   notificationCampaignEnded: "Ended $1",
 };

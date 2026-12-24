@@ -741,7 +741,7 @@
     "message": "Inizia il farming appena l’estensione viene caricata."
   },
   "notificationsDescription": {
-    "message": "Avvisi quando le ricompense sono pronte o le campagne terminano."
+    "message": "Avvisi su ricompense, campagne terminate e problemi che richiedono il tuo intervento."
   },
   "settingsGroupNotifications": {
     "message": "Notifiche"
@@ -757,6 +757,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Avvisa quando tutte le campagne attive sono esaurite."
+  },
+  "notifyProblemsTitle": {
+    "message": "Problemi"
+  },
+  "notifyProblemsDescription": {
+    "message": "Avvisa quando un account deve accedere di nuovo o il farming smette di funzionare."
   },
   "notificationChannelDiscordTitle": {
     "message": "Webhook Discord"
@@ -1322,11 +1328,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 non ha drop idonei da farmare."
   },
+  "notificationSignInNeeded": {
+    "message": "Accesso necessario"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "L’account $1 è disconnesso. Accedi di nuovo a $1 per continuare il farming."
+  },
+  "notificationFarmingStopped": {
+    "message": "Il farming ha smesso di funzionare"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Il farming su $1 continua a fallire. Apri Lurkloot per vedere cosa non va."
+  },
   "notificationTestTitle": {
     "message": "Messaggio di prova di Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Gli avvisi di ricompense e di drop esauriti verranno pubblicati qui."
+    "message": "Lurkloot pubblicherà qui i suoi avvisi."
   },
   "notificationCampaignEnds": {
     "message": "Termina $1"

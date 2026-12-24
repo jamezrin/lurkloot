@@ -741,7 +741,7 @@
     "message": "Tarayıcı açıldığında otomatik olarak toplamaya başlar."
   },
   "notificationsDescription": {
-    "message": "Ödüller hazır olduğunda veya kampanyalar bittiğinde uyarılar."
+    "message": "Ödüller, biten kampanyalar ve ilgilenmenizi gerektiren sorunlar hakkında uyarılar."
   },
   "settingsGroupNotifications": {
     "message": "Bildirimler"
@@ -757,6 +757,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Toplanacak tüm droplar bittiğinde haber ver."
+  },
+  "notifyProblemsTitle": {
+    "message": "Sorunlar"
+  },
+  "notifyProblemsDescription": {
+    "message": "Bir hesabın yeniden giriş yapması gerektiğinde veya farm çalışmayı durdurduğunda haber ver."
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook'u"
@@ -1322,11 +1328,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 platformunda toplanacak başka drop kalmadı."
   },
+  "notificationSignInNeeded": {
+    "message": "Giriş gerekli"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "$1 hesabınızın oturumu kapandı. Farm yapmaya devam etmek için $1 hesabınıza yeniden giriş yapın."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farm çalışmayı durdurdu"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1 üzerindeki farm sürekli başarısız oluyor. Ne olduğunu görmek için Lurkloot'u açın."
+  },
   "notificationTestTitle": {
     "message": "Lurkloot test mesajı"
   },
   "notificationTestMessage": {
-    "message": "Ödül ve drop kalmadı uyarıları buraya gönderilecek."
+    "message": "Lurkloot uyarılarını buraya gönderecek."
   },
   "notificationCampaignEnds": {
     "message": "$1 bitiyor"
