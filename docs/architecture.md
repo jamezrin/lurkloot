@@ -2763,8 +2763,9 @@ suspended and the count starts over.
 30 (`nextRetryAfter`). `discoveryRejectionWait` is read by `runTick`, which skips the refresh and
 keeps the failed attempt as the lane's last one, so the ticks between still count as failing. Farming
 goes on from an older snapshot if there is one. A refresh that gets through or fails in another way
-ends the wait, as does anything that invalidates the lane, such as new credentials. A manual refresh,
-a resume and a channel switch do not wait. The wait is in memory, so a restarted worker tries at once.
+ends the wait, as does anything that invalidates the lane, such as new credentials in the browser. A
+manual refresh, which `serve` also sends after a sign-in, a resume, a channel switch and dismissing the
+failure prompt do not wait. A separate `lurkloot auth` command cannot end a running engine's wait. The wait is in memory, so a restarted worker tries at once.
 `rejectedFarmingRequests.test.ts` drives eight hours of rejected ticks.
 
 ## Kick Integration

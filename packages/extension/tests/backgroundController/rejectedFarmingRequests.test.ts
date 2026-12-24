@@ -136,10 +136,14 @@ describe("farming requests rejected while the sign-in check passes", () => {
     await test.settle();
     expect(test.refreshes()).toBe(before + 1);
 
+    await test.env.controller.handleMessage({ type: "dismissCriticalFailure", platform: "twitch" });
+    await test.settle();
+    expect(test.refreshes()).toBe(before + 2);
+
     await test.env.controller.invalidateAuthHealth("twitch");
     await test.settle();
     await test.run(1);
-    expect(test.refreshes()).toBeGreaterThan(before + 1);
+    expect(test.refreshes()).toBeGreaterThan(before + 2);
   });
 
   it("flags a request later in the tick that keeps being rejected", async () => {

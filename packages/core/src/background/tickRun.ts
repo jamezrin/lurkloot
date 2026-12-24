@@ -371,6 +371,7 @@ export function createTickRun<S extends EngineSettings>(
         trigger === "manual_tick"
         || trigger === "manual_resume"
         || trigger === "channel_switch"
+        || trigger === "critical_failure_dismissed"
         || !discoveryRejectionWait(platform),
     );
     const apply = (readDiscovery: typeof discoverySnapshot, persisted = onPersisted) =>
