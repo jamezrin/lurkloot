@@ -19,6 +19,19 @@ import type { WatchStreakLiveChannel } from "../platforms/adapter";
 // five minutes of watching, and each change costs about two minutes in which
 // nothing is sent.
 export const SECOND_CHANNEL_MIN_EVENTS = 15;
+// A stay outlives a restart or a due streak, but not a longer break than this.
+const SECOND_CHANNEL_MAX_GAP_MS = 10 * 60_000;
+
+// The stay that is still going on, from the stored record.
+export function currentSecondChannel(
+  stored: SecondChannelWatch | undefined,
+  accountId: string,
+  now: number,
+): SecondChannelWatch | undefined {
+  if (stored?.accountId !== accountId) return undefined;
+  const gap = now - Date.parse(stored.lastSentAt);
+  return gap >= 0 && gap < SECOND_CHANNEL_MAX_GAP_MS ? stored : undefined;
+}
 
 // The channel to send the next event for: the current one while its stay lasts,
 // otherwise the first in Watchlist order. Only channels that are known to be

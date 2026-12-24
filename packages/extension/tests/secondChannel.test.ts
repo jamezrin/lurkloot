@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  currentSecondChannel,
   nextSecondChannel,
   normalizeSecondChannels,
   recordSecondChannelEvent,
@@ -84,6 +85,16 @@ describe("choosing the second channel", () => {
     // Gone, blocked or farmed itself: no stay to finish.
     expect(next(list("a"), watch("b"))).toBe("a");
     expect(next(list("a", "b"), watch("b"), ["b"])).toBe("a");
+  });
+
+  it("outlives a short break, not a long one or another account", () => {
+    const stay = (minutesAgo: number) => ({ ...watch("a", 4), lastSentAt: at(minutesAgo) });
+    expect(currentSecondChannel(stay(9), "42", NOW)).toEqual(stay(9));
+    expect(currentSecondChannel(stay(10), "42", NOW)).toBeUndefined();
+    expect(currentSecondChannel(stay(1), "43", NOW)).toBeUndefined();
+    // The clock moved back.
+    expect(currentSecondChannel(stay(-1), "42", NOW)).toBeUndefined();
+    expect(currentSecondChannel(undefined, "42", NOW)).toBeUndefined();
   });
 
   it("counts the events of a stay, and starts over on another channel", () => {

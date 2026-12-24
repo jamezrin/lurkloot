@@ -21,7 +21,11 @@ import {
 import type { WatchStreakNotice } from "../core/channelPointsPush";
 import { pausedForManualWatch } from "../core/manualWatch";
 import { isPlaybackHealthy } from "../core/scheduler";
-import { nextSecondChannel, recordSecondChannelEvent } from "../core/secondChannel";
+import {
+  currentSecondChannel,
+  nextSecondChannel,
+  recordSecondChannelEvent,
+} from "../core/secondChannel";
 import {
   WATCH_CREDIT_MIN_GAP_MS,
   WATCH_CREDIT_RESERVATION_MS,
@@ -639,8 +643,7 @@ export function createWatchStreakLane<S extends EngineSettings>(
       const farmedLogin = farmed.username.toLowerCase();
       const played = userWatched(platform, now, WATCH_CREDIT_SETTLE_MS);
       played.delete(farmedLogin);
-      const stored = latest.secondChannels?.[platform];
-      const current = stored?.accountId === accountId ? stored : undefined;
+      const current = currentSecondChannel(latest.secondChannels?.[platform], accountId, now);
       const channel = nextSecondChannel(
         latest.watchlistStatus?.[platform],
         settings.platform[platform],

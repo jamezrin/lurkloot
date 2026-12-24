@@ -147,4 +147,25 @@ describe("a spare place", () => {
     expect(slots.claim("streak", 1 * S)).toBe(true);
     expect(slots.claim("spare", 30 * S)).toBe(false);
   });
+
+  it.each(["before", "after"])("keeps a newer event seeded %s its old spare one", (order) => {
+    const slots = new WatchCreditSlots(2);
+    const newer = () => slots.seed([{ channelId: "watched", at: 0 }]);
+    if (order === "before") newer();
+    slots.seedSpare("watched", -86_400 * S);
+    if (order === "after") newer();
+    expect(slots.lastEventAt("watched", 1 * S)).toBe(0);
+    // An ordinary place, so it still counts.
+    expect(slots.claim("a", 1 * S)).toBe(true);
+    expect(slots.claim("b", 2 * S)).toBe(false);
+  });
+
+  it("is a spare one again when that event is the newest", () => {
+    const slots = new WatchCreditSlots(2);
+    slots.seed([{ channelId: "spare", at: -100 * S }]);
+    slots.seedSpare("spare", 0);
+    slots.seed([{ channelId: "spare", at: -90 * S }]);
+    expect(slots.claim("a", 1 * S)).toBe(true);
+    expect(slots.claim("b", 2 * S)).toBe(true);
+  });
 });

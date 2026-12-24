@@ -1850,7 +1850,7 @@ tested too (#598).
 | Lock order, nested commits, commit results, hooks and settings effects | `stateTransaction.test.ts`; `backgroundController/stateCommit.test.ts` ("calls after-commit hooks…") |
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
 | Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
-| The second Watchlist channel: nothing is sent with the option off; the farmed channel is always among the last two channels sent for; a due streak takes the place at once; a day of failures touches no session, auth health or backoff; its bonus is claimed after the farmed channel's and opens no page (#1458) | `backgroundController/secondChannel.test.ts`; `secondChannel.test.ts` (the choice and the stored record); `watchCreditSlots.test.ts` ("a spare place"); `adapters.test.ts` (the single claim attempt) |
+| The second Watchlist channel: nothing is sent with the option off; its event is never the third channel in 115 seconds, across switches and restarts in the middle of a minute; a due streak takes the place at once; a day of failures touches no session, auth health or backoff; its bonus is claimed after the farmed channel's and opens no page (#1458) | `backgroundController/secondChannel.test.ts`; `secondChannel.test.ts` (the choice and the stored record); `watchCreditSlots.test.ts` ("a spare place"); `adapters.test.ts` (the single claim attempt) |
 
 ## Runtime Messages
 
@@ -2611,12 +2611,19 @@ the scheduler does not know about it, and the farmed channel is chosen and watch
   pure, in `core/secondChannel.ts`, and no file names a platform.
 - **When a place is spare.** `WatchCreditSlots.claimSpare` grants a place only when at most one other
   channel has taken one in the last 115 seconds (`WATCH_CREDIT_SETTLE_MS`). It counts the farmed
-  channel, the reserved streaks, the channels the user plays, and everything the ledger sent. The
-  farmed channel sends once a minute, so it stays among the last two channels Twitch heard from.
+  channel, the reserved streaks, the channels the user plays, and everything the ledger sent.
   Whatever cannot be known leaves the place empty: for 115 seconds after the runtime starts, since
   what the user plays is only in memory, and for 115 seconds after the farmed channel changes.
 - **It never holds anything back.** `claim`, which the farmed channel and the streaks use, does not
-  count a spare channel. A streak that becomes due takes the place in the same run.
+  count a spare channel. A streak that becomes due takes the place in the same run. The one overlap
+  is a channel with an event of its own seconds ago: farmed right after being the second channel, it
+  waits until 55 seconds have passed since that event.
+- **What is guaranteed.** The second channel's event is never the third channel in 115 seconds, and
+  without its events there are never three in a minute, as with the option off. Three in one minute
+  do happen when another channel takes over just after its event: farmed at 0 s, second at 10 s, new
+  farmed channel at 20 s. The newcomer is then the latest, and the second channel stays silent for
+  115 seconds. That Twitch credits the two channels it heard from last is an assumption. Nobody has
+  measured which two it counts.
 - **When it runs.** Only while the session is `watching` a channel, so it is always a second one.
   It stops in the same cases as [streaks](#watch-streaks-897-1272) (`farmingPaused`, signed out). The
   farmed channel may itself come from the Watchlist. The next live one then gets the second place.
@@ -2624,14 +2631,16 @@ the scheduler does not know about it, and the farmed channel is chosen and watch
   is not blocked and has not turned channel points off (`nextSecondChannel`). It keeps the place for at
   least 15 events, because points are paid every five minutes of watching and a change costs about
   two empty minutes. Then the order decides again. It moves on at once when the channel goes offline
-  or stops being allowed.
+  or stops being allowed. A break of 10 minutes ends the stay; a shorter one, such as a restart, does
+  not.
 - **Liveness costs no request.** It comes from [`watchlistStatus`](#watchlist-status), which is read
   every 5 minutes anyway and is trusted for 10. A channel that went offline can therefore get a few
-  events too many. They earn nothing and harm nothing.
+  events too many. They earn nothing. After a sleep of under 10 minutes the lane may also run before a
+  stream the user plays has reported again, which can cost one event.
 - **State.** `state.secondChannels` holds one `SecondChannelWatch` per platform: the account, the
   channel, the events of this stay and the last one's time. Only the lane writes it, before each
   event, on the state the choice was made from. It merges as `global`. After a restart it seeds the
-  ledger, so a minute is never sent twice.
+  ledger, where only a channel's newest event counts, so a minute is never sent twice.
 - **Bonus.** With **Auto-claim channel points** on, the channel-points service claims it
   (`claimSecondChannelPoints`). It looks after the first event of a stay and then every 5th, or every
   15th while Hermes confirms the claims topic, which announces this channel's bonuses as well. The
@@ -2645,7 +2654,8 @@ the scheduler does not know about it, and the farmed channel is chosen and watch
 - **Showing it.** Earned points arrive on Hermes and are recorded per channel, so Activity needs
   nothing new. `channelIdentity` takes the name from `watchlistStatus` instead of asking for it. The
   Watchlist marks the channel **Also watching** while `secondChannelWatched`
-  (`@lurkloot/shared/secondChannel`) says its last event is recent.
+  (`@lurkloot/shared/secondChannel`) says its last event is under 150 seconds old, so the label can
+  outlast the place by that long.
 - **Known limit.** The extension sees the user's own watching only in the browser it runs in, and the
   hosts that run the CLI see none of it. A third channel then competes for the two places. The guide
   says so. Credit for ordinary points on a second channel beside a farmed drop, over hours, has not

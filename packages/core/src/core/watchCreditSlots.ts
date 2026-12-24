@@ -3,7 +3,8 @@
 // points event. A platform that credits two ignores, or drops, a third.
 //
 // A spare place (#1458) is one that nothing else needs. It never holds anything
-// back: every other channel is admitted as if the spare one were not there.
+// back: every other channel is admitted as if the spare one were not there. So a
+// channel that takes over just after a spare event can be the third in a minute.
 //
 // In memory, one per platform, owned by background/watchStreakLane.ts.
 
@@ -85,18 +86,22 @@ export class WatchCreditSlots {
     this.reservation = { channels: new Set(channelIds), capacity, at: now };
   }
 
-  // Events sent before this process started.
+  // Events sent before this process started. Only a channel's newest one counts,
+  // whatever order they come in.
   seed(sends: ReadonlyArray<{ channelId: string; at: number }>): void {
-    for (const { channelId, at } of sends) {
-      if (Number.isFinite(at)) this.sends.set(channelId, at);
-    }
+    for (const { channelId, at } of sends)
+      if (this.seedNewest(channelId, at)) this.spares.delete(channelId);
   }
 
   // A spare place's event from before this process started.
   seedSpare(channelId: string, at: number): void {
-    if (!Number.isFinite(at)) return;
+    if (this.seedNewest(channelId, at)) this.spares.add(channelId);
+  }
+
+  private seedNewest(channelId: string, at: number): boolean {
+    if (!Number.isFinite(at) || at <= (this.sends.get(channelId) ?? -Infinity)) return false;
     this.sends.set(channelId, at);
-    this.spares.add(channelId);
+    return true;
   }
 
   private forget(channelId: string): void {

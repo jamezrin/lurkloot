@@ -32,7 +32,15 @@ import {
 
 const START = Date.parse("2026-12-24T12:00:00Z");
 const MINUTE = 60_000;
+const STEP = 10_000;
 const id = (login: string) => `${login}-id`;
+
+interface Sent {
+  login: string;
+  at: number;
+  // What the event was sent for.
+  as: "farmed" | "second" | "streak";
+}
 
 interface Live {
   live?: boolean;
@@ -110,7 +118,7 @@ function scenario({
       ),
     };
   };
-  const events: Array<{ login: string; at: number }> = [];
+  const events: Sent[] = [];
   const due = new Set(streaks);
   const source = {
     limits: { creditedChannels: 2, confirmAfterEvents: 4 },
@@ -128,7 +136,9 @@ function scenario({
     })),
     findStreams: vi.fn(async () => []),
     sendEvent: vi.fn(async ({ login }: Pick<WatchStreakEntry, "login">) => {
-      events.push({ login, at: Date.now() });
+      const second = runtime.env.state.secondChannels?.twitch;
+      const isSecond = second?.login === login && Date.parse(second.lastSentAt) === Date.now();
+      events.push({ login, at: Date.now(), as: isSecond ? "second" : "streak" });
       await onSend(login);
     }),
   } satisfies WatchStreakSource;
@@ -156,23 +166,43 @@ function scenario({
   });
   const refused: number[] = [];
 
-  // One minute: the farmed channel's own event, then the lane's job.
+  // When the farmed channel's watcher last sent, which a new one does not know.
+  let watcher: { login: string; at: number } | undefined;
+  let later: Array<{ at: number; action: () => void }> = [];
+
+  // Every ten seconds the farmed channel's watcher sends its event if it is due,
+  // and asks again when it was refused. The lane's job runs ten seconds into
+  // each minute.
   async function minutes(count: number, each?: (minute: number) => void | Promise<void>) {
     for (let minute = 0; minute < count; minute += 1) {
-      const { env } = runtime;
-      env.state.watchlistStatus = { twitch: poll() };
+      runtime.env.state.watchlistStatus = { twitch: poll() };
       await each?.(minute);
-      const watching = runtime.env.state.sessions.twitch;
-      if (watching.status === "watching" && watching.watchMode === "tabless") {
-        if (!runtime.gate()) await runtime.env.controller.runWatchHeartbeat();
-        const login = watching.channel!.username;
-        if (runtime.gate()!(id(login))) events.push({ login, at: Date.now() });
-        else refused.push(Date.now());
+      for (let step = 0; step < MINUTE / STEP; step += 1) {
+        const now = Date.now();
+        for (const { at, action } of later) if (at <= now) action();
+        later = later.filter(({ at }) => at > now);
+        await pollFarmed(now);
+        if (step === 1) await runtime.env.controller.runJob(WATCH_STREAK_ALARM_NAME);
+        vi.setSystemTime(now + STEP);
       }
-      vi.setSystemTime(Date.now() + 10_000);
-      await runtime.env.controller.runJob(WATCH_STREAK_ALARM_NAME);
-      vi.setSystemTime(Date.now() + MINUTE - 10_000);
     }
+  }
+  async function pollFarmed(now: number) {
+    const watching = runtime.env.state.sessions.twitch;
+    if (watching.status !== "watching" || watching.watchMode !== "tabless") return;
+    if (!runtime.gate()) await runtime.env.controller.runWatchHeartbeat();
+    const login = watching.channel!.username;
+    if (watcher?.login === login && now - watcher.at < MINUTE) return;
+    if (!runtime.gate()!(id(login))) {
+      refused.push(now);
+      return;
+    }
+    watcher = { login, at: now };
+    events.push({ login, at: now, as: "farmed" });
+    runtime.env.state.sessions.twitch = {
+      ...runtime.env.state.sessions.twitch,
+      lastHeartbeatAt: new Date(now).toISOString(),
+    };
   }
   return {
     get env() {
@@ -191,6 +221,11 @@ function scenario({
     restart: () => {
       const stored = mergeSchedulerState(JSON.parse(JSON.stringify(runtime.env.state)));
       runtime = start(stored);
+      watcher = undefined;
+    },
+    // Runs the action in the middle of a minute.
+    later: (seconds: number, action: () => void) => {
+      later.push({ at: Date.now() + seconds * 1_000, action });
     },
     // The minutes in which an event went out for the channel.
     sentIn: (login: string) =>
@@ -202,19 +237,28 @@ function scenario({
   };
 }
 
-// Twitch credits two channels: whatever it goes by, the farmed channel keeps
-// its credit while it is one of the last two channels it heard of.
-function expectFarmedNeverThird(
-  events: ReadonlyArray<{ login: string; at: number }>,
-  farmed: (at: number) => string | undefined,
-  streaks: ReadonlySet<string> = new Set(),
-) {
+// What holds at any moment (docs/architecture.md, "Second Watchlist channel"):
+// - Two events for one channel are at least 55 seconds apart.
+// - An event for the second channel never makes a third channel in 115 seconds.
+// - Without the second channel's events there are never three channels in a
+//   minute, as when the option is off.
+// - So a third one appears only when another channel takes over just after an
+//   event for the second channel. That is then the older one.
+function expectPlacesRespected(events: readonly Sent[]) {
+  const broken: unknown[] = [];
   for (const [index, event] of events.entries()) {
-    if (event.login === farmed(event.at) || streaks.has(event.login)) continue;
-    const recent = eventsWithin(events, index, 115_000).map(({ login }) => login);
-    if (new Set(recent).size > 2) expect(recent).toEqual("two channels at most");
+    const twice = eventsWithin(events, index, 55_000).filter(({ login }) => login === event.login);
+    if (twice.length > 1) broken.push(["twice", twice]);
+    const settled = eventsWithin(events, index, 115_000);
+    if (event.as === "second" && channels(settled) > 2) broken.push(["second", settled]);
+    const minute = eventsWithin(events, index, MINUTE);
+    if (channels(minute.filter(({ as }) => as !== "second")) > 2) broken.push(["others", minute]);
+    if (channels(minute) > 3) broken.push(["all", minute]);
   }
+  expect(broken).toEqual([]);
 }
+
+const channels = (events: readonly Sent[]) => new Set(events.map(({ login }) => login)).size;
 
 // The events of the last `ms` up to and including this one, which are in order.
 function eventsWithin<T extends { at: number }>(events: readonly T[], index: number, ms: number) {
@@ -255,7 +299,7 @@ describe("A second Watchlist channel", () => {
       expect(new Set(others())).toEqual(new Set(["a"]));
       expect(refused).toEqual([]);
       expect(second()).toMatchObject({ accountId: "42", channelId: "a-id", login: "a", sent: 18 });
-      expectFarmedNeverThird(events, () => "farmed");
+      expectPlacesRespected(events);
     },
   );
 
@@ -306,7 +350,7 @@ describe("A second Watchlist channel", () => {
     await minutes(8);
     expect(sentIn("a")).toEqual(range(2, 8));
     expect(sentIn("b")).toEqual(range(9, 16));
-    expectFarmedNeverThird(events, () => "farmed");
+    expectPlacesRespected(events);
   });
 
   it("lets a channel higher in the list take over only after a full stay", async () => {
@@ -318,7 +362,7 @@ describe("A second Watchlist channel", () => {
     await minutes(25);
     expect(sentIn("b")).toEqual(range(2, 17));
     expect(sentIn("a")).toEqual(range(18, 30));
-    expectFarmedNeverThird(events, () => "farmed");
+    expectPlacesRespected(events);
   });
 
   it("gives its place to a due streak at once and takes it back after", async () => {
@@ -348,7 +392,77 @@ describe("A second Watchlist channel", () => {
     await minutes(10);
     expect(sentIn("a")).toEqual([...range(2, 10), ...range(12, 20)]);
     expect(refused).toEqual([]);
-    expectFarmedNeverThird(events, (at) => (at < START + 10 * MINUTE ? "farmed" : "next"));
+    expectPlacesRespected(events);
+  });
+
+  it("never holds back a channel that takes over in the middle of a minute", async () => {
+    const { minutes, farm, later, events, refused } = scenario();
+    await minutes(10);
+    later(20, () => farm("next"));
+    await minutes(5);
+    const at = (seconds: number) => START + 10 * MINUTE + seconds * 1_000;
+    expect(events.filter((event) => event.at >= at(0) && event.at < at(150))).toEqual([
+      { login: "farmed", at: at(0), as: "farmed" },
+      { login: "a", at: at(10), as: "second" },
+      // The third channel in this minute. The second one is silent from here.
+      { login: "next", at: at(20), as: "farmed" },
+      { login: "next", at: at(80), as: "farmed" },
+      { login: "next", at: at(140), as: "farmed" },
+    ]);
+    expect(refused).toEqual([]);
+    expectPlacesRespected(events);
+  });
+
+  it("leaves nothing behind that costs the farmed channel its place, once turned off", async () => {
+    const { env, minutes, events } = scenario({
+      twitch: { watchStreakDefault: "all", watchlistSecondChannel: false },
+      streaks: ["one", "two"],
+      initialState: {
+        // Yesterday's second channel is farmed now, and was sent for just before
+        // this runtime started.
+        secondChannels: {
+          twitch: {
+            accountId: "42",
+            channelId: id("farmed"),
+            login: "farmed",
+            sent: 7,
+            lastSentAt: new Date(START - 24 * 60 * MINUTE).toISOString(),
+          },
+        },
+        sessions: {
+          ...structuredClone(DEFAULT_STATE).sessions,
+          twitch: {
+            platform: "twitch",
+            status: "watching",
+            offlineChecks: 0,
+            startedAt: new Date(START - 60 * MINUTE).toISOString(),
+            lastHeartbeatAt: new Date(START - 5_000).toISOString(),
+            channel: channel("twitch", { username: "farmed", channelId: id("farmed") }),
+            watchMode: "tabless",
+          },
+        },
+      },
+    });
+    const before: Sent = { login: "farmed", at: START - 5_000, as: "farmed" };
+    // Both streaks are due, but only one place is left in this minute.
+    await env.controller.runJob(WATCH_STREAK_ALARM_NAME);
+    expect(events).toHaveLength(1);
+    await minutes(10);
+    expectPlacesRespected([before, ...events]);
+  });
+
+  it("starts a new stay after hours without one, and says so", async () => {
+    const { minutes, farm, second, env } = scenario();
+    await minutes(6);
+    expect(second()?.sent).toBe(4);
+    farm(null);
+    await minutes(5 * 60);
+    farm("farmed");
+    await minutes(4);
+    expect(second()?.sent).toBe(2);
+    expect(
+      allDiagnostics(env).filter(({ message }) => message.startsWith("Also watching")),
+    ).toHaveLength(2);
   });
 
   it("moves on when its own channel becomes the farmed one", async () => {
@@ -368,7 +482,7 @@ describe("A second Watchlist channel", () => {
     expect(sentIn("a")).toEqual([2, 3, 4, 7, 8, 9]);
     expect(second()?.sent).toBe(6);
     expect(refused).toEqual([]);
-    expectFarmedNeverThird(events, () => "farmed");
+    expectPlacesRespected(events);
   });
 
   it("never runs when the runtime keeps restarting, instead of guessing", async () => {
@@ -491,7 +605,6 @@ describe("A second Watchlist channel", () => {
       twitch: { watchStreakDefault: "all" },
       watchlist: { a: {}, b: {}, c: {}, d: {} },
     });
-    const farmedAt: Array<{ from: number; login: string }> = [{ from: START, login: "farmed" }];
     await run.minutes(24 * 60, (minute) => {
       const { watchlist, due } = run;
       // Deterministic, and with periods that keep meeting in new ways.
@@ -500,28 +613,17 @@ describe("A second Watchlist channel", () => {
       if (minute % 90 === 30) due.add(`streak${minute}`);
       if (minute % 90 === 45) due.clear();
       if (minute % 130 === 100) due.add("c");
-      if (minute % 61 === 60) {
-        const login = ["farmed", "a", "other", "d"][Math.floor(minute / 61) % 4]!;
-        run.farm(login);
-        farmedAt.push({ from: Date.now(), login });
-      }
-      if (minute % 173 === 172) run.restart();
+      // At another ten seconds of the minute each time.
+      const seconds = 10 * (minute % 6);
+      if (minute % 61 === 60)
+        run.later(seconds, () =>
+          run.farm(["farmed", "a", "other", "d"][Math.floor(minute / 61) % 4]!),
+        );
+      if (minute % 173 === 172) run.later(seconds, run.restart);
     });
-    const farmedNow = (at: number) => farmedAt.filter(({ from }) => from <= at).at(-1)?.login;
-    const streaks = new Set(
-      run.events.map(({ login }) => login).filter((login) => login.startsWith("streak")),
-    ).add("c");
-    expectFarmedNeverThird(run.events, farmedNow, streaks);
-    // One event a channel a minute, whoever sends it.
-    const doubled = run.events.filter(
-      ({ login }, index) =>
-        eventsWithin(run.events, index, 50_000).filter((other) => other.login === login).length > 1,
-    );
-    expect(doubled).toEqual([]);
+    expectPlacesRespected(run.events);
     // And it gets a good part of the day.
-    const second = run.events.filter(
-      ({ login, at }) => login !== farmedNow(at) && !streaks.has(login),
-    );
+    const second = run.events.filter(({ as }) => as === "second");
     expect(second.length).toBeGreaterThan(10 * 60);
     expect(run.source.sendEvent.mock.calls.length).toBeLessThanOrEqual(2 * 24 * 60);
   });
