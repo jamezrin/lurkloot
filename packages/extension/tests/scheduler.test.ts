@@ -7099,7 +7099,7 @@ describe("scheduler critical health observations", () => {
     expect(result.state.criticalHealth?.twitch?.records ?? []).toEqual([]);
   });
 
-  it("leaves a discovery authentication failure to auth health", async () => {
+  it("counts a discovery the platform rejected as signed out, leaving auth healthy (#1482)", async () => {
     const result = await runSchedulerTick(
       healthState,
       healthSettings(),
@@ -7116,7 +7116,13 @@ describe("scheduler critical health observations", () => {
       },
     );
 
-    expect(result.state.criticalHealth?.twitch?.failingTicks ?? 0).toBe(0);
+    expect(result.state.authHealth.twitch.status).toBe("healthy");
+    expect(result.state.criticalHealth?.twitch).toMatchObject({
+      failingTicks: 1,
+      records: expect.arrayContaining([
+        expect.objectContaining({ kind: "api_error", code: "authentication_rejected" }),
+      ]),
+    });
   });
 
   it("lets an accrual precondition break win over a failed discovery in the same tick", async () => {
