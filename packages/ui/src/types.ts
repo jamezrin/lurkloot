@@ -211,6 +211,9 @@ export type CampaignView = {
   // The rule of the ranking that placed it among the Queue's campaigns
   // (rankRules), for its "why this rank" line. Absent outside the Queue.
   rankRule?: RankRule;
+  // Until when every other campaign goes first, because watching this one
+  // credited nothing (campaignsSetAside).
+  setAsideUntil?: string;
   section: CampaignSection;
   // When Lurkloot saw it finished, for the Completed list's order
   // (campaignCompletedAt). Absent when it is not finished, or finished since

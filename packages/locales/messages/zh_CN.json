@@ -608,6 +608,12 @@
   "expired": {
     "message": "已过期"
   },
+  "campaignSetAside": {
+    "message": "已暂缓至 $1，因为观看未增加掉宝进度。其他活动优先。"
+  },
+  "campaignSetAsideFarming": {
+    "message": "观看它不会增加掉宝进度。由于目前没有其他可挂机的内容，它仍在被观看。"
+  },
   "excluded": {
     "message": "已排除"
   },
@@ -1633,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "已停止挂机，目标为 $2 中的 $1：$3。"
+  },
+  "activityCampaignSetAside": {
+    "message": "已将 $1 暂缓至 $2：观看未增加掉宝进度。"
   },
   "activityRewardClaimed": {
     "message": "已领取 $2 中的 $1。"

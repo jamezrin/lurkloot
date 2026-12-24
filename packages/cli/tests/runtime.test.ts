@@ -174,6 +174,24 @@ describe("CLI engine event reporting", () => {
     expect(
       formatCliEvent({
         category: "activity",
+        code: "campaign_set_aside",
+        level: "warn",
+        platform: "twitch",
+        data: {
+          campaignId: "campaign",
+          campaignName: "Campaign",
+          rewardId: "reward",
+          rewardName: "Reward",
+          until: "2026-12-24T12:30:00.000Z",
+          minutes: 16,
+        },
+      }),
+    ).toBe(
+      "Set aside Campaign until 2026-12-24T12:30:00.000Z: watching it earned no drop progress",
+    );
+    expect(
+      formatCliEvent({
+        category: "activity",
         code: "interruption",
         level: "warn",
         platform: "kick",

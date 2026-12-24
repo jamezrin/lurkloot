@@ -216,6 +216,10 @@ export interface DropCampaign {
   endsAt?: string;
   status: CampaignStatus;
   rewards: DropReward[];
+  // Set by an adapter that could not read the farmed campaign's progress this
+  // time, so the watched minutes come from an older or slower source. A flat
+  // reading then says nothing about whether watching it is credited (#1448).
+  progressUnread?: true;
   allowedChannels?: string[];
   connectionUrls?: string[];
   isGeneralDrop?: boolean;
@@ -896,6 +900,9 @@ export interface SchedulerState {
   // Watchlist's badges. Display only: farming never reads it.
   watchlistStatus?: Partial<Record<Platform, WatchlistStatusPoll>>;
   campaignSearchBackoffs?: Partial<Record<Platform, CampaignSearchBackoff>>;
+  // Campaigns whose watch time is not credited, and until when each is set
+  // aside (#1448). Kept across restarts, so one does not start over.
+  campaignHolds?: Partial<Record<Platform, CampaignHold[]>>;
   campaigns: Record<Platform, DropCampaign[]>;
   // Campaigns the user removed from Completed for good. While one is finished
   // or expired it is never stored in `campaigns` again. Kept through a reset of
@@ -1075,6 +1082,47 @@ export interface CampaignSearchBackoff {
   campaignId: string;
   retryAt: string;
   fingerprint: string;
+}
+
+// A campaign being watched whose reward is not credited (#1448), kept from the
+// first watched minute that credited nothing until one is credited. Once the
+// evidence is enough, the campaign is set aside until `until`: every other
+// campaign goes first. Read through campaignHolds.ts in shared; the scheduler
+// is the only writer.
+export interface CampaignHold {
+  campaignId: string;
+  // The reward that was being earned.
+  rewardId: string;
+  accountId?: string;
+  // When the campaign ends, or a day after its last watch or hold when it has no
+  // end date. Until then a refresh that misses it changes nothing.
+  endsAt?: string;
+  // The highest reading of each of its rewards, by id. Only a higher one is
+  // credit, on whichever reward: a reading can drop when it comes from the
+  // platform's slower inventory, as it does once the watch leaves.
+  watched: Record<string, number>;
+  // The highest of the lower readings of the reward.
+  lowerMinutes?: number;
+  // Watch time that credited nothing since the last hold ended, as of the last
+  // good reading. Minutes behind a lower reading count for less.
+  uncreditedMs: number;
+  // Watch time since the last good reading, which the next one decides about.
+  uncheckedMs?: number;
+  // Channels it was watched on without credit (lowercased logins), tried after
+  // the ones that were not, so each new round goes on where the last ended.
+  channels: string[];
+  // How often it was set aside. Each new hold is twice as long as the last.
+  holds: number;
+  until?: string;
+  // No campaign on the platform was credited since its last hold began, so the
+  // platform can be the cause and not the campaign.
+  maybeOutage?: true;
+  // A hold ended early once because of that. Only once until it is credited, so
+  // campaigns that really credit nothing do not keep ending each other's holds.
+  retriedEarly?: true;
+  // The pins above the campaign, absent when it is not pinned. The user moving
+  // it up ends the hold.
+  pinsAbove?: string[];
 }
 
 export interface WatchDecision {

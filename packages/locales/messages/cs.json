@@ -608,6 +608,12 @@
   "expired": {
     "message": "Vypršelé"
   },
+  "campaignSetAside": {
+    "message": "Odloženo do $1, protože sledování nepřineslo žádný průběh drops. Ostatní kampaně mají přednost."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Sledování nepřináší žádný průběh drops. Sleduje se dál, protože teď nelze farmit nic jiného."
+  },
   "excluded": {
     "message": "Vyloučené"
   },
@@ -1633,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "Přestalo se farmit $1 z $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Kampaň $1 odložena do $2: sledování nepřineslo žádný průběh drops."
   },
   "activityRewardClaimed": {
     "message": "Vyzvednuto $1 z $2."

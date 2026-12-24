@@ -608,6 +608,12 @@
   "expired": {
     "message": "Scadute"
   },
+  "campaignSetAside": {
+    "message": "Messa da parte fino a $1, perché guardarla non ha generato progressi sui drop. Le altre campagne vengono prima."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Guardarla non genera progressi sui drop. Continua a essere guardata perché al momento non c'è nient'altro da farmare."
+  },
   "excluded": {
     "message": "Escluse"
   },
@@ -1633,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "Interrotta la raccolta di $1 da $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Messa da parte $1 fino a $2: guardarla non ha generato progressi sui drop."
   },
   "activityRewardClaimed": {
     "message": "Riscattato $1 da $2."

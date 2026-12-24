@@ -608,6 +608,12 @@
   "expired": {
     "message": "منتهية"
   },
+  "campaignSetAside": {
+    "message": "أُجِّلت هذه الحملة حتى $1، لأن مشاهدتها لم تحقق أي تقدم في الدروبس. تأتي الحملات الأخرى أولاً."
+  },
+  "campaignSetAsideFarming": {
+    "message": "مشاهدتها لا تحقق أي تقدم في الدروبس. وما زالت تُشاهَد لأنه لا يوجد شيء آخر يُفارَم الآن."
+  },
   "excluded": {
     "message": "مستبعدة"
   },
@@ -1633,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "توقف جمع $1 من $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "أُجِّلت $1 حتى $2: لم تحقق مشاهدتها أي تقدم في الدروبس."
   },
   "activityRewardClaimed": {
     "message": "تم استلام $1 من $2."

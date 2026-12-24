@@ -608,6 +608,12 @@
   "expired": {
     "message": "Süresi doldu"
   },
+  "campaignSetAside": {
+    "message": "$1 saatine kadar ertelendi, çünkü izlemek drop ilerlemesi kazandırmadı. Diğer kampanyalar önce gelir."
+  },
+  "campaignSetAsideFarming": {
+    "message": "İzlemek drop ilerlemesi kazandırmaz. Şu an farmlanacak başka bir şey olmadığı için izlenmeye devam ediyor."
+  },
   "excluded": {
     "message": "Gizlenenler"
   },
@@ -1633,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "$2 üzerinde $1 toplanması durduruldu: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1, $2 saatine kadar ertelendi: izlemek drop ilerlemesi kazandırmadı."
   },
   "activityRewardClaimed": {
     "message": "$2 kampanyasından $1 alındı."

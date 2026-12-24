@@ -45,6 +45,7 @@ import {
   type WatchStreakLiveChannel,
   type WatchStreakSource,
   watchlistStatusFromCheck,
+  withUnreadProgress,
 } from "../adapter";
 import {
   type ChannelPointsPushController,
@@ -1484,7 +1485,7 @@ export class TwitchAdapter implements PlatformAdapter {
         `Twitch reward campaign discovery failed; keeping the last reward campaigns: ${errorMessage(error)}`,
         "twitch",
       );
-      rewardCampaigns = this.discoveryState.rewardCampaigns.retainedCampaigns();
+      rewardCampaigns = this.retainedRewardCampaigns(farmedCampaignId);
     }
     if (rewardCampaigns.length === 0) return campaigns;
     // The reward path describes these campaigns fully; a drop source that also
@@ -1509,10 +1510,11 @@ export class TwitchAdapter implements PlatformAdapter {
     if (!listed) {
       // A listing that failed recently keeps the last campaigns until it is
       // due again.
-      if (cache.attemptedRecently("listing", LISTING_FRESH_MS)) return cache.retainedCampaigns();
+      if (cache.attemptedRecently("listing", LISTING_FRESH_MS))
+        return this.retainedRewardCampaigns(farmedCampaignId);
       cache.recordAttempt("listing");
       listed = await this.listRewardCampaigns(cache, signal);
-      if (!listed) return cache.retainedCampaigns();
+      if (!listed) return this.retainedRewardCampaigns(farmedCampaignId);
     }
     if (listed.length === 0) {
       cache.retain([]);
@@ -1540,7 +1542,7 @@ export class TwitchAdapter implements PlatformAdapter {
       [...new Set(structures.flatMap(rewardCampaignTracks))],
       signal,
     );
-    const progress = await this.rewardCampaignProgress(
+    const { progress, listed: read } = await this.rewardCampaignProgress(
       cache,
       structures,
       listings,
@@ -1575,7 +1577,18 @@ export class TwitchAdapter implements PlatformAdapter {
       )
       .filter((campaign): campaign is DropCampaign => Boolean(campaign));
     cache.retain(campaigns);
-    return campaigns;
+    // Its progress is the last one known unless a tray listed it just now.
+    return farmedCampaignId && read.has(farmedCampaignId)
+      ? campaigns
+      : withUnreadProgress(campaigns, farmedCampaignId);
+  }
+
+  // The reward campaigns of the last refresh that could list them.
+  private retainedRewardCampaigns(farmedCampaignId: string | undefined): DropCampaign[] {
+    return withUnreadProgress(
+      this.discoveryState.rewardCampaigns.retainedCampaigns(),
+      farmedCampaignId,
+    );
   }
 
   // The farmable reward campaigns, or undefined when the listing failed.
@@ -1744,7 +1757,7 @@ export class TwitchAdapter implements PlatformAdapter {
     farmedCampaignId: string | undefined,
     watchedChannelId: string | undefined,
     signal?: AbortSignal,
-  ): Promise<Map<string, TwitchRewardGroupSelf>> {
+  ): Promise<{ progress: Map<string, TwitchRewardGroupSelf>; listed: ReadonlySet<string> }> {
     const groupIdsOf = (campaign: TwitchDropsCampaign): string[] =>
       (campaign.rewardGroups ?? []).map((group) => group.id).filter((id): id is string => !!id);
     const progress = new Map<string, TwitchRewardGroupSelf>();
@@ -1832,7 +1845,7 @@ export class TwitchAdapter implements PlatformAdapter {
       `Twitch reward campaign progress: ${campaigns.filter((campaign) => campaign.id && listed.has(campaign.id)).length}/${campaigns.length} campaigns listed by a drops tray this refresh (${probes} probe channels${probed.length > 0 ? `: ${probed.join(", ")}` : ""}${farmed && watchedChannelId ? ", watched channel read" : ""})`,
       "twitch",
     );
-    return progress;
+    return { progress, listed };
   }
 
   // The directory slug of a category, remembered on the discovery state.
@@ -2457,7 +2470,12 @@ export class TwitchAdapter implements PlatformAdapter {
       session?.status === "watching" ? session.channel?.channelId : undefined,
     );
     if (!session?.channel || session.status !== "watching") return campaigns;
-    return this.mergeCurrentSessionProgress(campaigns, session.channel, options.signal);
+    return this.mergeCurrentSessionProgress(
+      campaigns,
+      session.channel,
+      session.campaignId,
+      options.signal,
+    );
   }
 
   private async fetchCampaignDetails(
@@ -4300,8 +4318,16 @@ export class TwitchAdapter implements PlatformAdapter {
   private async mergeCurrentSessionProgress(
     campaigns: DropCampaign[],
     channel: ChannelCandidate,
+    farmedCampaignId: string | undefined,
     signal?: AbortSignal,
   ): Promise<DropCampaign[]> {
+    // Without an answer about the running session the minutes are the
+    // inventory's, which can be behind while the campaign earns every minute. A
+    // reward campaign's come from the drops tray, not from this read.
+    const unread = () =>
+      farmedCampaignId && this.discoveryState.rewardCampaigns.isRewardCampaign(farmedCampaignId)
+        ? campaigns
+        : withUnreadProgress(campaigns, farmedCampaignId);
     try {
       const streamInfo = await this.gqlWithIntegrityRetry<TwitchStreamInfoData>(
         "VideoPlayerStreamInfoOverlayChannel",
@@ -4313,7 +4339,7 @@ export class TwitchAdapter implements PlatformAdapter {
         signal,
       );
       const channelId = streamInfo.data?.user?.id;
-      if (!channelId) return campaigns;
+      if (!channelId) return unread();
 
       // Captured immediately before this request so progress from a session
       // that outlives an account switch cannot become availability evidence.
@@ -4328,7 +4354,10 @@ export class TwitchAdapter implements PlatformAdapter {
         signal,
       );
       const drop = current.data?.currentUser?.dropCurrentSession;
-      if (!drop?.dropID || drop.currentMinutesWatched == null) return campaigns;
+      // No current drop is an answer too: it is what a channel that credits
+      // nothing has to say.
+      if (drop === null || drop?.dropID === "") return campaigns;
+      if (!drop?.dropID || drop.currentMinutesWatched == null) return unread();
       const currentMinutesWatched = drop.currentMinutesWatched;
       const matchingCampaigns = campaigns.filter((campaign) =>
         campaign.rewards.some((reward) => reward.id === drop.dropID),
@@ -4402,7 +4431,7 @@ export class TwitchAdapter implements PlatformAdapter {
         `Could not merge current session progress for ${channel.username}: ${message}`,
         "twitch",
       );
-      return campaigns;
+      return unread();
     }
   }
 

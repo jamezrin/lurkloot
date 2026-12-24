@@ -608,6 +608,12 @@
   "expired": {
     "message": "Abgelaufen"
   },
+  "campaignSetAside": {
+    "message": "Bis $1 zurückgestellt, weil das Zuschauen keinen Drop-Fortschritt brachte. Andere Kampagnen kommen zuerst."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Zuschauen bringt keinen Drop-Fortschritt. Sie wird trotzdem weiter angesehen, weil gerade nichts anderes gefarmt werden kann."
+  },
   "excluded": {
     "message": "Ausgeschlossen"
   },
@@ -1633,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "$1 aus $2 wird nicht mehr gesammelt: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 bis $2 zurückgestellt: Zuschauen brachte keinen Drop-Fortschritt."
   },
   "activityRewardClaimed": {
     "message": "$1 aus $2 wurde abgeholt."

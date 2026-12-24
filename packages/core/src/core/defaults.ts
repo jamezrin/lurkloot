@@ -14,6 +14,7 @@ import { currentReasonCode } from "@lurkloot/shared/events";
 import { normalizeWatchStreakState } from "./watchStreaks";
 import { normalizeRemovedCampaigns } from "./removedCampaigns";
 import { normalizeCampaignAccounts, normalizeCampaignHistory } from "./campaignHistory";
+import { normalizeCampaignHolds } from "./campaignHolds";
 import { normalizeObtainedRewardTimes } from "./obtainedRewards";
 import { normalizeStoredCampaigns } from "./storedCampaigns";
 
@@ -167,6 +168,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
   const removedCampaigns = normalizeRemovedCampaigns(stored?.removedCampaigns);
   const obtainedRewardTimes = normalizeObtainedRewardTimes(stored?.obtainedRewardTimes);
   const campaignHistory = normalizeCampaignHistory(stored?.campaignHistory);
+  const campaignHolds = normalizeCampaignHolds(stored?.campaignHolds);
   const campaignAccounts = normalizeCampaignAccounts(stored?.campaignAccounts);
   const problemAlerts = normalizeProblemAlerts(stored?.problemAlerts);
   return {
@@ -190,6 +192,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
     ...(removedCampaigns ? { removedCampaigns } : { removedCampaigns: undefined }),
     ...(obtainedRewardTimes ? { obtainedRewardTimes } : { obtainedRewardTimes: undefined }),
     ...(campaignHistory ? { campaignHistory } : { campaignHistory: undefined }),
+    ...(campaignHolds ? { campaignHolds } : { campaignHolds: undefined }),
     ...(campaignAccounts ? { campaignAccounts } : { campaignAccounts: undefined }),
     ...(problemAlerts ? { problemAlerts } : { problemAlerts: undefined }),
   };

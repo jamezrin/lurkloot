@@ -608,6 +608,12 @@
   "expired": {
     "message": "Wygasłe"
   },
+  "campaignSetAside": {
+    "message": "Odłożona do $1, ponieważ oglądanie nie przyniosło postępu dropu. Inne kampanie idą pierwsze."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Oglądanie nie przynosi postępu dropu. Nadal jest oglądana, bo nie ma teraz nic innego do farmienia."
+  },
   "excluded": {
     "message": "Wykluczone"
   },
@@ -1633,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "Zatrzymano farmienie $1 z $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Odłożono $1 do $2: oglądanie nie przyniosło postępu dropu."
   },
   "activityRewardClaimed": {
     "message": "Odebrano $1 z $2."

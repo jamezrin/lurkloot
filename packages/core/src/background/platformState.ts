@@ -49,6 +49,7 @@ export const SCHEDULER_STATE_MERGE = {
   accountProgress: "optionalPlatform",
   watchlistStatus: "optionalPlatform",
   campaignSearchBackoffs: "optionalPlatform",
+  campaignHolds: "optionalPlatform",
   deadlineInfeasibleRewardIds: "optionalPlatform",
   lastTickAt: "newestTimestamp",
   twitchExtensions: "global",

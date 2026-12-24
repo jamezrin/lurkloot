@@ -608,6 +608,12 @@
   "expired": {
     "message": "Caducadas"
   },
+  "campaignSetAside": {
+    "message": "Aplazada hasta $1, porque verla no generó progreso de drops. Las demás campañas van primero."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Verla no genera progreso de drops. Sigue viéndose porque ahora mismo no hay nada más que farmear."
+  },
   "excluded": {
     "message": "Excluidas"
   },
@@ -1633,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "Se dejó de conseguir $1 de $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Se aplazó $1 hasta $2: verla no generó progreso de drops."
   },
   "activityRewardClaimed": {
     "message": "Se reclamó $1 de $2."

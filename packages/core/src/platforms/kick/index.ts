@@ -31,6 +31,7 @@ import {
   type PlatformAdapter,
   channelCandidateForLogin,
   watchlistStatusFromCheck,
+  withUnreadProgress,
 } from "../adapter";
 import {
   findKickUnitMismatches,
@@ -618,7 +619,7 @@ export class KickAdapter implements PlatformAdapter {
   }
 
   async refreshCampaigns(
-    _session?: WatchSession,
+    session?: WatchSession,
     { signal, requireComplete }: AdapterOperationOptions = {},
   ): Promise<DropCampaign[]> {
     const [campaignResult, progressResult] = await Promise.allSettled([
@@ -642,7 +643,7 @@ export class KickAdapter implements PlatformAdapter {
     if (authHealthFromError(progressResult.reason)) throw progressResult.reason;
     if (requireComplete) throw new Error("Kick discovery progress was incomplete");
     this.reportProgressFallback(progressResult.reason);
-    return campaigns;
+    return withUnreadProgress(campaigns, session?.campaignId);
   }
 
   private fetchCampaignData(signal?: AbortSignal): Promise<unknown> {

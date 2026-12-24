@@ -608,6 +608,12 @@
   "expired": {
     "message": "Expirées"
   },
+  "campaignSetAside": {
+    "message": "Mise de côté jusqu'à $1, car la regarder n'a généré aucune progression de drops. Les autres campagnes passent en premier."
+  },
+  "campaignSetAsideFarming": {
+    "message": "La regarder ne génère aucune progression de drops. Elle reste regardée faute d'autre chose à farmer pour l'instant."
+  },
   "excluded": {
     "message": "Exclues"
   },
@@ -1633,6 +1639,9 @@
   },
   "activityFarmingStopped": {
     "message": "Collecte de $1 dans $2 arrêtée : $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 mise de côté jusqu'à $2 : la regarder n'a généré aucune progression de drops."
   },
   "activityRewardClaimed": {
     "message": "$1 de $2 a été récupéré."

@@ -25,6 +25,23 @@ The extension only works while your browser is open and the computer is awake. T
 
 A drop only counts on channels taking part in the campaign. By default, Lurkloot checks every minute and moves on after three checks find the channel offline or streaming another game. It also moves on when the same number of checks in a row show no new progress, because some channels do not count even when they look right. For a while after that, Lurkloot prefers other channels for that reward. It still goes back to the channel if it is the only one that qualifies. See [Prefer followed and Watchlist channels](/guide/choosing/channels#prefer-followed-and-watchlist-channels). If you think a channel should count and it does not, try turning on **Strict campaign availability** (Twitch), which uses only the channels Twitch lists.
 
+## Does the campaign count at all?
+
+Sometimes a campaign counts no watch time on any channel. Lurkloot sets it aside and farms the next one when both of these are true:
+
+- About 20 minutes of watching earned nothing. It takes longer when Twitch or Kick often fails to say how far the drop is, or if you raised the **Scheduler interval**: with a check every 5 minutes, about an hour.
+- That was on at least three of its channels, or on all of its live channels if there are fewer than three.
+
+Its card in the Queue says until when, and Activity gets an entry. A problem on Twitch's or Kick's side can cause this too, even for a campaign that normally counts.
+
+- The first wait is 30 minutes. Then Lurkloot tries the campaign again, starting with channels it has not tried yet. Each time that earns nothing, the wait doubles, up to 4 hours. It never gives up on a campaign.
+- As soon as the campaign earns a minute, it is back in its usual place.
+- If several campaigns were set aside in a row, Lurkloot tries them again early as soon as any campaign earns a minute, because Twitch or Kick was probably the problem. It does this once for each campaign. After that, the campaign waits until the time on its card, unless it earns a minute itself.
+- If nothing else can be farmed, Lurkloot keeps trying it instead of waiting, and its card says so.
+- To try it again right away, pin it, or drag its pin above another one. If it is already your top pin, unpin it, wait a few seconds and pin it again.
+
+If you see this on a campaign that counts when you watch it yourself, please [report it](/guide/troubleshooting/report-a-problem).
+
 ## Is background watching counting?
 
 If background watching stops counting, the extension opens the stream in a muted tab after 5 failed checks. The desktop app and the CLI have no tabs to fall back to, so there it keeps trying without one. If you see a tab open, that is it working. Leave the tab open.

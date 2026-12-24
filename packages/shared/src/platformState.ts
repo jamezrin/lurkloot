@@ -25,6 +25,7 @@ const OWNERS: Record<keyof SchedulerState, "platform" | "twitch" | "shared"> = {
   accountProgress: "platform",
   watchlistStatus: "platform",
   campaignSearchBackoffs: "platform",
+  campaignHolds: "platform",
   removedCampaigns: "platform",
   campaignHistory: "platform",
   campaignAccounts: "platform",
