@@ -2107,7 +2107,10 @@ malformed version was never written by any build, so it is migrated from version
 0 and written back. The in-page panel's content script reads two keys raw,
 because the migrations would double its bundle. After startup it derives panel
 visibility from storage change values and retains only the setting and tab ownership
-flags. A connected nav button relies on resize and detachment notifications instead
+flags. The panel defaults to off and respects saved preferences. When disabled
+or managed, it removes its UI, page listeners, observers and pending layout timer.
+The storage subscription stays active so the panel can return without a reload
+(`inPageMenu.test.ts`). A connected nav button relies on resize and detachment notifications instead
 of reading layout on unrelated DOM updates. See `inPagePanel.test.ts`.
 
 Reading the CLI's JSONC file never rewrites it, so its diagnostics surface as startup
@@ -2352,6 +2355,9 @@ Temporary page-context tabs are reference-counted per origin and removed after t
 Kick may retain an extension-owned page-context tab when its service-worker fetch is rejected. One extension-host tracker receives successful route callbacks from every Kick fetcher, including the controller-lifetime tabless watcher, and drains only after scheduler state persists; residual evidence is discarded on every uncommitted tick exit. A fallback always resets recovery immediately, including on an incomplete cycle; only a complete, error-free direct cycle advances it once, regardless of request count. After the configurable number of consecutive direct cycles (three by default, 1–10 in Advanced settings), the extension verifies and closes that exact managed tab. Unreadable ownership is retained for a safe retry. While recovery closes a tab, the owner keeps tracking it and prevents a fallback from opening a replacement until closure is confirmed. The counter is persisted with scheduler state so service-worker restarts do not reset or resurrect ownership. The engine drives recovery through the host's `PageContextPort` (#598): `recover(platform, { countBackgroundSuccess }, emit)` after a committed cycle, and `discardRecoveryEvidence(platform)` on an uncommitted exit. The extension's port (`createExtensionTabPorts`) holds the tracker, applies the configured threshold and runs the registry's recovery rule. The CLI has no browser page-context tabs and does not expose this setting.
 
 ## Platform Origins and the Socket Host
+
+`platformRequestPrivacy.test.ts` checks both background auth probes for product identifiers
+and browser identity overrides, and limits platform header rules to Origin.
 
 The extension never presents its own `chrome-extension://` or `moz-extension://` origin to Twitch or Kick (#792). Chrome attaches it to every non-GET request and every WebSocket handshake, whatever the fetch mode, so the browser rewrites it instead.
 
