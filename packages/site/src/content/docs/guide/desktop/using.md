@@ -40,9 +40,9 @@ Tick *Launch at startup* in the tray menu to start Lurkloot when you sign in to 
 
 If you turn it off in your system's own startup settings (*Task Manager → Startup apps* on Windows, *System Settings → General → Login Items* on macOS), Lurkloot leaves it off.
 
-## Get alerts in Discord
+## Get alerts in other apps
 
-The desktop app has no desktop notifications. It can post to a Discord channel when a reward is earned or there is nothing left to farm: see [Discord notifications](/guide/settings/discord-notifications).
+The desktop app has no desktop notifications. It can tell you on Discord, ntfy or Telegram, or through your own webhook, when a reward is earned or there is nothing left to farm: see [Send alerts to other apps](/guide/settings/notifications).
 
 ## Your settings and sign-ins
 

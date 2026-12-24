@@ -104,7 +104,7 @@ Run only one desktop app or CLI at a time against the same data folder. Two runn
 
 - **Both platforms start switched on.** Turn one off with `"enabled": false` in its account.
 - **Extension-only settings are refused,** with an error naming them. These are the tab settings, pause while watching, auto-start, language and diagnostic logs. So you cannot simply paste the extension's settings into `config.json`.
-- **Your sign-in is never in `config.json`.** It is kept separately in the `auth` folder. The one secret the file can hold is an optional [Discord webhook](/guide/settings/discord-notifications), which you can set as the `LURKLOOT_DISCORD_WEBHOOK_URL` environment variable instead.
+- **Your sign-in is never in `config.json`.** It is kept separately in the `auth` folder. The only secrets the file can hold are the addresses and tokens for [alerts to other apps](/guide/settings/notifications), such as a Discord webhook. You can set those as [environment variables](/guide/settings/notifications#in-the-cli) instead.
 - **How much the log shows:** set it with `--log debug|info|warn|error` on the command line, not in the file.
 
 ## Connection setting
