@@ -760,10 +760,10 @@ The rebase is a three-way merge per platform-owned key:
 
 On a conflict, or when the selection went stale, the decision is dropped. `tickEffectFacts` still
 records the rewards the tick claimed, its Kick challenge poll stamp (newest wins, #588) and the
-managed tab it closed. A tab only the dropped decision
-opened is closed after the lock is released. A conflict also requests a `tick_superseded` follow-up
-tick, which re-selects from the discovery already held. An aborted tick (reset, shutdown) records
-nothing, as before.
+managed tab it closed. The opening registry holds the full managed handle until commit or
+cleanup. After releasing the lock, the tick forces cleanup of any tab only the discarded decision
+opened, even with auto-close off. The release records the open for churn detection. If the tick already closed the tab, the discarded tick records that open instead. A refused close persists as `pendingClose` before the next tick. A conflict also requests a `tick_superseded` follow-up
+tick, which re-selects from the discovery already held. An aborted tick (reset, shutdown) discards its decision but still runs tab cleanup.
 
 With the tick unlocked, the claim jobs no longer queue behind it, so every claim path reserves first
 and skips while another path holds the reservation: rewards per id (`RewardClaimGuard`: the tick, the
@@ -948,8 +948,8 @@ releases its tabs, and normalizes the settings. A leftover watch tab that still 
 that the browser would not close (`WatchTabPort.closeManaged` returns it) goes back into
 `managedWatchTabs` and its session, unless another tick has taken a watch tab since. The next tick that
 watches in a tab then reuses it instead of opening a second one beside it. A tick that stops the watch
-instead (idle, tabless, platform off) tries the close again and forgets the tab whatever the outcome,
-as it does outside a restart. A tab that shows another page is not taken back, because tab ids from before a browser
+instead (idle, tabless, platform off) retries the close and keeps the handle until it succeeds.
+Host reset also restores any surviving managed handles before it admits ticks again. A tab that shows another page is not taken back, because tab ids from before a browser
 restart can belong to the user's tabs. It does not resume farming: the extension's
 `handleStartup` then marks auto-resuming platforms `starting` before ticking (or refreshes auth
 health), and the CLI fires its tick jobs. The
@@ -2837,7 +2837,7 @@ Watch-tab preparation:
 - Briefly activates newly created, retargeted, missing-telemetry, stale-telemetry, or unhealthy-playback tabs when `keepFarmingVideosUnmuted` is enabled, then restores the previously active tab. This primes players that defer loading until foregrounded.
 - Stores extension-managed tab ids in scheduler state so stale managed tabs can be cleaned up without closing arbitrary matching user tabs.
 - Does not open a replacement while a stale managed tab it could not close is still open; the tick fails into the platform backoff instead.
-- Checks what the tab rendered when the platform supplies a `PageDocumentInspector` (Kick's `inspectKickDocument` in `src/core/kickPageDocument.ts`, wired per platform in `background.ts`; #794). Kick can serve its security-policy JSON in place of the channel page. A new tab that fails the check is closed at once. Either way the port throws `UnusableWatchTabError` (`@lurkloot/core/watchTabError`).
+- Checks what the tab rendered when the platform supplies a `PageDocumentInspector` (Kick's `inspectKickDocument` in `src/core/kickPageDocument.ts`, wired per platform in `background.ts`; #794). Kick can serve its security-policy JSON in place of the channel page. The host attempts to close a new tab that fails inspection immediately. If `closeOwnedTab` reports it still open, the error carries its managed handle in `unclosedTab`. Either way the port throws `UnusableWatchTabError` (`@lurkloot/core/watchTabError`).
 
 The scheduler treats `UnusableWatchTabError` as a platform error, not an authentication failure: the auth probe takes a different route and would report healthy on the next tick, reopening the tab every minute. It stops the rejected tab under the host's close policy, so the retry loads a fresh page, takes the exponential platform backoff, and counts a tab it opened only to reject toward the managed-tab breaker. The backoff spaces those opens too far apart to reach the churn limit, so a rejection that never lifts would reopen a tab every 30 minutes forever. Once the sustained failure flags the platform (`no_progress`, about 45 minutes in), the next rejected open calls `holdManagedTabBreaker`. The platform then stays parked until the user dismisses the prompt. With the critical-failure prompt turned off there is no breaker, and the platform keeps retrying at the backoff cap.
 
@@ -2846,6 +2846,9 @@ When a managed watch tab is manually closed, `background.ts` notifies the contro
 Stopping behavior depends on ownership and settings:
 
 - Extension-managed watch tabs are closed when `autoCloseFinishedDrops` allows it.
+- A refused close keeps both the session tab ID and the managed handle across pauses, sign-out, idle decisions and switches to tabless watching. The next stop retries the same tab. A resumed tab watch can reuse it.
+- Failed preparation, including browser configuration errors, counts as a managed open. A failed close marks the handle `pendingClose`. For a reused tab the handle follows the attempted destination. A cleanup tick blocks a replacement tab and preserves the failed heartbeat history, fallback mode and failure evidence so alternating refused and successful closes cannot reset the breaker. Tabless watching can proceed during cleanup. Leftover tabs have no playback or ad-focus authority, and closing one by hand leaves a tabless watch running.
+- A failed handoff keeps the session handle while the browser still reports the tab open. A user tab stays user-owned.
 - Reused user tabs are unmuted, unpinned, and left open.
 
 ## Watch streaks (#897, #1272)

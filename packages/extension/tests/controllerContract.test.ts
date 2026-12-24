@@ -907,6 +907,110 @@ describe.each(CAPABILITY_SETS)("background controller contract: $name host", (ca
       host.controller.shutdown();
     });
 
+    const refuseEdit = async (): Promise<never> => {
+      throw new Error("Tabs cannot be edited right now");
+    };
+
+    it("keeps a tabless watch running when the user removes a leftover tab", async () => {
+      const host = contractHost(capabilities, { settings: twitchOnly({ tablessMode: false }) });
+      const tabId = await watchInTab(host);
+      host.browser!.tabs.remove = refuseEdit;
+      host.storage.settings.tablessMode = true;
+      await host.controller.tickAndHandOff(["twitch"], "alarm");
+      expect(host.storage.state.sessions.twitch).toMatchObject({ watchMode: "tabless", tabId });
+      await expect(
+        host.controller.handleMessage(
+          { type: "getPlaybackControl", platform: "twitch" },
+          { tab: { id: tabId } },
+        ),
+      ).resolves.toMatchObject({ managed: false });
+      host.browser!.userClose(tabId);
+      await host.settleTabEvents();
+      expect(host.storage.state.sessions.twitch).toMatchObject({
+        status: "watching",
+        watchMode: "tabless",
+      });
+      expect(host.storage.state.sessions.twitch.tabId).toBeUndefined();
+      expect(host.storage.state.managedWatchTabs?.twitch).toBeUndefined();
+      expect(host.storage.state.manualClosePause?.twitch).toBeUndefined();
+      host.controller.shutdown();
+    });
+
+    it("recovers a managed tab refused during storage reset", async () => {
+      const host = contractHost(capabilities, { settings: twitchOnly({ tablessMode: false }) });
+      const tabId = await watchInTab(host);
+      host.browser!.tabs.remove = refuseEdit;
+      await host.controller.prepareForHostReset(async () => {
+        host.storage.state = idleState();
+      });
+      expect(host.storage.state.managedWatchTabs?.twitch?.tabId).toBe(tabId);
+      expect(await watchInTab(host)).toBe(tabId);
+      expect(host.browser!.tabList.size).toBe(1);
+      host.controller.shutdown();
+    });
+
+    it("counts failed tab configuration and retains the tab during persistent browser failures", async () => {
+      const host = contractHost(capabilities, { settings: twitchOnly({ tablessMode: false }) });
+      host.browser!.tabs.update = refuseEdit;
+      host.browser!.tabs.remove = refuseEdit;
+      const start = Date.now();
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        for (let minute = 0; minute < 180; minute++) {
+          vi.setSystemTime(start + minute * 60_000);
+          await host.controller.tickAndHandOff(["twitch"], "alarm");
+          if (minute === 0)
+            expect(host.storage.state.criticalHealth?.twitch?.managedTabOpens).toHaveLength(1);
+          expect(host.storage.state.managedWatchTabs?.twitch).toMatchObject({
+            tabId: 100,
+            pendingClose: true,
+          });
+          expect(host.browser!.tabList.size).toBe(1);
+        }
+      } finally {
+        vi.useRealTimers();
+        host.controller.shutdown();
+      }
+    });
+
+    it.each([true, false])(
+      "retains a superseded replacement when its close fails (auto-close %s)",
+      async (autoCloseFinishedDrops) => {
+        const host = contractHost(capabilities, {
+          settings: twitchOnly({ tablessMode: false, autoCloseFinishedDrops }),
+        });
+        const first = await watchInTab(host);
+        const browser = host.browser!;
+        const get = browser.tabs.get;
+        const originalUpdate = browser.tabs.update;
+        browser.tabs.get = async (id) =>
+          id === first ? Promise.reject(new Error("No tab with id")) : get(id);
+        const remove = browser.tabs.remove;
+        browser.tabs.remove = async (id) => {
+          if (id === first) throw new Error("No tab with id");
+          return refuseEdit();
+        };
+        const held = holdNewTabConfiguration(host);
+        const ticking = host.controller.tickAndHandOff(["twitch"], "alarm");
+        const replacement = await held.opened;
+        browser.userClose(first);
+        await host.controller.handleTabRemoved(first);
+        held.release();
+        await ticking;
+        await host.settleTabEvents();
+        expect(host.storage.state.managedWatchTabs?.twitch).toMatchObject({
+          tabId: replacement,
+          pendingClose: true,
+        });
+        expect(browser.tabList.get(replacement)?.pinned).toBe(true);
+        browser.tabs.remove = remove;
+        browser.tabs.update = originalUpdate;
+        await host.controller.tickAndHandOff(["twitch"], "alarm");
+        expect(browser.has(replacement)).toBe(false);
+        host.controller.shutdown();
+      },
+    );
+
     it("closes its own watch tab without pausing when the campaign finishes", async () => {
       const host = contractHost(capabilities, {
         settings: twitchOnly({ tablessMode: false, autoCloseFinishedDrops: true }),

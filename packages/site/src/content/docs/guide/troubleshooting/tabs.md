@@ -15,11 +15,13 @@ Lurkloot watches in the background without a tab. It only opens one when:
 - **Kick blocked a background request,** so it opens a Kick page to get past Kick's checks. It closes again after a few good checks in a row.
 - **Tabless low-resource mode is off,** so every watch uses a tab.
 
-Lurkloot reuses its tab when it switches channels, and closes it when nothing needs it (with **Auto-close farming tabs** on).
+Lurkloot reuses its tab when it switches channels, and closes it when nothing needs it (with **Auto-close farming tabs** on). If your browser refuses to close the tab, Lurkloot keeps track of it and retries the close. It won't open a second farming tab for that platform while the first one is still open.
 
 ## Closing the tab
 
-If you close Lurkloot's tab, it pauses that platform: *You closed the farming tab, so Lurkloot stopped farming here.* It does not reopen it until you click **Resume farming**.
+If you close the tab Lurkloot is using to watch a stream, it pauses that platform: *You closed the farming tab, so Lurkloot stopped farming here.* It does not reopen it until you click **Resume farming**.
+
+If Lurkloot has already switched to background watching, you can close a leftover tab without pausing farming.
 
 ## A tab that keeps opening and closing
 

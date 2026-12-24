@@ -1098,6 +1098,21 @@ describe("tab manager", () => {
       expect(browser.tabs.remove).toHaveBeenCalledWith(9);
     });
 
+    it("reports a rejected new tab the browser could not close", async () => {
+      const browser = inspectedBrowser({ usable: false, failure: blockedFailure });
+      browser.tabs.remove.mockRejectedValue(new Error("Tabs cannot be edited right now"));
+      browser.tabs.get.mockResolvedValue({ ...reusedKickTab, id: 9 });
+
+      await expect(
+        openPinnedMutedTabWithBrowser(registry, browser, kickChannel, undefined, {
+          inspectDocument: inspectKickDocument,
+        }),
+      ).rejects.toMatchObject({
+        openedManagedTab: true,
+        unclosedTab: { tabId: 9, channelUrl: kickChannel.url, ownedByExtension: true },
+      });
+    });
+
     it("rejects a reused tab without closing or replacing it, leaving that to the scheduler", async () => {
       const browser = inspectedBrowser({ usable: false, failure: blockedFailure });
       browser.tabs.get.mockResolvedValue(reusedKickTab);
@@ -1196,6 +1211,33 @@ describe("tab manager", () => {
     expect(browser.tabs.remove).toHaveBeenCalledWith(9);
     expect(isOpeningWatchTab(registry, 9)).toBe(false);
   });
+
+  it.each([true, false])(
+    "reports a refused handoff while the tab exists (managed %s)",
+    async (tabManagedByExtension) => {
+      const browser = browserMock();
+      browser.tabs.update.mockRejectedValue(new Error("busy"));
+      browser.tabs.get
+        .mockResolvedValueOnce({ id: 9 })
+        .mockRejectedValueOnce(new Error("No tab with id: 9"));
+      const stop = () =>
+        stopWatchTabWithBrowser(
+          registry,
+          browser,
+          {
+            platform: "twitch",
+            status: "watching",
+            offlineChecks: 0,
+            tabId: 9,
+            tabManagedByExtension,
+          },
+          { closeManagedTabs: false },
+        );
+      expect(await stop()).toBe("still_open");
+      expect(await stop()).toBe("stopped");
+      expect(browser.tabs.remove).not.toHaveBeenCalled();
+    },
+  );
 
   it("closes a newly created managed tab whose configuration fails", async () => {
     const browser = browserMock();

@@ -344,6 +344,23 @@ function newEntries<T>(before: readonly T[], latest: readonly T[], key: (entry: 
   });
 }
 
+// A platform tick can open at most one watch tab. If it also closed the tab
+// before publication, the opening registry no longer has it. Preserve only
+// the open, never the discarded decision's health observation.
+export function recordDiscardedWatchOpen(
+  draft: SchedulerState,
+  before: SchedulerState,
+  latest: SchedulerState,
+  platform: Platform,
+): CriticalHealthTransition {
+  const watchOpens = (state: SchedulerState) =>
+    current(state, platform).records.filter(({ kind }) => kind === "watch_tab_open");
+  const [opened] = newEntries(watchOpens(before), watchOpens(draft), ({ at }) => at);
+  return opened
+    ? recordManagedTabOpen(latest, platform, Date.parse(opened.at), { source: "watch_tab" })
+    : { state: latest };
+}
+
 // Keep the tick's observation and add only the new page-context evidence
 // persisted during its effects. Older entries may have aged out in the tick.
 export function rebaseCriticalHealth(
