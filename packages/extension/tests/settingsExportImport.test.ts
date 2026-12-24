@@ -13,6 +13,45 @@ import {
 } from "@lurkloot/shared/settingsSchema";
 
 describe("settings export/import", () => {
+  it.each([
+    ["start", "24:00"],
+    ["start", ""],
+    ["end", "6am"],
+    ["end", null],
+    ["timeZone", " "],
+  ] as const)(
+    "disables an imported daily pause and resets only its invalid %s %j",
+    (field, invalid) => {
+      const imported = {
+        enabled: true,
+        start: "22:00",
+        end: "06:00",
+        timeZone: "Europe/Madrid",
+      };
+      const { settings } = parseSettingsImportPayload({
+        kind: SETTINGS_EXPORT_KIND,
+        settings: { watchPauseSchedule: { ...imported, [field]: invalid } },
+      });
+      expect(settings.watchPauseSchedule).toEqual({
+        ...imported,
+        enabled: false,
+        [field]: DEFAULT_SETTINGS.watchPauseSchedule[field],
+      });
+    },
+  );
+
+  it("keeps an imported daily pause enabled when omitted fields take defaults", () => {
+    const { settings } = parseSettingsImportPayload({
+      kind: SETTINGS_EXPORT_KIND,
+      settings: { watchPauseSchedule: { enabled: true, start: " 22:00 " } },
+    });
+    expect(settings.watchPauseSchedule).toEqual({
+      ...DEFAULT_SETTINGS.watchPauseSchedule,
+      enabled: true,
+      start: "22:00",
+    });
+  });
+
   it("round-trips a customized settings object", () => {
     const settings = mergeSettings({
       ...DEFAULT_SETTINGS,
