@@ -36,6 +36,7 @@ export const SITE_URL = "https://lurkloot.jamezrin.com";
 export const GUIDE_URL = `${SITE_URL}/guide`;
 export const GUIDE_SKIPPED_URL = `${GUIDE_URL}/popup/queue#why-is-a-campaign-skipped`;
 export const WAYS_TO_RUN_URL = `${GUIDE_URL}/getting-started/ways-to-run`;
+export const CLI_UPDATE_GUIDE_URL = `${GUIDE_URL}/headless/overview#new-versions`;
 export const GITHUB_REPO_URL = "https://github.com/jamezrin/lurkloot";
 export const GITHUB_NEW_ISSUE_URL = "https://github.com/jamezrin/lurkloot/issues/new/choose";
 export const GITHUB_TRANSLATION_GUIDE_URL =

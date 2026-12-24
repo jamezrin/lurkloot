@@ -12,6 +12,7 @@ import type {
   EngineSettings,
   Platform,
   WatchSession,
+  SchedulerState,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import { DEFAULT_CLI_SETTINGS, type CliSettings } from "../../src/settings";
@@ -169,6 +170,13 @@ function countingWatcher(
   };
 }
 
+// An established install: the account has been seen signed in before. The first
+// healthy check ever saves a record of its own for the problem alerts (#1449).
+const SIGNED_IN_BEFORE: SchedulerState["problemAlerts"] = {
+  twitch: { account: {} },
+  kick: { account: {} },
+};
+
 export async function runCliBaselineCell(
   directory: string,
   platform: Platform,
@@ -267,6 +275,7 @@ export async function runCliBaselineCell(
         : countingCampaign(platform);
     await saveState(statePath, {
       ...structuredClone(DEFAULT_STATE),
+      problemAlerts: SIGNED_IN_BEFORE,
       campaigns: { ...DEFAULT_STATE.campaigns, [platform]: [current] },
       sessions: {
         ...DEFAULT_STATE.sessions,
@@ -281,6 +290,11 @@ export async function runCliBaselineCell(
           startedAt: new Date().toISOString(),
         },
       },
+    });
+  } else {
+    await saveState(statePath, {
+      ...structuredClone(DEFAULT_STATE),
+      problemAlerts: SIGNED_IN_BEFORE,
     });
   }
 

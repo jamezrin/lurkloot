@@ -122,6 +122,7 @@ const ENTRIES: Record<
   authHealth: isRecord,
   campaigns: listOf(campaign),
   criticalHealth: isRecord,
+  problemAlerts: isRecord,
   managedWatchTabs: shape({ tabId: count, channelUrl: text }),
   managedPageContextTabs: shape({ tabId: count, originUrl: text, origin: text }),
   manualWatch,
@@ -143,6 +144,7 @@ const ENTRIES: Record<
     channels: entriesOf(shape({ checkedAt: text, status: optional(isRecord) })),
   }),
   campaignSearchBackoffs: shape({ campaignId: text, retryAt: text, fingerprint: text }),
+  campaignHolds: Array.isArray,
   removedCampaigns: Array.isArray,
   campaignHistory: Array.isArray,
   campaignAccounts: text,
@@ -163,6 +165,7 @@ const ENTRIES: Record<
       }),
     ),
   }),
+  raidJoins: listOf(text),
   chatPresence: shape({ state: text }),
 };
 

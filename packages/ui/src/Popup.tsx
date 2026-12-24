@@ -13,6 +13,7 @@ import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
 import { useCampaignHistoryClock } from "./campaignHistoryClock";
+import { shownCampaignHolds, useCampaignHoldClock } from "./campaignHoldClock";
 import { RotateCcw } from "lucide-react";
 import type {
   AccountKeys,
@@ -1598,6 +1599,7 @@ export function PopupFrame({
   }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
   const watchlistStatusNow = useWatchlistStatusNow(snapshot?.state.watchlistStatus?.[platform]);
   useCampaignHistoryClock(snapshot?.state.campaignHistory?.[platform]);
+  useCampaignHoldClock(snapshot, platform);
 
   if (!snapshot) {
     return (
@@ -1738,6 +1740,7 @@ export function PopupFrame({
   );
   const storedPins = settings.platform[platform].campaignPins;
   const pins = platformPins(storedPins, platformCampaignIds);
+  const setAside = shownCampaignHolds(snapshot, platform, rankedAt);
   const savePlatformPins = (next: string[]) =>
     updateSettings(
       {
@@ -1797,7 +1800,7 @@ export function PopupFrame({
     // campaign ends, while the snapshot stays the same (useCampaignHistoryClock
     // re-renders then).
     // A repeat window can also change the reason without moving the card.
-    JSON.stringify(shownCampaigns.map(({ id }) => [id, queueRules.get(id)])),
+    JSON.stringify(shownCampaigns.map(({ id }) => [id, queueRules.get(id), setAside.get(id)])),
   ] as const;
   const inputsChanged =
     !derived.current.inputs
@@ -1811,6 +1814,7 @@ export function PopupFrame({
             deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
             now: rankedAt,
             rankRules: queueRules,
+            setAside,
             settings: {
               ...settings,
               platform: {

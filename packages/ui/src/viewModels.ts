@@ -355,6 +355,8 @@ export function campaignViewFromCampaign(
     settings?: ExtensionSettings;
     // What placed each Queue campaign (rankRules), by id.
     rankRules?: ReadonlyMap<string, RankRule>;
+    // Until when each campaign is set aside (campaignsSetAside), by id.
+    setAside?: ReadonlyMap<string, string>;
   },
 ): CampaignView {
   const settings = feasibility?.settings;
@@ -402,6 +404,7 @@ export function campaignViewFromCampaign(
     rewardKinds: campaignRewardKinds(campaign, settings),
     rewardOrderKind: settings ? rewardOrderKind(campaign, settings, now) : undefined,
     rankRule: feasibility?.rankRules?.get(campaign.id),
+    setAsideUntil: feasibility?.setAside?.get(campaign.id),
     section: settings ? campaignSection(campaign, settings) : "queue",
     completedAt: settings ? campaignCompletedAt(campaign, settings) : undefined,
     canRemove: settings ? canRemoveFromCompleted(campaign, settings) : isCampaignOver(campaign),

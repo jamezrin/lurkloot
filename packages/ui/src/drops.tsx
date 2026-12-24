@@ -22,6 +22,7 @@ import {
   RotateCcw,
   SkipForward,
   Star,
+  TimerOff,
   Trash2,
   Users,
 } from "lucide-react";
@@ -339,6 +340,22 @@ export function CampaignCard({
                 tone: "muted",
                 icon: <MousePointerClick size={12} />,
                 label: t("actionRequired"),
+              } as const,
+            ]
+          : []),
+        ...(campaign.setAsideUntil && !farmingRejection
+          ? [
+              {
+                key: "set-aside",
+                tone: "warning",
+                icon: <TimerOff size={12} />,
+                // It is only farmed meanwhile when nothing else can be.
+                label: farmingNow
+                  ? t("campaignSetAsideFarming")
+                  : t(
+                      "campaignSetAside",
+                      formatClockTime(Date.parse(campaign.setAsideUntil), locale),
+                    ),
               } as const,
             ]
           : []),

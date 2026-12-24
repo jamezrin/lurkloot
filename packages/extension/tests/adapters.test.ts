@@ -1,3 +1,4 @@
+import { RaidJoinUnsupportedError } from "@lurkloot/core/channelPointsPush";
 import { describe, expect, it, vi } from "vitest";
 import type { PageFetcher, PlatformAdapter } from "@lurkloot/core/adapter";
 import {
@@ -7540,6 +7541,52 @@ describe("TwitchAdapter integrity recovery", () => {
           },
         ],
       ]);
+    });
+
+    // #1457. The integrity rules are in twitchRaidIntegrity.test.ts.
+    it("joins a raid with the persisted mutation, without a token on a client that needs none", async () => {
+      const fetcher = jsonFetcher((_url, init) => {
+        expect(JSON.parse(String(init?.body))).toEqual({
+          operationName: "JoinRaid",
+          variables: { input: { raidID: "raid-1" } },
+          extensions: {
+            persistedQuery: {
+              version: 1,
+              sha256Hash: "c6a332a86d1087fbbb1a8623aa01bd1313d2386e7c63be60fdb2d1901f01a4ae",
+            },
+          },
+        });
+        return { data: { joinRaid: { raidID: "raid-1" } } };
+      });
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).resolves.toBeUndefined();
+    });
+
+    it("tells an unknown raid mutation apart from a refusal", async () => {
+      const fetcher = jsonFetcher(() => ({ errors: [{ message: "PersistedQueryNotFound" }] }));
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).rejects.toBeInstanceOf(RaidJoinUnsupportedError);
+    });
+
+    it("rejects a raid Twitch refused, without sending it again", async () => {
+      let sent = 0;
+      const fetcher = jsonFetcher(() => {
+        sent += 1;
+        return { data: { joinRaid: { error: { code: "NOT_FOUND" } } } };
+      });
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).rejects.toThrow("Twitch refused the raid: NOT_FOUND");
+      expect(sent).toBe(1);
+    });
+
+    it("rejects a raid answer without a result", async () => {
+      const fetcher = jsonFetcher(() => ({ data: { joinRaid: null } }));
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).rejects.toThrow("Twitch refused the raid");
     });
 
     it("propagates a second channel-points rejection without a third attempt", async () => {

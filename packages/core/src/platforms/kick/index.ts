@@ -31,6 +31,7 @@ import {
   type PlatformAdapter,
   channelCandidateForLogin,
   watchlistStatusFromCheck,
+  withUnreadProgress,
 } from "../adapter";
 import {
   findKickUnitMismatches,
@@ -171,6 +172,18 @@ function kickAccount(response: KickIdentityResponse): { accountId?: string; logi
   return {
     ...(isAuthIdentityValue(accountId) ? { accountId } : {}),
     ...(login ? { login } : {}),
+  };
+}
+
+// The signed-in account's live follows. It needs the session token.
+const KICK_FOLLOWED_LIVE_URL = "https://kick.com/api/v1/user/livestreams";
+
+function kickSignInRejected(checkedAt: string): PlatformAuthHealth {
+  return {
+    status: "invalid_credentials",
+    checkedAt,
+    reasonCode: "credentials_rejected",
+    message: { key: "authInvalidCredentials" },
   };
 }
 
@@ -446,6 +459,8 @@ export class KickAdapter implements PlatformAdapter {
   readonly compatibility?: ResolvedCompatibility["kick"];
   private readonly claimCapability: KickClaimCapability;
   private readonly discoveryState: KickDiscoveryState;
+  // Never falls back to a page-context tab where the host has one.
+  private readonly tablessFetcher: PageFetcher;
   // One unit-drift line per adapter lifetime: a persistent mismatch would
   // otherwise repeat on every progress refresh.
   private reportedUnitMismatch = false;
@@ -471,15 +486,9 @@ export class KickAdapter implements PlatformAdapter {
       );
       if (hasKickIdentity(response))
         return { status: "healthy", checkedAt, ...kickAccount(response) };
-      // An empty/unrecognized body means the request went out without credentials, which
-      // is a transport fault rather than proof of a signed-out session. Only an explicit
-      // rejection below may suspend farming.
-      return {
-        status: "unavailable",
-        checkedAt,
-        reasonCode: "platform_unavailable",
-        message: { key: "authPlatformUnavailable" },
-      };
+      // An empty/unrecognized body proves nothing by itself: Kick answers it to a request
+      // that lost its credentials on the way and to a token it no longer accepts.
+      return await this.askWhetherSignedOut(checkedAt, signal);
     } catch (error) {
       if (isKickHttpChallenge(error)) {
         return {
@@ -491,12 +500,11 @@ export class KickAdapter implements PlatformAdapter {
       }
       if (isSafeFetchError(error)) {
         if (error.failure.kind === "authentication_rejected") {
-          return {
-            status: "invalid_credentials",
-            checkedAt,
-            reasonCode: "credentials_rejected",
-            message: { key: "authInvalidCredentials" },
-          };
+          // A 403 that does not say so may be Kick's edge refusing the request.
+          const { status, reason } = error.failure;
+          if (status === 403 && !/unauthenticated/i.test(reason ?? ""))
+            return this.askWhetherSignedOut(checkedAt, signal);
+          return kickSignInRejected(checkedAt);
         }
         if (error.failure.kind === "security_policy_blocked") {
           const reference = error.failure.reference;
@@ -528,6 +536,38 @@ export class KickAdapter implements PlatformAdapter {
     }
   }
 
+  // Settles an identity answer that does not say whether the sign-in works. The
+  // followed-live endpoint answers a rejected token with a clean 401, and only
+  // that means signed out: a success, a block, a challenge, an outage or any
+  // other answer leaves the check without a verdict. Asked without the page-tab
+  // fallback, so the token comes from where the credential check found it, and a
+  // rejected sign-in never opens a tab.
+  private async askWhetherSignedOut(
+    checkedAt: string,
+    signal: AbortSignal | undefined,
+  ): Promise<PlatformAuthHealth> {
+    try {
+      await this.tablessFetcher.fetchJson<unknown>(
+        KICK_FOLLOWED_LIVE_URL,
+        signal ? { signal } : undefined,
+        this.emit,
+      );
+    } catch (error) {
+      if (
+        isSafeFetchError(error)
+        && error.failure.kind === "authentication_rejected"
+        && error.failure.status === 401
+      )
+        return kickSignInRejected(checkedAt);
+    }
+    return {
+      status: "unavailable",
+      checkedAt,
+      reasonCode: "platform_unavailable",
+      message: { key: "authPlatformUnavailable" },
+    };
+  }
+
   constructor(
     private readonly fetcher: PageFetcher,
     // No default: a required options.compatibility below would follow an
@@ -549,6 +589,7 @@ export class KickAdapter implements PlatformAdapter {
     // Realtime and presence calls never fall back to a page-context tab:
     // discovery negotiates on every Kick farm, and presence is tabless.
     const realtimeFetcher = options.realtimeFetcher ?? this.fetcher;
+    this.tablessFetcher = realtimeFetcher;
     const postJson = kickRealtimePost((url, init) =>
       realtimeFetcher.fetchJson<unknown>(url, init, this.emit),
     );
@@ -578,7 +619,7 @@ export class KickAdapter implements PlatformAdapter {
   }
 
   async refreshCampaigns(
-    _session?: WatchSession,
+    session?: WatchSession,
     { signal, requireComplete }: AdapterOperationOptions = {},
   ): Promise<DropCampaign[]> {
     const [campaignResult, progressResult] = await Promise.allSettled([
@@ -602,7 +643,7 @@ export class KickAdapter implements PlatformAdapter {
     if (authHealthFromError(progressResult.reason)) throw progressResult.reason;
     if (requireComplete) throw new Error("Kick discovery progress was incomplete");
     this.reportProgressFallback(progressResult.reason);
-    return campaigns;
+    return withUnreadProgress(campaigns, session?.campaignId);
   }
 
   private fetchCampaignData(signal?: AbortSignal): Promise<unknown> {
@@ -721,7 +762,7 @@ export class KickAdapter implements PlatformAdapter {
   private async fetchFollowedChannels(signal?: AbortSignal): Promise<string[]> {
     try {
       const response = await this.fetcher.fetchJson<KickFollowedLiveStreamsResponse>(
-        "https://kick.com/api/v1/user/livestreams",
+        KICK_FOLLOWED_LIVE_URL,
         { signal },
         this.emit,
       );
@@ -1194,8 +1235,27 @@ export class KickAdapter implements PlatformAdapter {
           categoryId: actualCategoryId ?? channel.categoryId,
         },
       };
-    } catch {
+    } catch (pageError) {
       signal?.throwIfAborted();
+      // Kick sends the same 404 body for a channel route it does not have, so
+      // only the page's own 404 confirms the channel is gone. That is an
+      // answer, not missing evidence: one mistyped or deleted Watchlist channel
+      // must not fail the whole refresh.
+      if (isNotFoundError(originalError) && isNotFoundError(pageError)) {
+        diagnostic(
+          this.emit,
+          "debug",
+          `Kick channel ${channel.username} does not exist; treating it as offline`,
+          "kick",
+        );
+        const expectedCategoryId = campaign ? campaign.categoryId : channel.categoryId;
+        return {
+          live: false,
+          categoryMatches: !expectedCategoryId,
+          reason: "Kick channel does not exist",
+          candidate: channel,
+        };
+      }
       if (requireComplete) throw new Error("Kick discovery channel evidence was incomplete");
       return {
         live: false,
@@ -1206,6 +1266,10 @@ export class KickAdapter implements PlatformAdapter {
       };
     }
   }
+}
+
+function isNotFoundError(error: unknown): boolean {
+  return isSafeFetchError(error) && error.failure.status === 404;
 }
 
 function kickInventoryRecords(input: unknown, keys: string[]): unknown[] | undefined {

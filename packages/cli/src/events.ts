@@ -122,6 +122,8 @@ export function formatCliEvent(event: EngineEvent): string {
       return `Started farming ${event.data.rewardName} from ${event.data.campaignName}`;
     case "farming_stopped":
       return `Stopped farming ${event.data.rewardName} from ${event.data.campaignName}: ${formatStopReason(event.data.reason)}`;
+    case "campaign_set_aside":
+      return `Set aside ${event.data.campaignName} until ${event.data.until}: watching it earned no drop progress`;
     case "reward_claimed":
       return `Claimed ${event.data.rewardName} from ${event.data.campaignName} ${event.data.method === "automatic" ? "automatically" : "manually"}`;
     case "interruption": {

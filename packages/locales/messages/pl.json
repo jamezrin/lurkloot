@@ -611,6 +611,12 @@
   "expired": {
     "message": "Wygasłe"
   },
+  "campaignSetAside": {
+    "message": "Odłożona do $1, ponieważ oglądanie nie przyniosło postępu dropu. Inne kampanie idą pierwsze."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Oglądanie nie przynosi postępu dropu. Nadal jest oglądana, bo nie ma teraz nic innego do farmienia."
+  },
   "excluded": {
     "message": "Wykluczone"
   },
@@ -744,7 +750,7 @@
     "message": "Rozpocznij farmienie zaraz po załadowaniu rozszerzenia."
   },
   "notificationsDescription": {
-    "message": "Alerty, gdy nagrody są gotowe lub kampanie się kończą."
+    "message": "Alerty o nagrodach, zakończonych kampaniach i problemach wymagających Twojej uwagi."
   },
   "settingsGroupNotifications": {
     "message": "Powiadomienia"
@@ -760,6 +766,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Powiadom, gdy wszystkie aktywne kampanie są wyczerpane."
+  },
+  "notifyProblemsTitle": {
+    "message": "Problemy"
+  },
+  "notifyProblemsDescription": {
+    "message": "Powiadom, gdy konto wymaga ponownego logowania lub farmienie przestaje działać."
   },
   "notificationChannelDiscordTitle": {
     "message": "Webhook Discord"
@@ -1067,6 +1079,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Odbierz bonus, gdy tylko Twitch go udostępni. Wyłącz, aby sprawdzać tylko raz na minutę."
   },
+  "joinRaidsTitle": {
+    "message": "Dołączaj do najazdów"
+  },
+  "joinRaidsDescription": {
+    "message": "Gdy oglądany kanał zrobi najazd na inny kanał, dołącz do najazdu. Czy to przyniesie bonusowe punkty, decyduje Twitch. Lurkloot z tego powodu nie przechodzi na inny kanał."
+  },
   "alwaysEnterChatTitle": {
     "message": "Zawsze wchodź na czat kanału"
   },
@@ -1328,11 +1346,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 nie ma kwalifikujących dropów do farmienia."
   },
+  "notificationSignInNeeded": {
+    "message": "Wymaga logowania"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Twoje konto $1 jest wylogowane. Zaloguj się ponownie do $1, aby dalej farmić."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farmienie przestało działać"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Farmienie na $1 nadal się nie udaje. Otwórz Lurkloot, aby zobaczyć, co poszło nie tak."
+  },
   "notificationTestTitle": {
     "message": "Wiadomość testowa Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Alerty o nagrodach i o braku dropów będą publikowane tutaj."
+    "message": "Lurkloot będzie tutaj publikować swoje alerty."
   },
   "notificationCampaignEnds": {
     "message": "Kończy się $1"
@@ -1615,6 +1645,9 @@
   },
   "activityFarmingStopped": {
     "message": "Zatrzymano farmienie $1 z $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Odłożono $1 do $2: oglądanie nie przyniosło postępu dropu."
   },
   "activityRewardClaimed": {
     "message": "Odebrano $1 z $2."
@@ -3040,6 +3073,12 @@
   },
   "appDismiss": {
     "message": "Zamknij"
+  },
+  "appUpdateAvailable": {
+    "message": "Wyszedł Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Jak zaktualizować"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 jest gotowy do instalacji."

@@ -198,6 +198,16 @@ export interface WatchStreakSource {
   ): Promise<{ accountId: string; entries: WatchStreakEntry[] }>;
 }
 
+// The campaigns with the farmed one marked as not read (progressUnread).
+export function withUnreadProgress(
+  campaigns: DropCampaign[],
+  farmedCampaignId: string | undefined,
+): DropCampaign[] {
+  return campaigns.map((campaign) =>
+    campaign.id === farmedCampaignId ? { ...campaign, progressUnread: true } : campaign,
+  );
+}
+
 export interface PlatformAdapter {
   platform: Platform;
   // Call after a logical operation drains. Independent from consume-once
@@ -262,6 +272,9 @@ export interface PlatformAdapter {
     channel: ChannelCandidate,
     options?: ChannelPointsClaimOptions,
   ): Promise<boolean>;
+  // Joins a raid the watched channel started, by the platform's own raid id
+  // (#1457). Rejects when the platform refuses it.
+  joinRaid?(raidId: string, options?: AdapterOperationOptions): Promise<void>;
   // Claims any completed, unclaimed gamification challenges for the logged-in
   // account and reports what was won. Account-level, so it takes no channel and
   // runs regardless of whether a watch session is active.

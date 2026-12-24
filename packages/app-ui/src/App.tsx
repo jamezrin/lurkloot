@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Bell, Download, Power, UserRound, X } from "lucide-react";
 import {
   accountEntry,
+  CLI_UPDATE_GUIDE_URL,
   openHttpsLink,
   Popup,
   type PopupAccountSelection,
@@ -12,7 +13,7 @@ import {
 } from "@lurkloot/ui";
 import { COMPATIBILITY_REGISTRY } from "@lurkloot/core/compatibility/registry";
 import { resolveCompatibility } from "@lurkloot/core/compatibility/resolve";
-import { readSidebar } from "@lurkloot/shared/preferences";
+import { DISMISSED_UPDATE_KEY, readSidebar } from "@lurkloot/shared/preferences";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
 import { AccountsView, type Asked } from "./accounts/AccountsView";
@@ -31,7 +32,7 @@ import { type AppCatalogs, loadAppCatalogs } from "./i18n";
 import type { TokenRequest } from "./tokenPrompt";
 import { SignInDialog, signInSettingsGroup } from "./signIn";
 import { createWebLoginApi, type WebLoginApi } from "./webLogin";
-import type { WebLoginStatus } from "@lurkloot/shared/controlPlane";
+import type { AvailableUpdate, WebLoginStatus } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";
 import { loadViewedAccounts, type ViewedAccounts } from "./viewedAccount";
@@ -103,6 +104,8 @@ export function App({
   const [connectionLost, setConnectionLost] = useState(false);
   const [notice, setNotice] = useState<{ id: number; text: string } | undefined>();
   const [update, setUpdate] = useState<DesktopUpdate | undefined>();
+  // The version whose notice was dismissed, here or in an earlier visit.
+  const [dismissedUpdate, setDismissedUpdate] = useState<unknown>();
   const noticeId = useRef(0);
   const { t } = catalogs;
   const tRef = useRef(t);
@@ -132,6 +135,9 @@ export function App({
       const initialSidebar =
         (await readSidebar(preferences))
         ?? (DESKTOP_HOST_PROPERTY in window ? "expanded" : undefined);
+      setDismissedUpdate(
+        (await preferences.getStorage(DISMISSED_UPDATE_KEY))[DISMISSED_UPDATE_KEY],
+      );
       setPhase({
         kind: "ready",
         version: serve.version,
@@ -219,6 +225,8 @@ export function App({
   const viewed = phase.kind === "ready" ? phase.viewed : undefined;
   const selection = useSelection(api, viewed);
   const accounts = useSyncExternalStore(api.subscribe, api.latest);
+  const newer = useSyncExternalStore(api.subscribe, api.update);
+  const available = ready && newer?.version !== dismissedUpdate ? newer : undefined;
   // What the Accounts page is to open, for something picked in the switcher.
   const [asked, setAsked] = useState<Asked | undefined>();
   const onAskedShown = useCallback(() => setAsked(undefined), []);
@@ -277,6 +285,12 @@ export function App({
       viewed,
     ],
   );
+
+  const dismissUpdate = ({ version }: AvailableUpdate) => {
+    setDismissedUpdate(version);
+    // Unsaved, it is back after a reload.
+    adapter?.setStorage({ [DISMISSED_UPDATE_KEY]: version }).catch(() => {});
+  };
 
   // Opening the phone drawer is temporary. Do not overwrite the sidebar
   // preference shared with larger screens on the same server.
@@ -413,9 +427,9 @@ export function App({
           {t("appConnectionLost")}
         </div>
       ) : null}
-      {/* One corner for both, at the end of the window: the start holds the sidebar, whose last
+      {/* One corner for all, at the end of the window: the start holds the sidebar, whose last
           entries an update left for later would otherwise cover (#1028). */}
-      {update || notice ? (
+      {update || available || notice ? (
         <div
           data-app-notices
           className="pointer-events-none fixed bottom-4 end-4 z-50 flex max-w-[min(28rem,calc(100vw-5.5rem))] flex-col items-end gap-2 *:pointer-events-auto"
@@ -437,6 +451,9 @@ export function App({
                 <X size={14} />
               </button>
             </div>
+          ) : null}
+          {available ? (
+            <NewerVersion update={available} t={t} onDismiss={() => dismissUpdate(available)} />
           ) : null}
           {update ? <UpdateBar update={update} t={t} /> : null}
         </div>
@@ -464,6 +481,45 @@ function useSelection(
   const key = useSyncExternalStore(subscribe, () => shown()?.id);
   const platform = useSyncExternalStore<Platform | undefined>(subscribe, () => shown()?.platform);
   return useMemo(() => (key && platform ? { key, platform } : undefined), [key, platform]);
+}
+
+/** A newer version of the CLI that serves this page (#1452). Updating it is the
+ * user's to do, so the notice only says so and links to how. */
+function NewerVersion({
+  update,
+  t,
+  onDismiss,
+}: {
+  update: AvailableUpdate;
+  t: AppCatalogs["t"];
+  onDismiss(): void;
+}): React.ReactElement {
+  const link = "font-semibold underline underline-offset-2";
+  return (
+    <div
+      role="status"
+      data-update-available
+      className="flex max-w-full items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+    >
+      <p className="flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 leading-relaxed">
+        <span>{t("appUpdateAvailable", update.version)}</span>
+        <a href={update.notesUrl} target="_blank" rel="noreferrer noopener" className={link}>
+          {t("updateNoticeAction")}
+        </a>
+        <a href={CLI_UPDATE_GUIDE_URL} target="_blank" rel="noreferrer noopener" className={link}>
+          {t("appUpdateHow")}
+        </a>
+      </p>
+      <button
+        type="button"
+        aria-label={t("updateNoticeDismiss")}
+        onClick={onDismiss}
+        className="-me-1 shrink-0 rounded p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+      >
+        <X size={14} />
+      </button>
+    </div>
+  );
 }
 
 /** The desktop app's "Update ready": installs only when clicked. */
