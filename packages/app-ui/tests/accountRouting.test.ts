@@ -922,6 +922,20 @@ const RECIPIENTS: {
     { type: "selectRewardLane", platform: "kick", campaignId: "c", track: "t", lane: "l" },
     ["kick"],
   ],
+  revealRewardCode: [
+    { type: "revealRewardCode", platform: "kick", campaignId: "c", rewardId: "r" },
+    ["kick"],
+  ],
+  markRewardCodeRedeemed: [
+    {
+      type: "markRewardCodeRedeemed",
+      platform: "kick",
+      campaignId: "c",
+      rewardId: "r",
+      redeemed: true,
+    },
+    ["kick"],
+  ],
   searchCategories: [{ type: "searchCategories", platform: "kick", query: "x" }, ["kick"]],
   dismissCriticalFailure: [{ type: "dismissCriticalFailure", platform: "kick" }, ["kick"]],
   getActivity: [{ type: "getActivity", platform: "kick", category: "activity" }, ["kick"]],

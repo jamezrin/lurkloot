@@ -212,6 +212,45 @@
   "completedRemoveAllConfirm": {
     "message": "Видалити все назавжди?"
   },
+  "rewardCodesTitle": {
+    "message": "Коди нагород"
+  },
+  "rewardCodeExpires": {
+    "message": "Закінчується $1"
+  },
+  "rewardCodeShow": {
+    "message": "Показати код"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 не повернув код. Спробуйте ще раз або знайдіть його у своєму інвентарі дропів."
+  },
+  "rewardCodeCopy": {
+    "message": "Копіювати код"
+  },
+  "rewardCodeCopied": {
+    "message": "Скопійовано"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Не вдалося скопіювати код. Виділіть його і скопіюйте вручну."
+  },
+  "rewardCodeRedeem": {
+    "message": "Активувати"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Позначити як активований"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Позначити як неактивований"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Показати активовані ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Сховати активовані"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 не показує Lurkloot ваші коди нагород. Знайдіть їх у своєму інвентарі дропів."
+  },
   "settingsTitle": {
     "message": "Налаштування"
   },
@@ -1339,6 +1378,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Знайдіть код для $1 у своєму інвентарі дропів на $2."
+  },
+  "notificationCodeExpiring": {
+    "message": "Код незабаром закінчиться"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Ваш код для $1 закінчиться менш ніж за день. Активуйте його до того."
+  },
+  "notificationCodeExpires": {
+    "message": "Закінчується $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

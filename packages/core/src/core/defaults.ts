@@ -14,6 +14,7 @@ import { normalizeWatchStreakState } from "./watchStreaks";
 import { normalizeRemovedCampaigns } from "./removedCampaigns";
 import { normalizeCampaignAccounts, normalizeCampaignHistory } from "./campaignHistory";
 import { normalizeObtainedRewardTimes } from "./obtainedRewards";
+import { normalizeRewardCodes } from "./rewardCodes";
 import { normalizeStoredCampaigns } from "./storedCampaigns";
 
 const AUTH_STATUSES = new Set<PlatformAuthStatus>([
@@ -167,6 +168,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
   const obtainedRewardTimes = normalizeObtainedRewardTimes(stored?.obtainedRewardTimes);
   const campaignHistory = normalizeCampaignHistory(stored?.campaignHistory);
   const campaignAccounts = normalizeCampaignAccounts(stored?.campaignAccounts);
+  const rewardCodes = normalizeRewardCodes(stored?.rewardCodes);
   return {
     ...DEFAULT_STATE,
     ...operationalState,
@@ -187,6 +189,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
     ...(watchStreaks ? { watchStreaks } : { watchStreaks: undefined }),
     ...(removedCampaigns ? { removedCampaigns } : { removedCampaigns: undefined }),
     ...(obtainedRewardTimes ? { obtainedRewardTimes } : { obtainedRewardTimes: undefined }),
+    ...(rewardCodes ? { rewardCodes } : { rewardCodes: undefined }),
     ...(campaignHistory ? { campaignHistory } : { campaignHistory: undefined }),
     ...(campaignAccounts ? { campaignAccounts } : { campaignAccounts: undefined }),
   };

@@ -43,6 +43,7 @@ import {
   channelCandidateForLogin,
   type TablessWatcherOptions,
   type WatchStreakLiveChannel,
+  type RewardCodeSource,
   type WatchStreakSource,
   watchlistStatusFromCheck,
 } from "../adapter";
@@ -93,6 +94,12 @@ import {
   type TwitchRewardCampaignListing,
   type TwitchRewardGroupSelf,
 } from "./rewardCampaigns";
+import {
+  createTwitchRewardCodes,
+  TWITCH_REWARD_CODE_QUERY,
+  type TwitchCompletedRewardsData,
+  type TwitchRewardValueData,
+} from "./rewardCodes";
 import {
   parseTwitchWatchStreakFollows,
   parseTwitchWatchStreaks,
@@ -2822,6 +2829,32 @@ export class TwitchAdapter implements PlatformAdapter {
       read.flatMap((answer) => [...parseTwitchChannelPointsSettings(answer.data?.users)]),
     );
   }
+
+  // Plain attempts, not gqlWithIntegrityRetry: a rejection there could open a
+  // twitch.tv tab. The transport's own diagnostics are dropped, because an
+  // error from a request that answers with a code could quote the answer.
+  readonly rewardCodes: RewardCodeSource = createTwitchRewardCodes({
+    inventory: ({ signal } = {}) =>
+      this.gql<TwitchCompletedRewardsData>(
+        "Inventory",
+        this.inventoryCapability.hash,
+        { ...this.inventoryCapability.variables, fetchRewardCampaigns: true },
+        undefined,
+        undefined,
+        ignoreEvent,
+        signal,
+      ),
+    value: ({ campaignId, rewardId }, { signal } = {}) =>
+      this.gql<TwitchRewardValueData>(
+        TWITCH_REWARD_CODE_QUERY.operationName,
+        TWITCH_REWARD_CODE_QUERY.sha256Hash,
+        { rewardCampaignID: campaignId, rewardID: rewardId },
+        undefined,
+        undefined,
+        ignoreEvent,
+        signal,
+      ),
+  });
 
   readonly watchStreaks: WatchStreakSource = {
     // Measured live: docs/spikes/twitch-watch-crediting.md, "Watch streaks".

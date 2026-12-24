@@ -106,7 +106,9 @@ export function buildDiscordWebhookMessage(
   // Only reward alerts carry a game, a drop and an end; a challenge reward
   // carries an image only.
   const reward: RewardNotificationDetails =
-    notification.type === "reward_earned" || notification.type === "reward_claimed"
+    notification.type === "reward_earned"
+    || notification.type === "reward_claimed"
+    || notification.type === "code_expiring"
       ? notification
       : {};
   const title = plainText(notification.title, TITLE_LIMIT);

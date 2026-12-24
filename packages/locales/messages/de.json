@@ -212,6 +212,45 @@
   "completedRemoveAllConfirm": {
     "message": "Alle dauerhaft entfernen?"
   },
+  "rewardCodesTitle": {
+    "message": "Belohnungscodes"
+  },
+  "rewardCodeExpires": {
+    "message": "Läuft $1 ab"
+  },
+  "rewardCodeShow": {
+    "message": "Code anzeigen"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 hat den Code nicht geliefert. Versuche es erneut oder finde ihn in deinem Drops-Inventar."
+  },
+  "rewardCodeCopy": {
+    "message": "Code kopieren"
+  },
+  "rewardCodeCopied": {
+    "message": "Kopiert"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Der Code konnte nicht kopiert werden. Markiere ihn und kopiere ihn selbst."
+  },
+  "rewardCodeRedeem": {
+    "message": "Einlösen"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Als eingelöst markieren"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Als nicht eingelöst markieren"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Eingelöste anzeigen ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Eingelöste ausblenden"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 zeigt Lurkloot deine Belohnungscodes nicht an. Finde sie in deinem Drops-Inventar."
+  },
   "settingsTitle": {
     "message": "Einstellungen"
   },
@@ -1339,6 +1378,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Finde den Code für $1 in deinem Drops-Inventar auf $2."
+  },
+  "notificationCodeExpiring": {
+    "message": "Code läuft bald ab"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Dein Code für $1 läuft in weniger als einem Tag ab. Löse ihn vorher ein."
+  },
+  "notificationCodeExpires": {
+    "message": "Läuft $1 ab"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

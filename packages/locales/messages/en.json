@@ -212,6 +212,45 @@
   "completedRemoveAllConfirm": {
     "message": "Remove all permanently?"
   },
+  "rewardCodesTitle": {
+    "message": "Reward codes"
+  },
+  "rewardCodeExpires": {
+    "message": "Expires $1"
+  },
+  "rewardCodeShow": {
+    "message": "Show code"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 did not give the code. Try again, or find it in your Drops inventory."
+  },
+  "rewardCodeCopy": {
+    "message": "Copy code"
+  },
+  "rewardCodeCopied": {
+    "message": "Copied"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Could not copy the code. Select it and copy it yourself."
+  },
+  "rewardCodeRedeem": {
+    "message": "Redeem"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Mark as redeemed"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Mark as not redeemed"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Show redeemed ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Hide redeemed"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 is not showing your reward codes to Lurkloot. Find them in your Drops inventory."
+  },
   "settingsTitle": {
     "message": "Settings"
   },
@@ -1339,6 +1378,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Find the code for $1 in your $2 drops inventory."
+  },
+  "notificationCodeExpiring": {
+    "message": "Code expires soon"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Your code for $1 expires in less than a day. Redeem it before then."
+  },
+  "notificationCodeExpires": {
+    "message": "Expires $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

@@ -163,6 +163,7 @@ const ENTRIES: Record<
       }),
     ),
   }),
+  rewardCodes: shape({ accountId: text, checkedAt: text, records: listOf(isRecord) }),
   chatPresence: shape({ state: text }),
 };
 

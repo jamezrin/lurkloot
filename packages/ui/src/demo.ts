@@ -4,6 +4,7 @@ import type {
   CategorySearchResult,
   DiagnosticsExport,
   PlaybackControl,
+  RewardCodeReveal,
   RewardLaneSelection,
   RuntimeMessage,
   RuntimeSnapshot,
@@ -29,6 +30,29 @@ import { openHttpsLink } from "./links";
 
 export type DemoScenario = "default" | "tour";
 
+const DEMO_REWARD_CODE = "SAMPLE-NOT-A-REAL-CODE";
+
+function withDemoRedeemedCode(
+  snapshot: RuntimeSnapshot,
+  message: Extract<RuntimeMessage, { type: "markRewardCodeRedeemed" }>,
+): RuntimeSnapshot {
+  const { platform, campaignId, rewardId, redeemed } = message;
+  const list = snapshot.state.rewardCodes?.[platform];
+  if (!list) return snapshot;
+  const records = list.records.map((record) => {
+    if (record.campaignId !== campaignId || record.rewardId !== rewardId) return record;
+    const { redeemedAt: _mark, ...rest } = record;
+    return redeemed ? { ...rest, redeemedAt: new Date().toISOString() } : rest;
+  });
+  return {
+    ...snapshot,
+    state: {
+      ...snapshot.state,
+      rewardCodes: { ...snapshot.state.rewardCodes, [platform]: { ...list, records } },
+    },
+  };
+}
+
 function handleDemoMessage(
   message: RuntimeMessage,
   scenario: DemoScenario,
@@ -39,6 +63,7 @@ function handleDemoMessage(
   | ActivityPage
   | ActivitySessionsPage
   | DiagnosticsExport
+  | RewardCodeReveal
   | RewardLaneSelection
   | undefined {
   switch (message.type) {
@@ -88,6 +113,11 @@ function handleDemoMessage(
       };
     case "selectRewardLane":
       return { selected: true };
+    // Not a code of any platform or game, and it says so.
+    case "revealRewardCode":
+      return { ok: true, code: DEMO_REWARD_CODE };
+    case "markRewardCodeRedeemed":
+      return withDemoRedeemedCode(demoSnapshot(scenario), message);
     case "removeCompletedCampaigns": {
       const snapshot = demoSnapshot(scenario);
       const { platform, campaignIds } = message;
@@ -482,7 +512,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
     settings,
     state: {
       authHealth: {
-        twitch: { status: "healthy", checkedAt: new Date().toISOString() },
+        twitch: { status: "healthy", checkedAt: new Date().toISOString(), accountId: "1" },
         kick: { status: "healthy", checkedAt: new Date().toISOString() },
       },
       sessions: {
@@ -568,6 +598,25 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
             },
             dailyReward: { progressMinutes: 41, thresholdMinutes: 60, claimed: false },
           },
+        },
+      },
+      rewardCodes: {
+        twitch: {
+          accountId: "1",
+          checkedAt: inHours(-1),
+          records: [
+            {
+              campaignId: "tw-spellforge-codes",
+              rewardId: "tw-spellforge-emberwing",
+              rewardName: "Emberwing Mount",
+              gameName: "Spellforge",
+              redeemUrl: "https://example.com/redeem",
+              status: "code",
+              attempts: 0,
+              foundAt: inHours(-30),
+              expiresAt: inHours(52),
+            },
+          ],
         },
       },
       watchStreaks: {

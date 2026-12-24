@@ -88,6 +88,7 @@ export function createLifecycle<S extends EngineSettings>(
     | "abortNotificationDeliveries"
     | "abortWatchlistStatusPolls"
     | "abortWatchStreaks"
+    | "abortRewardCodes"
     | "abortKickChallengeClaims"
     | "abortTwitchChannelPointsClaims"
     | "reconcileFarmingSessions"
@@ -95,6 +96,7 @@ export function createLifecycle<S extends EngineSettings>(
     | "ensureAccountProgressJob"
     | "ensureWatchlistStatusJob"
     | "ensureWatchStreakJob"
+    | "ensureRewardCodesJob"
     | "ensureHeartbeatJob"
     | "clearHeartbeatOwnership"
     | "clearHeartbeatOwnershipInBackground"
@@ -152,12 +154,14 @@ export function createLifecycle<S extends EngineSettings>(
     abortNotificationDeliveries,
     abortWatchlistStatusPolls,
     abortWatchStreaks,
+    abortRewardCodes,
     abortKickChallengeClaims,
     abortTwitchChannelPointsClaims,
     cancelHeartbeatPublicationLeases,
     ensureAccountProgressJob,
     ensureWatchlistStatusJob,
     ensureWatchStreakJob,
+    ensureRewardCodesJob,
     ensureHeartbeatJob,
     clearHeartbeatOwnership,
     clearHeartbeatOwnershipInBackground,
@@ -230,6 +234,7 @@ export function createLifecycle<S extends EngineSettings>(
     await ensureAccountProgressJob();
     await ensureWatchlistStatusJob();
     await ensureWatchStreakJob();
+    await ensureRewardCodesJob();
   }
 
   // Re-anchors the tick jobs after a settings commit, with no lock held.
@@ -401,6 +406,7 @@ export function createLifecycle<S extends EngineSettings>(
     abortAccountProgressPolls("Controller shutdown");
     abortWatchlistStatusPolls("Controller shutdown");
     abortWatchStreaks("Controller shutdown");
+    abortRewardCodes("Controller shutdown");
     abortTwitchChannelPointsClaims("Controller shutdown");
     abortNotificationDeliveries("Controller shutdown");
     void clearTwitchIntegrityAlarmBestEffort();
@@ -433,6 +439,7 @@ export function createLifecycle<S extends EngineSettings>(
       abortAccountProgressPolls("Host reset");
       abortWatchlistStatusPolls("Host reset");
       abortWatchStreaks("Host reset");
+      abortRewardCodes("Host reset");
       abortTwitchChannelPointsClaims("Host reset");
       await stopDiscoverySignalControllersAndReport(PLATFORMS);
       await stopTwitchChannelPointsPushAndReport();

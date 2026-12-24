@@ -35,6 +35,10 @@ const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationRewardFromCampaign: "$1 from $2",
   notificationCodeReady: "Code ready to redeem",
   notificationCodeReadyMessage: "Find the code for $1 in your $2 drops inventory.",
+  notificationCodeExpiring: "Code expires soon",
+  notificationCodeExpiringMessage:
+    "Your code for $1 expires in less than a day. Redeem it before then.",
+  notificationCodeExpires: "Expires $1",
   notificationNoDropsLeftMessage: "$1 has no eligible drops to farm.",
   notificationChallengeClaimed: "Challenge reward claimed",
   notificationChallengeReward: "You won a $1 card from your $2 challenge.",

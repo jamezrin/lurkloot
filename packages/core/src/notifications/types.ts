@@ -17,6 +17,7 @@ import type {
 export type NotificationType =
   | "reward_earned"
   | "reward_claimed"
+  | "code_expiring"
   | "challenge_reward"
   | "no_drops_left"
   | "test";
@@ -47,6 +48,8 @@ export interface RewardNotificationDetails {
 interface NotificationPayloads {
   reward_earned: RewardNotificationDetails;
   reward_claimed: RewardNotificationDetails;
+  // A code about to expire (#1454): `ends` is when. Never carries the code.
+  code_expiring: RewardNotificationDetails;
   challenge_reward: { imageUrl?: string };
   no_drops_left: Record<never, never>;
   test: Record<never, never>;

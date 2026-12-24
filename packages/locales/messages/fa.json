@@ -212,6 +212,45 @@
   "completedRemoveAllConfirm": {
     "message": "همه برای همیشه حذف شوند؟"
   },
+  "rewardCodesTitle": {
+    "message": "کدهای جایزه"
+  },
+  "rewardCodeExpires": {
+    "message": "انقضا: $1"
+  },
+  "rewardCodeShow": {
+    "message": "نمایش کد"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 کد را برنگرداند. دوباره تلاش کنید یا آن را در موجودی drops خود پیدا کنید."
+  },
+  "rewardCodeCopy": {
+    "message": "کپی کد"
+  },
+  "rewardCodeCopied": {
+    "message": "کپی شد"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "کپی کد ممکن نشد. آن را انتخاب و خودتان کپی کنید."
+  },
+  "rewardCodeRedeem": {
+    "message": "استفاده از کد"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "علامت‌گذاری به‌عنوان استفاده‌شده"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "علامت‌گذاری به‌عنوان استفاده‌نشده"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "نمایش استفاده‌شده‌ها ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "پنهان کردن استفاده‌شده‌ها"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 کدهای جایزه شما را با Lurkloot به اشتراک نمی‌گذارد. آنها را در موجودی drops خود پیدا کنید."
+  },
   "settingsTitle": {
     "message": "تنظیمات"
   },
@@ -1339,6 +1378,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "کد $1 را در موجودی drops خود در $2 پیدا کنید."
+  },
+  "notificationCodeExpiring": {
+    "message": "کد به زودی منقضی می‌شود"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "کد شما برای $1 کمتر از یک روز دیگر منقضی می‌شود. پیش از آن استفاده‌اش کنید."
+  },
+  "notificationCodeExpires": {
+    "message": "انقضا: $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

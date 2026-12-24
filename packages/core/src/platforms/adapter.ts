@@ -198,6 +198,43 @@ export interface WatchStreakSource {
   ): Promise<{ accountId: string; entries: WatchStreakEntry[] }>;
 }
 
+// A reward the platform's inventory says the account completed. It may come with
+// a code or not: only a check tells.
+export interface CompletedReward {
+  campaignId: string;
+  rewardId: string;
+  rewardName: string;
+  gameName?: string;
+  // Where the platform says to redeem it. A reward with one likely has a code.
+  redeemUrl?: string;
+}
+
+// What a check of one reward found. It never carries the code.
+export type RewardCodeCheck =
+  | { kind: "code"; expiresAt?: string; redeemUrl?: string }
+  // The platform has no code for it, or not yet.
+  | { kind: "none" }
+  // The platform refused or did not answer, which says nothing about the reward.
+  | { kind: "unavailable" };
+
+// The codes the account's rewards came with (#1454). A code is a bearer value,
+// so only `reveal` returns one, and no answer, error or diagnostic of the others
+// may hold it. A platform that refuses this sign-in is "unavailable", never an
+// error. No request opens a tab or refreshes an integrity token.
+export interface RewardCodeSource {
+  // The rewards of the account and whose they are, or undefined when the
+  // platform did not show them.
+  list(
+    options?: AdapterOperationOptions,
+  ): Promise<{ accountId?: string; rewards: CompletedReward[] } | undefined>;
+  check(reward: CompletedReward, options?: AdapterOperationOptions): Promise<RewardCodeCheck>;
+  // The code, or undefined when the platform gave none.
+  reveal(
+    reward: Pick<CompletedReward, "campaignId" | "rewardId">,
+    options?: AdapterOperationOptions,
+  ): Promise<string | undefined>;
+}
+
 export interface PlatformAdapter {
   platform: Platform;
   // Call after a logical operation drains. Independent from consume-once
@@ -296,6 +333,8 @@ export interface PlatformAdapter {
   ): Promise<Record<string, boolean>>;
   // Present when the platform keeps watch streaks Lurkloot can read.
   readonly watchStreaks?: WatchStreakSource;
+  // Present when the platform keeps codes for rewards in the account's inventory.
+  readonly rewardCodes?: RewardCodeSource;
   // Live search of the platform's categories/games, powering the "Farm only these
   // categories" picker in Settings. Returns id + name (+ box art) matches.
   searchCategories?(query: string): Promise<CategorySelection[]>;

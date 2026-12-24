@@ -17,6 +17,19 @@ import type {
 import type { SettingsEffects } from "./stateTransaction";
 import type { TickDiagnosticContext, TickTrigger } from "./types";
 
+// The platform's id of the account signed in. Only a healthy sign-in names it,
+// and what is read for an account is worth nothing without knowing whose it is.
+export function signedInAccount(state: SchedulerState, platform: Platform): string | undefined {
+  const health = state.authHealth[platform];
+  return health.status === "healthy" ? health.accountId : undefined;
+}
+
+// Whether a stamp is missing, in the future (the clock moved back) or this old.
+export function olderThan(stamp: string | undefined, ms: number, now: number): boolean {
+  const at = Date.parse(stamp ?? "");
+  return !Number.isFinite(at) || at > now || now - at >= ms;
+}
+
 export function correlateTickDiagnostics(
   events: readonly EngineEvent[],
   tickContext: TickDiagnosticContext,

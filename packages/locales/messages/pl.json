@@ -212,6 +212,45 @@
   "completedRemoveAllConfirm": {
     "message": "Usunąć wszystkie trwale?"
   },
+  "rewardCodesTitle": {
+    "message": "Kody nagród"
+  },
+  "rewardCodeExpires": {
+    "message": "Wygasa $1"
+  },
+  "rewardCodeShow": {
+    "message": "Pokaż kod"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 nie zwrócił kodu. Spróbuj ponownie albo znajdź go w swoim ekwipunku dropów."
+  },
+  "rewardCodeCopy": {
+    "message": "Kopiuj kod"
+  },
+  "rewardCodeCopied": {
+    "message": "Skopiowano"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Nie udało się skopiować kodu. Zaznacz go i skopiuj samodzielnie."
+  },
+  "rewardCodeRedeem": {
+    "message": "Zrealizuj"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Oznacz jako zrealizowany"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Oznacz jako niezrealizowany"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Pokaż zrealizowane ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Ukryj zrealizowane"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 nie pokazuje Lurkloot Twoich kodów nagród. Znajdź je w swoim ekwipunku dropów."
+  },
   "settingsTitle": {
     "message": "Ustawienia"
   },
@@ -1339,6 +1378,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Znajdź kod dla $1 w swoim ekwipunku dropów na $2."
+  },
+  "notificationCodeExpiring": {
+    "message": "Kod wkrótce wygasa"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Twój kod dla $1 wygasa za mniej niż dzień. Zrealizuj go przed tym czasem."
+  },
+  "notificationCodeExpires": {
+    "message": "Wygasa $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

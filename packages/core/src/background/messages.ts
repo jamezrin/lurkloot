@@ -3,6 +3,7 @@ import type {
   CoreRuntimeMessage,
   NotificationTestResult,
   PlaybackControl,
+  RewardCodeReveal,
   RewardLaneSelection,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
@@ -15,6 +16,7 @@ type MessageResult<S extends EngineSettings> =
   | RuntimeSnapshot<S>
   | PlaybackControl
   | CategorySearchResult
+  | RewardCodeReveal
   | RewardLaneSelection
   | NotificationTestResult
   | void;
@@ -34,8 +36,10 @@ export function createMessageHandler<S extends EngineSettings>(
     | "dismissCriticalFailure"
     | "getPlaybackControl"
     | "recordPlaybackTelemetry"
+    | "markRewardCodeRedeemed"
     | "removeCompletedCampaigns"
     | "resumeFarmingAfterManualClose"
+    | "revealRewardCode"
     | "saveSettingsFromMessage"
     | "searchCategories"
     | "selectRewardLane"
@@ -52,8 +56,10 @@ export function createMessageHandler<S extends EngineSettings>(
     dismissCriticalFailure,
     getPlaybackControl,
     recordPlaybackTelemetry,
+    markRewardCodeRedeemed,
     removeCompletedCampaigns,
     resumeFarmingAfterManualClose,
+    revealRewardCode,
     saveSettingsFromMessage,
     searchCategories,
     selectRewardLane,
@@ -94,6 +100,9 @@ export function createMessageHandler<S extends EngineSettings>(
       return { selected };
     },
     tickNow: () => tickNow(),
+    // Reward codes (rewardCodes.ts).
+    revealRewardCode: (message) => revealRewardCode(message),
+    markRewardCodeRedeemed: (message) => markRewardCodeRedeemed(message),
     // Notifications (notifications.ts).
     testNotificationChannel: (message) => testNotificationChannel(message.channel),
   };

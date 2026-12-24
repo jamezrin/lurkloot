@@ -120,6 +120,26 @@ describe("@lurkloot/core browser-free boundary", () => {
     }
   });
 
+  // A reward code is a bearer value (#1454): only the answer to a user's
+  // request may carry one, and no background request may open a page for it.
+  it("asks for a reward code only in the service that answers the user", () => {
+    const users = (pattern: RegExp) =>
+      tsFiles(coreSrc)
+        .filter((file) => pattern.test(readFileSync(file, "utf8")))
+        .map((file) => file.slice(coreSrc.length + 1))
+        .sort();
+    expect(users(/\.reveal\(/)).toEqual(["background/rewardCodes.ts"]);
+    expect(users(/rewardCodes: \{ \.\.\./)).toEqual(["background/rewardCodes.ts"]);
+    for (const file of ["background/rewardCodes.ts", "core/rewardCodes.ts"])
+      expect(readFileSync(join(coreSrc, file), "utf8")).not.toMatch(/twitch|kick/i);
+    const twitch = readFileSync(join(coreSrc, "platforms/twitch/index.ts"), "utf8");
+    const start = twitch.indexOf("readonly rewardCodes: RewardCodeSource");
+    expect(start).toBeGreaterThan(0);
+    expect(twitch.slice(start, twitch.indexOf("\n  });\n", start))).not.toMatch(
+      /IntegrityRetry\(|this\.emit/,
+    );
+  });
+
   it("never imports a message catalog, so diagnostics cannot become localized", () => {
     const offenders = tsFiles(coreSrc).filter((file) =>
       CATALOG_IMPORT.test(readFileSync(file, "utf8")),

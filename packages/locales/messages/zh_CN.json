@@ -212,6 +212,45 @@
   "completedRemoveAllConfirm": {
     "message": "全部永久删除？"
   },
+  "rewardCodesTitle": {
+    "message": "奖励码"
+  },
+  "rewardCodeExpires": {
+    "message": "过期时间：$1"
+  },
+  "rewardCodeShow": {
+    "message": "显示兑换码"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 没有返回兑换码。请重试，或在你的掉宝库存中查找。"
+  },
+  "rewardCodeCopy": {
+    "message": "复制兑换码"
+  },
+  "rewardCodeCopied": {
+    "message": "已复制"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "无法复制兑换码。请手动选中并复制。"
+  },
+  "rewardCodeRedeem": {
+    "message": "兑换"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "标记为已兑换"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "标记为未兑换"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "显示已兑换 ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "隐藏已兑换"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 未向 Lurkloot 显示你的奖励码。请在你的掉宝库存中查找。"
+  },
   "settingsTitle": {
     "message": "设置"
   },
@@ -1339,6 +1378,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "在你的 $2 掉宝库存中找到 $1 的兑换码。"
+  },
+  "notificationCodeExpiring": {
+    "message": "兑换码即将过期"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "你的 $1 兑换码将在不到一天内过期。请在此之前兑换。"
+  },
+  "notificationCodeExpires": {
+    "message": "过期时间：$1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

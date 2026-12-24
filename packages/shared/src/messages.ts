@@ -50,6 +50,17 @@ export type CoreRuntimeMessage =
       track: string;
       lane: string;
     }
+  // Asks the platform for one reward's code (#1454). Answers RewardCodeReveal, the
+  // only thing that ever carries a code, and nothing keeps it.
+  | { type: "revealRewardCode"; platform: Platform; campaignId: string; rewardId: string }
+  // The user's word that a reward's code is redeemed, or that it is not after all.
+  | {
+      type: "markRewardCodeRedeemed";
+      platform: Platform;
+      campaignId: string;
+      rewardId: string;
+      redeemed: boolean;
+    }
   | { type: "searchCategories"; platform: Platform; query: string }
   | { type: "tickNow" }
   | { type: "resumeAfterManualClose"; platform: Platform }
@@ -151,6 +162,10 @@ export type NotificationTestResult =
 export interface RewardLaneSelection {
   selected: boolean;
 }
+
+// The reply to `revealRewardCode` (#1454). It holds a bearer value: show it, and
+// never store, log or report it.
+export type RewardCodeReveal = { ok: true; code: string } | { ok: false };
 
 export interface CategorySearchResult {
   categories: CategorySelection[];

@@ -212,6 +212,45 @@
   "completedRemoveAllConfirm": {
     "message": "모두 영구 삭제할까요?"
   },
+  "rewardCodesTitle": {
+    "message": "보상 코드"
+  },
+  "rewardCodeExpires": {
+    "message": "$1 만료"
+  },
+  "rewardCodeShow": {
+    "message": "코드 보기"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1에서 코드를 가져오지 못했습니다. 다시 시도하거나 드롭스 인벤토리에서 확인하세요."
+  },
+  "rewardCodeCopy": {
+    "message": "코드 복사"
+  },
+  "rewardCodeCopied": {
+    "message": "복사됨"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "코드를 복사할 수 없습니다. 직접 선택해서 복사하세요."
+  },
+  "rewardCodeRedeem": {
+    "message": "교환하기"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "교환 완료로 표시"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "교환 안 함으로 표시"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "교환한 코드 보기 ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "교환한 코드 숨기기"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1이(가) Lurkloot에 보상 코드를 표시하지 않고 있습니다. 드롭스 인벤토리에서 확인하세요."
+  },
   "settingsTitle": {
     "message": "설정"
   },
@@ -1339,6 +1378,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "$2 드롭스 인벤토리에서 $1 코드를 찾으세요."
+  },
+  "notificationCodeExpiring": {
+    "message": "코드가 곧 만료됩니다"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "$1 코드가 하루 안에 만료됩니다. 그 전에 교환하세요."
+  },
+  "notificationCodeExpires": {
+    "message": "$1 만료"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

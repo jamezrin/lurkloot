@@ -37,6 +37,7 @@ import {
 import type { PlatformAdapter, WatchStreakSource } from "../platforms/adapter";
 import { WATCH_STREAK_ALARM_NAME } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
+import { olderThan, signedInAccount } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type { BackgroundJob } from "./jobs";
 import type { ControllerCalls } from "./types";
@@ -66,19 +67,6 @@ const USER_WATCH_TTL_MS = 90 * 1000;
 export const WATCH_STREAK_JOBS: Readonly<Record<string, BackgroundJob>> = {
   [WATCH_STREAK_ALARM_NAME]: { run: (runner) => runner.runWatchStreaks() },
 };
-
-// Only a healthy sign-in names its account, and a list is worth nothing without
-// knowing whose it is.
-function signedInAccount(state: SchedulerState, platform: Platform): string | undefined {
-  const health = state.authHealth[platform];
-  return health.status === "healthy" ? health.accountId : undefined;
-}
-
-// Whether a stamp is missing, in the future (the clock moved back) or this old.
-function olderThan(stamp: string | undefined, ms: number, now: number): boolean {
-  const at = Date.parse(stamp ?? "");
-  return !Number.isFinite(at) || at > now || now - at >= ms;
-}
 
 function farmingPaused(
   settings: EngineSettings,

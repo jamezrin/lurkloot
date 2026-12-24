@@ -212,6 +212,45 @@
   "completedRemoveAllConfirm": {
     "message": "Hapus semua secara permanen?"
   },
+  "rewardCodesTitle": {
+    "message": "Kode hadiah"
+  },
+  "rewardCodeExpires": {
+    "message": "Berakhir $1"
+  },
+  "rewardCodeShow": {
+    "message": "Tampilkan kode"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 tidak memberikan kode. Coba lagi, atau temukan di inventaris drops Anda."
+  },
+  "rewardCodeCopy": {
+    "message": "Salin kode"
+  },
+  "rewardCodeCopied": {
+    "message": "Disalin"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Kode tidak bisa disalin. Pilih lalu salin sendiri."
+  },
+  "rewardCodeRedeem": {
+    "message": "Tukarkan"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Tandai sudah ditukarkan"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Tandai belum ditukarkan"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Tampilkan yang sudah ditukarkan ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Sembunyikan yang sudah ditukarkan"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 tidak menampilkan kode hadiah Anda ke Lurkloot. Temukan di inventaris drops Anda."
+  },
   "settingsTitle": {
     "message": "Pengaturan"
   },
@@ -1339,6 +1378,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Temukan kode untuk $1 di inventaris drops $2 Anda."
+  },
+  "notificationCodeExpiring": {
+    "message": "Kode segera berakhir"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Kode Anda untuk $1 berakhir kurang dari sehari lagi. Tukarkan sebelum itu."
+  },
+  "notificationCodeExpires": {
+    "message": "Berakhir $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
