@@ -181,6 +181,9 @@ export interface BrowserTabApi {
   windows?: {
     update(windowId: number, properties: Record<string, unknown>): Promise<unknown>;
   };
+  // True where the extension itself runs in private browsing: Firefox set to
+  // always use it, where every tab and the extension share the private cookies.
+  extension?: { inIncognitoContext?: boolean };
 }
 
 interface BrowserTab {
@@ -198,8 +201,37 @@ interface BrowserTab {
 
 // Whether a page has the cookies the extension's own requests carry, and so the
 // same sign-in: not one in a private window or in a Firefox container.
-function sharesExtensionCookies({ incognito, cookieStoreId }: BrowserTab): boolean {
+function sharesExtensionCookies(
+  browserApi: BrowserTabApi,
+  { incognito, cookieStoreId }: BrowserTab,
+): boolean {
+  if (browserApi.extension?.inIncognitoContext === true)
+    return (
+      incognito !== false && (cookieStoreId === undefined || cookieStoreId === "firefox-private")
+    );
   return !incognito && (cookieStoreId === undefined || cookieStoreId === "firefox-default");
+}
+
+// Where to open a page context. A tab with no window goes to the window in
+// front, which can be a private one with another sign-in, so then a window with
+// the extension's own cookies is named. With none, nothing may be opened.
+async function pageContextWindow(
+  browserApi: BrowserTabApi,
+  origin: string,
+  signal?: AbortSignal,
+): Promise<{ windowId?: number }> {
+  const activeTabs = await withAbortSignal(
+    browserApi.tabs.query({ active: true, windowType: "normal" }),
+    signal,
+  );
+  const ownIncognito = browserApi.extension?.inIncognitoContext === true;
+  const isOwn = ({ incognito }: BrowserTab) => (incognito ?? ownIncognito) === ownIncognito;
+  if (activeTabs.every(isOwn)) return {};
+  const windowId = activeTabs.find((tab) => isOwn(tab) && tab.windowId != null)?.windowId;
+  if (windowId != null) return { windowId };
+  throw new ManagedPageContextBlockedError(
+    `Did not open a page on ${new URL(origin).host}: only private windows are open`,
+  );
 }
 
 function platformForOrigin(origin: string): Platform | undefined {
@@ -781,8 +813,7 @@ export interface PageFetchOptions {
   requireFreshPageContext?: boolean;
   // Uses a page on the origin that is already open and usable, the user's or a
   // managed one, and otherwise fails: it opens, closes and navigates nothing,
-  // and what it finds there is no evidence about a managed page. Only a page with
-  // the extension's own cookies, as another may be signed in to another account.
+  // and what it finds there is no evidence about a managed page.
   // For reads nobody is waiting for, which are not worth a tab.
   existingContextOnly?: boolean;
   // Without an inspector every tab on the origin counts as a usable context.
@@ -1413,7 +1444,8 @@ async function closeOwnedPageContext(
 }
 
 // The page contexts already open on an origin: the managed one, usable or not,
-// and a usable tab of the user's own. Changes nothing.
+// and a usable tab of the user's own. Changes nothing. Whatever runs in a page
+// uses that page's sign-in, so only one with the extension's cookies counts.
 async function openPageContexts(
   registry: TabRegistry,
   browserApi: BrowserTabApi,
@@ -1444,7 +1476,7 @@ async function openPageContexts(
   for (const tabId of registry.tabClosures.keys()) retainedIds.add(tabId);
   for (const tab of options?.requireFreshPageContext === true ? [] : tabs) {
     if (tab.id == null || retainedIds.has(tab.id)) continue;
-    if (options?.existingContextOnly === true && !sharesExtensionCookies(tab)) continue;
+    if (!sharesExtensionCookies(browserApi, tab)) continue;
     if (!(await pageContextFailure(browserApi, tab.id, options?.inspectDocument, signal)))
       return { contextPlatform, retained, userTabId: tab.id };
   }
@@ -1466,7 +1498,7 @@ async function managedContextUsable(
     && !registry.tabClosures.has(retained.tabId)
     && tab?.id === retained.tabId
     && tab.url?.startsWith(origin) === true
-    && (options?.existingContextOnly !== true || sharesExtensionCookies(tab))
+    && sharesExtensionCookies(browserApi, tab)
     && !(await pageContextFailure(browserApi, tab.id, options?.inspectDocument, signal))
   );
 }
@@ -1652,8 +1684,14 @@ async function findOrCreatePageContextTab(
     throw new ManagedPageContextBlockedError();
   }
 
+  const target = await pageContextWindow(browserApi, origin, signal);
   signal?.throwIfAborted();
-  const tab = await browserApi.tabs.create({ url: originUrl, pinned: false, active: false });
+  const tab = await browserApi.tabs.create({
+    url: originUrl,
+    pinned: false,
+    active: false,
+    ...target,
+  });
   if (tab?.id == null) {
     signal?.throwIfAborted();
     throw new Error(`Could not open page context for ${originUrl}`);
