@@ -315,10 +315,10 @@
     "message": "Ora in visione: $1"
   },
   "switchChannelNone": {
-    "message": "Al momento non c'è nessun altro canale a cui passare"
+    "message": "Al momento non ci sono altri canali"
   },
   "switchChannelLimited": {
-    "message": "Troppi cambi. Riprova tra qualche minuto."
+    "message": "Troppe schede. Riprova tra qualche minuto."
   },
   "switchChannelFailed": {
     "message": "Impossibile cambiare canale. Riprova."

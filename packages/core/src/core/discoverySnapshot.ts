@@ -55,10 +55,10 @@ export interface DiscoverySnapshot {
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
-  // The channel the user asked to leave (WatchSession.channelSwitch) when this
-  // refresh began, so it looked past that channel for another one. Without it,
-  // the snapshot cannot say that there is no other.
-  switchFrom?: string;
+  // The id of the request to leave the current channel this refresh was made
+  // for (WatchSession.channelSwitch), so it looked past that channel for another
+  // one. For any other request the snapshot cannot say that there is none.
+  switchId?: string;
   // Only a tick-local startup view can have channel work outstanding.
   complete: boolean;
   metrics: DiscoveryRefreshMetrics;
@@ -88,7 +88,7 @@ export interface DiscoveryRefreshResult {
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
-  switchFrom?: string;
+  switchId?: string;
   complete: boolean;
   failure?: string;
   metrics: DiscoveryRefreshMetrics;
@@ -451,7 +451,7 @@ export async function collectDiscoverySnapshot(
     campaigns: observations,
     idleCandidates: observedIdleCandidates,
     followedChannels,
-    ...(switchFrom ? { switchFrom } : {}),
+    ...(session?.channelSwitch ? { switchId: session.channelSwitch.id } : {}),
     complete: true,
     metrics: {
       campaigns: campaigns.length,
@@ -693,7 +693,7 @@ export class DiscoverySnapshotLane<TRequest = undefined> {
             campaigns: result.campaigns,
             idleCandidates: result.idleCandidates,
             followedChannels: result.followedChannels,
-            ...(result.switchFrom ? { switchFrom: result.switchFrom } : {}),
+            ...(result.switchId ? { switchId: result.switchId } : {}),
             complete: true,
             metrics: result.metrics,
           },

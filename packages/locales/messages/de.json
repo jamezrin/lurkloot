@@ -315,13 +315,13 @@
     "message": "Schaut jetzt $1"
   },
   "switchChannelNone": {
-    "message": "Gerade gibt es keinen anderen Kanal zum Wechseln"
+    "message": "Gerade gibt es keinen anderen Kanal"
   },
   "switchChannelLimited": {
-    "message": "Zu oft gewechselt. Versuche es in ein paar Minuten erneut."
+    "message": "Zu viele Tabs. Versuche es in ein paar Minuten erneut."
   },
   "switchChannelFailed": {
-    "message": "Kanal konnte nicht gewechselt werden. Versuche es erneut."
+    "message": "Kanalwechsel fehlgeschlagen. Versuche es erneut."
   },
   "farmingLabel": {
     "message": "Farmt"

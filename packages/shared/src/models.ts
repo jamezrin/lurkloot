@@ -294,17 +294,18 @@ export interface WatchSession {
   // new hold; an entry outlives its hold for that, and goes once the channel
   // earns. Kept while nothing is farmed, and cleared once a different campaign
   // or reward is farmed.
-  // A channel the user switched away from is held here too (#1456). `switchedAt`
-  // says when; it is not a stall, so it leaves `stalls` alone.
+  // A channel the user switched away from is held here too (#1456). That is not
+  // a stall, so it leaves `stalls` alone.
   noProgressChannels?: {
     campaignId: string;
     rewardId: string;
-    channels: Array<{ login: string; until: string; stalls: number; switchedAt?: string }>;
+    channels: Array<{ login: string; until: string; stalls: number }>;
   };
-  // The user asked to move this drop off the channel `from` (a lowercased
-  // login). The next tick that looked for another channel answers it and
-  // removes it, whether or not it found one (#1456).
-  channelSwitch?: { from: string };
+  // The user asked to move this drop off the channel `from`, a lowercased login
+  // (#1456). `id` belongs to that press: only the process that took it knows the
+  // id, so a request left in storage by one that is gone is ignored, and the
+  // next tick removes it.
+  channelSwitch?: { id: string; from: string };
   errorChecks?: number;
   retryAfter?: string;
   status: "idle" | "starting" | "watching" | "paused" | "error";

@@ -904,10 +904,10 @@ function nextNoProgressChannels(
     const prior = entries.get(leaving);
     const until = Math.max(now + NO_PROGRESS_HOLD_MS, Date.parse(prior?.until ?? "") || 0);
     entries.set(leaving, {
+      stalls: 0,
+      ...prior,
       login: leaving,
       until: new Date(until).toISOString(),
-      stalls: prior?.stalls ?? 0,
-      switchedAt: new Date(now).toISOString(),
     });
   }
   return entries.size > 0 ? { campaignId, rewardId, channels: [...entries.values()] } : undefined;
@@ -945,10 +945,10 @@ export interface SnapshotSelectionResult {
   campaignsChecked: number;
   candidatesChecked: number;
   fastPath: boolean;
-  // How this selection answered WatchSession.channelSwitch. Absent when nothing
-  // was asked, or when the snapshot was collected before the user asked, which
-  // leaves the request for the next tick.
-  channelSwitch?: "moved" | "stayed";
+  // What became of the user's request to leave the channel. "waiting": the
+  // snapshot was not made for it, so it is left for the next tick. Absent when
+  // nothing was asked, or the watch stays because there is no other channel.
+  channelSwitch?: "moved" | "waiting";
   backoff?: CampaignSearchBackoff;
   backoffSkippedMs?: number;
 }
@@ -1200,17 +1200,17 @@ async function answerChannelSwitch(
   const from = previous.channelSwitch?.from;
   if (!from) return selection;
   // Left over from a watch that has since ended.
-  if (previous.channel?.username.toLowerCase() !== from)
-    return { ...selection, channelSwitch: "stayed" };
+  if (previous.channel?.username.toLowerCase() !== from) return selection;
   const { action, campaign, reward, channel } = selection.decision;
   if (action !== "watch" || !campaign || !reward || channel?.username.toLowerCase() !== from) {
     const moved =
       action === "watch"
       && campaign?.id === previous.campaignId
       && reward?.id === previous.rewardId;
-    return { ...selection, channelSwitch: moved ? "moved" : "stayed" };
+    return moved ? { ...selection, channelSwitch: "moved" } : selection;
   }
-  if (snapshot.switchFrom !== from) return selection;
+  if (snapshot.switchId !== previous.channelSwitch?.id)
+    return { ...selection, channelSwitch: "waiting" };
   const scope = { campaignId: campaign.id, rewardId: reward.id };
   const passedOver = new Set([
     from,
@@ -1233,7 +1233,7 @@ async function answerChannelSwitch(
     false,
     true,
   );
-  if (!other) return { ...selection, channelSwitch: "stayed" };
+  if (!other) return selection;
   const reason = "The user asked for another channel";
   // When the ordinary selection already ended the previous watch, for a reward
   // that was finished say, that stays the reason it ended.
@@ -1254,6 +1254,8 @@ async function answerChannelSwitch(
 
 export interface SnapshotSelectionInput {
   snapshot: DiscoverySnapshot;
+  // A `channelSwitch` on it counts as asked, so the caller removes one that is
+  // not of this process.
   previous: WatchSession;
   previousCampaigns: readonly ClaimHistory[];
   settings: EngineSettings;
@@ -2389,8 +2391,9 @@ export async function* decidePlatformTick(
       campaigns,
       selection.channelSwitch === "moved",
     );
-    // Answered, or there is no drop left to move.
-    if (selection.channelSwitch || !session.campaignId) session.channelSwitch = undefined;
+    // Answered, left by a process that is gone, or there is no drop to move.
+    if (selection.channelSwitch !== "waiting" || !session.campaignId)
+      session.channelSwitch = undefined;
     session.supplementalWatch = supplemental
       ? { id: supplemental.id, tablessOnly: true }
       : undefined;
@@ -3032,8 +3035,15 @@ async function shouldKeepWatching(
       : undefined,
     signal,
   });
-  const offlineChecks = check.live ? 0 : previous.offlineChecks + 1;
-  if (offlineChecks >= settings.offlineRetryLimit || (!check.live && check.offlineConfirmed)) {
+  // A tick the user asked for comes seconds after another one, so what it finds
+  // unchanged is no reading: it counts nothing, and leaves the counts and the
+  // minutes baseline for the next tick of the schedule (#1456).
+  const extra = previous.channelSwitch !== undefined;
+  const offlineChecks = check.live ? 0 : previous.offlineChecks + (extra ? 0 : 1);
+  if (
+    (!extra && offlineChecks >= settings.offlineRetryLimit)
+    || (!check.live && check.offlineConfirmed)
+  ) {
     return stopWatching(check.reason ?? "Channel offline retry limit reached", "channel_offline", {
       offlineChecks,
     });
@@ -3050,6 +3060,19 @@ async function shouldKeepWatching(
       "campaign_ineligible",
       { offlineChecks },
     );
+  }
+
+  if (extra) {
+    return {
+      keep: true,
+      offlineChecks,
+      playbackChecks: previous.playbackChecks ?? 0,
+      noProgressChecks: previous.noProgressChecks,
+      lastWatchedMinutes: previous.lastWatchedMinutes,
+      channel: channelFromCheck(previous.channel, check),
+      reason: "Keeping current watch tab",
+      reasonCode: "keeping_current_watch",
+    };
   }
 
   const playbackChecks = nextPlaybackChecks(previous, isTabless);

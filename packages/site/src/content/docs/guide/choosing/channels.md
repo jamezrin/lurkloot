@@ -23,9 +23,9 @@ Turn it off to always go by viewer count.
 
 If you don't want a drop farmed on the channel Lurkloot picked, press **Switch channel** in the status strip, beside the channel being watched. Lurkloot looks for another live channel that counts for the drop and moves there. The drop keeps its progress and its place in the Queue.
 
-- The channel you leave waits 30 minutes before Lurkloot picks it again for that reward, unless it becomes the only one live. The wait does not get longer when you switch more than once.
+- For the next 30 minutes, Lurkloot picks other channels for that reward before the one you left. If none of them can be watched any more, for example because they all went offline, it goes back to the one you left. Pressing the button never takes you back there during that time.
 - If no other channel is live for the drop, or the others are still waiting, Lurkloot says so and stays where it is.
-- You can switch the same reward four times in ten minutes. After that, wait a few minutes.
+- If Lurkloot had to open several tabs in the last ten minutes, it asks you to try again in a few minutes. The desktop app and the CLI open no tabs, so you never see this there.
 
 The button shows only while a drop is being farmed, not for a Watchlist channel, a watch streak or a Twitch extension. It is also hidden when the campaign counts on one channel only.
 

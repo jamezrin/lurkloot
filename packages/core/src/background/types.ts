@@ -587,6 +587,7 @@ export interface ControllerCalls<S extends EngineSettings> {
   switchChannel(
     message: Extract<CoreRuntimeMessage, { type: "switchChannel" }>,
   ): Promise<ChannelSwitchResult>;
+  runningSwitchId(platform: Platform): string | undefined;
   tickNow(): Promise<RuntimeSnapshot<S>>;
   runDropClaims(platform: Platform): Promise<void>;
 

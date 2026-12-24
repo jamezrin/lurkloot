@@ -303,6 +303,30 @@ export function recordRejectedManagedPageContext(
   );
 }
 
+// Whether the platform can take one tick more than its own without the churn
+// detector reading the tabs that tick opens as a loop (#1456). A tick opens at
+// most a watch tab and a page context, so both must still fit under the limit.
+// It reads the detector's own evidence, so a tab that was already open, another
+// reward and a page context all count.
+export function hasRoomForExtraTick(
+  state: SchedulerState,
+  platform: Platform,
+  at: number,
+): boolean {
+  const health = current(state, platform);
+  const opens = pruneOpens(health.managedTabOpens, at);
+  const rejected = pruneOpens(
+    health.rejectedPageContextOpens ?? [],
+    at,
+    REJECTED_CONTEXT_WINDOW_MS,
+  );
+  return (
+    !health.breakerOpen
+    && opens.length + 2 < TAB_CHURN_LIMIT
+    && rejected.length + 1 < TAB_CHURN_LIMIT
+  );
+}
+
 // Entries can share a timestamp. Subtract occurrences present at the start of
 // the tick so two physical opens at the same time still count twice.
 function newEntries<T>(before: readonly T[], latest: readonly T[], key: (entry: T) => string): T[] {

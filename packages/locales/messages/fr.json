@@ -318,7 +318,7 @@
     "message": "Aucune autre chaîne disponible pour le moment"
   },
   "switchChannelLimited": {
-    "message": "Trop de changements. Réessayez dans quelques minutes."
+    "message": "Trop d'onglets. Réessayez dans quelques minutes."
   },
   "switchChannelFailed": {
     "message": "Impossible de changer de chaîne. Réessayez."

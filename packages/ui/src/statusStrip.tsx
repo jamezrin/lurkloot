@@ -234,35 +234,42 @@ function WatchingLines({
         <p
           aria-hidden
           data-channel-switch-message
-          className="mt-0.5 line-clamp-2 min-h-[24px] text-body leading-[1.1] text-zinc-500 dark:text-zinc-400"
+          className="mt-0.5 min-h-[24px] text-body leading-[1.1] text-zinc-500 dark:text-zinc-400"
         >
           {message}
         </p>
       ) : (
         <>
-          <div className="mt-0.5 flex min-w-0 items-center gap-1 overflow-hidden text-body text-zinc-500 dark:text-zinc-400">
-            <span className="shrink-0">{t("watchingLabel")}</span>
-            {channel.url ? (
-              <a
-                data-watching-channel
-                href={channel.url}
-                target="_blank"
-                rel="noreferrer"
-                className={cn(
-                  LINK_CLASS,
-                  "max-w-[9rem] shrink-0 text-[var(--accent-text)] dark:text-[var(--accent-text)]",
-                )}
-              >
-                {channel.name}
-              </a>
-            ) : (
-              <span
-                data-watching-channel
-                className="max-w-[9rem] shrink-0 truncate font-semibold text-zinc-800 dark:text-zinc-100"
-              >
-                {channel.name}
-              </span>
-            )}
+          {/* One line high. What does not fit wraps to a line nobody sees, so
+              an item is shown whole or not at all, never a number cut short. */}
+          <div
+            data-watching-line
+            className="mt-0.5 flex h-[1lh] min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-body text-zinc-500 dark:text-zinc-400"
+          >
+            <span className="flex min-w-0 max-w-full items-center gap-1">
+              <span className="shrink-0">{t("watchingLabel")}</span>
+              {channel.url ? (
+                <a
+                  data-watching-channel
+                  href={channel.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(
+                    LINK_CLASS,
+                    "min-w-0 max-w-[9rem] text-[var(--accent-text)] dark:text-[var(--accent-text)]",
+                  )}
+                >
+                  {channel.name}
+                </a>
+              ) : (
+                <span
+                  data-watching-channel
+                  className="min-w-0 max-w-[9rem] truncate font-semibold text-zinc-800 dark:text-zinc-100"
+                >
+                  {channel.name}
+                </span>
+              )}
+            </span>
             {channel.viewers != null ? (
               <Tip label={t("viewerCount", formatViewers(channel.viewers))}>
                 <span
@@ -279,7 +286,11 @@ function WatchingLines({
               <ChatPresenceBadge status={chatPresence} />
             ) : null}
             {reward ? (
-              <span data-watching-reward className="flex min-w-0 items-center gap-1">
+              // Needs this much room to say anything; a longer name is truncated.
+              <span
+                data-watching-reward
+                className="flex min-w-0 flex-[1_1_9rem] items-center gap-1"
+              >
                 <span aria-hidden>·</span>
                 <Gift
                   size={10}

@@ -2,14 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative, resolve } from "node:path";
-import {
-  CHANNEL_SWITCH_LIMIT,
-  CHANNEL_SWITCH_WINDOW_MS,
-  channelSwitchLimited,
-  heldLogins,
-  noProgressEntries,
-} from "@lurkloot/core/noProgressHold";
-import { TAB_CHURN_LIMIT, TAB_CHURN_WINDOW_MS } from "@lurkloot/core/criticalHealth";
+import { heldLogins, noProgressEntries } from "@lurkloot/core/noProgressHold";
 
 const record = {
   campaignId: "campaign",
@@ -40,34 +33,6 @@ describe("no-progress hold", () => {
   it("holds only the entries that have not expired", () => {
     expect(heldLogins(record.channels, Date.parse("2026-12-01T12:00:00.000Z"))).toEqual(["held"]);
     expect(heldLogins(record.channels, Date.parse("2026-12-01T12:30:00.000Z"))).toEqual([]);
-  });
-
-  it("limits how often the user can switch one reward's channel (#1456)", () => {
-    const now = Date.parse("2026-12-01T12:00:00.000Z");
-    const switched = (count: number, at: number) => ({
-      ...record,
-      channels: Array.from({ length: count }, (_, index) => ({
-        login: `channel-${index}`,
-        until: "2026-12-01T12:30:00.000Z",
-        stalls: 0,
-        switchedAt: new Date(at).toISOString(),
-      })),
-    });
-    expect(channelSwitchLimited(undefined, record, now)).toBe(false);
-    // Stalls are not switches.
-    expect(channelSwitchLimited(record, record, now)).toBe(false);
-    expect(channelSwitchLimited(switched(CHANNEL_SWITCH_LIMIT - 1, now), record, now)).toBe(false);
-    const full = switched(CHANNEL_SWITCH_LIMIT, now);
-    expect(channelSwitchLimited(full, record, now)).toBe(true);
-    expect(channelSwitchLimited(full, { ...record, rewardId: "other" }, now)).toBe(false);
-    expect(channelSwitchLimited(full, record, now + CHANNEL_SWITCH_WINDOW_MS)).toBe(false);
-  });
-
-  // Every switch can open a tab, so pressing the button as often as it allows
-  // must not read as a tab that keeps reopening.
-  it("keeps the switch limit below the tab churn limit", () => {
-    expect(CHANNEL_SWITCH_LIMIT).toBeLessThan(TAB_CHURN_LIMIT);
-    expect(CHANNEL_SWITCH_WINDOW_MS).toBeGreaterThanOrEqual(TAB_CHURN_WINDOW_MS);
   });
 
   // The scheduler owns the record (docs/architecture.md, "no-progress hold").

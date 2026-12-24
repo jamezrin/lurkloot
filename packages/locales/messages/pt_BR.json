@@ -318,10 +318,10 @@
     "message": "No momento, não há outro canal para trocar"
   },
   "switchChannelLimited": {
-    "message": "Trocas demais. Tente novamente em alguns minutos."
+    "message": "Muitas abas abertas. Tente em alguns minutos."
   },
   "switchChannelFailed": {
-    "message": "Não foi possível trocar de canal. Tente novamente."
+    "message": "Não foi possível trocar o canal. Tente de novo."
   },
   "farmingLabel": {
     "message": "Farmando"

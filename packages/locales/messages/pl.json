@@ -315,13 +315,13 @@
     "message": "Teraz oglądane: $1"
   },
   "switchChannelNone": {
-    "message": "Teraz nie ma innego kanału, na który można się przełączyć"
+    "message": "Teraz nie ma innego kanału"
   },
   "switchChannelLimited": {
-    "message": "Zbyt częste przełączanie. Spróbuj za kilka minut."
+    "message": "Za dużo otwartych kart. Spróbuj za kilka minut."
   },
   "switchChannelFailed": {
-    "message": "Nie udało się przełączyć kanału. Spróbuj ponownie."
+    "message": "Nie udało się zmienić kanału. Spróbuj ponownie."
   },
   "farmingLabel": {
     "message": "Farmienie"

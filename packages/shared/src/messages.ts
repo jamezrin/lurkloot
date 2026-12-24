@@ -165,7 +165,8 @@ export type ChannelSwitchResult =
   | { outcome: "no_other_channel" }
   // Nobody knows whether there is another channel: the search did not finish.
   | { outcome: "failed" }
-  // Several switches in a few minutes. Nothing was looked for.
+  // Several tabs were opened in the last minutes, so another tick could look like
+  // a tab that keeps reopening. Nothing was looked for.
   | { outcome: "limited" }
   // No drop is being watched, or it stopped meanwhile.
   | { outcome: "not_watching" };

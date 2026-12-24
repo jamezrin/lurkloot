@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHANNEL_SWITCH_LIMIT, CHANNEL_SWITCH_WINDOW_MS } from "@lurkloot/core/noProgressHold";
+import {
+  recordManagedTabOpen,
+  TAB_CHURN_LIMIT,
+  TAB_CHURN_WINDOW_MS,
+} from "@lurkloot/core/criticalHealth";
 import type { ChannelCheckRequest } from "@lurkloot/core/adapter";
 import type { ChannelSwitchResult } from "@lurkloot/shared/messages";
 import type { ChannelCandidate, DropCampaign, Platform } from "@lurkloot/shared/models";
@@ -105,7 +109,6 @@ describe.each(["twitch", "kick"] as const)("switch channel on %s", (platform) =>
         login: "one",
         until: new Date(Date.parse(START) + 30 * MINUTE).toISOString(),
         stalls: 0,
-        switchedAt: START,
       },
     ]);
     // It is not a channel that failed: nothing above an informational line.
@@ -256,25 +259,168 @@ describe.each(["twitch", "kick"] as const)("switch channel on %s", (platform) =>
     expect(session().channelSwitch).toBeUndefined();
   });
 
-  it("stops after a few switches in ten minutes, and opens no more tabs", async () => {
-    const names = Array.from({ length: 12 }, (_, index) => `channel-${index}`);
-    const { env, press, session } = await watching(...names);
-    const { tabId } = session();
-    env.watchTabs[platform].open.mockClear();
-    const outcomes: string[] = [];
-    for (let count = 0; count < 10; count += 1) {
-      vi.setSystemTime(Date.now() + 1_000);
-      outcomes.push((await press()).outcome);
-    }
-    expect(outcomes).toEqual(
-      outcomes.map((_, index) => (index < CHANNEL_SWITCH_LIMIT ? "switched" : "limited")),
-    );
-    const tabs = env.watchTabs[platform].open.mock.calls.map(([, watched]) => watched?.tabId);
-    expect(tabs).toEqual(Array.from({ length: CHANNEL_SWITCH_LIMIT }, () => tabId));
-    expect(session().status).toBe("watching");
-    expect(env.state.criticalHealth?.[platform]?.status).not.toBe("flagged");
+  // A press runs a tick of its own, seconds after another one. What that tick
+  // finds unchanged is no evidence against the channel (#1456 review).
+  describe("a press is not a reading", () => {
+    it("does not take the third flat reading for a stall", async () => {
+      const { env, press, session, held } = await watching("one", "two");
+      env.state.sessions[platform] = {
+        ...session(),
+        noProgressChecks: 2,
+        lastWatchedMinutes: 10,
+      };
+      expect(await press()).toEqual({ outcome: "switched", channel: "two" });
+      expect(session().reasonCode).toBe("channel_switched");
+      expect(held().map(({ stalls }) => stalls)).toEqual([0]);
+    });
 
-    vi.setSystemTime(Date.now() + CHANNEL_SWITCH_WINDOW_MS);
+    it("leaves the checks as they were when it finds nothing", async () => {
+      const { env, adapter, offline, press, session } = await watching("one", "two");
+      offline.add("two");
+      // Offline once, not confirmed, with a tab that does not play and flat
+      // minutes: every counter would advance.
+      vi.mocked(adapter.checkChannel).mockImplementation(async (candidate) => ({
+        live: false,
+        categoryMatches: true,
+        candidate,
+      }));
+      const before = {
+        offlineChecks: 1,
+        playbackChecks: 1,
+        noProgressChecks: 1,
+        lastWatchedMinutes: 9,
+      };
+      env.state.sessions[platform] = {
+        ...session(),
+        ...before,
+        watchTabOpenedAt: new Date(Date.now() - 10 * MINUTE).toISOString(),
+      };
+      for (let count = 0; count < 5; count += 1) {
+        vi.setSystemTime(Date.now() + 15_000);
+        expect((await press("one")).outcome).toBe("no_other_channel");
+        expect(session()).toMatchObject({ ...before, channel: { username: "one" } });
+      }
+    });
+
+    it("does not make the next tick leave a channel that is paying", async () => {
+      const { env, offline, world, press, session, tick } = await watching("one", "two");
+      offline.add("two");
+      env.state.sessions[platform] = {
+        ...session(),
+        noProgressChecks: 0,
+        lastWatchedMinutes: 10,
+      };
+      await press();
+      vi.setSystemTime(Date.now() + 2_000);
+      await press();
+      offline.delete("two");
+      vi.setSystemTime(Date.now() + MINUTE);
+      await tick();
+      expect(session()).toMatchObject({ channel: { username: "one" }, noProgressChecks: 1 });
+      world.minutes += 1;
+      vi.setSystemTime(Date.now() + MINUTE);
+      await tick();
+      expect(session()).toMatchObject({ channel: { username: "one" }, noProgressChecks: 0 });
+    });
+  });
+
+  it("ignores and clears a request of a process that is gone", async () => {
+    const { env, press, session, tick, held } = await watching("one", "two");
+    env.state.sessions[platform] = {
+      ...session(),
+      channelSwitch: { id: "gone", from: "one" },
+    };
+    vi.setSystemTime(Date.now() + 20 * MINUTE);
+    await tick();
+    expect(session().channel?.username).toBe("one");
+    expect(session().channelSwitch).toBeUndefined();
+    expect(held()).toEqual([]);
+    // Neither does it get in the way of a new one.
+    env.state.sessions[platform] = {
+      ...session(),
+      channelSwitch: { id: "gone", from: "one" },
+    };
+    expect(await press()).toEqual({ outcome: "switched", channel: "two" });
+  });
+
+  it("does not answer from what an earlier press found", async () => {
+    const { adapter, offline, press, session } = await watching("one", "two");
+    offline.add("two");
+    expect(await press()).toEqual({ outcome: "no_other_channel" });
+
+    vi.setSystemTime(Date.now() + MINUTE);
+    vi.mocked(adapter.refreshCampaigns).mockRejectedValueOnce(new Error("no connection"));
+    expect(await press()).toEqual({ outcome: "failed" });
+    expect(session().channel?.username).toBe("one");
+  });
+
+  it("does not move on what an earlier press found", async () => {
+    const { env, adapter, press, session, held } = await watching("one", "two");
+    await press();
+    expect(session().channel?.username).toBe("two");
+    // Back on the first channel with its hold over, and the refresh fails.
+    env.state.sessions[platform] = {
+      ...session(),
+      channel: named("one"),
+      noProgressChannels: undefined,
+    };
+    vi.setSystemTime(Date.now() + MINUTE);
+    vi.mocked(adapter.refreshCampaigns).mockRejectedValueOnce(new Error("no connection"));
+    expect(await press("one")).toEqual({ outcome: "failed" });
+    expect(session().channel?.username).toBe("one");
+    expect(held()).toEqual([]);
+  });
+
+  it("does not search again for a press right after one that found nothing", async () => {
+    const { adapter, offline, press } = await watching("one", "two");
+    offline.add("two");
+    await press();
+    const searches = vi.mocked(adapter.refreshCampaigns).mock.calls.length;
+    vi.setSystemTime(Date.now() + 2_000);
+    expect(await press()).toEqual({ outcome: "no_other_channel" });
+    expect(vi.mocked(adapter.refreshCampaigns).mock.calls.length).toBe(searches);
+
+    offline.delete("two");
+    vi.setSystemTime(Date.now() + 10_000);
+    expect(await press()).toEqual({ outcome: "switched", channel: "two" });
+  });
+
+  // Driven through the real detector: every switch needs a new tab, the way it
+  // does when each tab is gone by the next press.
+  it("never trips the tab churn detector, however often it is pressed", async () => {
+    const names = Array.from({ length: 12 }, (_, index) => `channel-${index}`);
+    const { env, world, press, session } = await watching(...names);
+    let tabId = 100;
+    env.watchTabs[platform].open.mockImplementation(async () => ({
+      tabId: tabId++,
+      managedByExtension: true,
+    }));
+    const outcomes: string[] = [];
+    const opens = () => env.state.criticalHealth?.[platform]?.managedTabOpens.length;
+    // The tab of the watch itself was opened just now.
+    expect(opens()).toBe(1);
+    for (let count = 0; count < 10; count += 1) {
+      vi.setSystemTime(Date.now() + 15_000);
+      // The limit is the platform's: another reward does not start it over.
+      if (count % 2 === 1) world.rewardId = `reward-${count}`;
+      outcomes.push((await press()).outcome);
+      expect(env.state.criticalHealth?.[platform]).toMatchObject({
+        status: "ok",
+        breakerOpen: false,
+      });
+    }
+    expect(outcomes).toContain("switched");
+    expect(outcomes.at(-1)).toBe("limited");
+    // Room for the page tab a tick may open besides.
+    expect(opens()).toBeLessThanOrEqual(TAB_CHURN_LIMIT - 2);
+    const withPage = recordManagedTabOpen(env.state, platform, Date.now(), {
+      source: "page_context",
+      reason: "integrity_readiness",
+    });
+    expect(withPage.event).toBeUndefined();
+    expect(withPage.state.criticalHealth?.[platform]?.breakerOpen).toBe(false);
+
+    vi.setSystemTime(Date.now() + TAB_CHURN_WINDOW_MS + 1);
     expect((await press()).outcome).toBe("switched");
     expect(session().status).toBe("watching");
   });

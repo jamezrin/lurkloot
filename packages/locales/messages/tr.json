@@ -318,7 +318,7 @@
     "message": "Şu an geçilecek başka bir kanal yok"
   },
   "switchChannelLimited": {
-    "message": "Çok sık değiştirdiniz. Birkaç dakika sonra deneyin."
+    "message": "Çok fazla sekme açıldı. Birkaç dakika sonra deneyin."
   },
   "switchChannelFailed": {
     "message": "Kanal değiştirilemedi. Tekrar deneyin."
