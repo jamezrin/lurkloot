@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Фармить все"
   },
+  "queueFixUndoSkips": {
+    "message": "Отменить пропуски"
+  },
   "queueFixGames": {
     "message": "Открыть игры"
   },
@@ -1015,6 +1018,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Её награды тех типов, что вы фармите, уже получены."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Остались только награды, которые вы пропустили."
   },
   "campaignRejectionNoRewards": {
     "message": "В этой кампании нет доступных для фарминга наград."
@@ -2383,6 +2389,21 @@
   },
   "rewardMissed": {
     "message": "Не получена вовремя"
+  },
+  "rewardSkip": {
+    "message": "Пропустить"
+  },
+  "rewardSkipNamed": {
+    "message": "Пропустить $1"
+  },
+  "rewardSkipped": {
+    "message": "Пропущена"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Всё равно фармится: другой награде она нужна раньше"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Отменить пропуск $1"
   },
   "rankReasonPinned": {
     "message": "Закреплена на месте $1"

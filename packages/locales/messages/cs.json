@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farmit vše"
   },
+  "queueFixUndoSkips": {
+    "message": "Zrušit přeskočení"
+  },
   "queueFixGames": {
     "message": "Otevřít Hry"
   },
@@ -1015,6 +1018,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Odměny typů, které farmíte, už jsou získané."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Zbývají jen odměny, které jste přeskočili."
   },
   "campaignRejectionNoRewards": {
     "message": "Tato kampaň nemá odměny k farmení."
@@ -2383,6 +2389,21 @@
   },
   "rewardMissed": {
     "message": "Nezískáno včas"
+  },
+  "rewardSkip": {
+    "message": "Přeskočit"
+  },
+  "rewardSkipNamed": {
+    "message": "Přeskočit $1"
+  },
+  "rewardSkipped": {
+    "message": "Přeskočená"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Stále se farmí: jiná odměna ji nejdřív potřebuje"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Zpět – zrušit přeskočení $1"
   },
   "rankReasonPinned": {
     "message": "Připnuto na $1"

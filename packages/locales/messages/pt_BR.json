@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farmar todas"
   },
+  "queueFixUndoSkips": {
+    "message": "Desfazer pulos"
+  },
   "queueFixGames": {
     "message": "Abrir Jogos"
   },
@@ -1015,6 +1018,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "As recompensas dela dos tipos que você farma já foram obtidas."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Só restam recompensas que você pulou."
   },
   "campaignRejectionNoRewards": {
     "message": "Esta campanha não tem recompensas disponíveis para farm."
@@ -2383,6 +2389,21 @@
   },
   "rewardMissed": {
     "message": "Não obtida a tempo"
+  },
+  "rewardSkip": {
+    "message": "Pular"
+  },
+  "rewardSkipNamed": {
+    "message": "Pular $1"
+  },
+  "rewardSkipped": {
+    "message": "Pulada"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Farmada mesmo assim: outra recompensa precisa dela antes"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Desfazer pulo de $1"
   },
   "rankReasonPinned": {
     "message": "Fixada na posição $1"

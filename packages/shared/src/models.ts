@@ -565,6 +565,16 @@ export interface ChatPresenceStatus {
   reason?: ChatPresenceBlockReason;
 }
 
+// One reward the user skipped, by its campaign and its own id: a benefit can be
+// shared by several rewards of a campaign.
+export interface SkippedReward {
+  campaignId: string;
+  rewardId: string;
+  // When the campaign ended as known at the skip. Past it, a campaign that is no
+  // longer listed is gone, and the skip with it (forgetSkippedRewards).
+  endsAt?: string;
+}
+
 export interface PlatformSettings {
   enabled: boolean;
   watchSourcePriority: WatchSourceId[];
@@ -600,6 +610,9 @@ export interface PlatformSettings {
   // subscribed. Lurkloot then treats that reward's subscription as detected
   // (docs/superpowers/specs/2026-10-03-subscription-marks-design.md).
   subscribedRewardMarks?: string[];
+  // Rewards the user skipped: left out of farming like a type Rewards to farm
+  // leaves out (campaignRewardFilter). Changed through skippedRewards.ts.
+  skippedRewards?: SkippedReward[];
   // Join the chat of every channel watched tablessly on this platform, so the
   // account appears in its chatter list. Off by default. Providers that need
   // chat presence (NoPixelV) join it regardless.

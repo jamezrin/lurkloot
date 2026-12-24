@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Tümünü farm'la"
   },
+  "queueFixUndoSkips": {
+    "message": "Atlamaları geri al"
+  },
   "queueFixGames": {
     "message": "Oyunları aç"
   },
@@ -1015,6 +1018,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Farm'ladığınız türlerdeki ödülleri kazanıldı."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Yalnızca atladığınız ödüller kaldı."
   },
   "campaignRejectionNoRewards": {
     "message": "Bu kampanyada farmlanabilir ödül yok."
@@ -2383,6 +2389,21 @@
   },
   "rewardMissed": {
     "message": "Zamanında kazanılmadı"
+  },
+  "rewardSkip": {
+    "message": "Atla"
+  },
+  "rewardSkipNamed": {
+    "message": "Atla: $1"
+  },
+  "rewardSkipped": {
+    "message": "Atlandı"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Yine de farm'lanıyor: başka bir ödül önce buna ihtiyaç duyuyor"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "$1 atlamayı geri al"
   },
   "rankReasonPinned": {
     "message": "$1. sıraya sabitlendi"

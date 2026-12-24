@@ -13,6 +13,7 @@
     "./campaignFilters": "./src/campaignFilters.ts",
     "./campaignFarming": "./src/campaignFarming.ts",
     "./campaignPicks": "./src/campaignPicks.ts",
+    "./skippedRewards": "./src/skippedRewards.ts",
     "./ranking": "./src/ranking.ts",
     "./messages": "./src/messages.ts",
     "./settings": "./src/settings.ts",

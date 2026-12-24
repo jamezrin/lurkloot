@@ -603,6 +603,14 @@ function noEligibleCampaignReason(campaigns: DropCampaign[], settings: EngineSet
   ) {
     return "All campaigns are completed";
   }
+  if (
+    notExcluded.every((campaign) => {
+      const evaluation = evaluateCampaignFarming(campaign, settings);
+      return !evaluation.farmable && evaluation.code === "rewards_skipped";
+    })
+  ) {
+    return "Only skipped rewards are left";
+  }
   if (onlyWaitingSubscriptionCampaigns(campaigns, settings)) {
     return "Waiting for a qualifying subscription";
   }
@@ -1548,6 +1556,7 @@ const CAMPAIGN_REJECTION_LABELS: Record<CampaignFarmingRejectionCode, string> = 
   not_picked: "not picked",
   reward_type_filtered: "no reward of the types being farmed",
   reward_types_obtained: "rewards of the types being farmed already earned",
+  rewards_skipped: "only skipped rewards left",
   no_rewards: "no rewards",
   no_unclaimed_rewards: "no unclaimed rewards",
   reward_prerequisites_unmet: "reward prerequisites unmet",

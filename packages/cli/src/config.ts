@@ -216,6 +216,10 @@ export function defaultConfigJsonc(): string {
       // Lurkloot treats their subscription as made, like the popup's
       // "Mark as subscribed".
       "subscribedRewardMarks": ${json(twitch.subscribedRewardMarks ?? [])},
+      // Rewards not to farm, as { "campaignId", "rewardId", "endsAt" }: "Skip"
+      // on a reward in the app adds them. Once "endsAt" has passed and the
+      // campaign is gone, serve removes the entry.
+      "skippedRewards": ${json(twitch.skippedRewards ?? [])},
       // A once-a-day reward whose window is open today goes ahead of other
       // campaigns. When true, a campaign about to end goes first instead if
       // waiting out today's window would leave it no time to finish a reward.
@@ -291,6 +295,10 @@ export function defaultConfigJsonc(): string {
       // Lurkloot treats their subscription as made, like the popup's
       // "Mark as subscribed".
       "subscribedRewardMarks": ${json(kick.subscribedRewardMarks ?? [])},
+      // Rewards not to farm, as { "campaignId", "rewardId", "endsAt" }: "Skip"
+      // on a reward in the app adds them. Once "endsAt" has passed and the
+      // campaign is gone, serve removes the entry.
+      "skippedRewards": ${json(kick.skippedRewards ?? [])},
       // Join each watched channel's chat (impersonate, impit and cycletls transports).
       "alwaysEnterChat": ${json(kick.alwaysEnterChat ?? false)},
       // Claim Kick's daily gamification challenges automatically.

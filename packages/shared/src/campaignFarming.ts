@@ -1,19 +1,15 @@
 import { awaitsPick } from "./campaignPicks";
 import { campaignPassesCategoryFilter, isCampaignCategoryBlocked } from "./categories";
-import type {
-  DropCampaign,
-  DropReward,
-  EngineSettings,
-  RewardFilter,
-  RewardFilterMiss,
-} from "./models";
+import type { DropCampaign, DropReward, EngineSettings, RewardFilterMiss } from "./models";
 import {
+  type CampaignRewardFilter,
   campaignFilterMiss,
   campaignRewardFilter,
   campaignRewardGroup,
   defaultRewardFilter,
   isRewardFilterNarrowed,
   rewardMatchesFilter,
+  rewardMatchesTypes,
 } from "./rewardFilter";
 import {
   canClaimReward,
@@ -23,6 +19,7 @@ import {
   isWatchReward,
   rewardFeasibility,
 } from "./rewards";
+import { withoutCampaignSkipsPatch } from "./skippedRewards";
 import { isCampaignUnlinked } from "./unlinkedCampaigns";
 
 export type CampaignFarmingRejectionCode =
@@ -38,6 +35,7 @@ export type CampaignFarmingRejectionCode =
   | "not_picked"
   | "reward_type_filtered"
   | "reward_types_obtained"
+  | "rewards_skipped"
   | "no_rewards"
   | "no_unclaimed_rewards"
   | "reward_prerequisites_unmet"
@@ -110,7 +108,7 @@ function parsedTime(value: string | undefined): number | undefined {
 // filter.
 export function rewardsInFarmingScope(
   campaign: Pick<DropCampaign, "rewards">,
-  filter: RewardFilter,
+  filter: CampaignRewardFilter,
 ): DropReward[] {
   const byId = new Map(campaign.rewards.map((reward) => [reward.id, reward]));
   const scoped = new Set<string>();
@@ -140,7 +138,7 @@ function awaitsPin(campaign: DropCampaign, settings: EngineSettings): boolean {
 export function farmingRewardFilter(
   campaign: DropCampaign,
   settings: EngineSettings,
-): RewardFilter {
+): CampaignRewardFilter {
   return campaignRewardFilter(
     campaign,
     settings,
@@ -186,9 +184,12 @@ export function evaluateCampaignFarming(
     (reward) => !isRewardObtained(reward),
   );
   if (unclaimed.length === 0) {
+    const left = campaign.rewards.filter((reward) => !isRewardObtained(reward));
+    // A reward of a farmed type that is still outside the scope is a skipped one.
+    if (left.some((reward) => rewardMatchesTypes(reward, filter)))
+      return rejected("rewards_skipped");
     return rejected(
-      isRewardFilterNarrowed(filter, campaign.platform)
-        && campaign.rewards.some((reward) => !isRewardObtained(reward))
+      isRewardFilterNarrowed(filter, campaign.platform) && left.length > 0
         ? "reward_types_obtained"
         : "no_unclaimed_rewards",
     );
@@ -327,6 +328,10 @@ function withBlockerLifted(
       )
         return undefined;
       return withPlatform({ rewardFilter: defaultRewardFilter(campaign.platform) });
+    case "rewards_skipped":
+      return withPlatform(
+        withoutCampaignSkipsPatch(settings.platform[campaign.platform], campaign.id),
+      );
     case "unlinked_campaigns_disabled":
       // "Farm last" is the smallest step that farms it: it queues the campaign
       // without moving it ahead of the linked ones.

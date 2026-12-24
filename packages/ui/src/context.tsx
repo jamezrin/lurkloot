@@ -23,6 +23,15 @@ export const SubscriptionMarkContext = React.createContext<
   ((campaignId: string, rewardId: string) => void) | null
 >(null);
 
+// Skips one reward of a campaign or undoes it (`toggle`), and undoes every skip
+// of a campaign (`clear`) (#1459). Provided once by the popup; without it no
+// skip control is shown.
+export interface SkippedRewardActions {
+  toggle(campaign: { id: string; endsAt?: string }, rewardId: string): void;
+  clear(campaignId: string): void;
+}
+export const SkippedRewardContext = React.createContext<SkippedRewardActions | null>(null);
+
 // The lane picker of a reward campaign's tracks (#904), provided once by the
 // popup; without it no lane picker is shown. `select` equips one lane. The
 // platform answers at once but the campaign shows the lane only after the

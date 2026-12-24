@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "모두 파밍"
   },
+  "queueFixUndoSkips": {
+    "message": "건너뜀 실행 취소"
+  },
   "queueFixGames": {
     "message": "게임 열기"
   },
@@ -1015,6 +1018,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "파밍하는 유형의 보상은 이미 획득했습니다."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "건너뛴 보상만 남아 있습니다."
   },
   "campaignRejectionNoRewards": {
     "message": "이 캠페인에는 파밍할 보상이 없습니다."
@@ -2383,6 +2389,21 @@
   },
   "rewardMissed": {
     "message": "시간 내 미획득"
+  },
+  "rewardSkip": {
+    "message": "건너뛰기"
+  },
+  "rewardSkipNamed": {
+    "message": "$1 건너뛰기"
+  },
+  "rewardSkipped": {
+    "message": "건너뜀"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "그래도 파밍됨: 다른 보상에 먼저 필요합니다"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "$1 건너뛰기 실행 취소"
   },
   "rankReasonPinned": {
     "message": "$1에 고정"

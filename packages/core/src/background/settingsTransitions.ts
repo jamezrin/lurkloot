@@ -113,7 +113,8 @@ export function createSettingsTransitions<S extends EngineSettings>(
                 }
               : settings,
         );
-        if (!farming) {
+        // Equal unless farming stops or a skipped reward's campaign is gone.
+        if (commit.settings === commit.previous) {
           // A config file edited by hand may have turned keepFinishedCampaigns
           // off while nothing ran.
           await forgetFinishedCampaigns(commit.previous);

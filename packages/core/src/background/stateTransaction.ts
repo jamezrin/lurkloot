@@ -7,6 +7,7 @@ import {
 } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import { normalizeRewardFilter, rewardGroupKinds } from "@lurkloot/shared/rewardFilter";
+import { forgetSkippedRewards, hasSkipExpired } from "@lurkloot/shared/skippedRewards";
 import type { PlatformAdapter } from "../platforms/adapter";
 import {
   currentManagedPageContextTabs,
@@ -232,6 +233,15 @@ export interface StateTransactionPorts<S extends EngineSettings> {
   lockTracker?: LockTracker;
   // The controller's tab registry, whose page-context snapshot the commit merges.
   tabRegistry: TabRegistry;
+}
+
+// Every campaign the popup can still list, of any account: the stored ones and
+// those Completed keeps.
+function listedCampaignIds(state: SchedulerState, platform: Platform): ReadonlySet<string> {
+  return new Set([
+    ...state.campaigns[platform].map(({ id }) => id),
+    ...(state.campaignHistory?.[platform] ?? []).map(({ campaign }) => campaign.id),
+  ]);
 }
 
 // Count absent timestamps against the campaigns that will actually be stored.
@@ -611,7 +621,8 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
 
   // Loads the settings once and works out the commit: the patch computed from
   // the stored value, the resulting settings, and each platform's effect. The
-  // caller holds the settings lock and saves with saveSettingsCommit.
+  // caller holds the settings lock and saves with saveSettingsCommit. Whatever
+  // the patch, the skips of campaigns that are gone leave with it.
   async function prepareSettingsCommit(
     update: (current: S) => SettingsPatch,
     apply: ((current: S, patch: SettingsPatch) => S) | undefined = ports.applySettingsPatch,
@@ -627,7 +638,29 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
     if (!apply) {
       throw new Error("applySettingsPatch dependency is required to mutate settings");
     }
-    return { previous, patch, settings: apply(previous, patch), effects };
+    const settings = await withoutEndedSkips(apply(previous, patch));
+    return { previous, patch, settings, effects };
+  }
+
+  // The settings without the skipped rewards of campaigns that are gone
+  // (forgetSkippedRewards), or the same settings when there are none. A skip is
+  // only ever added by a save, so forgetting them on saves and at startup keeps
+  // the list short without the engine writing settings on its own. No effect
+  // follows: a campaign that is gone has no part in farming.
+  async function withoutEndedSkips(settings: S): Promise<S> {
+    const now = Date.now();
+    let result = settings;
+    let state: SchedulerState | undefined;
+    for (const platform of PLATFORMS) {
+      const skips = result.platform[platform].skippedRewards ?? [];
+      if (!skips.some((skip) => hasSkipExpired(skip, now))) continue;
+      state ??= await readState();
+      const kept = forgetSkippedRewards(skips, listedCampaignIds(state, platform), now);
+      if (kept.length === skips.length) continue;
+      const platformSettings = { ...result.platform[platform], skippedRewards: kept };
+      result = { ...result, platform: { ...result.platform, [platform]: platformSettings } };
+    }
+    return result;
   }
 
   async function saveSettingsCommit(

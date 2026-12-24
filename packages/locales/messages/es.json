@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farmear todas"
   },
+  "queueFixUndoSkips": {
+    "message": "Deshacer omisiones"
+  },
   "queueFixGames": {
     "message": "Abrir Juegos"
   },
@@ -1015,6 +1018,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Sus recompensas de los tipos que farmeas ya están conseguidas."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Solo quedan recompensas que omitiste."
   },
   "campaignRejectionNoRewards": {
     "message": "Esta campaña no tiene recompensas farmeables."
@@ -2383,6 +2389,21 @@
   },
   "rewardMissed": {
     "message": "No se consiguió a tiempo"
+  },
+  "rewardSkip": {
+    "message": "Omitir"
+  },
+  "rewardSkipNamed": {
+    "message": "Omitir $1"
+  },
+  "rewardSkipped": {
+    "message": "Omitida"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Se farmea igual: otra recompensa la necesita antes"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Deshacer la omisión de $1"
   },
   "rankReasonPinned": {
     "message": "Fijada en el puesto $1"

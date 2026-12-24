@@ -2018,3 +2018,12 @@ describe("subscription marks in the generated config", () => {
     expect(config.accounts.kick.subscribedRewardMarks).toEqual([]);
   });
 });
+
+describe("skipped rewards in the generated config", () => {
+  it("lists skippedRewards for both platforms", () => {
+    const config = parseJsonc(defaultConfigJsonc());
+
+    expect(config.accounts.twitch.skippedRewards).toEqual([]);
+    expect(config.accounts.kick.skippedRewards).toEqual([]);
+  });
+});

@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "جمع الكل"
   },
+  "queueFixUndoSkips": {
+    "message": "تراجع عن التخطي"
+  },
   "queueFixGames": {
     "message": "فتح الألعاب"
   },
@@ -1015,6 +1018,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "جوائزها من الأنواع التي تجمعها مكتسبة بالفعل."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "لم يبقَ إلا المكافآت التي تخطيتها."
   },
   "campaignRejectionNoRewards": {
     "message": "لا تحتوي هذه الحملة على مكافآت قابلة للجمع."
@@ -2383,6 +2389,21 @@
   },
   "rewardMissed": {
     "message": "لم تُكسب في الوقت"
+  },
+  "rewardSkip": {
+    "message": "تخطي"
+  },
+  "rewardSkipNamed": {
+    "message": "تخطي $1"
+  },
+  "rewardSkipped": {
+    "message": "متخطاة"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "تُجمع رغم التخطي: مكافأة أخرى تحتاجها أولًا"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "تراجع عن تخطي $1"
   },
   "rankReasonPinned": {
     "message": "مثبتة في المرتبة $1"

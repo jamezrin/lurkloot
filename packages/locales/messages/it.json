@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farma tutto"
   },
+  "queueFixUndoSkips": {
+    "message": "Annulla salti"
+  },
   "queueFixGames": {
     "message": "Apri Giochi"
   },
@@ -1015,6 +1018,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Le sue ricompense dei tipi che farmi sono già ottenute."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Restano solo le ricompense che hai saltato."
   },
   "campaignRejectionNoRewards": {
     "message": "Questa campagna non ha ricompense farmabili."
@@ -2383,6 +2389,21 @@
   },
   "rewardMissed": {
     "message": "Non ottenuta in tempo"
+  },
+  "rewardSkip": {
+    "message": "Salta"
+  },
+  "rewardSkipNamed": {
+    "message": "Salta $1"
+  },
+  "rewardSkipped": {
+    "message": "Saltata"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Farmata comunque: un'altra ricompensa ne ha bisogno prima"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Annulla salto di $1"
   },
   "rankReasonPinned": {
     "message": "Fissata in posizione $1"

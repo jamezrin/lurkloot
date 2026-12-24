@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Alle farmen"
   },
+  "queueFixUndoSkips": {
+    "message": "Überspringen aufheben"
+  },
   "queueFixGames": {
     "message": "Spiele öffnen"
   },
@@ -1015,6 +1018,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Ihre Belohnungen der Typen, die du farmst, sind verdient."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Nur übersprungene Belohnungen sind noch übrig."
   },
   "campaignRejectionNoRewards": {
     "message": "Diese Kampagne hat keine farmbaren Belohnungen."
@@ -2383,6 +2389,21 @@
   },
   "rewardMissed": {
     "message": "Nicht rechtzeitig verdient"
+  },
+  "rewardSkip": {
+    "message": "Überspringen"
+  },
+  "rewardSkipNamed": {
+    "message": "$1 überspringen"
+  },
+  "rewardSkipped": {
+    "message": "Übersprungen"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Trotzdem gefarmt: Eine andere Belohnung braucht sie zuerst"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Überspringen von $1 rückgängig machen"
   },
   "rankReasonPinned": {
     "message": "Angeheftet auf $1"

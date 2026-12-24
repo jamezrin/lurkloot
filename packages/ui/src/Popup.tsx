@@ -34,6 +34,7 @@ import type {
   ExtensionSettings,
   LanguageOverride,
   Platform,
+  PlatformSettings,
   TwitchExtensionProviderId,
   WatchSourceId,
 } from "@lurkloot/shared/models";
@@ -55,9 +56,13 @@ import {
   toggleExclusionPatch,
   togglePickPatch,
   type CampaignChoicePatch,
-  type CampaignChoiceSettings,
 } from "@lurkloot/shared/campaignPicks";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
+import {
+  type SkippedRewardSettings,
+  toggleSkippedRewardPatch,
+  withoutCampaignSkipsPatch,
+} from "@lurkloot/shared/skippedRewards";
 import {
   completedCampaignOwner,
   isRemovedFromCompleted,
@@ -77,6 +82,8 @@ import {
   type RewardLanePicker,
   rewardLaneKey,
   SignInActionContext,
+  type SkippedRewardActions,
+  SkippedRewardContext,
   SubscriptionMarkContext,
 } from "./context";
 import { type PendingRewardLane, settlePendingRewardLanes } from "./rewardLanes";
@@ -1555,6 +1562,16 @@ export function PopupFrame({
       subscriptionMarkHandler.current(campaignId, rewardId),
     [],
   );
+  // The skip control every campaign card reads from context (#1459), held
+  // stable the same way.
+  const skippedRewardHandler = useRef<SkippedRewardActions>(undefined);
+  const skippedRewards = useMemo<SkippedRewardActions>(
+    () => ({
+      toggle: (campaign, rewardId) => skippedRewardHandler.current?.toggle(campaign, rewardId),
+      clear: (campaignId) => skippedRewardHandler.current?.clear(campaignId),
+    }),
+    [],
+  );
   // The lane picker every reward campaign card reads from context (#904), held
   // stable the same way.
   const rewardLaneHandler = useRef<(campaignId: string, track: string, lane: string) => void>(
@@ -1733,7 +1750,10 @@ export function PopupFrame({
   // From the latest edit, not the rendered settings: a second click can come
   // before the first has rendered, and each save replaces the whole lists.
   const saveCampaignChoice = (
-    patchFor: (current: CampaignChoiceSettings, all: ExtensionSettings) => CampaignChoicePatch,
+    patchFor: (
+      current: PlatformSettings,
+      all: ExtensionSettings,
+    ) => CampaignChoicePatch | SkippedRewardSettings,
     target: Platform = platform,
   ) => {
     const latest = mergeSettings(settingsOf(settingsRef.current ?? snapshot, target));
@@ -1741,6 +1761,12 @@ export function PopupFrame({
       { platform: { [target]: patchFor(latest.platform[target], latest) } },
       { tickAfterSave: true, tickAfterSavePlatforms: [target] },
     );
+  };
+  skippedRewardHandler.current = {
+    toggle: (campaign, rewardId) =>
+      void saveCampaignChoice((current) => toggleSkippedRewardPatch(current, campaign, rewardId)),
+    clear: (campaignId) =>
+      void saveCampaignChoice((current) => withoutCampaignSkipsPatch(current, campaignId)),
   };
   // Settings can edit the platform that is not on screen, so the campaigns
   // under way are that platform's own.
@@ -2449,24 +2475,26 @@ export function PopupFrame({
       <HostCapabilitiesContext.Provider value={hostCapabilities}>
         <I18nContext.Provider value={i18nValue}>
           <SubscriptionMarkContext.Provider value={toggleSubscriptionMark}>
-            <RewardLaneContext.Provider value={rewardLanePicker}>
-              <SignInActionContext.Provider value={signInAction}>
-                {windowFrame ? (
-                  <WindowFrame
-                    {...frame}
-                    windowFrame={windowFrame}
-                    wide={wideWindow}
-                    combineDropViews={combineDropViews}
-                    combinedPage={combinedDropsPage || combinedWatchlistPage}
-                    hostView={hostView?.id}
-                    onHostViewChange={openHostView}
-                    platformSwitch={platformSwitch.shown}
-                  />
-                ) : (
-                  <CompactFrame {...frame} onOpenInTab={adapter.openInTab} />
-                )}
-              </SignInActionContext.Provider>
-            </RewardLaneContext.Provider>
+            <SkippedRewardContext.Provider value={skippedRewards}>
+              <RewardLaneContext.Provider value={rewardLanePicker}>
+                <SignInActionContext.Provider value={signInAction}>
+                  {windowFrame ? (
+                    <WindowFrame
+                      {...frame}
+                      windowFrame={windowFrame}
+                      wide={wideWindow}
+                      combineDropViews={combineDropViews}
+                      combinedPage={combinedDropsPage || combinedWatchlistPage}
+                      hostView={hostView?.id}
+                      onHostViewChange={openHostView}
+                      platformSwitch={platformSwitch.shown}
+                    />
+                  ) : (
+                    <CompactFrame {...frame} onOpenInTab={adapter.openInTab} />
+                  )}
+                </SignInActionContext.Provider>
+              </RewardLaneContext.Provider>
+            </SkippedRewardContext.Provider>
           </SubscriptionMarkContext.Provider>
         </I18nContext.Provider>
       </HostCapabilitiesContext.Provider>
