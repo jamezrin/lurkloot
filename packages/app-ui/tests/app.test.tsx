@@ -926,6 +926,30 @@ describe("a newer version of the CLI (#1452)", () => {
     expect(noticeOf(elsewhere.container)).toBeNull();
   });
 
+  // As after any other save: the answer has what could not be read at the start.
+  it("shows the server's language once dismissing it brings that back", async () => {
+    release("9.1.0");
+    const client = fixtureClient();
+    const request = client.request;
+    client.request = async <T,>(
+      method: "GET" | "POST" | "DELETE",
+      path: string,
+      body?: unknown,
+    ) => {
+      if (path === "/v1/preferences") {
+        if (method === "GET") throw new ControlPlaneError(500, "internal_error", "unavailable");
+        return { ...(body as object), language: "ar" } as T;
+      }
+      const result = await request<T>(method, path, body);
+      return path === "/v1/accounts" ? { ...result, serverPreferences: true } : result;
+    };
+    const { container } = await mountApp(client);
+    expect(document.documentElement.lang).toBe("en");
+    await dismiss(container);
+    expect(noticeOf(container)).toBeNull();
+    await vi.waitFor(() => expect(document.documentElement.lang).toBe("ar"));
+  });
+
   it("goes away when dismissed even if that cannot be saved", async () => {
     release("9.1.0");
     const { container } = await mountApp();

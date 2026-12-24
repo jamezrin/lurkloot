@@ -227,11 +227,6 @@ export function App({
   const accounts = useSyncExternalStore(api.subscribe, api.latest);
   const newer = useSyncExternalStore(api.subscribe, api.update);
   const available = ready && newer?.version !== dismissedUpdate ? newer : undefined;
-  const dismissUpdate = ({ version }: AvailableUpdate) => {
-    setDismissedUpdate(version);
-    // Unsaved, it is back after a reload.
-    preferences.setStorage({ [DISMISSED_UPDATE_KEY]: version }).catch(() => {});
-  };
   // What the Accounts page is to open, for something picked in the switcher.
   const [asked, setAsked] = useState<Asked | undefined>();
   const onAskedShown = useCallback(() => setAsked(undefined), []);
@@ -290,6 +285,12 @@ export function App({
       viewed,
     ],
   );
+
+  const dismissUpdate = ({ version }: AvailableUpdate) => {
+    setDismissedUpdate(version);
+    // Unsaved, it is back after a reload.
+    adapter?.setStorage({ [DISMISSED_UPDATE_KEY]: version }).catch(() => {});
+  };
 
   // Opening the phone drawer is temporary. Do not overwrite the sidebar
   // preference shared with larger screens on the same server.
