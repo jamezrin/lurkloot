@@ -45,4 +45,4 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 
 - Points are earned only on channels Lurkloot is actually watching. To earn on your favourite channels when there are no drops, add them to your [Watchlist](/guide/farming/watchlist).
 - Twitch counts two channels at a time. While Lurkloot keeps two [watch streaks](/guide/farming/watch-streaks) on other channels, the channel it is watching may earn no points for a few minutes.
-- Kick has no channel points.
+- This page is about Twitch. Kick channels can have channel points of their own, but Lurkloot does not show or manage them, and Kick has no bonus chest to claim.
