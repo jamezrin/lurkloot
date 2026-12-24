@@ -318,7 +318,7 @@
     "message": "Tidak ada saluran lain untuk diganti saat ini"
   },
   "switchChannelLimited": {
-    "message": "Terlalu banyak tab. Coba lagi nanti."
+    "message": "Terlalu banyak tab dibuka. Coba lagi nanti."
   },
   "switchChannelFailed": {
     "message": "Tidak dapat mengganti saluran. Coba lagi."

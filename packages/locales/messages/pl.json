@@ -318,7 +318,7 @@
     "message": "Teraz nie ma innego kanału"
   },
   "switchChannelLimited": {
-    "message": "Za dużo otwartych kart. Spróbuj później."
+    "message": "Otwarto zbyt wiele kart. Spróbuj później."
   },
   "switchChannelFailed": {
     "message": "Nie udało się zmienić kanału. Spróbuj ponownie."

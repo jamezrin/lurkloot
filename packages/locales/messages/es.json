@@ -318,7 +318,7 @@
     "message": "Ahora mismo no hay otro canal al que cambiar"
   },
   "switchChannelLimited": {
-    "message": "Demasiadas pestañas. Inténtalo más tarde."
+    "message": "Se abrieron demasiadas pestañas. Inténtalo más tarde."
   },
   "switchChannelFailed": {
     "message": "No se pudo cambiar de canal. Inténtalo de nuevo."

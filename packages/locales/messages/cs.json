@@ -318,7 +318,7 @@
     "message": "Teď není k dispozici žádný jiný kanál"
   },
   "switchChannelLimited": {
-    "message": "Příliš mnoho karet. Zkuste to později."
+    "message": "Otevřelo se příliš mnoho karet. Zkuste to později."
   },
   "switchChannelFailed": {
     "message": "Kanál se nepodařilo přepnout. Zkuste to znovu."
