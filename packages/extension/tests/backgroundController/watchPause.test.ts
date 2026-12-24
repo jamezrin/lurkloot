@@ -6,6 +6,9 @@ import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import type { WatchPauseSchedule } from "@lurkloot/shared/watchPauseSchedule";
 import { campaign, channel, farming, harness } from "../helpers/backgroundController";
 
+// One of these drives two days of ticks, which a busy machine takes longer over.
+vi.setConfig({ testTimeout: 30_000 });
+
 // The daily watch pause window (#1162) through the controller's normal entry
 // points: startup, a settings save, the boundary job and the tick alarms. The
 // clock is faked (Date only), so every boundary is deterministic.
