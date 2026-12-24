@@ -1149,8 +1149,8 @@ turns into a notice. `packages/cli/tests/updateCheck.test.ts` guards its rules:
   no request, so a container that restarts in a loop cannot ask each time. One recreated without its
   data does ask again, on each start that lasts a minute.
 - The document names the last version the log announced apart from the latest one, which can be the
-  version that ran before the user went back. It is saved before the line is written, so a line never
-  comes twice.
+  version that ran before the user went back. It is saved before the line is written, so that a failed
+  save does not repeat the line. Only an older release that becomes the latest again is named again.
 - The request has no cookie, version, account or install identifier and follows no redirect. Of the
   answer only a tag of the form `vX.Y.Z` counts. The version comes from it, and the link is made from the
   fixed repository address and that version, never copied from the answer.

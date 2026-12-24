@@ -37,13 +37,11 @@ Twitch issues an extension-scoped viewer authorization for the selected channel.
 
 Lurkloot does not operate a relay or collect provider activity remotely. Each platform/provider handles requests under its own privacy policy.
 
-## Desktop App Updates
+## Desktop App and CLI Updates
 
 The desktop app checks GitHub for a new version shortly after it starts and every few hours, and downloads an update from there only when the user chooses to install it. These requests carry no account details, settings or farming activity. As with any web request, GitHub sees the IP address they come from, and GitHub's own privacy policy applies. The user can turn the checks off in the app's tray menu. The portable Windows version does not check for updates.
 
-## CLI Updates
-
-While it runs, the command-line version asks GitHub for the latest release up to three times a day, so that its log and web app can say when a newer version is out. It never downloads or installs one. The request contains no account details, settings, farming activity, cookies or identifier of the installation, and not which version is running. As with any web request, GitHub sees the IP address it comes from, and GitHub's own privacy policy applies. The time of the last request and the versions it found are kept with the user's other Lurkloot data. Where that data does not survive a restart, such as in a container without a volume, it asks again after each start. The user can turn the check off with `"updateCheck": false` in `config.json` or `LURKLOOT_UPDATE_CHECK=0` in the environment, and then no request is sent. The browser extension never makes this request.
+While it runs, the headless command-line version (CLI) asks GitHub for the latest release up to three times a day, so that its log and web app can say when a newer version is out. It never downloads or installs one. The request contains no account details, settings, farming activity, cookies or identifier of the installation, and not which version is running. As with any web request, GitHub sees the IP address it comes from, and GitHub's own privacy policy applies. The time of the last request and the versions it found are kept with the user's other Lurkloot data. Where that data does not survive a restart, such as in a container without a volume, it asks again after each start. The user can turn the check off with `"updateCheck": false` in `config.json` or `LURKLOOT_UPDATE_CHECK=0` in the environment, and then no request is sent. The browser extension never makes this request.
 
 ## Android App Updates
 
