@@ -1190,6 +1190,9 @@ async function selectWatchTarget(
         );
         return channel !== undefined && !tried.has(channel.username.toLowerCase());
       };
+      // This check need not have read the progress when good readings before it
+      // are enough: a channel stalls every few checks, and with reads that
+      // succeed every few checks the two could miss each other forever.
       if (
         watch
         && withUncredited(previousHold, watch, campaign).uncreditedMs

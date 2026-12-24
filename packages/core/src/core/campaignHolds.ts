@@ -196,6 +196,8 @@ export function nextCampaignHolds(
     ...hold,
     ...above(hold.campaignId),
   }));
+  // The time in which any of its rewards was credited is no evidence.
+  if (credited) return next;
   // A claim made this tick can have ended the reward since the watch was judged.
   const watched = watch && input.campaigns.find(({ id }) => id === watch.campaignId);
   if (!watched || input.activeReward(watched)?.id !== watch.rewardId) return next;

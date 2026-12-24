@@ -735,15 +735,16 @@ describe("what ends a hold early", () => {
     expect(holdOf(result, "dead")?.holds).toBe(0);
   });
 
+  const reward = (id: string, watchedMinutes: number): DropReward => ({
+    id,
+    name: id,
+    requiredMinutes: 120,
+    watchedMinutes,
+    status: "in_progress",
+  });
+
   it("a credited minute on another of its rewards", async () => {
     let bonus = 0;
-    const reward = (id: string, watchedMinutes: number): DropReward => ({
-      id,
-      name: id,
-      requiredMinutes: 120,
-      watchedMinutes,
-      status: "in_progress",
-    });
     const result = await simulate(
       [{ ...dead(), rewards: () => [reward("first", 3), reward("second", bonus)] }, good],
       at(30, () => {
@@ -751,6 +752,21 @@ describe("what ends a hold early", () => {
       }),
     );
     expect(stretches(result)).toEqual(["dead:20", "good:10", "dead:15"]);
+  });
+
+  it("a credited minute of another reward while it is watched, which is no evidence", async () => {
+    const evidence = async (minutes: number) => {
+      vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+      const item: SimCampaign = {
+        ...dead(),
+        rewards: (_, minute) => [reward("first", 3), reward("second", minute < 10 ? 0 : 1)],
+      };
+      return holdOf(await simulate([item, good], { minutes }), "dead")?.uncreditedMs;
+    };
+    expect(await evidence(10)).toBe(8 * MINUTE);
+    // The minute in which the other reward earned does not count.
+    expect(await evidence(11)).toBeUndefined();
+    expect(await evidence(12)).toBe(MINUTE);
   });
 
   it("not a reading that only drops back once the watch left", async () => {
