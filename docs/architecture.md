@@ -247,10 +247,10 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `reporting.ts` | `reportingSlice` | `discovery` | 14 |
 | `tickAdmission.ts` | `tickSlice` (with `tickRun`, the tick coordinator), `lifecycleSlice` (read), a commit hook | `claimService`, `discovery`, `discoverySignals`, `reporting`, `stateCommit`, `tickRun` | 18 |
 | `tickRun.ts` | `tickSlice` (with `tickAdmission`) | `authHealth`, `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `heartbeat`, `kickRuntime`, `manualWatch`, `reporting`, `stateCommit`, `tickAdmission`, `twitchIntegrity` | 1 |
-| `discovery.ts` | its own `discoverySlice`, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 17 |
+| `discovery.ts` | its own `discoverySlice`, `lifecycleSlice` (read) | `channelSwitch`, `reporting`, `stateCommit` | 17 |
 | `heartbeat.ts` | its own watchers, heartbeat lanes, generation high-water marks and publication leases, and the watch job (#586), `lifecycleSlice` (read) | `discovery`, `reporting`, `stateCommit`, `tickAdmission` | 7 |
 | `twitchIntegrity.ts` | its own state (lifecycle generation, persisted token, refresh due, the startup load; #589), `lifecycleSlice` (read), the tab registry's token | `reporting`, `settingsTransitions`, `stateCommit` | 12 |
-| `channelPoints.ts` | its own push slot, claim gate and push-claim queue (#590), `lifecycleSlice` (read), a commit hook | `reporting`, `stateCommit`, `tickAdmission` | 12 |
+| `channelPoints.ts` | its own push slot, claim gate and push-claim queue (#590), the second channel's claim gate (#1458), `lifecycleSlice` (read), a commit hook | `reporting`, `stateCommit`, `tickAdmission`, `watchStreakLane` | 11 |
 | `kickRuntime.ts` | its own challenge claim gate, claim operations and job reschedule queue (#588), `lifecycleSlice` | `reporting`, `stateCommit` | 9 |
 | `authHealth.ts` | its own refresh generations (#595) | `discovery`, `discoverySignals`, `reporting`, `stateCommit` | 5 |
 | `manualWatch.ts` | the watch-tab effect handlers (#591), `lifecycleSlice` (read) | `discovery`, `reporting`, `stateCommit`, `tickAdmission` | 9 |
@@ -259,12 +259,13 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `problemAlerts.ts` | the persisted `problemAlerts` (#1449), `lifecycleSlice` (read), a commit hook | `notifications`, `reporting`, `stateCommit` | 0 |
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `watchlistStatus.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
-| `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels and the channels the user is playing (#1272), `lifecycleSlice` (read) | `reporting`, `stateCommit` | 6 |
+| `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels, the channels the user is playing (#1272) and the second channel's failures (#1458), `lifecycleSlice` (read) | `channelPoints`, `reporting`, `stateCommit` | 6 |
 | `claimService.ts` | its own handoffs, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
 | `settingsTransitions.ts` | the transaction, `policySlice` (each platform's switch transition and settings-commit participants; Twitch's settings-transition generation is in `twitchIntegrity.ts`), `lifecycleSlice` (read) | `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `kickRuntime`, `lifecycle`, `stateCommit`, `tickAdmission` | 8 |
 | `lifecycle.ts` | `lifecycleSlice` | `authHealth`, `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `heartbeat`, `kickRuntime`, `reporting`, `settingsTransitions`, `stateCommit`, `tickAdmission`, `twitchIntegrity` | 9 |
-| `messages.ts` | none: a routing table, one entry per runtime message (#591) | `claimService`, `discovery`, `manualWatch`, `removedCampaigns`, `reporting`, `settingsTransitions`, `tickAdmission` | 1 |
+| `channelSwitch.ts` | the press running on each platform and its request id (#1456) | `discovery`, `reporting`, `stateCommit`, `tickAdmission` | 2 |
+| `messages.ts` | none: a routing table, one entry per runtime message (#591) | `channelSwitch`, `claimService`, `discovery`, `manualWatch`, `removedCampaigns`, `reporting`, `settingsTransitions`, `tickAdmission` | 1 |
 
 Each module changes only its own state (#591). Where another module needs to change it, the
 owner provides a narrow method: tick admission's `trackBackgroundWork`, `suspendTickAdmission`
@@ -700,7 +701,8 @@ time. A channel-points push names one specific claim, so it waits for a running 
 skipping, as it used to wait behind the tick's lock. The channel-points job and push claims take no
 lock either (#590): one `ChannelPointsClaimGate` covers the tick, the job and the push, and push
 claims run one at a time from their own queue, so a job fire during a tick's claim sends nothing and
-Twitch farming never waits on a claim. An aborted tick starts no further effect:
+Twitch farming never waits on a claim. The [second Watchlist channel](#second-watchlist-channel-1458)
+claims through a gate of its own, after the farmed channel's claims. An aborted tick starts no further effect:
 `driveEffects` checks the tick's signal before each one. The in-tick `refreshCampaigns` fallback is gone: discovery reaches the tick only through the
 committed snapshot lane.
 
@@ -814,7 +816,8 @@ are also checked against the adapter the tick built (#1090).
 `packages/core/src/background/adapterSettings.ts` owns the
 table: `ADAPTER_BACKED_SETTINGS` names each per-platform field whose effect needs an adapter
 feature some host lacks (`alwaysEnterChat` → chat presence; `channelPointsPushClaim` and
-`joinRaids` → the push connection; `watchStreakDefault` and `watchStreakChannels` → the watch streak source). Every
+`joinRaids` → the push connection; `watchStreakDefault`, `watchStreakChannels` and
+`watchlistSecondChannel` → the watch streak source). Every
 candidate must differ from the platform's shared default and still request the feature.
 `adapterOffers` reads the feature from the built adapter (`createChatPresenceClient`,
 `createChannelPointsPushController`, …). `autoClaimChannelPoints` and `autoClaimChallenges`
@@ -1878,12 +1881,13 @@ tested too (#598).
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
 | Raids: one join per raid across repeats, reconnects and restarts, only for the watched channel, and a refusal that never retries, opens a page or reaches a session through hours of ticks (#1457) | `twitchRaidIntegrity.test.ts`; `backgroundController/channelPoints.test.ts` ("raids"); `twitchChannelPointsPush.test.ts` ("raid topic"); `coreBoundary.test.ts` (one writer) |
 | Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
+| The second Watchlist channel: nothing is sent with the option off; its event is never the third channel in 115 seconds, across switches and restarts in the middle of a minute; a due streak takes the place at once; a day of failures touches no session, auth health or backoff; its bonus is claimed after the farmed channel's and opens no page (#1458) | `backgroundController/secondChannel.test.ts`; `secondChannel.test.ts` (the choice and the stored record); `watchCreditSlots.test.ts` ("a spare place"); `adapters.test.ts` (a claim renews no token and is only for the channel watched) |
 
 ## Runtime Messages
 
 The popup and content scripts do not call adapters directly. They send typed runtime messages from `@lurkloot/shared/messages`:
 
-- Popup messages: `getSnapshot`, `saveSettings`, `setPlatformEnabled`, `setAutomation`, `tickNow`, and `claimReward`.
+- Popup messages: `getSnapshot`, `saveSettings`, `setPlatformEnabled`, `setAutomation`, `tickNow`, `switchChannel`, and `claimReward`.
 - Content-script messages: `getPlaybackControl`, `playbackTelemetry`, `getTabId` and `updateIdleWatchlist`.
 
 The extension's dispatcher checks the sender before any handler runs. `src/core/messageSenders.ts` tells the popup and the app tab (`page`), the in-page panel (`panel`) and everything else (`content`) apart by the document address the browser reports, and names the senders of every message type. Only `page` may export credentials or diagnostics, or reset the extension. A content script's `updateIdleWatchlist` is answered without the snapshot other senders get. The check sits in the background because hiding an action in the panel's adapter does not stop that document from sending the message, and a content script shares its process with the page. A new message type does not compile until its senders are named, and a new extension page counts as `content` until it is added. `activityMessages.test.ts` guards this.
@@ -2514,6 +2518,75 @@ loop. `campaignHolds.test.ts` drives this for up to 48 hours of ticks,
 progress, and `backgroundController/campaignHolds.test.ts` through the whole
 tick.
 
+### Switching channel by hand
+
+**Switch channel** in the status strip moves the drop being farmed to another
+channel (#1456). Nothing but the platform's tick starts or moves a watch, so the
+button only leaves a request for it:
+
+- **Request.** `switchChannel` names the channel the user saw. `channelSwitch.ts`
+  puts `WatchSession.channelSwitch = { id, from, campaignId, rewardId }` on the
+  session, so the request is for one drop on one channel, runs the
+  platform's tick at once (trigger `channel_switch`) and replies with what came
+  of it. If the watch has already left that channel, for another client's press
+  say, nothing more happens. A press while one is running for the same channel
+  gets that one's answer, and so does one within ten seconds of "no other
+  channel", as long as the same drop is still watched there.
+- **Lifetime.** The `id` belongs to one press, and only the process that took the
+  press knows it (`runningSwitchId`, in memory). Discovery and selection see the
+  request only while that press waits (`requestedSession` in `discovery.ts`).
+  The request stays on the session until a selection has evaluated it
+  (`SnapshotSelectionResult.channelSwitch` is set). A tick that was already
+  running when the user pressed selects from an older state and says nothing about
+  it, so it leaves the request for the press's own tick. A press runs three ticks
+  at most. When it ends without an answer, the request is withdrawn. When the
+  process dies first, the request stays in storage, but the next process ignores
+  it and its first tick removes it. Either way it never moves the watch later on.
+- **Discovery.** Discovery normally stops at the channel being watched, so with a
+  request it looks past it and marks the snapshot with the request's id
+  (`switchId`). Only that snapshot can answer. One collected before the press, or
+  for an earlier one, says nothing about other channels now. A refresh that failed
+  gives the answer `failed`, never "no other channel". So does one that found no
+  other channel but could not check one that may be (a best-effort check that
+  failed, `uncheckedAlternatives` in the refresh metrics). `failed` is not
+  repeated without a search.
+- **Selection.** `answerChannelSwitch` in `scheduler.ts` runs after the ordinary
+  selection. A reward that finished, a campaign that ended and a higher-ranked
+  campaign are handled as on any tick, and the drop that follows is not moved: the
+  answer is `not_watching`. Only the drop the request names, while it would stay
+  on that channel, is moved, by the ordinary channel ranking without the channel being
+  left and those on hold for the reward. As in every selection, channels the
+  campaign was already watched on without credit (`triedChannels`) go last. If
+  none remains, the watch goes on
+  untouched.
+- **No evidence.** This tick comes seconds after another one, so minutes that did
+  not move are not a reading. `shouldKeepWatching` leaves `offlineChecks`,
+  `playbackChecks`, `noProgressChecks` and the minutes baseline as they were, and
+  never calls the channel stalled, and `uncreditedWatch` adds nothing to the
+  campaign hold's evidence. A channel confirmed offline, or one that left
+  the category, is still left as usual.
+- **Hold.** The channel that is left gets the no-progress hold's shortest length,
+  30 minutes. It adds no stall, so it does not lengthen a later hold, and it is
+  not evidence that the channel earns nothing. So once no other channel is live,
+  the channels the user left (`stalls: 0`) are tried before the one that stalls
+  now and those that stalled earlier, whatever their viewers
+  (`heldLoginGroups` in `noProgressHold.ts`, used by selection and discovery
+  alike). A drop moved to a channel that does not pay goes back at the first
+  stall. The reason code is `channel_switched`.
+- **Tabs.** The tick reuses the managed tab, as for any change of channel. A move
+  can still open one, when the old tab is gone or the new channel cannot be
+  watched without it. `hasRoomForExtraTick` in `criticalHealth.ts` therefore
+  reads the churn detector's own evidence and refuses a press unless a watch tab
+  and a page context both still fit under its limit. It counts the tab that was
+  already open, every reward and rejected page contexts, so presses alone cannot
+  trip the detector. With `criticalFailurePromptEnabled` off the scheduler ignores
+  the detector, and so does a press.
+
+`backgroundController/channelSwitch.test.ts`, `discoverySnapshot.test.ts` ("a
+request to leave the current channel") and `scheduler.test.ts` cover this.
+`channelSwitchPopup.test.tsx` covers the button. It shows only for a drop
+(`canSwitchChannel`), and not when the campaign is limited to one channel.
+
 For exactly how a campaign's farmability (`campaignFarmable`, feeding `isEligible`) and the popup list it lands in (`campaignSection`) are decided — and why they deliberately diverge on reward timing — see [`campaign-farmability-visibility.md`](campaign-farmability-visibility.md).
 
 ## Same-Origin Fetching
@@ -2684,7 +2757,8 @@ Twitch watch streaks are kept in the background, beside whatever is being farmed
 watch source: the scheduler knows nothing about them, and a tick never writes their state.
 `background/watchStreakLane.ts` owns the feature. The rules it applies are pure, in
 `core/watchStreaks.ts`, and the credited channels are in `core/watchCreditSlots.ts`. None of the
-three names a platform. Kick's daily streak is kept by claiming a reward, so it is
+three names a platform. The lane also gives a place no streak needs to a
+[second Watchlist channel](#second-watchlist-channel-1458). Kick's daily streak is kept by claiming a reward, so it is
 [account progress](#account-progress) instead.
 
 - **Seam.** An adapter with watch streaks has the optional `watchStreaks`, a `WatchStreakSource`.
@@ -2778,6 +2852,82 @@ platform, that the scheduler does not mention streaks, and that no streak reques
 restarts, manual watching and tab mode. Keeping a streak from a CLI sign-in has not been verified
 live; reading the list has, for all three.
 
+## Second Watchlist channel (#1458)
+
+Twitch credits two channels at a time, and a drop uses one of them. With
+`platform.twitch.watchlistSecondChannel` on (off by default, per account), a place that nothing else
+needs goes to a live Watchlist channel for its channel points. Like streaks, this is no watch source:
+the scheduler does not know about it, and the farmed channel is chosen and watched as if it were off.
+
+- **Owner.** The watch streak lane (`background/watchStreakLane.ts`), since it already owns the
+  credited places. It runs after the streaks of the same minute and sends one event through
+  `WatchStreakSource.sendEvent`. It opens no tab and asks for no video, in tab mode too. The choice is
+  pure, in `core/secondChannel.ts`, and no file names a platform.
+- **When a place is spare.** `WatchCreditSlots.claimSpare` grants a place only when at most one other
+  channel has taken one in the last 115 seconds (`WATCH_CREDIT_SETTLE_MS`). It counts the farmed
+  channel, the reserved streaks, the channels the user plays, and everything the ledger sent.
+  Whatever cannot be known leaves the place empty: for 115 seconds after the runtime starts, since
+  what the user plays is only in memory, and for 115 seconds after the farmed channel changes.
+- **It never holds anything back.** `claim`, which the farmed channel and the streaks use, does not
+  count a spare channel. A streak that becomes due takes the place in the same run. The one overlap
+  is a channel with an event of its own seconds ago: farmed right after being the second channel, it
+  waits until 55 seconds have passed since that event.
+- **What is guaranteed.** The second channel's event is never the third channel in 115 seconds, and
+  without its events there are never three in a minute, as with the option off. Three in one minute
+  do happen when another channel takes over just after its event: farmed at 0 s, second at 10 s, new
+  farmed channel at 20 s. The newcomer is then the latest, and the second channel stays silent for
+  115 seconds. That Twitch credits the two channels it heard from last is an assumption. Nobody has
+  measured which two it counts.
+- **When it runs.** Only while the session is `watching` a channel, so it is always a second one.
+  It stops in the same cases as [streaks](#watch-streaks-897-1272) (`farmingPaused`, signed out). The
+  farmed channel may itself come from the Watchlist. The next live one then gets the second place.
+- **Which channel.** The first in Watchlist order that is live, is not farmed or played by the user,
+  is not blocked and has not turned channel points off (`nextSecondChannel`). It keeps the place for at
+  least 15 events, because points are paid every five minutes of watching and a change costs about
+  two empty minutes. Then the order decides again. It moves on at once when the channel goes offline
+  or stops being allowed. A break of 10 minutes ends the stay; a shorter one, such as a restart, does
+  not.
+- **Liveness costs no request.** It comes from [`watchlistStatus`](#watchlist-status), which is read
+  every 5 minutes anyway and is trusted for 10. A channel that went offline can therefore get a few
+  events too many. They earn nothing. After a sleep of under 10 minutes the lane may also run before a
+  stream the user plays has reported again, which can cost one event.
+- **State.** `state.secondChannels` holds one `SecondChannelWatch` per platform: the account, the
+  channel, the events attempted in this stay and the last attempt's time. Only the lane writes it,
+  before each event, on the state the choice was made from, so a failed event counts too. It merges
+  as `global`. After a restart it seeds the ledger, where only a channel's newest event counts, so a
+  minute is never sent twice.
+- **Turning it off.** The lane reads the setting once a run, so an event being prepared at that moment
+  may still go out. A claim waiting or under way is aborted.
+- **Bonus.** With **Auto-claim channel points** on, the channel-points service claims it
+  (`claimSecondChannelPoints`). It looks after the first event of a stay and then every 5th, or every
+  15th while Hermes confirms the claims topic, which announces this channel's bonuses as well. The
+  claims have a gate of their own that waits for the farmed channel's claim and never delays it. They
+  use `bestEffort`: the integrity token already held, no renewal and no page. The GQL transport still
+  repeats a request once after a transient error, or with the full query when Twitch does not know the
+  stored one. Without a valid token the bonus is missed until the next look. A look claims nothing
+  when Twitch answers for another channel id, and an announced bonus is dropped when the connection
+  that announced it has been replaced. An announced bonus waits for a claim under way on this
+  channel, which can predate it, while a look skips. After waiting, nothing is claimed when the
+  channel has been blocked or has become the farmed one.
+- **Requests.** Per hour on one channel: 60 events, 12 looks and about 4 claims; with Hermes, 60, 4
+  and 4. Each new stay looks once more. In the worst case, a new channel every two minutes, that is 30
+  looks, but then also only 30 events. None with the option off, and none while nothing is farmed.
+- **Failures.** A failed event or claim is a debug diagnostic, and a bonus Twitch refuses
+  (`CLAIM_NOT_AVAILABLE`) is not logged: never an auth status, a platform error,
+  a backoff or a critical failure. Three failed events in a row stop it for 30 minutes. The count is
+  only in memory, so a restart ends the rest and allows three more failures, after the 115 silent
+  seconds. A runtime restarted at the worst moments, every four minutes, fails about 45 times an hour,
+  which is still less than the 60 events of a working channel.
+- **Showing it.** Earned points arrive on Hermes and are recorded per channel, so Activity needs
+  nothing new. `channelIdentity` takes the name from `watchlistStatus` instead of asking for it. The
+  Watchlist marks the channel **Also watching** while `secondChannelWatched`
+  (`@lurkloot/shared/secondChannel`) says its last event was attempted under 150 seconds ago, so the
+  label can outlast the place by that long and also shows while events fail.
+- **Known limit.** The extension sees the user's own watching only in the browser it runs in, and the
+  hosts that run the CLI see none of it. A third channel then competes for the two places. The guide
+  says so. Credit for ordinary points on a second channel beside a farmed drop, over hours, has not
+  been verified on a live account.
+
 ## Tabless Watch
 
 Tabless watching is the default (`tablessMode: true`). When it is on, or the host has no browser tabs, supported adapters create a `TablessWatchController` instead of opening a watch tab. Twitch's default web heartbeat requests HLS segment headers. Older minute-watched heartbeats stay selectable. Kick maintains a viewer WebSocket and sends watch livestream events. The one-minute watch alarm records heartbeat health in the platform session. A browser host falls back to a visible muted tab after repeated failures, and that tab plays stream video. The headless CLI keeps retrying tabless heartbeats because it cannot open a tab.
@@ -2844,9 +2994,10 @@ engine, the popup and the CLI read the same answer.
 
 The CLI hosts (`run`, `serve` and its app, Docker, the desktop app) can send the alerts
 `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` emit to notification channels besides
-the host's own notification port. Discord (a channel webhook) is the only channel shipped. There are
-no separate toggles: reward earned, a manual claim, a Kick challenge reward, no drops left and the
-problem alerts (see "Problem alerts") reach every configured channel exactly when they reach the host's own notification port. The extensions
+the host's own notification port: Discord (a channel webhook), ntfy, Telegram (a bot) and a JSON
+webhook (#1450). There are no separate toggles: reward earned, a manual claim, a Kick challenge
+reward, no drops left and the problem alerts (see "Problem alerts") reach every configured channel
+exactly when they reach the host's own notification port. The extensions
 declare no `notificationChannels` capability and pass no `notifications` port, show no channel
 settings, and their manifests and store listings are unchanged; a configured channel stored there
 is reported once as unsupported (`notifications.<id>`).
@@ -2854,16 +3005,33 @@ is reported once as unsupported (`notifications.<id>`).
 A channel has two halves, a spec (config) and an adapter (sending), joined by its id:
 
 - **Spec.** `@lurkloot/shared/notificationChannels` registers one `NotificationChannelSpec` per
-  id in `NOTIFICATION_CHANNELS`: the defaults, the fields (each a `secret` with a max length,
-  placeholder, optional `env` variable and literal `invalidKey`), the literal locale keys for its
-  title, description and refused setup, a strict `parse` that returns the canonical config or
-  `{ field, message }` issues that never quote the value, `isConfigured`, and a `secretPattern`
-  the diagnostics redaction drops. Settings nest per channel, `EngineSettings.notifications:
-  { discord: { webhookUrl } }`; `parseNotificationSettings` rejects an unknown channel or field
-  and `normalizeNotificationSettings` keeps what parses. Every secret field is a credential:
-  `UNEXPORTED_SETTING_KEYS` keeps the whole block out of settings exports and imports,
-  `notificationSecrets` feeds the diagnostics secret list, `validate-config` masks the fields, and
-  CLI errors name the setting, never the value.
+  id in `NOTIFICATION_CHANNELS`: the defaults, the fields (each `secret`, or `plain` for a value
+  that opens nothing by itself such as a Telegram chat ID, with a max length, placeholder,
+  optional `env` variable and literal `invalidKey`; `optional` when the channel works without it),
+  the literal locale keys for its title, description, refused credentials and refused destination,
+  a strict `parse` that returns the canonical config or `{ field, message }` issues that never
+  quote the value, `isConfigured`, and a `secretPattern` the diagnostics redaction drops.
+  `ownServer` marks a channel whose server the user picks. Settings nest per channel,
+  `EngineSettings.notifications: { discord: { webhookUrl } }`; `parseNotificationSettings` rejects
+  an unknown channel or field and `normalizeNotificationSettings` keeps what parses. Every secret
+  field is a credential: `UNEXPORTED_SETTING_KEYS` keeps the whole block out of settings exports
+  and imports, `notificationSecrets` feeds the diagnostics secret list, `validate-config` masks the
+  fields, and CLI errors name the setting, never the value. The address of a user's own server has
+  no pattern to redact by, so `serveLoop` also adds the secrets of every settings load to the
+  diagnostics secret list, for one saved after the start.
+- **A secret stays with its server.** A secret that goes to an address the user enters names that
+  address's field in `sentTo` (the ntfy access token), and the spec's `destination` gives the
+  server, its origin. When a patch changes a channel's destination, or clears it, and does not set
+  that secret itself, `withoutMovedSecrets` removes it. The control plane never sends a stored
+  secret back, so this is what keeps whoever can edit the address from having the token sent to a
+  server of their own. `applyCliSettingsPatch` (`packages/cli/src/settingsStore.ts`), which every
+  settings change `serve` takes goes through, is the one place that applies it; the UI only says
+  that it happened. The settings hub writes a changed channel as a whole, so an address is never
+  saved beside a token it was not set with. The host cannot see an address whose save failed, or
+  is still queued: `NotificationChannelSettings` keeps that address in its field, says that it was
+  not saved, and sends it along with a token typed beside it, never the token alone. One limit
+  stays: settings have no revision a save could name, so when another client moves the address
+  after this one last read it, a token typed here goes to the new address.
 - **Adapter.** `packages/core/src/notifications/` holds the contract (`types.ts`), the adapters
   (`adapters/<id>.ts`) and the registry (`registry.ts`, typed so each id has exactly one
   adapter). `NotificationAdapter.configure(settings)` is synchronous and pure: it parses its own
@@ -2871,8 +3039,17 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   or a `ConfiguredChannel`, an `identity` (the setup the unauthorized latch is keyed on) and
   `notify(notification, { fetch, signal })`. `notify` gets the notification as a typed
   `EngineNotification` (a union discriminated on `type`, with the reward details on the reward
-  types) and answers a `NotificationDeliveryOutcome` classified by status and error name only;
-  it never reads an error's message. It never retries, pauses or dedupes; the owner does.
+  types) and answers a `NotificationDeliveryOutcome`. It never retries, pauses or dedupes; the
+  owner does. An outcome's kind decides what the owner does next; its optional `problem`
+  (`access`, `destination` or `redirect`) is only for the user, and says what to check.
+- **Request and content.** Every adapter sends through `postNotification` (`request.ts`): a JSON
+  POST with no credentials or referrer, an 8 s timeout, and `redirect: "manual"`, since a
+  followed redirect would take the alert, and a token in a header or in the address, to a server
+  the user did not enter. A redirect is `unavailable` with the problem `redirect`. Errors are
+  classified by name only, because a message can quote the URL, and an answer is read only when an
+  adapter asks for it, up to 64 KB. No status or body text reaches the user besides the status
+  number. `notificationContent` (`content.ts`) turns an alert into clamped parts by what it
+  carries, never by its `type`, so a new type of alert needs no change in any channel.
 - **Owner.** `packages/core/src/background/notifications.ts`, the only reader of the
   `notifications` port's `fetch`. Before the first await, `notify` reads the optional `accountName`
   from the host once for both the local alert and channel delivery. The CLI supplies the current
@@ -2900,12 +3077,19 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   control plane's allow-list, which answers 400 `invalid_message` for an unknown id) sends a
   fixed test message past the dedupe, any pause and the latch, but within the request limit (it
   answers `rate_limited` once that is spent), and answers `NotificationTestResult`: `{ ok: true }`
-  or `{ ok: false, reason }`.
+  or `{ ok: false, reason, status?, problem? }`. A channel with a server of the user's choice lets
+  whoever controls the control plane send this fixed message to any address the host can reach,
+  its own network included, and learn the status, the problem, a 429's wait (`retryAfterSeconds`),
+  and a refused connection (`network`) from one that got no answer (`timeout`), which the time the
+  answer takes would tell anyway. It never answers with what the server said.
 - **CLI environment.** A spec field with an `env` variable (Discord's
   `LURKLOOT_DISCORD_WEBHOOK_URL`) can be set from the environment (`packages/cli/src/notificationEnv.ts`).
   It is validated at startup and wins over `config.json`: `withNotificationEnvOverride` lays it
   over the settings store, so loads report it, saves keep the file's value, and a patch that would
-  change or clear it is `unrepresentable` (400). `GET /v1/accounts` lists only the field names per
+  change or clear it is `unrepresentable` (400). A `sentTo` secret and its address come from the
+  same place: the secret's variable alone is refused at startup, and the address's variable alone
+  leaves the secret blank and read-only, whatever `config.json` has. `notificationConfigWarnings`
+  names such an unused token, and a channel that is only partly set up. `GET /v1/accounts` lists only the field names per
   channel (`notificationChannels.<id>.environmentFields`), which the app passes to the popup as
   `hostManagedNotificationFields`.
 - **Control plane.** No answer of `lurkloot serve` carries a secret field, wherever it is stored
@@ -2916,11 +3100,13 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   save that leaves the field out keeps it, a new value replaces it and `""` removes it. Send test
   loads the stored setup itself and needs no value from the app.
 - **UI.** The settings registry adds `general.notifications.<id>` for each channel, guarded by
-  the `notificationChannels` capability. `NotificationChannelSettings` draws it from the spec: a
-  masked input per field (read-only when host-managed; a stored field the host did not send shows
-  `STORED_SECRET_MASK`, which is never saved), validated through `parse`, saved on blur or
-  Enter as a patch of the changed field only, and one Send test button for the saved setup with
-  the result inline (the generic copy names the channel by its `label`); the app's toast skips it.
+  the `notificationChannels` capability. `NotificationChannelSettings` draws it from the spec: an
+  input per field, masked when it is secret (read-only when host-managed; a stored field the host
+  did not send shows `STORED_SECRET_MASK`, which is never saved), validated through `parse`, saved
+  on blur or Enter as a patch of the changed field only, and one Send test button for the saved
+  setup with the result inline; the app's toast skips it. The result's `problem` picks the copy
+  that says what to fix, then its reason, with copy of its own for an `ownServer` channel. A
+  snapshot that arrives while another field is being edited leaves that field's draft alone.
 
 Discord specifically (`packages/shared/src/notificationChannels/discord.ts`,
 `packages/core/src/notifications/adapters/discord.ts`): the URL must be `https://` on
@@ -2931,24 +3117,47 @@ container in the platform's brand color, Discord's own for the test message; a h
 platform and title, the text, and a small line with the account name, game and "Ends"/"Ended" and a relative
 timestamp of the campaign's end; the drop's image as a thumbnail, else the game's box art, with
 "drop · game" as its alt text) with `allowed_mentions` empty and every Markdown character escaped,
-and posts it with `redirect: "error"`, no credentials or referrer, and an 8 s timeout. A 401 or
+and posts it to the webhook. A 401 or
 404 is `unauthorized`; a 403 is `unavailable`, because Discord's edge answers it for a temporary
 block of the host's address, which must back off and recover instead of latching the channel off.
+
+The others (#1450), each in `packages/shared/src/notificationChannels/<id>.ts` and
+`packages/core/src/notifications/adapters/<id>.ts`:
+
+- **ntfy** takes a topic URL (`<origin>/<topic>`; a server is always at the root of its host, and
+  ntfy.sh is always read as https) and an optional access token, and publishes as JSON to the origin with the token as a bearer
+  header. A 401, a 403 with an ntfy error code and a topic name it refuses latch the channel off.
+  Any other 403, and a 404, can come from a proxy in front of the server, so they back off. A 2xx
+  that is not a published message is not a delivery.
+- **Telegram** calls `sendMessage` on `api.telegram.org` with the token in the path, so no part of
+  the URL leaves the adapter. It sends no `parse_mode`, splits mentions with an invisible
+  character and turns link previews off. A 400 that names the chat, and a 403, are a refused
+  destination; a 401 or 404 is a refused token. The wait of a 429 is in the body.
+- **JSON webhook** posts `{ version: 1, type, platform?, account?, title, text }` (`WebhookBody`) to
+  any http or https address. The body and the `NotificationType` names are public and documented
+  in the user guide: a field or type may be added, and a rename or removal needs a new version. A
+  401 or 410 latches the channel off; a 403, 404 or 405 backs off, because the user's own server
+  may only be starting.
 
 To add a channel: its config type and spec in `packages/shared/src/notificationChannels/<id>.ts`,
 its id in `NotificationChannelId` and its entry in `NotificationSettings` and
 `NOTIFICATION_CHANNELS`; its adapter in `packages/core/src/notifications/adapters/<id>.ts` and its
 entry in the adapter registry; its title, description, refused-setup and invalid-field locale keys
-in all 18 catalogs. The owner, the reporting, the control plane, the CLI environment handling and
+in all 18 catalogs; the subpath exports of both packages; and its place in `defaultConfigJsonc`,
+`compose.yaml`, the CLI README and the guide's notifications page. The owner, the reporting, the control plane, the CLI environment handling and
 the settings UI need no change; `coreBoundary.test.ts` checks that the owner, the notification
-types and the reporting never name a channel.
+types, the shared request and content and the reporting never name a channel, that every adapter
+sends through `postNotification`, and that none chooses by an alert's type.
 
-`packages/extension/tests/notificationChannels.test.ts` covers the specs and the settings block;
-`discordAdapterMessage.test.ts` and `discordAdapterDelivery.test.ts` the Discord adapter;
+`packages/extension/tests/notificationChannels.test.ts` and `notificationChannelSpecs.test.ts` cover
+the specs, the settings block and `withoutMovedSecrets`; `notificationRequest.test.ts` the shared
+request; `discordAdapterMessage.test.ts`, `discordAdapterDelivery.test.ts`, `ntfyAdapter.test.ts`,
+`telegramAdapter.test.ts` and `webhookAdapter.test.ts` the adapters;
 `backgroundController/notifications.test.ts` the owner's bounds through a fake adapter and
 Discord's parity through the controller; `notificationChannelSettingsView.test.tsx` the settings
 view, with a fake two-field channel; `packages/cli/tests/notifications.test.ts` the config, the
-environment and the store.
+environment, the store, and a token that must not follow its address, from the message to the
+next request of every account.
 
 ### Problem alerts (#1449)
 
@@ -3062,8 +3271,10 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   platform: the attempt stamp `lastCheckedAt` and, per lowercase login still in the Watchlist, a
   `WatchlistChannelStatusEntry` with its own `checkedAt`, the last answer (`status`, `fetchedAt`) and
   the channel's last known profile picture (`imageUrl`). Persisted, merged as `optionalPlatform`.
-  Drop and Watchlist farming never read it. The watch streak lane reads only `pointsEnabled`, for
-  channels still in the Watchlist (`channelPointsOff`).
+  On Twitch a live answer also carries `channelId` and `stream` (the broadcast and its category),
+  which a watch event has to name. Drop and Watchlist farming never read any of it. The watch streak
+  lane reads `pointsEnabled`, for channels still in the Watchlist (`channelPointsOff`), and picks the
+  [second Watchlist channel](#second-watchlist-channel-1458) from the live answers.
 - **Adapter**: the optional `fetchWatchlistStatus(logins)`. A channel the platform did not answer
   for is left out, never reported offline. Twitch sends the anonymous `StreamInfo` batch discovery
   uses for known channels (`batchStreamInfoChecks` in probe mode: 20 channels a request, no
@@ -3081,8 +3292,8 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   old and then drops it, so the row shows no badge rather than a stale one, and prunes channels no
   longer in the Watchlist. The picture is kept apart from the answer, on the entry: it never goes
   stale, so it stays until a newer answer brings another or the channel leaves the Watchlist. The age limit and its check live in `@lurkloot/shared/watchlistStatus`.
-  Like account progress, it holds no lock while reading, commits under the platform lock, and is
-  display only (a failure is a debug diagnostic). Every abort (shutdown, host reset) moves an abort
+  Like account progress, it holds no lock while reading, commits under the platform lock, and a
+  failure is only a debug diagnostic. Every abort (shutdown, host reset) moves an abort
   generation that a poll captures before it loads settings and state; a poll whose loads, read or
   commit straddle an abort, or that runs while a reset holds `observersOpen` closed, neither reads
   nor commits.

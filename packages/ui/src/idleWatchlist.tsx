@@ -398,6 +398,7 @@ function SortableIdleWatchlist({
             ) : (
               <>
                 {streamer.pointsOff ? <ChannelPointsOffPill /> : null}
+                {streamer.alsoWatched ? <AlsoWatchingPill /> : null}
                 {status}
               </>
             )}
@@ -413,6 +414,20 @@ function SortableIdleWatchlist({
         }
       />
     </div>
+  );
+}
+
+// The channel watched for channel points beside the farmed one. In the tone of a
+// streak that is being kept, which is the same kind of quiet background work.
+function AlsoWatchingPill(): React.ReactElement {
+  const t = useT();
+  const hint = t("watchlistAlsoWatchingHint");
+  return (
+    <Tip label={hint}>
+      <span role="img" aria-label={hint} data-also-watching="" className="flex">
+        <Pill tone="accent">{t("watchlistAlsoWatching")}</Pill>
+      </span>
+    </Tip>
   );
 }
 

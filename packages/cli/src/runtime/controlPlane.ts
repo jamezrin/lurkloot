@@ -66,6 +66,7 @@ const SUPPORTED_MESSAGES = {
   claimReward: { platform: true, writesSettings: false },
   removeCompletedCampaigns: { platform: true, writesSettings: false },
   selectRewardLane: { platform: true, writesSettings: false },
+  switchChannel: { platform: true, writesSettings: false },
   searchCategories: { platform: true, writesSettings: false },
   tickNow: { platform: false, writesSettings: false },
   // Sends a test message through a notification channel's saved setup (#1214).

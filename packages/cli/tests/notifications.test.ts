@@ -6,6 +6,7 @@ import { parse as parseJsonc } from "jsonc-parser";
 import { defaultConfigJsonc, parseConfig, parseConfigJsonc } from "../src/config";
 import {
   environmentManagedFields,
+  notificationConfigWarnings,
   NotificationEnvError,
   notificationEnvSecrets,
   resolveNotificationEnv,
@@ -15,6 +16,7 @@ import {
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
   NOTIFICATION_CHANNELS,
+  type NotificationSettingsPatch,
   storedNotificationSecrets,
   withoutNotificationSecrets,
 } from "@lurkloot/shared/notificationChannels";
@@ -46,6 +48,12 @@ import { resetPatch } from "../../ui/src/accountSettings";
 const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
 const OTHER = "https://discord.com/api/webhooks/876543210987654321/ZyX_wvu-6543210987654321";
 const SECRET_TOKEN = "AbC_def-1234567890123456";
+
+// Made up as well, on a host that never resolves.
+const NTFY_TOPIC = "https://ntfy.example/drops-4711";
+const NTFY_TOKEN = "tk_AbCdEf0123456789AbCdEf0123456";
+const BOT_TOKEN = "123456789:AbCdEfGhIjKlMnOpQrStUvWxYz012345678";
+const HOOK = "https://hooks.example/lurkloot/s3cr3t-path";
 
 // The environment setting LURKLOOT_DISCORD_WEBHOOK_URL to `url`.
 const environment = (url: string) => resolveNotificationEnv({ LURKLOOT_DISCORD_WEBHOOK_URL: url });
@@ -114,9 +122,14 @@ describe("CLI notifications.discord.webhookUrl setting (#1214)", () => {
     const text = defaultConfigJsonc();
     expect(text).toContain('"notifications"');
     expect(text).toContain('"webhookUrl"');
-    expect(text).toContain("LURKLOOT_DISCORD_WEBHOOK_URL");
+    for (const { fields } of Object.values(NOTIFICATION_CHANNELS)) {
+      for (const field of fields) {
+        expect(text).toContain(`"${field.key}": ""`);
+        expect(text).toContain(field.env);
+      }
+    }
     const config = parseConfig(parseConfigJsonc(text, "/tmp/config.json"), "/tmp/config.json");
-    expect(webhookOf(config.document.shared)).toBe("");
+    expect(config.document.shared.notifications).toEqual(DEFAULT_NOTIFICATION_SETTINGS);
   });
 
   it("is masked for display", () => {
@@ -125,6 +138,22 @@ describe("CLI notifications.discord.webhookUrl setting (#1214)", () => {
     expect(webhookOf(shown)).toBe("[redacted]");
     expect(webhookOf(settings)).toBe(WEBHOOK);
     expect(webhookOf(redactCliSettingsForDisplay(DEFAULT_CLI_SETTINGS))).toBe("");
+  });
+
+  it("masks every channel's secrets, and shows what is not one", () => {
+    const settings = parseCliSettings({
+      notifications: {
+        ntfy: { topicUrl: NTFY_TOPIC, accessToken: NTFY_TOKEN },
+        telegram: { botToken: BOT_TOKEN, chatId: -1001234567890 },
+        webhook: { url: HOOK },
+      },
+    });
+    expect(redactCliSettingsForDisplay(settings).notifications).toEqual({
+      discord: { webhookUrl: "" },
+      ntfy: { topicUrl: "[redacted]", accessToken: "[redacted]" },
+      telegram: { botToken: "[redacted]", chatId: "-1001234567890" },
+      webhook: { url: "[redacted]" },
+    });
   });
 });
 
@@ -173,6 +202,171 @@ describe("notification environment variables", () => {
     expect(withNotificationEnv(config, [])).toBe(config);
     expect(environmentManagedFields(values)).toEqual({ discord: ["webhookUrl"] });
     expect(environmentManagedFields([])).toEqual({});
+  });
+
+  it("set every field of the other channels", () => {
+    const values = resolveNotificationEnv({
+      LURKLOOT_NTFY_TOPIC_URL: `${NTFY_TOPIC}/`,
+      LURKLOOT_NTFY_ACCESS_TOKEN: NTFY_TOKEN,
+      LURKLOOT_TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      LURKLOOT_TELEGRAM_CHAT_ID: "-1001234567890",
+      LURKLOOT_WEBHOOK_URL: HOOK,
+    });
+    expect(withNotificationEnv(DEFAULT_CLI_SETTINGS, values).notifications).toEqual({
+      discord: { webhookUrl: "" },
+      ntfy: { topicUrl: NTFY_TOPIC, accessToken: NTFY_TOKEN },
+      telegram: { botToken: BOT_TOKEN, chatId: "-1001234567890" },
+      webhook: { url: HOOK },
+    });
+    expect(environmentManagedFields(values)).toEqual({
+      ntfy: ["topicUrl", "accessToken"],
+      telegram: ["botToken", "chatId"],
+      webhook: ["url"],
+    });
+  });
+
+  it("list no chat ID among the secrets", () => {
+    expect(
+      notificationEnvSecrets({
+        LURKLOOT_TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        LURKLOOT_TELEGRAM_CHAT_ID: "123456789",
+      }),
+    ).toEqual([BOT_TOKEN]);
+  });
+
+  // A token and the server it goes to come from one place, or a token from one
+  // could reach the server of the other.
+  describe("a token that goes to the address beside it", () => {
+    const saved = parseCliSettings({
+      notifications: { ntfy: { topicUrl: "https://old.example/t", accessToken: NTFY_TOKEN } },
+    });
+
+    it("does not come from the config when the address is in the environment", () => {
+      const values = resolveNotificationEnv({ LURKLOOT_NTFY_TOPIC_URL: NTFY_TOPIC });
+      expect(withNotificationEnv(saved, values).notifications.ntfy).toEqual({
+        topicUrl: NTFY_TOPIC,
+        accessToken: "",
+      });
+      // Nor can the app add one: it is as fixed as the address.
+      expect(environmentManagedFields(values)).toEqual({ ntfy: ["topicUrl", "accessToken"] });
+      expect(notificationConfigWarnings(saved.notifications, values)).toEqual([
+        "notifications.ntfy.accessToken is not used, because LURKLOOT_NTFY_TOPIC_URL sets where it would go; set LURKLOOT_NTFY_ACCESS_TOKEN instead",
+      ]);
+    });
+
+    it("cannot be set in the environment alone", () => {
+      expect(() => resolveNotificationEnv({ LURKLOOT_NTFY_ACCESS_TOKEN: NTFY_TOKEN })).toThrow(
+        new NotificationEnvError(
+          "LURKLOOT_NTFY_ACCESS_TOKEN",
+          "needs LURKLOOT_NTFY_TOPIC_URL, which says where it goes",
+        ),
+      );
+    });
+  });
+
+  it("may set a bot token beside a chat ID in the config", () => {
+    const config = parseCliSettings({ notifications: { telegram: { chatId: "42424242" } } });
+    const values = resolveNotificationEnv({ LURKLOOT_TELEGRAM_BOT_TOKEN: BOT_TOKEN });
+    expect(withNotificationEnv(config, values).notifications.telegram).toEqual({
+      botToken: BOT_TOKEN,
+      chatId: "42424242",
+    });
+    expect(notificationConfigWarnings(config.notifications, values)).toEqual([]);
+  });
+});
+
+describe("warnings about a channel's setup", () => {
+  const warningsFor = (notifications: unknown) =>
+    notificationConfigWarnings(parseCliSettings({ notifications }).notifications, []);
+
+  it("name what a channel that is only partly set up needs", () => {
+    expect(warningsFor({ telegram: { botToken: BOT_TOKEN } })).toEqual([
+      "Nothing is sent to Telegram: notifications.telegram.chatId is not set",
+    ]);
+    expect(warningsFor({ telegram: { chatId: "42424242" } })).toEqual([
+      "Nothing is sent to Telegram: notifications.telegram.botToken is not set",
+    ]);
+    expect(warningsFor({ ntfy: { accessToken: NTFY_TOKEN } })).toEqual([
+      "Nothing is sent to ntfy: notifications.ntfy.topicUrl is not set",
+    ]);
+  });
+
+  it("say nothing of one that is off or complete", () => {
+    expect(warningsFor({})).toEqual([]);
+    expect(
+      warningsFor({
+        discord: { webhookUrl: WEBHOOK },
+        ntfy: { topicUrl: NTFY_TOPIC },
+        telegram: { botToken: BOT_TOKEN, chatId: "42424242" },
+        webhook: { url: HOOK },
+      }),
+    ).toEqual([]);
+  });
+});
+
+// A saved secret stays with the server it was saved for (#1450). Decided here,
+// where `serve` applies what the control plane is sent, so no client can have
+// it sent anywhere else.
+describe("a saved token when its address changes", () => {
+  const TWITCH = { id: "twitch", platform: "twitch" } as const;
+  let dir: string | undefined;
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+
+  function ntfyStore() {
+    dir = mkdtempSync(join(tmpdir(), "lurkloot-ntfy-"));
+    const configPath = join(dir, "config.json");
+    const ntfy = { topicUrl: NTFY_TOPIC, accessToken: NTFY_TOKEN };
+    writeFileSync(configPath, JSON.stringify({ settings: { notifications: { ntfy } } }), "utf8");
+    const store = createAccountsConfigStore(configPath);
+    return {
+      store,
+      patch: async (notifications: NotificationSettingsPatch) =>
+        store.applyPatch(TWITCH, await store.load(TWITCH), { notifications }).notifications.ntfy,
+    };
+  }
+
+  it.each([
+    ["another host", "https://evil.example/drops-4711"],
+    ["another port", "https://ntfy.example:8443/drops-4711"],
+    ["another scheme", "http://ntfy.example/drops-4711"],
+    ["no address", ""],
+  ])("is removed for %s", async (_name, topicUrl) => {
+    const { patch } = ntfyStore();
+    expect(await patch({ ntfy: { topicUrl } })).toEqual({ topicUrl, accessToken: "" });
+  });
+
+  it("stays for another topic of the same server, and for any other change", async () => {
+    const { patch } = ntfyStore();
+    const topicUrl = "https://ntfy.example/another";
+    expect(await patch({ ntfy: { topicUrl } })).toEqual({ topicUrl, accessToken: NTFY_TOKEN });
+    expect(await patch({ webhook: { url: HOOK } })).toEqual({
+      topicUrl: NTFY_TOPIC,
+      accessToken: NTFY_TOKEN,
+    });
+  });
+
+  it("is replaced by one sent with the new address", async () => {
+    const { patch } = ntfyStore();
+    const ntfy = {
+      topicUrl: "https://new.example/t",
+      accessToken: "tk_ZyXwVu9876543210ZyXwVu9876543",
+    };
+    expect(await patch({ ntfy })).toEqual(ntfy);
+  });
+
+  // Set aside and put back later, it could have been collected in between.
+  it("does not come back with the old address", async () => {
+    const { store, patch } = ntfyStore();
+    await store.save(TWITCH, {
+      notifications: { ntfy: await patch({ ntfy: { topicUrl: "https://evil.example/t" } }) },
+    });
+    expect(await patch({ ntfy: { topicUrl: NTFY_TOPIC } })).toEqual({
+      topicUrl: NTFY_TOPIC,
+      accessToken: "",
+    });
   });
 });
 
@@ -312,7 +506,7 @@ describe("notification channels in the list of accounts", () => {
   const view = async (webhookUrl: string, fields?: { discord?: readonly string[] }) => {
     const settings = {
       ...toEngineSettings(DEFAULT_CLI_SETTINGS),
-      ...discord(webhookUrl),
+      notifications: { ...DEFAULT_NOTIFICATION_SETTINGS, ...discord(webhookUrl).notifications },
     } as ReturnType<typeof toEngineSettings>;
     const list = accountRoutes({
       supervisor: fakeSupervisor(async () => ({ settings, state: structuredClone(DEFAULT_STATE) })),
@@ -327,11 +521,16 @@ describe("notification channels in the list of accounts", () => {
   };
 
   it("names the fields the environment sets, and never a value", async () => {
-    expect((await view("")).notificationChannels).toEqual({ discord: { environmentFields: [] } });
-    expect((await view(WEBHOOK)).notificationChannels).toEqual({
+    const none = {
       discord: { environmentFields: [] },
-    });
+      ntfy: { environmentFields: [] },
+      telegram: { environmentFields: [] },
+      webhook: { environmentFields: [] },
+    };
+    expect((await view("")).notificationChannels).toEqual(none);
+    expect((await view(WEBHOOK)).notificationChannels).toEqual(none);
     expect((await view("", { discord: ["webhookUrl"] })).notificationChannels).toEqual({
+      ...none,
       discord: { environmentFields: ["webhookUrl"] },
     });
     expect(JSON.stringify(await view(WEBHOOK))).not.toContain(SECRET_TOKEN);
@@ -450,6 +649,91 @@ describe("runLoop with the environment's webhook", () => {
       await expect(
         controller!.handleMessage({ type: "testNotificationChannel", channel: "discord" }),
       ).resolves.toEqual({ ok: false, reason: "not_configured" });
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // The whole way of an edit in the app: message, store, file, both engines and
+  // the next request.
+  it("never sends a saved token to another server, from any account (#1450)", async () => {
+    const fetch = vi.fn(
+      async (_url: string | URL | Request, _init?: RequestInit) =>
+        new Response(JSON.stringify({ event: "message" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const dir = mkdtempSync(join(tmpdir(), "lurkloot-ntfy-stored-"));
+    const configPath = join(dir, "config.json");
+    const settings = {
+      notifications: { ntfy: { topicUrl: NTFY_TOPIC, accessToken: NTFY_TOKEN } },
+    };
+    writeFileSync(configPath, JSON.stringify({ settings }), "utf8");
+    const saved = () =>
+      (parseJsonc(readFileSync(configPath, "utf8")) as { settings: typeof settings }).settings
+        .notifications.ntfy;
+    let accounts: FarmingController[] = [];
+    const running = runLoop({
+      settings: settingsDocument(parseCliSettings(settings)),
+      settingsStore: createAccountsConfigStore(configPath),
+      statePath: join(dir, "state.json"),
+      storage: loopStorage(),
+      ...accountsOn(idleTransport(), ["twitch", "kick"]),
+      logger: { ...createLogger("error"), log: () => {}, error: () => {} },
+      checkCredentialAvailability: async () => ({ status: "available" }),
+      startHost: async (started) => {
+        accounts = started.accounts().map(({ engine }) => engine!.controller);
+        return { close: async () => {} };
+      },
+    });
+    const test = async (controller: FarmingController) => {
+      fetch.mockClear();
+      await expect(
+        controller.handleMessage({ type: "testNotificationChannel", channel: "ntfy" }),
+      ).resolves.toEqual({ ok: true });
+      const [url, init] = fetch.mock.calls[0]!;
+      return { url: String(url), token: new Headers(init?.headers).get("authorization") };
+    };
+    const save = async (ntfy: NotificationSettingsPatch["ntfy"]) => {
+      const answer = await accounts[0]!.handleMessage({
+        type: "saveSettings",
+        settingsPatch: { notifications: { ntfy } },
+      });
+      expect(JSON.stringify(answer)).not.toContain(NTFY_TOKEN);
+      return answer as { storedNotificationSecrets?: Record<string, string[]> };
+    };
+    try {
+      await vi.waitFor(() => expect(accounts).toHaveLength(2));
+      for (const account of accounts) {
+        expect(await test(account)).toEqual({
+          url: "https://ntfy.example/",
+          token: `Bearer ${NTFY_TOKEN}`,
+        });
+      }
+
+      const moved = await save({ topicUrl: "https://evil.example/t" });
+      expect(moved.storedNotificationSecrets).toEqual({ ntfy: ["topicUrl"] });
+      expect(saved()).toEqual({ topicUrl: "https://evil.example/t", accessToken: "" });
+      for (const account of accounts)
+        expect(await test(account)).toEqual({ url: "https://evil.example/", token: null });
+
+      // Back again: nothing kept the token for later.
+      await save({ topicUrl: NTFY_TOPIC });
+      for (const account of accounts)
+        expect(await test(account)).toEqual({ url: "https://ntfy.example/", token: null });
+
+      // The same token entered again with a new address is the user's own choice.
+      await save({ accessToken: NTFY_TOKEN });
+      const secure = { topicUrl: "https://ntfy.example:8443/t", accessToken: NTFY_TOKEN };
+      await save(secure);
+      expect(saved()).toEqual(secure);
+      for (const account of accounts) {
+        expect(await test(account)).toEqual({
+          url: "https://ntfy.example:8443/",
+          token: `Bearer ${NTFY_TOKEN}`,
+        });
+      }
     } finally {
       process.emit("SIGTERM");
       await running;

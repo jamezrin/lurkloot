@@ -318,11 +318,19 @@ export interface WatchSession {
   // new hold; an entry outlives its hold for that, and goes once the channel
   // earns. Kept while nothing is farmed, and cleared once a different campaign
   // or reward is farmed.
+  // A channel the user switched away from is held here too (#1456). That is not
+  // a stall, so it leaves `stalls` alone.
   noProgressChannels?: {
     campaignId: string;
     rewardId: string;
     channels: Array<{ login: string; until: string; stalls: number }>;
   };
+  // The user asked to move this drop, the reward of the campaign named here, off
+  // the channel `from`, a lowercased login (#1456). Another drop is not moved
+  // for it. `id` belongs to that press: only the process that took it knows the
+  // id, so a request left in storage by one that is gone is ignored, and the
+  // next tick removes it.
+  channelSwitch?: { id: string; from: string; campaignId: string; rewardId: string };
   errorChecks?: number;
   retryAfter?: string;
   status: "idle" | "starting" | "watching" | "paused" | "error";
@@ -385,6 +393,8 @@ export type WatchReasonCode =
   | "watch_requirement_completed"
   | "runtime_restart"
   | "target_changed"
+  // The user asked for another channel (#1456).
+  | "channel_switched"
   | "critical_failure"
   | "permission_missing";
 
@@ -674,6 +684,10 @@ export interface TwitchPlatformSettings extends PlatformSettings {
   // Lowercase logins turned on, and off, by hand. A login is in at most one.
   watchStreakChannels: string[];
   watchStreakIgnoredChannels: string[];
+  // Also watch the next live Watchlist channel for channel points while another
+  // channel is being watched (#1458). Off by default. It only ever gets a place
+  // neither the watched channel nor a due streak needs.
+  watchlistSecondChannel: boolean;
 }
 
 export interface KickPlatformSettings extends PlatformSettings {
@@ -943,6 +957,9 @@ export interface SchedulerState {
   // The platform's own list of the account's watch streaks, read and written
   // only by the streak lane (#1272).
   watchStreakLists?: Partial<Record<Platform, WatchStreakList>>;
+  // The Watchlist channel watched beside the farmed one (#1458), or the last one
+  // that was. Read and written only by the streak lane.
+  secondChannels?: Partial<Record<Platform, SecondChannelWatch>>;
   // The last raids LurkLoot asked to join, newest last, so a raid is never
   // joined twice across a reconnect or a restart (#1457). Written only by the
   // channel-points service, before it sends the request.
@@ -1015,6 +1032,10 @@ export interface WatchlistChannelStatus {
   // The channel's profile picture (https), when the platform sent one. The
   // entry keeps it as its own `imageUrl` rather than in `status`.
   imageUrl?: string;
+  // The live channel's id and stream, where the platform's answer has them. A
+  // watch event needs both (#1458).
+  channelId?: string;
+  stream?: WatchStreakStream;
 }
 
 export interface WatchlistChannelStatusEntry {
@@ -1174,6 +1195,20 @@ export interface WatchStreakAttempt {
   startedAt: string;
   updatedAt: string;
   completedAt?: string;
+}
+
+// A Watchlist channel watched for channel points beside the farmed one (#1458,
+// packages/core/src/core/secondChannel.ts).
+export interface SecondChannelWatch {
+  accountId: string;
+  channelId: string;
+  // Lowercase.
+  login: string;
+  displayName?: string;
+  // Watch events attempted since this channel was chosen, and the last one's
+  // time. Stored before the event goes out, so a failed one counts too.
+  sent: number;
+  lastSentAt: string;
 }
 
 export interface WatchStreakState {

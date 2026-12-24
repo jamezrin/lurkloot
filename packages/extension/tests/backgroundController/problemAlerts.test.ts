@@ -367,7 +367,7 @@ describe("sign-in alerts", () => {
 
   it("reaches a notification channel with the platform and the account", async () => {
     const test = setup(
-      { notifications: { discord: { webhookUrl: WEBHOOK } } },
+      { notifications: { ...DEFAULT_SETTINGS.notifications, discord: { webhookUrl: WEBHOOK } } },
       { notificationFetch: async () => new Response(null, { status: 204 }) },
     );
     await test.run(accepted, 1);
@@ -467,7 +467,7 @@ describe("alerts a channel could not deliver", () => {
     let answer = first;
     let wait = async () => undefined as void;
     const test = setup(
-      { notifications: { discord: { webhookUrl: WEBHOOK } } },
+      { notifications: { ...DEFAULT_SETTINGS.notifications, discord: { webhookUrl: WEBHOOK } } },
       {
         notificationFetch: async () => answer(),
         wait: () => wait(),
@@ -641,7 +641,7 @@ describe("alerts a channel could not deliver", () => {
       let availability: CredentialAvailability = { status: "available" };
       let answer = offline;
       const test = setup(
-        { notifications: { discord: { webhookUrl: WEBHOOK } } },
+        { notifications: { ...DEFAULT_SETTINGS.notifications, discord: { webhookUrl: WEBHOOK } } },
         {
           capabilities: { browserTabs: false },
           checkCredentialAvailability: async () => availability,

@@ -38,7 +38,7 @@ Add `--help` to any command to see its options. With Docker, put the command aft
 - **It signs in with its own login.** It does not use a browser's session. See [Sign in to the CLI](/guide/headless/sign-in).
 - **It always watches in the background.** There is no video, no tab and no ads. If background watching stops counting, it keeps retrying rather than opening a tab.
 - **Campaign discovery depends on the Twitch sign-in.** Browser sign-in and imported credentials see every campaign. Code sign-in only sees campaigns you have already started, plus those it finds on live channels of the games you list.
-- **No desktop notifications.** Claims and other events go to its log, and to Activity in its app. It can post reward, no-drops and problem alerts to Discord: see [Discord notifications](/guide/settings/discord-notifications).
+- **No desktop notifications.** Claims and other events go to its log, and to Activity in its app. It can send reward, no-drops and problem alerts to Discord, ntfy, Telegram or an address of your own: see [Send alerts to other apps](/guide/settings/notifications).
 - **Some settings do not exist.** Anything about tabs, pausing while you watch, and auto-start. See [All settings](/guide/settings/reference).
 
 The full list is in [Ways to run Lurkloot](/guide/getting-started/ways-to-run).
@@ -59,6 +59,7 @@ To find out, Lurkloot asks GitHub for the latest release, up to three times a da
 - Claiming Twitch drops from the CLI alone, on a live account.
 - Twitch's live connection (instant channel-point claims) with code and browser sign-ins.
 - Keeping [watch streaks](/guide/farming/watch-streaks). Seeing your streaks works with every sign-in, but Twitch counting a stream the CLI watched for one has not been confirmed.
+- [Earning points on a second channel](/guide/farming/watchlist#points-on-a-second-channel) of your Watchlist.
 - NoPixel with sign-ins other than credentials imported from the extension.
 
 If you try one of these, a [bug report](/guide/troubleshooting/report-a-problem), or a note that it worked, helps.

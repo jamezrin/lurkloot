@@ -82,6 +82,8 @@ export type StreamerItem = {
   imageUrl?: string;
   // The channel has turned channel points off, so watching it earns none.
   pointsOff?: boolean;
+  // Watched for channel points beside the channel being farmed (#1458).
+  alsoWatched?: boolean;
 };
 // A Streaks row as the popup shows it: what the Watchlist read adds to it.
 export type WatchStreakRowView = WatchStreakRow & {

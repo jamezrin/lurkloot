@@ -149,7 +149,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     capabilities: CLI_CAPABILITIES,
     // Node's fetch, for the notification channels. Each channel's adapter
     // builds the URL and the request options (core/src/notifications/),
-    // redirect: "error" included.
+    // redirect: "manual" included.
     notifications: { fetch: (url, init) => fetch(url, init), accountName: options.accountName },
     storage: {
       loadSettings: async () => (lastSettings = await settingsStore.load()),

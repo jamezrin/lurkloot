@@ -312,6 +312,7 @@ describe("control plane message allow-list", () => {
         "selectRewardLane",
         "setAutomation",
         "setPlatformEnabled",
+        "switchChannel",
         "testNotificationChannel",
         "tickNow",
         "updateIdleWatchlist",
@@ -329,6 +330,7 @@ describe("control plane message allow-list", () => {
     { type: "updateIdleWatchlist", platform: "kick", channel: "someone", action: "add" },
     { type: "claimReward", platform: "twitch", campaignId: "c", rewardId: "r" },
     { type: "selectRewardLane", platform: "twitch", campaignId: "c", track: "t", lane: "l" },
+    { type: "switchChannel", platform: "twitch", channel: "someone" },
     { type: "searchCategories", platform: "twitch", query: "valorant" },
     { type: "dismissCriticalFailure", platform: "kick" },
     { type: "removeCompletedCampaigns", platform: "twitch", campaignIds: ["c"] },
@@ -821,7 +823,12 @@ describe("the list of accounts", () => {
           deviceLogin: null,
         },
       ],
-      notificationChannels: { discord: { environmentFields: [] } },
+      notificationChannels: {
+        discord: { environmentFields: [] },
+        ntfy: { environmentFields: [] },
+        telegram: { environmentFields: [] },
+        webhook: { environmentFields: [] },
+      },
       deviceLogins: { twitch: null, kick: null },
     });
     // It picks safe fields only, never the platform's user id.

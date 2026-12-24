@@ -75,7 +75,13 @@ export interface AdapterOperationOptions {
 
 export interface ChannelPointsClaimOptions extends AdapterOperationOptions {
   claimId?: string;
+  // The channel the bonus must belong to. Without a claimId, nothing is claimed
+  // when the lookup answers for another one.
   channelId?: string;
+  // Uses the credentials at hand: no token is renewed and no page is opened, so
+  // a refusal rejects. The transport's own recovery from a transient error or an
+  // unknown stored query still applies.
+  bestEffort?: true;
 }
 
 export interface ChannelCheckRequest {
@@ -174,7 +180,7 @@ export interface WatchStreakSource {
   // One minute watched. Rejects when the platform does not accept it. An
   // accepted event proves nothing about the streak.
   sendEvent(
-    entry: WatchStreakEntry,
+    channel: Pick<WatchStreakEntry, "channelId" | "login" | "stream">,
     accountId: string,
     options?: AdapterOperationOptions,
   ): Promise<void>;

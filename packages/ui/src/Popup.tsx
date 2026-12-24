@@ -22,6 +22,7 @@ import type {
   CategorySearchResult,
   CliCredentialBlob,
   DiagnosticsExport,
+  ChannelSwitchResult,
   RewardLaneSelection,
   RuntimeMessage,
   RuntimeSnapshot,
@@ -39,6 +40,7 @@ import type {
   TwitchExtensionProviderId,
   WatchSourceId,
 } from "@lurkloot/shared/models";
+import { secondChannelWatched } from "@lurkloot/shared/secondChannel";
 import { DEFAULT_SETTINGS, mergeSettings, type SettingsPatch } from "@lurkloot/shared/settings";
 import {
   buildSettingsExportPayload,
@@ -170,6 +172,7 @@ import { IdleWatchlistPanel } from "./idleWatchlist";
 import { signedInStreakList } from "./watchStreakHistory";
 import { AccountProgressSlot } from "./accountProgress";
 import { CombinedDropsPage } from "./combinedDrops";
+import { canSwitchChannel } from "./channelSwitch";
 import { CompactFrame, PopupLoadingShell } from "./compactFrame";
 import type { FrameProps } from "./frame";
 import { WindowLoading } from "./windowLoading";
@@ -1445,6 +1448,16 @@ export function PopupFrame({
     }
   }
 
+  // Moves the drop to another channel. The strip shows the answer; a poll shows
+  // the channel it went to.
+  async function switchChannel(channel: string): Promise<ChannelSwitchResult | undefined> {
+    try {
+      return await sendChange<ChannelSwitchResult>({ type: "switchChannel", platform, channel });
+    } finally {
+      pollSnapshot();
+    }
+  }
+
   // Undoes the pause caused by manually closing the managed watch tab. Keeps
   // the user's enabled/running settings untouched — only the pause is cleared.
   async function resumeAfterManualClose(): Promise<void> {
@@ -1597,7 +1610,10 @@ export function PopupFrame({
     }
     return { select: selectRewardLane, pending, failed: failedRewardLanes };
   }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
-  const watchlistStatusNow = useWatchlistStatusNow(snapshot?.state.watchlistStatus?.[platform]);
+  const watchlistStatusNow = useWatchlistStatusNow(
+    snapshot?.state.watchlistStatus?.[platform],
+    snapshot?.state.secondChannels?.[platform],
+  );
   useCampaignHistoryClock(snapshot?.state.campaignHistory?.[platform]);
   useCampaignHoldClock(snapshot, platform);
 
@@ -1859,6 +1875,12 @@ export function PopupFrame({
     subscriptionChoice,
   };
   const watchlistChannels = settings.platform[platform].watchlistChannels;
+  const secondChannel = secondChannelWatched(
+    settings,
+    snapshot.state,
+    platform,
+    watchlistStatusNow,
+  )?.login;
   const idleWatchlist = watchlistChannels.map((username) =>
     streamerItemFromFallback(
       username,
@@ -1866,6 +1888,7 @@ export function PopupFrame({
       t,
       snapshot.state.watchlistStatus?.[platform],
       watchlistStatusNow,
+      secondChannel,
     ),
   );
   const screenshotWatchlist = watchlistShot
@@ -2201,6 +2224,13 @@ export function PopupFrame({
       farmingChannel,
       supplementalName: supplementalProvider ? t(supplementalProvider.navKey) : undefined,
       chatPresence: snapshot.state.chatPresence?.[platform],
+      channelSwitch:
+        session.channel && canSwitchChannel(session, snapshot.state.campaigns[platform])
+          ? {
+              scope: accountVisitsRef.current[platform],
+              run: () => switchChannel(session.channel!.username),
+            }
+          : undefined,
       accountProgress: (
         <AccountProgressSlot
           poll={snapshot.state.accountProgress?.[platform]}

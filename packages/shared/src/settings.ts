@@ -123,6 +123,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       watchStreakDefault: "picked",
       watchStreakChannels: [],
       watchStreakIgnoredChannels: [],
+      watchlistSecondChannel: false,
       alwaysEnterChat: false,
     },
     kick: {
@@ -300,6 +301,10 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
           DEFAULT_ENGINE_SETTINGS.platform.twitch.joinRaids,
         ),
         ...normalizeWatchStreakSettings(platform?.twitch),
+        watchlistSecondChannel: booleanOr(
+          platform?.twitch?.watchlistSecondChannel,
+          DEFAULT_ENGINE_SETTINGS.platform.twitch.watchlistSecondChannel,
+        ),
       },
       kick: {
         enabled: booleanOr(platform?.kick?.enabled, DEFAULT_ENGINE_SETTINGS.platform.kick.enabled),

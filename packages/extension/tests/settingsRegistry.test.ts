@@ -181,6 +181,7 @@ describe("settings registry", () => {
         "twitch.autoClaimChannelPoints",
         "twitch.joinRaids",
         "twitch.watchStreakDefault",
+        "twitch.watchlistSecondChannel",
         "twitch.alwaysEnterChat",
         "twitch.watchSourcePriority.order",
         "twitch.rewards.campaigns",
@@ -231,6 +232,7 @@ describe("notification channels in the settings registry", () => {
         spec.titleKey,
         spec.descriptionKey,
         spec.unauthorizedKey,
+        ...(spec.destinationKey ? [spec.destinationKey] : []),
         ...spec.fields.flatMap((field) => [
           field.invalidKey,
           ...(field.labelKey ? [field.labelKey] : []),

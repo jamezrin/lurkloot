@@ -130,6 +130,26 @@ describe("a settings hub view", () => {
     });
   });
 
+  // A token is only good for the address it was saved with (#1450), so neither is
+  // ever written beside another version of the other.
+  it("writes a notification channel as a whole", async () => {
+    const channel = (topicUrl: string, accessToken: string) => ({
+      notifications: { ntfy: { topicUrl, accessToken } },
+    });
+    const { memory, twitch } = setup(channel("https://old.example/t", ""));
+    const patched = twitch.view.applyPatch!(await twitch.view.load(), {
+      notifications: { ntfy: { topicUrl: "https://new.example/t" } },
+    });
+    // Meanwhile the file gets a token for the old server.
+    memory.edit(channel("https://old.example/t", "tk_old"));
+    memory.edit({ notifications: { webhook: { url: "https://hooks.example/" } } });
+    await twitch.view.save(patched);
+    expect(memory.of("twitch").notifications).toMatchObject({
+      ntfy: { topicUrl: "https://new.example/t", accessToken: "" },
+      webhook: { url: "https://hooks.example/" },
+    });
+  });
+
   it("judges a patched save by the settings it patched, not a later load", async () => {
     const { memory, twitch } = setup();
     const current = await twitch.view.load();

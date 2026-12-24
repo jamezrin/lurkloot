@@ -198,7 +198,7 @@ account:
   `categories`, `favouriteCategories`,
   `blockedCategories`, `subscribedRewardMarks`, `skippedRewards` and `alwaysEnterChat`. A Twitch account also has
   `autoClaimChannelPoints`, `channelPointsPushClaim`, `joinRaids`, `strictCampaignAvailability`,
-  `endingBeforeDailyRewards`, `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has
+  `endingBeforeDailyRewards`, `watchlistSecondChannel`, `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has
   `autoClaimChallenges`.
 
 A setting left out has its default, never another account's value, and an account without an entry
@@ -383,7 +383,7 @@ Without `--account`, both commands also work before the first sign-in: a platfor
 uses the settings its first account will have, and `--account` also takes that account's id.
 
 An import keeps the comments of `config.json`, as any [save](#config) does, and the entries of other
-accounts. Neither command handles [notification channels](#discord-notifications): an export leaves
+accounts. Neither command handles [notification channels](#notification-channels): an export leaves
 them out, and an import keeps the local ones.
 
 ### Settings with limited CLI support
@@ -419,6 +419,17 @@ Reading the account's streak list was verified live with all three Twitch sign-i
 watch events that keep a streak was verified with a browser session only, not yet with a CLI
 sign-in. `lurkloot run --once` does not keep streaks. Configs that still use `watchlistStreakChannels`
 or the `watchStreak*` tuning load with a warning.
+
+### A second Watchlist channel
+
+Twitch pays channel points on two channels at once. With `"watchlistSecondChannel": true` in the
+Twitch account's entry (off by default), the CLI also watches the next live Watchlist channel while it
+watches another one, and claims its bonus when `autoClaimChannelPoints` is on. It never opens a video
+stream there and never slows Drops down. A watch streak that is due takes the place first.
+
+The CLI cannot see what you watch yourself. While you watch Twitch elsewhere on the same account, one
+of the channels may earn nothing. Not yet verified with a CLI sign-in, like the watch events for
+streaks, and `lurkloot run --once` does not do it.
 
 ## Twitch Extensions
 
@@ -896,7 +907,7 @@ codes; a failed device login has the same ones in `errorCode`:
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,
 `removeCompletedCampaigns` (`platform` and a list of `campaignIds`), `selectRewardLane`,
-`searchCategories`, `dismissCriticalFailure`, the settings
+`switchChannel` (`platform` and the `channel` login to leave), `searchCategories`, `dismissCriticalFailure`, the settings
 messages `saveSettings`, `updateIdleWatchlist`, `setPlatformEnabled`, `setAutomation`
 and `setTwitchExtensionEnabled`, and the activity messages `getActivity`,
 `getActivitySessions` and `clearActivity`. The provider toggle takes
@@ -1109,36 +1120,61 @@ different user to add one. In Docker, reuse the same volume and container. Use
 Twitch and Kick can see accounts sharing a connection and may take action against them.
 See the [multi-account guide](https://lurkloot.jamezrin.com/guide/accounts/multiple-accounts).
 
-## Discord notifications
+## Notification channels
 
-The CLI has no desktop notifications, but it can post the alerts that
+The CLI has no desktop notifications, but it can send the alerts that
 `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` turn on (reward earned
 or claimed, Kick challenge rewards, no drops left, an account that needs to sign in
-again, farming that keeps failing) to a Discord channel webhook. Anyone in the
-channel can see the account username when it is known. Set
-`settings.notifications.discord.webhookUrl` in `config.json`, or the
-`LURKLOOT_DISCORD_WEBHOOK_URL` environment variable, which takes precedence, is
-never written to `config.json`, and makes the field read-only in the app
-(compose.yaml passes it through from `.env`). An empty value leaves it off.
+again, farming that keeps failing) to Discord, ntfy, Telegram and a JSON webhook.
+Anyone who can read them there can see the account username when it is known. Each
+channel is off while its settings are empty. Set them in `config.json`, in the app,
+or with environment variables:
 
-- Only `https://discord.com/api/webhooks/<id>/<token>` URLs (also
-  `discordapp.com`, `canary.` and `ptb.`, and an optional `thread_id`) are
-  accepted. A config or variable that is not one stops the CLI with a message
-  naming the setting, never the URL.
-- The URL is a credential for the channel: `config export` leaves it out,
-  `config import` keeps the local one, `validate-config` masks it, and
-  diagnostic exports redact it.
-- `serve` answers `{ "type": "testNotificationChannel", "channel": "discord" }`
-  (the app's **Send test**) with `{ ok: true }` or `{ ok: false, reason }`, and
-  its session view lists the fields the environment sets, per channel
-  (`notificationChannels.discord.environmentFields`), never a value.
-- Delivery limits apply per account. Each can send 30 messages per 10 minutes, with a queue of
-  10, the same alert at most once per 10 minutes, and an 8 s timeout. A 429
-  asking for 5 s or less is retried once after that wait; any other 429
-  pauses posting for Discord's Retry-After, at least 60 s and at most an
-  hour. A network failure, 403 or 5xx is retried once, then pauses posting
-  for 60 s, doubling up to an hour while it keeps failing, and posting
-  resumes on its own afterwards. A 401 or 404 stops posting until the URL
+| `settings.notifications` | Variable | Value |
+| --- | --- | --- |
+| `discord.webhookUrl` | `LURKLOOT_DISCORD_WEBHOOK_URL` | `https://discord.com/api/webhooks/<id>/<token>`, also on `discordapp.com`, `canary.` and `ptb.`, with an optional `thread_id`. |
+| `ntfy.topicUrl` | `LURKLOOT_NTFY_TOPIC_URL` | `https://ntfy.sh/<topic>`, or the same on any `http` or `https` server. |
+| `ntfy.accessToken` | `LURKLOOT_NTFY_ACCESS_TOKEN` | An access token (`tk_…`), for a topic that needs one. |
+| `telegram.botToken` | `LURKLOOT_TELEGRAM_BOT_TOKEN` | The bot's token from @BotFather. |
+| `telegram.chatId` | `LURKLOOT_TELEGRAM_CHAT_ID` | The chat's numeric ID, or the `@name` of a public channel or group. |
+| `webhook.url` | `LURKLOOT_WEBHOOK_URL` | Any `http` or `https` address, without a user name, password or fragment. |
+
+A variable takes precedence over `config.json`, is never written to it, and makes
+the field read-only in the app (compose.yaml passes them through from `.env`). The
+[user guide](https://lurkloot.jamezrin.com/guide/settings/notifications) explains
+how to set each channel up, and documents the webhook's JSON body.
+
+- A value that is not valid stops the CLI with a message naming the setting or the
+  variable, never the value. A channel that is only partly set up, such as a bot
+  token without a chat ID, logs a warning at startup and in `validate-config`.
+- The addresses and tokens are credentials: `config export` leaves them out,
+  `config import` keeps the local ones, `validate-config` masks them, and
+  diagnostic exports redact them. `serve` never sends one back; its snapshot names
+  the ones that are set (`storedNotificationSecrets`).
+- An ntfy access token only goes to the server it was saved for. `serve` removes it
+  when a change through the control plane moves `topicUrl` to another scheme, host
+  or port and does not set a token itself. For the same reason both variables go
+  together: `LURKLOOT_NTFY_ACCESS_TOKEN` alone is an error, and with
+  `LURKLOOT_NTFY_TOPIC_URL` alone a token in `config.json` is not used.
+- Redirects are never followed, on any channel: enter the final address.
+- An older version refuses a config with a channel it does not know, even an empty
+  one. Before you go back to one, remove the `ntfy`, `telegram` and `webhook` blocks.
+- `serve` answers `{ "type": "testNotificationChannel", "channel": "discord" }` (or
+  `ntfy`, `telegram`, `webhook`; the app's **Send test**) with `{ ok: true }` or
+  `{ ok: false, reason }`, plus the `status` the service answered with and, when the
+  answer says it, the `problem` to fix: `access`, `destination` or `redirect`. It
+  never returns the service's answer itself. The list of accounts names the fields
+  the environment sets, per channel (`notificationChannels.<id>.environmentFields`),
+  never a value.
+- Delivery limits apply per account and channel. Each can send 30 messages per 10
+  minutes, with a queue of 10, the same alert at most once per 10 minutes, and an 8 s
+  timeout. A 429 asking for 5 s or less is retried once after that wait; any other
+  429 pauses the channel for the time it asks for, at least 60 s and at most an
+  hour. A network failure, a 5xx, a redirect, or an answer that may pass by itself
+  (such as Discord's 403, or a 404 from a webhook) is retried once, then pauses the
+  channel for 60 s, doubling up to an hour while it keeps failing, and sending
+  resumes on its own afterwards. A setup the service refuses (a deleted Discord
+  webhook, a wrong token, an unknown Telegram chat) is not used again until it
   changes or a test succeeds. The log says when alerts are dropped.
 
 ## Event logging

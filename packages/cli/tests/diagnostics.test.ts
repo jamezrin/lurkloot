@@ -183,6 +183,49 @@ describe("CLI diagnostics", () => {
     expect(events[0]?.message).toBe("Final teardown report");
   });
 
+  // The caller only knows the config as it was at the start, and the address of
+  // a user's own server has no shape the shared redaction could know (#1450).
+  it("keeps out a notification channel's address that was saved after the start", async () => {
+    const address = "https://hooks.example/lurkloot/s3cr3t-path";
+    const configPath = join(dir, "config.json");
+    await writeFile(
+      configPath,
+      JSON.stringify({ settings: { notifications: { webhook: { url: address } } } }),
+    );
+    const transport = idleTransport();
+    const createAdapter = transport.createAdapter;
+    let emitDiagnostic: EventEmitter | undefined;
+    transport.createAdapter = (platform, emit, settings) => {
+      if (platform === "kick") emitDiagnostic = emit;
+      return createAdapter(platform, emit, settings);
+    };
+    vi.mocked(transport.dispose).mockImplementation(async () => {
+      emitDiagnostic?.({
+        ...diagnostic(`Failed at ${address}`),
+        platform: "kick",
+        code: "kick_fetch_summary",
+      });
+    });
+    const running = serveLoop({
+      binding: { host: "127.0.0.1", port: 0 },
+      describeCredentials: noCredentials,
+      appRoot: null,
+      configPath,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
+      statePath,
+      storage: loopStorage({ diagnostics: historyStore() }, "kick"),
+      checkCredentialAvailability: async () => ({ status: "available" }),
+      ...accountsOn(transport, ["kick"]),
+      logger,
+    });
+    await vi.waitFor(() => expect(emitDiagnostic).toBeDefined());
+    process.emit("SIGTERM");
+    await running;
+    const { events } = await loadDiagnostics(historyStore());
+    expect(events.map(({ message }) => message)).toContain("[redacted]");
+    expect(JSON.stringify(events)).not.toContain("s3cr3t-path");
+  });
+
   it("uses a readable report when the diagnostics file is missing or corrupt", async () => {
     expect(await loadDiagnostics(historyStore())).toEqual({ events: [] });
     await writeFile(stateSidecarPath(statePath, "diagnostics"), "{broken");

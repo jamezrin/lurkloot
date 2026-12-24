@@ -15,7 +15,7 @@ The extension uses the Twitch and Kick sessions already signed in to your browse
 
 The desktop app also checks GitHub for updates, which you can turn off in its tray menu. See [Updates](/guide/desktop/using#updates). So does the CLI, and you can [turn that off](/guide/headless/config#checking-for-new-versions) too.
 
-The CLI and the desktop app can also post your reward, no-drops and problem alerts to a Discord channel, but only to a webhook you add yourself. Anyone who can read that channel can see the account username when Lurkloot knows it. See [Discord notifications](/guide/settings/discord-notifications).
+The CLI and the desktop app can also send your reward, no-drops and problem alerts to Discord, ntfy, Telegram or an address of your own, but only to what you set up yourself. Anyone who can read them there can see the account username when Lurkloot knows it. See [Send alerts to other apps](/guide/settings/notifications#what-stays-private).
 
 The [privacy policy](/privacy) has the full details.
 

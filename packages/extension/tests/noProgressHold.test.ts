@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative, resolve } from "node:path";
-import { heldLogins, noProgressEntries } from "@lurkloot/core/noProgressHold";
+import { heldLoginGroups, heldLogins, noProgressEntries } from "@lurkloot/core/noProgressHold";
 
 const record = {
   campaignId: "campaign",
@@ -33,6 +33,23 @@ describe("no-progress hold", () => {
   it("holds only the entries that have not expired", () => {
     expect(heldLogins(record.channels, Date.parse("2026-12-01T12:00:00.000Z"))).toEqual(["held"]);
     expect(heldLogins(record.channels, Date.parse("2026-12-01T12:30:00.000Z"))).toEqual([]);
+  });
+
+  // The user leaving a channel is no evidence that it does not pay (#1456).
+  it("puts the channels the user left before those that stalled", () => {
+    const now = Date.parse("2026-12-01T12:00:00.000Z");
+    const entries = [
+      ...record.channels,
+      { login: "left", until: "2026-12-01T12:10:00.000Z", stalls: 0 },
+      { login: "left-long-ago", until: "2026-12-01T11:10:00.000Z", stalls: 0 },
+    ];
+    expect(heldLoginGroups(entries, now)).toEqual([new Set(["left"]), new Set(["held"])]);
+    expect(heldLoginGroups(entries, now, "current")).toEqual([
+      new Set(["left"]),
+      new Set(["held", "current"]),
+    ]);
+    // Watched again since, and it stalls now.
+    expect(heldLoginGroups(entries, now, "left")).toEqual([new Set(), new Set(["held", "left"])]);
   });
 
   // The scheduler owns the record (docs/architecture.md, "no-progress hold").
