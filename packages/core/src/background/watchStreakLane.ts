@@ -180,7 +180,9 @@ export function createWatchStreakLane<S extends EngineSettings>(
   const userWatches = new Map<Platform, Map<string, number>>();
   // What the user plays is only known in memory, so it is unknown at first.
   const startedAt = Date.now();
-  // Failed second-channel events in a row, and when the last one failed.
+  // Failed second-channel events in a row, and when the last one failed. In
+  // memory: a restart ends the rest, after which the lane is silent for
+  // WATCH_CREDIT_SETTLE_MS and fails at most as often again.
   const secondFailures = new Map<Platform, { count: number; at: number }>();
   // Moved by every abort (shutdown, host reset), and captured before a run
   // loads anything, so one that straddles an abort never reads or commits.

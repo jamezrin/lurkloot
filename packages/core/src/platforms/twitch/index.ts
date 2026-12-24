@@ -4178,6 +4178,7 @@ export class TwitchAdapter implements PlatformAdapter {
       channelId = context.data?.community?.channel?.id;
       claimId = context.data?.community?.channel?.self?.communityPoints?.availableClaim?.id;
       if (!channelId || !claimId) return false;
+      if (providedChannelId && channelId !== providedChannelId) return false;
     }
 
     // With whatever token is held: getting one could open a page.

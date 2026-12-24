@@ -1580,7 +1580,10 @@ export function PopupFrame({
     }
     return { select: selectRewardLane, pending, failed: failedRewardLanes };
   }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
-  const watchlistStatusNow = useWatchlistStatusNow(snapshot?.state.watchlistStatus?.[platform]);
+  const watchlistStatusNow = useWatchlistStatusNow(
+    snapshot?.state.watchlistStatus?.[platform],
+    snapshot?.state.secondChannels?.[platform],
+  );
   useCampaignHistoryClock(snapshot?.state.campaignHistory?.[platform]);
 
   if (!snapshot) {

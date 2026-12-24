@@ -577,6 +577,19 @@ describe("A second Watchlist channel", () => {
     expect(claim).not.toHaveBeenCalled();
   });
 
+  it("tries again after a restart, at most three more times before it rests", async () => {
+    const { minutes, source, restart } = scenario({
+      onSend: async () => {
+        throw new Error("refused");
+      },
+    });
+    await minutes(10);
+    expect(source.sendEvent).toHaveBeenCalledTimes(3);
+    restart();
+    await minutes(20);
+    expect(source.sendEvent).toHaveBeenCalledTimes(6);
+  });
+
   it("says once in the log which channel it chose", async () => {
     const { minutes, env, watchlist } = scenario();
     await minutes(8);
@@ -756,6 +769,61 @@ describe("The second channel's bonus", () => {
     await vi.waitFor(() => expect(run.claim).toHaveBeenCalledTimes(2));
     expect(run.claim.mock.calls[1]![1]).not.toHaveProperty("bestEffort");
     second.resolve(true);
+    await settle(run);
+  });
+
+  it("names the channel it may claim for in every look", async () => {
+    const run = scenario();
+    await run.minutes(3);
+    await settle(run);
+    expect(run.claim).toHaveBeenCalledOnce();
+    expect(run.claim.mock.calls[0]![1]).toMatchObject({ channelId: "a-id", bestEffort: true });
+    expect(run.claim.mock.calls[0]![1]).not.toHaveProperty("claimId");
+  });
+
+  it("is not claimed for a live connection that was replaced while it waited", async () => {
+    const run = scenario();
+    await run.env.controller.ensureAlarm();
+    await settle(run);
+    await run.minutes(3);
+    await settle(run);
+    run.claim.mockClear();
+    const farmed = deferred<boolean>();
+    run.claim.mockImplementation(async () => farmed.promise);
+    const job = run.env.controller.runTwitchChannelPointsClaim();
+    await vi.waitFor(() => expect(run.claim).toHaveBeenCalledOnce());
+    run.env.channelPointsPushController.emitClaim({ claimId: "claim-a", channelId: "a-id" });
+    // The notice is read and waits for the farmed channel's claim.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    Object.assign(run.env.twitch, { channelPointsPushRevision: Symbol("replaced") });
+    farmed.resolve(true);
+    await job;
+    await settle(run);
+    expect(run.claim).toHaveBeenCalledOnce();
+  });
+
+  it("is dropped when the option is turned off, and the farmed channel's claim goes on", async () => {
+    const run = scenario();
+    const farmed = deferred<boolean>();
+    const second = deferred<boolean>();
+    const signals = new Map<string, AbortSignal | undefined>();
+    run.claim.mockImplementation(async ({ username }, options) => {
+      signals.set(username, options?.signal);
+      return username === "a" ? second.promise : farmed.promise;
+    });
+    await run.minutes(3);
+    await vi.waitFor(() => expect(signals.has("a")).toBe(true));
+    const job = run.env.controller.runTwitchChannelPointsClaim();
+    await vi.waitFor(() => expect(signals.has("farmed")).toBe(true));
+    const saved = run.env.controller.handleMessage({
+      type: "saveSettings",
+      settingsPatch: { platform: { twitch: { watchlistSecondChannel: false } } },
+    });
+    await vi.waitFor(() => expect(signals.get("a")?.aborted).toBe(true));
+    expect(signals.get("farmed")?.aborted).toBe(false);
+    second.resolve(false);
+    farmed.resolve(true);
+    await Promise.all([job, saved]);
     await settle(run);
   });
 });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TWITCH_ALARM_NAME, TWITCH_CHANNEL_POINTS_ALARM_NAME } from "@lurkloot/core/controller";
+import { ChannelPointsClaimGate } from "@lurkloot/core/background/channelPoints";
 import type {
   ChannelCandidate,
   ExtensionSettings,
@@ -15,6 +16,45 @@ import {
 } from "../helpers/backgroundController";
 
 // Twitch channel points: the job, claim-only runs and the push observer.
+
+describe("the claim gate", () => {
+  // The check and the admission are one step: a pause between them would let a
+  // job or a tick in, and two claims would run together.
+  it("admits a push claim at once, so a job started in the same moment skips", async () => {
+    const gate = new ChannelPointsClaimGate();
+    const push = deferred<boolean>();
+    const job = vi.fn(async () => true);
+    const pushed = gate.afterRunning(() => push.promise);
+    await expect(gate.unlessRunning(job)).resolves.toBe(false);
+    expect(job).not.toHaveBeenCalled();
+    push.resolve(true);
+    await expect(pushed).resolves.toBe(true);
+  });
+
+  it("lets no job in between the end of a claim and the push claim waiting for it", async () => {
+    const gate = new ChannelPointsClaimGate();
+    const first = deferred<boolean>();
+    let running = 0;
+    let most = 0;
+    const claim = async () => {
+      most = Math.max(most, (running += 1));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      running -= 1;
+      return true;
+    };
+    const tick = gate.unlessRunning(() => first.promise);
+    const pushed = gate.afterRunning(claim);
+    first.resolve(true);
+    // A job at every step of the handover.
+    const jobs: Promise<boolean>[] = [];
+    for (let step = 0; step < 20; step += 1) {
+      jobs.push(gate.unlessRunning(claim));
+      await Promise.resolve();
+    }
+    await Promise.all([tick, pushed, ...jobs]);
+    expect(most).toBe(1);
+  });
+});
 
 describe("background controller", () => {
   afterEach(() => {

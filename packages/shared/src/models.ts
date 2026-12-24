@@ -1106,7 +1106,8 @@ export interface SecondChannelWatch {
   // Lowercase.
   login: string;
   displayName?: string;
-  // Watch events since this channel was chosen.
+  // Watch events attempted since this channel was chosen, and the last one's
+  // time. Stored before the event goes out, so a failed one counts too.
   sent: number;
   lastSentAt: string;
 }

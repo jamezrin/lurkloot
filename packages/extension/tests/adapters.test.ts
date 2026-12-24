@@ -7544,7 +7544,7 @@ describe("TwitchAdapter integrity recovery", () => {
 
     // The second channel's claim (#1458) must never open a page for a token.
     it.each(["ChannelPointsContext", "ClaimCommunityPoints"])(
-      "makes one plain attempt at a best-effort claim when %s is rejected",
+      "renews no token for a best-effort claim when %s is rejected",
       async (rejected) => {
         const ensureIntegrity = integrityCallback();
         const { fetcher, attempts } = rejectFirst(rejected, () => ({
@@ -7585,6 +7585,30 @@ describe("TwitchAdapter integrity recovery", () => {
       ).resolves.toBe(true);
       expect(operations).toEqual(["ClaimCommunityPoints"]);
       expect(ensureIntegrity).not.toHaveBeenCalled();
+    });
+
+    it("claims nothing when the login now belongs to another channel", async () => {
+      const operations: string[] = [];
+      const fetcher = jsonFetcher((_url, init) => {
+        operations.push(operation(init));
+        return {
+          data: {
+            community: {
+              channel: {
+                id: "another-id",
+                self: { communityPoints: { availableClaim: { id: "claim-id" } } },
+              },
+            },
+          },
+        };
+      });
+      await expect(
+        twitchAdapter(fetcher, integrityCallback()).claimChannelPoints(
+          { platform: "twitch", username: "creator", url: "https://www.twitch.tv/creator" },
+          { bestEffort: true, channelId: "channel-id" },
+        ),
+      ).resolves.toBe(false);
+      expect(operations).toEqual(["ChannelPointsContext"]);
     });
 
     it("propagates a second channel-points rejection without a third attempt", async () => {
