@@ -187,6 +187,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         watchStreakDefault: "picked",
         watchStreakChannels: ["rivalspilot", "lootforge", "starboundkat"],
         watchStreakIgnoredChannels: [],
+        watchlistSecondChannel: false,
         categoryMode: "include",
         rewardFilter: defaultRewardFilter("twitch"),
         unlinkedCampaigns: "include",

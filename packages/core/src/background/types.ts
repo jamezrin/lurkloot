@@ -15,6 +15,7 @@ import type {
   Platform,
   PlaybackTelemetry,
   SchedulerState,
+  SecondChannelWatch,
   TablessHeartbeatCadence,
   WatchSession,
 } from "@lurkloot/shared/models";
@@ -433,6 +434,9 @@ export interface ControllerCalls<S extends EngineSettings> {
   twitchChannelPointsPushEpoch(): number;
   registerTwitchChannelPointsEffects(executor: TickEffectExecutor): TickEffectExecutor;
   runTwitchChannelPointsClaim(): Promise<void>;
+  // After an event for the second channel: claims its bonus when it is time to
+  // look for one. Returns at once; the claim is background work.
+  claimSecondChannelPoints(platform: Platform, watch: SecondChannelWatch): void;
 
   // chatPresence.ts
   chatPresenceEpochs(platforms: readonly Platform[]): Partial<Record<Platform, number>>;

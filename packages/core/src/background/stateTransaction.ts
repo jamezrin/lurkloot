@@ -75,6 +75,7 @@ const STREAK_PLATFORM_SETTING_KEYS = new Set([
   "watchStreakDefault",
   "watchStreakChannels",
   "watchStreakIgnoredChannels",
+  "watchlistSecondChannel",
 ]);
 
 // Whether moving a campaign into `group` leaves its reward kinds as they were.

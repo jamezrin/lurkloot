@@ -165,6 +165,7 @@ const ENTRIES: Record<
       }),
     ),
   }),
+  secondChannels: shape({ accountId: text, channelId: text, login: text, sent: count }),
   raidJoins: listOf(text),
   chatPresence: shape({ state: text }),
 };

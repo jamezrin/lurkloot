@@ -59,6 +59,7 @@ To find out, Lurkloot asks GitHub for the latest release, up to three times a da
 - Claiming Twitch drops from the CLI alone, on a live account.
 - Twitch's live connection (instant channel-point claims) with code and browser sign-ins.
 - Keeping [watch streaks](/guide/farming/watch-streaks). Seeing your streaks works with every sign-in, but Twitch counting a stream the CLI watched for one has not been confirmed.
+- [Earning points on a second channel](/guide/farming/watchlist#points-on-a-second-channel) of your Watchlist.
 - NoPixel with sign-ins other than credentials imported from the extension.
 
 If you try one of these, a [bug report](/guide/troubleshooting/report-a-problem), or a note that it worked, helps.

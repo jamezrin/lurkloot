@@ -198,7 +198,7 @@ account:
   `categories`, `favouriteCategories`,
   `blockedCategories`, `subscribedRewardMarks` and `alwaysEnterChat`. A Twitch account also has
   `autoClaimChannelPoints`, `channelPointsPushClaim`, `joinRaids`, `strictCampaignAvailability`,
-  `endingBeforeDailyRewards`, `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has
+  `endingBeforeDailyRewards`, `watchlistSecondChannel`, `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has
   `autoClaimChallenges`.
 
 A setting left out has its default, never another account's value, and an account without an entry
@@ -419,6 +419,17 @@ Reading the account's streak list was verified live with all three Twitch sign-i
 watch events that keep a streak was verified with a browser session only, not yet with a CLI
 sign-in. `lurkloot run --once` does not keep streaks. Configs that still use `watchlistStreakChannels`
 or the `watchStreak*` tuning load with a warning.
+
+### A second Watchlist channel
+
+Twitch pays channel points on two channels at once. With `"watchlistSecondChannel": true` in the
+Twitch account's entry (off by default), the CLI also watches the next live Watchlist channel while it
+watches another one, and claims its bonus when `autoClaimChannelPoints` is on. It never opens a video
+stream there and never slows Drops down. A watch streak that is due takes the place first.
+
+The CLI cannot see what you watch yourself. While you watch Twitch elsewhere on the same account, one
+of the channels may earn nothing. Not yet verified with a CLI sign-in, like the watch events for
+streaks, and `lurkloot run --once` does not do it.
 
 ## Twitch Extensions
 

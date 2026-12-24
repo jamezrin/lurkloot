@@ -174,6 +174,9 @@ export function defaultConfigJsonc(): string {
       // enabling under "twitchExtensions" below.
       "watchSourcePriority": ${json(twitch.watchSourcePriority)},
       "watchlistChannels": ${json(twitch.watchlistChannels)},
+      // While one channel is watched, also watch the next live Watchlist channel
+      // for channel points. Watch streaks go first.
+      "watchlistSecondChannel": ${json(twitch.watchlistSecondChannel)},
       // Keeps Twitch watch streaks in the background while Drops go on.
       // "picked" keeps only "watchStreakChannels", "watchlist" every Watchlist
       // channel and "all" every streak on the account. The two lists win over

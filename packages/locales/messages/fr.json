@@ -2555,6 +2555,18 @@
   "watchStreakDefaultDescription": {
     "message": "Quelles flammes sont activées au départ. Une chaîne basculée à la main garde le réglage choisi."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "Gagner des points de chaîne sur une deuxième chaîne"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Pendant que Lurkloot regarde une chaîne, il regarde aussi la prochaine chaîne en direct de votre liste de visionnage pour ses points de chaîne. Les séries de visionnage passent en premier."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Aussi regardée"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot regarde aussi cette chaîne pour ses points de chaîne, en plus de celle qu'il regarde en ce moment."
+  },
   "watchStreakKeeping": {
     "message": "Maintenue"
   },

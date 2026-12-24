@@ -61,7 +61,12 @@ describe("adapter-backed settings (#1090)", () => {
 
   it("reports nothing an adapter offers", () => {
     const settings = settingsWith(
-      { alwaysEnterChat: true, watchStreakDefault: "all", watchStreakChannels: ["a"] },
+      {
+        alwaysEnterChat: true,
+        watchStreakDefault: "all",
+        watchStreakChannels: ["a"],
+        watchlistSecondChannel: true,
+      },
       { alwaysEnterChat: true },
     );
     for (const platform of PLATFORMS) {
@@ -77,6 +82,7 @@ describe("adapter-backed settings (#1090)", () => {
         alwaysEnterChat: true,
         watchStreakDefault: "watchlist",
         watchStreakChannels: ["a"],
+        watchlistSecondChannel: true,
       },
       { alwaysEnterChat: true },
     );
@@ -91,6 +97,7 @@ describe("adapter-backed settings (#1090)", () => {
       },
       expect.objectContaining({ key: "platform.twitch.watchStreakDefault" }),
       expect.objectContaining({ key: "platform.twitch.watchStreakChannels" }),
+      expect.objectContaining({ key: "platform.twitch.watchlistSecondChannel" }),
     ]);
     // Kick settings have no Twitch-only fields, so only its own key applies.
     expect(

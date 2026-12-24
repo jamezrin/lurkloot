@@ -2555,6 +2555,18 @@
   "watchStreakDefaultDescription": {
     "message": "Które płomienie są włączone od początku. Kanał, który sam przełączysz, zostaje w ustawionym stanie."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "Zdobywaj punkty kanału na drugim kanale"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Gdy Lurkloot ogląda jeden kanał, ogląda też kolejny nadający na żywo kanał z Watchlist dla jego punktów kanału. Serie oglądania mają pierwszeństwo."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Także oglądany"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot ogląda też ten kanał dla jego punktów kanału, oprócz tego, który ogląda teraz."
+  },
   "watchStreakKeeping": {
     "message": "Podtrzymywane"
   },

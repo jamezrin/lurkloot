@@ -2555,6 +2555,18 @@
   "watchStreakDefaultDescription": {
     "message": "哪些火焰按钮默认开启。你自己切换过的频道会保持你设定的状态。"
   },
+  "watchlistSecondChannelTitle": {
+    "message": "在第二个频道赚取频道点数"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Lurkloot 观看一个频道时，也会同时观看“观看列表”中下一个正在直播的频道，以获取其频道点数。观看连续记录优先。"
+  },
+  "watchlistAlsoWatching": {
+    "message": "同时观看"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "除了当前观看的频道，Lurkloot 还会同时观看此频道，以获取其频道点数。"
+  },
   "watchStreakKeeping": {
     "message": "正在保持"
   },

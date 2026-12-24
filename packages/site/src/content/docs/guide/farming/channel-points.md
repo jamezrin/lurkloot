@@ -13,13 +13,14 @@ Every Twitch channel Lurkloot watches earns you that channel's channel points, w
 
 ## Settings
 
-These are in Settings under the Twitch section. The first two are on by default, and **Join raids** is off:
+These are in Settings under the Twitch section:
 
-| Setting | What it does |
-| --- | --- |
-| **Auto-claim channel points** | Claims the bonus chest on the channel being watched. |
-| **Claim channel points from live events** | Claims the bonus as soon as Twitch offers it. Turn this off and Lurkloot checks once a minute instead. |
-| **Join raids** | Joins the raid when the channel being watched raids another one. |
+| Setting | Default | What it does |
+| --- | --- | --- |
+| **Auto-claim channel points** | On | Claims the bonus chest on the channel being watched. |
+| **Claim channel points from live events** | On | Claims the bonus as soon as Twitch offers it. Turn this off and Lurkloot checks once a minute instead. |
+| **Join raids** | Off | Joins the raid when the channel being watched raids another one. See [Raids](#raids). |
+| **Earn points on a second channel** | Off | Also watches a live Watchlist channel for its points. See [Points on a second channel](/guide/farming/watchlist#points-on-a-second-channel). |
 
 ## Raids
 
@@ -44,16 +45,17 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
     "twitch": {
       "autoClaimChannelPoints": true,
       "channelPointsPushClaim": true,
-      "joinRaids": true
+      "joinRaids": true,
+      "watchlistSecondChannel": true
     }
   }
 }
 ```
 
-`channelPointsPushClaim` is **Claim channel points from live events** and `joinRaids` is **Join raids**, which is off unless you turn it on.
+`channelPointsPushClaim` is **Claim channel points from live events**, `joinRaids` is **Join raids**, and `watchlistSecondChannel` is **Earn points on a second channel**. The last two are off unless you turn them on.
 
 ## Things to know
 
-- Points are earned only on channels Lurkloot is actually watching. To earn on your favourite channels when there are no drops, add them to your [Watchlist](/guide/farming/watchlist).
+- Points are earned only on channels Lurkloot is actually watching. To earn on your favourite channels when there are no drops, add them to your [Watchlist](/guide/farming/watchlist). To earn on one of them while a drop is being farmed, turn on **Earn points on a second channel** too.
 - Twitch counts two channels at a time. While Lurkloot keeps two [watch streaks](/guide/farming/watch-streaks) on other channels, the channel it is watching may earn no points for a few minutes.
 - This page is about Twitch. Kick channels can have channel points of their own, but Lurkloot does not show or manage them, and Kick has no bonus chest to claim.

@@ -12,6 +12,7 @@ import { normalizeCriticalHealth } from "@lurkloot/shared/criticalHealth";
 import { isRecord } from "@lurkloot/shared/records";
 import { currentReasonCode } from "@lurkloot/shared/events";
 import { normalizeWatchStreakState } from "./watchStreaks";
+import { normalizeSecondChannels } from "./secondChannel";
 import { normalizeRemovedCampaigns } from "./removedCampaigns";
 import { normalizeCampaignAccounts, normalizeCampaignHistory } from "./campaignHistory";
 import { normalizeCampaignHolds } from "./campaignHolds";
@@ -165,6 +166,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
       ? normalizedCriticalHealth
       : undefined;
   const watchStreaks = normalizeStoredWatchStreaks(stored?.watchStreaks);
+  const secondChannels = normalizeSecondChannels(stored?.secondChannels);
   const removedCampaigns = normalizeRemovedCampaigns(stored?.removedCampaigns);
   const obtainedRewardTimes = normalizeObtainedRewardTimes(stored?.obtainedRewardTimes);
   const campaignHistory = normalizeCampaignHistory(stored?.campaignHistory);
@@ -189,6 +191,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
     campaigns: normalizeStoredCampaigns({ ...DEFAULT_STATE.campaigns, ...stored?.campaigns }),
     ...(criticalHealth ? { criticalHealth } : {}),
     ...(watchStreaks ? { watchStreaks } : { watchStreaks: undefined }),
+    ...(secondChannels ? { secondChannels } : { secondChannels: undefined }),
     ...(removedCampaigns ? { removedCampaigns } : { removedCampaigns: undefined }),
     ...(obtainedRewardTimes ? { obtainedRewardTimes } : { obtainedRewardTimes: undefined }),
     ...(campaignHistory ? { campaignHistory } : { campaignHistory: undefined }),

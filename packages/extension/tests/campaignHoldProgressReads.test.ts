@@ -17,6 +17,9 @@ import {
 // What the real adapters say about the farmed campaign's progress, and what a
 // failed read means for setting it aside (#1448).
 
+// Hours of ticks take seconds, and longer on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));

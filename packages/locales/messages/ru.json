@@ -2555,6 +2555,18 @@
   "watchStreakDefaultDescription": {
     "message": "Какие огоньки включены сразу. Канал, который вы переключили вручную, остаётся в том состоянии, которое вы задали."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "Получать баллы канала на втором канале"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Пока Lurkloot смотрит один канал, он также смотрит следующий канал из списка просмотра, на котором идёт стрим, ради его баллов канала. Серии просмотра имеют приоритет."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Также смотрит"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot также смотрит этот канал ради его баллов канала, помимо того, который смотрит сейчас."
+  },
   "watchStreakKeeping": {
     "message": "Поддерживается сейчас"
   },

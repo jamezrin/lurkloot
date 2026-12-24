@@ -181,6 +181,7 @@ describe("settings registry", () => {
         "twitch.autoClaimChannelPoints",
         "twitch.joinRaids",
         "twitch.watchStreakDefault",
+        "twitch.watchlistSecondChannel",
         "twitch.alwaysEnterChat",
         "twitch.watchSourcePriority.order",
         "twitch.rewards.campaigns",
