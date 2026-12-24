@@ -2752,6 +2752,24 @@ which set their headers directly:
 - The video CDN (`https://*.ttvnw.net/*`) is a required host permission, granted at install like Twitch and Kick, so turning Twitch on never prompts for it.
 - Further platform hosts outside `*.twitch.tv` / `*.kick.com` are also required at install: Twitch's static CDN (`https://*.jtvnw.net/*`), Twitch CDN (`https://*.twitchcdn.net/*`, including Kasada for CLI credential export), Amazon IVS (`https://*.live-video.net/*`, Kick livestream playback and Twitch player device-config), and Twitch Extensions (`https://*.ext-twitch.tv/*`). They avoid a later privilege escalation when farming or UI paths need them.
 
+### Rejected farming requests (#1482)
+
+A platform can reject farming requests as signed out or blocked while its sign-in check passes.
+Auth health cannot show that, because the check rewrites it on every tick. So the failure belongs to
+critical health: a refresh or tick that ends in an auth rejection counts as failing, and about 45
+minutes of it flags the platform and sends the `farming_stopped` alert. One rejected refresh leaves
+auth health as it is. When the sign-in really is gone, the next check says so, the platform is
+suspended and the count starts over.
+
+`discovery.ts` also spaces the refreshes out after such a rejection: 1, 2, 4 minutes and so on, up to
+30 (`nextRetryAfter`). `discoveryRejectionWait` is read by `runTick`, which skips the refresh and
+keeps the failed attempt as the lane's last one, so the ticks between still count as failing. Farming
+goes on from an older snapshot if there is one. A refresh that gets through or fails in another way
+ends the wait, as does anything that invalidates the lane, such as new credentials in the browser. A
+manual refresh, which `serve` also sends after a sign-in, a resume, a channel switch and dismissing the
+failure prompt do not wait. A separate `lurkloot auth` command cannot end a running engine's wait. The wait is in memory, so a restarted worker tries at once.
+`rejectedFarmingRequests.test.ts` drives eight hours of rejected ticks.
+
 ## Kick Integration
 
 `KickAdapter` uses Kick JSON APIs. Native fetch (the CLI's `http` transport and
@@ -3095,7 +3113,9 @@ engine, the popup and the CLI read the same answer.
   unknown zone. `normalizeWatchPauseSchedule` (every host's merge) falls back to defaults and
   switches a schedule with any issue off, so the engine never runs one. The popup editor
   (`packages/ui/src/watchPauseSettings.tsx`) saves only a valid draft and shows the issue; the CLI
-  config rejects one with an error naming the field.
+  config rejects one with an error naming the field. A settings import that switches off a pause the
+  file had on returns `watchPauseTurnedOff` from `parseSettingsImportPayload`, and the popup says so
+  beside the import button (#1494).
 - **Windows.** Each window belongs to the local date it starts on. A start after the end crosses
   midnight and ends on the next date. The start is inclusive and the end exclusive.
 - **Daylight saving.** Times are wall-clock times in the zone. A time the clock skips (spring
@@ -3317,9 +3337,9 @@ has a detector of its own. `packages/core/src/core/problemAlerts.ts` is a pure f
 accepted commit's auth health and `criticalHealth` flag to an alert, and
 `packages/core/src/background/problemAlerts.ts` runs it from an after-commit hook. So every writer of
 those states is covered (the auth probe, the page-context accounting) and a rolled-back tick alerts
-about nothing. A tick's own rejection writes auth health too, but does not lead to an alert while
-the checks pass: the next accepted check clears it, and the failure detector leaves auth rejections
-out. It is the only writer of `SchedulerState.problemAlerts`.
+about nothing. A tick's own rejection writes auth health too, but never leads to a sign-in alert while
+the checks pass, since the next accepted check clears it. If the rejections last, the failure
+detector flags them and the alert is `farming_stopped` (see "Rejected farming requests"). It is the only writer of `SchedulerState.problemAlerts`.
 
 - **What means "sign in again".** `invalid_credentials` on every host. `missing_credentials` only
   where the credentials port sets `platformRemovesCredentials`: a browser cookie that is gone was

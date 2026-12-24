@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "Tento soubor není platný export nastavení Lurkloot."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Nastavení bylo naimportováno, ale „$1“ bylo vypnuto, protože jeho časy nebo časové pásmo nelze použít."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot nemohl exportovat nastavení. Zkuste to znovu."
   },

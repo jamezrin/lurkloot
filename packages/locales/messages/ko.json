@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "해당 파일은 유효한 Lurkloot 설정 내보내기가 아닙니다."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "설정을 가져왔지만, 시간 또는 시간대를 사용할 수 없어 “$1” 설정이 꺼졌습니다."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot가 설정을 내보내지 못했습니다. 다시 시도하세요."
   },

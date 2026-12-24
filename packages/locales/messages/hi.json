@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "वह फ़ाइल एक मान्य Lurkloot सेटिंग्स निर्यात नहीं है।"
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "सेटिंग्स आयात हो गईं, लेकिन सेटिंग “$1” बंद कर दी गई क्योंकि उसके समय या समय क्षेत्र का उपयोग नहीं किया जा सकता।"
+  },
   "settingsExportFailed": {
     "message": "Lurkloot आपकी सेटिंग्स निर्यात नहीं कर सका। फिर से कोशिश करें।"
   },

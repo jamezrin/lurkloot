@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "Цей файл не є коректним експортом налаштувань Lurkloot."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Налаштування імпортовано, але параметр «$1» вимкнено, оскільки його час або часовий пояс не можна використати."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot не зміг експортувати налаштування. Спробуйте ще раз."
   },

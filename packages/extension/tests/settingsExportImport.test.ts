@@ -52,6 +52,34 @@ describe("settings export/import", () => {
     });
   });
 
+  describe("reports whether the import turned the daily pause off", () => {
+    const importPause = (watchPauseSchedule?: Record<string, unknown>) =>
+      parseSettingsImportPayload({
+        kind: SETTINGS_EXPORT_KIND,
+        settings: watchPauseSchedule ? { watchPauseSchedule } : {},
+      }).watchPauseTurnedOff;
+    const usable = { enabled: true, start: "22:00", end: "06:00", timeZone: "Europe/Madrid" };
+
+    it.each([{ start: "24:00" }, { end: "22:00" }, { timeZone: "Bad/Zone" }])(
+      "says so for a pause that was on with %j",
+      (unusable) => {
+        expect(importPause({ ...usable, ...unusable })).toBe(true);
+      },
+    );
+
+    it("stays quiet when the pause is imported as it was", () => {
+      expect(importPause(usable)).toBe(false);
+    });
+
+    it("stays quiet when the pause was already off in the file", () => {
+      expect(importPause({ ...usable, enabled: false, start: "24:00" })).toBe(false);
+    });
+
+    it("stays quiet when the file has no daily pause", () => {
+      expect(importPause()).toBe(false);
+    });
+  });
+
   it("round-trips a customized settings object", () => {
     const settings = mergeSettings({
       ...DEFAULT_SETTINGS,

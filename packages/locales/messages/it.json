@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "Quel file non è un'esportazione di impostazioni Lurkloot valida."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Impostazioni importate, ma l'impostazione «$1» è stata disattivata perché i suoi orari o il suo fuso orario non sono utilizzabili."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot non è riuscito a esportare le tue impostazioni. Riprova."
   },

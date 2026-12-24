@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "هذا الملف ليس تصديرًا صالحًا لإعدادات Lurkloot."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "تم استيراد الإعدادات، لكن تم تعطيل الإعداد «$1» لأن أوقاته أو منطقته الزمنية لا يمكن استخدامها."
+  },
   "settingsExportFailed": {
     "message": "تعذّر على Lurkloot تصدير إعداداتك. حاول مرة أخرى."
   },

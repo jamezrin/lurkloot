@@ -22,7 +22,7 @@ It is in Settings, next to **Pause when watching manually**. Turn on **Daily wat
 
 Below the fields, Lurkloot shows when the next pause starts, or when the current one ends. If the start and end are the same, or the time zone is not one it knows (such as Europe/Madrid or UTC), it says so and keeps your last working schedule.
 
-If you import settings with a time or time zone Lurkloot cannot read, or with the same start and end, **Daily watch pause** is turned off and anything unreadable goes back to its default. When you turn it on again, check **From**, **Until** and **Time zone** right away, because the pause applies as soon as you switch it on.
+If you import settings with a time or time zone Lurkloot cannot read, or with the same start and end, **Daily watch pause** is turned off and anything unreadable goes back to its default. A note under **Import / export settings** tells you when that happens. When you turn it on again, check **From**, **Until** and **Time zone** right away, because the pause applies as soon as you switch it on.
 
 ## While it is paused
 

@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "Diese Datei ist kein gültiger Lurkloot-Einstellungsexport."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Einstellungen importiert, aber die Einstellung „$1“ wurde ausgeschaltet, weil ihre Uhrzeiten oder ihre Zeitzone nicht verwendet werden können."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot konnte deine Einstellungen nicht exportieren. Versuche es erneut."
   },

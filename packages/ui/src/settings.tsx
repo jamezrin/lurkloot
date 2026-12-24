@@ -24,6 +24,7 @@ import {
 } from "./settingsRegistry";
 import { resetPatch, type ShownScope } from "./accountSettings";
 import {
+  type AppliedSettingsImport,
   hasSettingsActions,
   SettingsActions,
   settingsActionsSearchText,
@@ -97,9 +98,9 @@ export function SettingsView({
   onExportCredentials?: () => void | Promise<void>;
   // Optional: download the current settings as a portable JSON file.
   onExportSettings?: () => void | Promise<void>;
-  // Optional: prompt for a settings file and apply it. Resolves false when the
+  // Optional: prompt for a settings file and apply it. Resolves null when the
   // user cancels the file picker, throws when the file is invalid/corrupt.
-  onImportSettings?: () => Promise<boolean>;
+  onImportSettings?: () => Promise<AppliedSettingsImport | null>;
   onReset?: () => Promise<void>;
   exportConfirmationResetKey: number;
   compatibilityRegistry?: PopupCompatibilityRegistry;
