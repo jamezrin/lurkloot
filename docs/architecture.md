@@ -2361,11 +2361,16 @@ The scheduler therefore keeps a *campaign hold* per campaign
   time that was really watched (`uncreditedWatch`): the channel live, and the
   heartbeat or the playback healthy. It waits in `uncheckedMs` until a good
   reading decides about it, so checks that cannot read the progress delay the
-  evidence and never prevent it. One reading answers for five minutes at most,
-  because a longer gap can hide a computer that slept or a platform that was
-  down. A pause and a sign-out never count. Watchlist sessions, supplemental sources
-  and rewards that watching does not advance have no reading, so they never
-  have a record. This is not a failure: `criticalHealth` does not read it.
+  evidence and never prevent it. A channel can stall on such a check, and the
+  hold then starts on the evidence of the good readings before it: waiting for a
+  stall on a good reading could take forever. The time runs to the end of each
+  check, so a channel search after the reading counts too. That does not add up:
+  over a whole round it is one search at most. One reading answers for five
+  minutes at most, because a longer gap can hide a computer that slept or a
+  platform that was down. A pause and a sign-out never count. Watchlist
+  sessions, supplemental sources and rewards that watching does not advance have
+  no reading, so they never have a record. This is not a failure:
+  `criticalHealth` does not read it.
 - **Readings that are not good.** An adapter that could not read the farmed
   campaign's progress says so with `DropCampaign.progressUnread`: on Twitch when
   the read of the running session fails or has no minutes, and for a reward
@@ -2405,7 +2410,9 @@ The scheduler therefore keeps a *campaign hold* per campaign
 - **Next round.** Once a campaign is in doubt, the channels already tried go
   last in selection and in discovery (`triedChannels`), the one tried longest
   ago first, so a campaign with many channels goes on where it stopped instead
-  of starting over.
+  of starting over. Both go by the records `currentCampaignHolds` keeps:
+  discovery can stop at the first live channel, and selection cannot choose one
+  that it left out.
 - **Release.** `currentCampaignHolds` drops a record when the reading of any
   reward of the campaign rises above the highest one seen, which is a credited
   minute, when its reward is claimed, expired or gone, and when a repeating
