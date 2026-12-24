@@ -37,7 +37,18 @@ To send alerts to Discord, ntfy, Telegram or your own webhook, add the [variable
 LURKLOOT_DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/…
 ```
 
-If you downloaded `compose.yaml` before Lurkloot could send to ntfy, Telegram or a webhook, download it again, or add their variables under `environment` in yours. You can also set everything in the web app instead. See [Send alerts to other apps](/guide/settings/notifications).
+If you downloaded `compose.yaml` before Lurkloot could send to ntfy, Telegram or a webhook, add the lines for the services you use under `environment:` in yours:
+
+```yaml
+    environment:
+      LURKLOOT_NTFY_TOPIC_URL: ${LURKLOOT_NTFY_TOPIC_URL:-}
+      LURKLOOT_NTFY_ACCESS_TOKEN: ${LURKLOOT_NTFY_ACCESS_TOKEN:-}
+      LURKLOOT_TELEGRAM_BOT_TOKEN: ${LURKLOOT_TELEGRAM_BOT_TOKEN:-}
+      LURKLOOT_TELEGRAM_CHAT_ID: ${LURKLOOT_TELEGRAM_CHAT_ID:-}
+      LURKLOOT_WEBHOOK_URL: ${LURKLOOT_WEBHOOK_URL:-}
+```
+
+You can download the current `compose.yaml` instead, but keep a copy of yours first: downloading replaces the file and loses edits such as ports, volumes or a pinned version. You can also set everything in the web app instead. See [Send alerts to other apps](/guide/settings/notifications).
 
 To stop Lurkloot from [checking for new versions](/guide/headless/config#checking-for-new-versions), add `LURKLOOT_UPDATE_CHECK=0` there the same way. A `compose.yaml` from before this setting does not pass it on. With one, add `LURKLOOT_UPDATE_CHECK: "0"` under `environment:` in that file instead.
 
