@@ -13,6 +13,7 @@ import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
 import { useCampaignHistoryClock } from "./campaignHistoryClock";
+import { useChannelPointsBalanceClock } from "./channelPointsBalanceClock";
 import { RotateCcw } from "lucide-react";
 import type {
   AccountKeys,
@@ -1582,6 +1583,7 @@ export function PopupFrame({
   }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
   const watchlistStatusNow = useWatchlistStatusNow(snapshot?.state.watchlistStatus?.[platform]);
   useCampaignHistoryClock(snapshot?.state.campaignHistory?.[platform]);
+  useChannelPointsBalanceClock(snapshot?.state.channelPointsBalances?.[platform]);
 
   if (!snapshot) {
     return (

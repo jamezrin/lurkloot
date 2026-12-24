@@ -22,6 +22,9 @@ import {
   withWatchlistPictures,
 } from "../../ui/src/viewModels";
 import { useWatchlistStatusNow } from "../../ui/src/watchlistStatusClock";
+import { useChannelPointsBalanceClock } from "../../ui/src/channelPointsBalanceClock";
+import { formatRelative } from "../../ui/src/format";
+import { channelPointsBalanceView } from "@lurkloot/shared/channelPointsBalances";
 
 const t: TFunction = (key, substitutions) => {
   const value = Array.isArray(substitutions) ? substitutions.join(", ") : substitutions;
@@ -968,6 +971,53 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
   });
 });
 
+// Nothing else re-renders a quiet popup, as for the live badges above.
+describe("the age of a channel points balance (#1455)", () => {
+  it("appears and moves on with the same balances object", () => {
+    const start = Date.parse("2026-12-24T12:00:00.000Z");
+    vi.useFakeTimers({ now: start });
+    document.body.innerHTML = "<div id=app></div>";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const read = new Date(start - 119 * 60_000).toISOString();
+    const balances: ChannelPointsBalances = {
+      accountId: "7",
+      channels: {
+        alpha: { checkedAt: read, fetchedAt: read, points: 5 },
+        none: { checkedAt: read, fetchedAt: read, noPoints: true },
+        unread: { checkedAt: read },
+      },
+    };
+    let renders = 0;
+    function Age() {
+      useChannelPointsBalanceClock(balances);
+      renders += 1;
+      const view = channelPointsBalanceView(balances, "alpha", Date.now());
+      return (
+        <span>
+          {view.kind === "balance" && view.since ? formatRelative(view.since, t) : "current"}
+        </span>
+      );
+    }
+    const container = document.getElementById("app")!;
+    try {
+      act(() => {
+        root = createRoot(container);
+        root.render(<Age />);
+      });
+      act(() => vi.advanceTimersByTime(59_000));
+      expect(container.textContent).toBe("current");
+      expect(renders).toBe(1);
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(container.textContent).toBe("relativeAgo:2h");
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(container.textContent).toBe("relativeAgo:2h 1m");
+      expect(renders).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("watchlist channel points balances (#1455)", () => {
   const NOW = Date.now();
   const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -1047,6 +1097,8 @@ describe("watchlist channel points balances (#1455)", () => {
         points: 5,
       });
       expect(view("alpha", { auth: { status: "missing_credentials" } })).toBeUndefined();
+      // A credential changed: it may be another account's by now.
+      expect(view("alpha", { auth: { status: "checking" } })).toBeUndefined();
       expect(view("alpha", { auth: { status: "healthy", accountId: "8" } })).toEqual({
         kind: "unread",
       });
@@ -1075,5 +1127,3 @@ describe("watchlist channel points balances (#1455)", () => {
     });
   });
 });
-      // A credential changed: it may be another account's by now.
-      expect(view("alpha", { auth: { status: "checking" } })).toBeUndefined();

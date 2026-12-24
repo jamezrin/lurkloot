@@ -2929,7 +2929,8 @@ Balances are read only to be shown: nothing in farming, claiming or selection us
 - **Popup**: `watchlistPointsView` (`packages/ui/src/viewModels.ts`) turns the entry into `unread`,
   `none` or a balance (`channelPointsBalanceView`, `@lurkloot/shared/channelPointsBalances`), and
   `ChannelPointsBalance` in `idleWatchlist.tsx` shows it in the row. A balance shows its age when the
-  last read failed or is two hours old. A row that says **Points off** shows no balance, and an
+  last read failed or is two hours old. `useChannelPointsBalanceClock` re-renders when an age starts
+  to show or moves on by a minute, since an unchanged or missing snapshot does not. A row that says **Points off** shows no balance, and an
   unread one shows nothing while the platform is off or not signed in, as nothing is about to read it.
 
 ## Chat Presence
