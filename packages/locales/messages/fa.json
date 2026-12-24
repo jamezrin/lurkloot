@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "این فایل خروجی معتبر تنظیمات Lurkloot نیست."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "تنظیمات وارد شد، اما گزینه «$1» خاموش شد زیرا زمان‌ها یا منطقه زمانی آن قابل استفاده نیستند."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot نتوانست از تنظیماتتان خروجی بگیرد. دوباره تلاش کنید."
   },

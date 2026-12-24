@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "该文件不是有效的 Lurkloot 设置导出文件。"
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "设置已导入，但“$1”已被关闭，因为其时间或时区无法使用。"
+  },
   "settingsExportFailed": {
     "message": "Lurkloot 无法导出你的设置。请重试。"
   },

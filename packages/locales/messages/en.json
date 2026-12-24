@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "That file isn't a valid Lurkloot settings export."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Settings imported, but “$1” was turned off because its times or time zone can't be used."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot couldn't export your settings. Try again."
   },

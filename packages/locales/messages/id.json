@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "File itu bukan ekspor pengaturan Lurkloot yang valid."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Pengaturan diimpor, tetapi pengaturan “$1” dinonaktifkan karena waktu atau zona waktunya tidak dapat digunakan."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot tidak bisa mengekspor pengaturan. Coba lagi."
   },
