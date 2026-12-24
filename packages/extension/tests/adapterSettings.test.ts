@@ -61,7 +61,12 @@ describe("adapter-backed settings (#1090)", () => {
 
   it("reports nothing an adapter offers", () => {
     const settings = settingsWith(
-      { alwaysEnterChat: true, watchStreakDefault: "all", watchStreakChannels: ["a"] },
+      {
+        alwaysEnterChat: true,
+        watchStreakDefault: "all",
+        watchStreakChannels: ["a"],
+        watchlistSecondChannel: true,
+      },
       { alwaysEnterChat: true },
     );
     for (const platform of PLATFORMS) {
@@ -77,6 +82,7 @@ describe("adapter-backed settings (#1090)", () => {
         alwaysEnterChat: true,
         watchStreakDefault: "watchlist",
         watchStreakChannels: ["a"],
+        watchlistSecondChannel: true,
       },
       { alwaysEnterChat: true },
     );
@@ -91,6 +97,7 @@ describe("adapter-backed settings (#1090)", () => {
       },
       expect.objectContaining({ key: "platform.twitch.watchStreakDefault" }),
       expect.objectContaining({ key: "platform.twitch.watchStreakChannels" }),
+      expect.objectContaining({ key: "platform.twitch.watchlistSecondChannel" }),
     ]);
     // Kick settings have no Twitch-only fields, so only its own key applies.
     expect(
@@ -109,6 +116,19 @@ describe("adapter-backed settings (#1090)", () => {
       expect(requestedAdapterSettings("kick", settingsWith(), CLI_CAPABILITIES)).toEqual([]);
     },
   );
+
+  it("says that joining raids needs the live connection (#1457)", () => {
+    expect(
+      inertAdapterSettings(
+        "twitch",
+        settingsWith({ joinRaids: true }),
+        bareAdapter("twitch"),
+        CLI_CAPABILITIES,
+      ).map(({ message }) => message),
+    ).toEqual([
+      "Twitch on this host has no live push connection, so platform.twitch.joinRaids has no effect",
+    ]);
+  });
 
   it("leaves a setting whose host capability is missing to the host-wide report", () => {
     const settings = settingsWith({ alwaysEnterChat: true }, { alwaysEnterChat: true });

@@ -63,6 +63,7 @@ function pausedStartupSession(session: WatchSession): WatchSession {
     channel: undefined,
     campaignId: undefined,
     rewardId: undefined,
+    channelSwitch: undefined,
     tabId: undefined,
     tabManagedByExtension: undefined,
     playback: undefined,

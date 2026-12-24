@@ -11,6 +11,7 @@ import type { ActivityPage } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";
 import type { CriticalFailureReason } from "@lurkloot/shared/criticalHealth";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
+import { formatClockTime } from "./format";
 import { isRewardEvent, PROVIDER_LABELS, rewardTitle } from "./activityRewards";
 import { structuralShareById } from "./structuralShare";
 import type { TFunction } from "./types";
@@ -320,6 +321,11 @@ function formatCurrentActivity(
         name(event.data.campaignName),
         formatStopReason(event.data.reason, t),
       ]);
+    case "campaign_set_aside":
+      return t("activityCampaignSetAside", [
+        name(event.data.campaignName),
+        formatClockTime(Date.parse(event.data.until), undefined, Date.parse(event.at)),
+      ]);
     case "reward_claimed":
       return t("activityRewardClaimed", [event.data.rewardName, name(event.data.campaignName)]);
     case "interruption": {
@@ -442,6 +448,16 @@ export function buildActivityCard(
         tone: event.level === "error" ? "danger" : "warning",
         summary,
         chips: [formatStopReason(event.data.reason, t)],
+        reward: { name: event.data.rewardName, imageUrl: event.data.rewardImageUrl },
+        campaignName: event.data.campaignName,
+        campaignUrl: event.data.campaignUrl,
+      };
+    case "campaign_set_aside":
+      return {
+        icon: "triangle",
+        tone: "warning",
+        summary,
+        chips: [],
         reward: { name: event.data.rewardName, imageUrl: event.data.rewardImageUrl },
         campaignName: event.data.campaignName,
         campaignUrl: event.data.campaignUrl,

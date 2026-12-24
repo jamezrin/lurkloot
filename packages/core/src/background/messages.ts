@@ -1,5 +1,6 @@
 import type {
   CategorySearchResult,
+  ChannelSwitchResult,
   CoreRuntimeMessage,
   NotificationTestResult,
   PlaybackControl,
@@ -18,6 +19,7 @@ type MessageResult<S extends EngineSettings> =
   | CategorySearchResult
   | RewardCodeReveal
   | RewardLaneSelection
+  | ChannelSwitchResult
   | NotificationTestResult
   | void;
 type MessageRoutes<S extends EngineSettings> = {
@@ -46,6 +48,7 @@ export function createMessageHandler<S extends EngineSettings>(
     | "testNotificationChannel"
     | "setPlatformEnabled"
     | "snapshot"
+    | "switchChannel"
     | "tickInBackground"
     | "tickNow"
     | "updateIdleWatchlist"
@@ -66,6 +69,7 @@ export function createMessageHandler<S extends EngineSettings>(
     testNotificationChannel,
     setPlatformEnabled,
     snapshot,
+    switchChannel,
     tickInBackground,
     tickNow,
     updateIdleWatchlist,
@@ -99,6 +103,7 @@ export function createMessageHandler<S extends EngineSettings>(
       tickInBackground([message.platform], "manual_tick");
       return { selected };
     },
+    switchChannel: (message) => switchChannel(message),
     tickNow: () => tickNow(),
     // Reward codes (rewardCodes.ts).
     revealRewardCode: (message) => revealRewardCode(message),

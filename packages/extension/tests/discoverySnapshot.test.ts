@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   adapterFromDiscoverySnapshot,
   collectDiscoverySnapshot,
@@ -918,8 +918,9 @@ describe("collectDiscoverySnapshot", () => {
     const other = candidate("other");
 
     async function observed(
-      session: NonNullable<SchedulerState["sessions"]["kick"]>,
+      session: SchedulerState["sessions"]["kick"] | undefined,
       offline: string[] = [],
+      tried: string[] = [],
     ) {
       const checkChannels = vi.fn(async (requests: ChannelCheckRequest[]) => {
         const checks: Array<ChannelCheck | undefined> = [];
@@ -949,6 +950,12 @@ describe("collectDiscoverySnapshot", () => {
         new AbortController().signal,
         () => 1_000,
         false,
+        [],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        () => new Map([[campaign.id, tried]]),
       );
       return result.campaigns[0]?.candidates.map(
         ({ candidate, live }) => `${candidate.username}${live ? "" : " (offline)"}`,
@@ -1001,6 +1008,55 @@ describe("collectDiscoverySnapshot", () => {
       ]);
     });
 
+    it("reaches a channel the user left before one that stalled (#1456)", async () => {
+      const session = watchingCurrent({
+        noProgressChecks: 1,
+        noProgressChannels: {
+          campaignId: campaign.id,
+          rewardId: "reward",
+          channels: [
+            { login: "held", until: new Date(2_000).toISOString(), stalls: 1 },
+            { login: "other", until: new Date(2_000).toISOString(), stalls: 0 },
+          ],
+        },
+      });
+      expect(await observed(session)).toEqual(["current", "other"]);
+      expect(await observed(session, ["other"])).toEqual(["current", "other (offline)", "held"]);
+    });
+
+    it("looks past the channel the user asked to leave (#1456)", async () => {
+      const leaving = watchingCurrent({
+        channelSwitch: {
+          id: "press",
+          from: "current",
+          campaignId: campaign.id,
+          rewardId: "reward",
+        },
+      });
+      expect(await observed(leaving)).toEqual(["current", "held"]);
+      expect(await observed(leaving, ["held", "other"])).toEqual([
+        "current",
+        "held (offline)",
+        "other (offline)",
+      ]);
+    });
+
+    // #1448: a campaign that was set aside goes on with the channels it has
+    // not tried, so discovery has to reach them.
+    it("checks channels tried without credit last, the one tried longest ago first", async () => {
+      expect(await observed(undefined, [], [])).toEqual(["held"]);
+      expect(await observed(undefined, [], ["held"])).toEqual(["current"]);
+      expect(await observed(undefined, [], ["current", "other", "held"])).toEqual(["current"]);
+    });
+
+    it("still checks the current channel first when it was tried before", async () => {
+      expect(await observed(watchingCurrent(), [], ["current"])).toEqual(["current"]);
+      expect(await observed(watchingCurrent(), ["current"], ["current"])).toEqual([
+        "current (offline)",
+        "held",
+      ]);
+    });
+
     it("checks a channel whose hold has expired in its usual place", async () => {
       const session = watchingCurrent({
         noProgressChannels: {
@@ -1010,6 +1066,141 @@ describe("collectDiscoverySnapshot", () => {
         },
       });
       expect(await observed(session)).toEqual(["current"]);
+    });
+  });
+
+  // Discovery stops at the first live channel, so only a snapshot that was asked
+  // to look further can say that there is no other (#1456).
+  describe("a request to leave the current channel", () => {
+    const now = Date.parse("2026-12-01T12:00:00.000Z");
+    const drops: DropCampaign = {
+      id: "campaign",
+      platform: "twitch",
+      name: "Campaign",
+      status: "active",
+      startsAt: "2026-11-01T00:00:00.000Z",
+      endsAt: "2027-11-01T00:00:00.000Z",
+      rewards: [
+        {
+          id: "reward",
+          name: "Reward",
+          requiredMinutes: 60,
+          watchedMinutes: 10,
+          status: "in_progress",
+        },
+      ],
+    };
+    const candidate = (username: string): ChannelCandidate => ({
+      platform: "twitch",
+      username,
+      displayName: username,
+      url: `https://www.twitch.tv/${username}`,
+    });
+    const session = {
+      platform: "twitch" as const,
+      status: "watching" as const,
+      channel: candidate("one"),
+      campaignId: "campaign",
+      rewardId: "reward",
+      offlineChecks: 0,
+      playbackChecks: 0,
+      watchMode: "tabless" as const,
+    };
+    const request = { id: "press", from: "one", campaignId: "campaign", rewardId: "reward" };
+    const asked = { ...session, channelSwitch: request };
+
+    async function select(
+      collectedFor: SchedulerState["sessions"]["twitch"],
+      previous: SchedulerState["sessions"]["twitch"],
+    ) {
+      const adapter = {
+        platform: "twitch" as const,
+        refreshCampaigns: vi.fn(async () => [drops]),
+        listCandidateChannels: vi.fn(async () => [candidate("one"), candidate("two")]),
+        checkChannel: vi.fn(async (channel: ChannelCandidate) => ({
+          live: true,
+          categoryMatches: true,
+          candidate: channel,
+        })),
+        selectCandidateChannel: undefined,
+      };
+      const signal = new AbortController().signal;
+      const result = await collectDiscoverySnapshot(adapter, collectedFor, signal, () => now);
+      return selectWatchTargetFromSnapshot({
+        snapshot: { ...result, platform: "twitch", revision: 1, observedAt: now, complete: true },
+        previous,
+        previousCampaigns: [],
+        settings: mergeSettings({
+          platform: { twitch: { enabled: true, watchlistChannels: [] } },
+        } as never),
+        signal,
+      });
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("is not answered by a snapshot collected before it", async () => {
+      const result = await select(session, asked);
+      expect(result.decision.channel?.username).toBe("one");
+      // Not evaluated, so it stays for the tick of the press.
+      expect(result.channelSwitch).toBeUndefined();
+
+      const earlier = { ...asked, channelSwitch: { ...request, id: "earlier" } };
+      expect((await select(earlier, asked)).channelSwitch).toBeUndefined();
+    });
+
+    it("moves the drop once a snapshot looked further", async () => {
+      const result = await select(asked, asked);
+      expect(result.decision).toMatchObject({
+        channel: { username: "two" },
+        campaign: { id: "campaign" },
+        reward: { id: "reward" },
+        reasonCode: "channel_switched",
+      });
+      expect(result.channelSwitch).toBe("moved");
+    });
+
+    it("leaves another drop than the one the user asked about alone", async () => {
+      for (const other of [{ rewardId: "earlier" }, { campaignId: "earlier" }]) {
+        const about = { ...asked, channelSwitch: { ...request, ...other } };
+        const result = await select(about, about);
+        expect(result.decision.channel?.username).toBe("one");
+        expect(result.channelSwitch).toBe("answered");
+      }
+    });
+
+    it("never hands out a channel on hold for the reward", async () => {
+      const held = {
+        ...asked,
+        noProgressChannels: {
+          campaignId: "campaign",
+          rewardId: "reward",
+          channels: [{ login: "two", until: "2026-12-01T12:20:00.000Z", stalls: 1 }],
+        },
+      };
+      const result = await select(held, held);
+      expect(result.decision.channel?.username).toBe("one");
+      expect(result.channelSwitch).toBe("answered");
+
+      // A hold belongs to one reward.
+      const other = {
+        ...held,
+        noProgressChannels: { ...held.noProgressChannels, rewardId: "another" },
+      };
+      expect((await select(other, other)).decision.channel?.username).toBe("two");
+    });
+
+    it("lapses when the watch has already moved", async () => {
+      const moved = { ...asked, channel: candidate("two") };
+      const result = await select(moved, moved);
+      expect(result.decision.channel?.username).toBe("two");
+      expect(result.channelSwitch).toBe("answered");
     });
   });
 

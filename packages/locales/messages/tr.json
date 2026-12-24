@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Tümünü farm'la"
   },
+  "queueFixUndoSkips": {
+    "message": "Atlamaları geri al"
+  },
   "queueFixGames": {
     "message": "Oyunları aç"
   },
@@ -343,6 +346,24 @@
   },
   "watchingLabel": {
     "message": "İzleniyor"
+  },
+  "switchChannel": {
+    "message": "Kanal değiştir"
+  },
+  "switchChannelSearching": {
+    "message": "Başka bir kanal aranıyor…"
+  },
+  "switchChannelDone": {
+    "message": "Şu an $1 izleniyor"
+  },
+  "switchChannelNone": {
+    "message": "Şu an geçilecek başka bir kanal yok"
+  },
+  "switchChannelLimited": {
+    "message": "Çok fazla sekme açıldı. Daha sonra deneyin."
+  },
+  "switchChannelFailed": {
+    "message": "Kanal değiştirilemedi. Tekrar deneyin."
   },
   "farmingLabel": {
     "message": "Toplanıyor"
@@ -647,6 +668,12 @@
   "expired": {
     "message": "Süresi doldu"
   },
+  "campaignSetAside": {
+    "message": "$1 saatine kadar ertelendi, çünkü izlemek drop ilerlemesi kazandırmadı. Diğer kampanyalar önce gelir."
+  },
+  "campaignSetAsideFarming": {
+    "message": "İzlemek drop ilerlemesi kazandırmaz. Şu an farmlanacak başka bir şey olmadığı için izlenmeye devam ediyor."
+  },
   "excluded": {
     "message": "Gizlenenler"
   },
@@ -780,7 +807,7 @@
     "message": "Tarayıcı açıldığında otomatik olarak toplamaya başlar."
   },
   "notificationsDescription": {
-    "message": "Ödüller hazır olduğunda veya kampanyalar bittiğinde uyarılar."
+    "message": "Ödüller, biten kampanyalar ve ilgilenmenizi gerektiren sorunlar hakkında uyarılar."
   },
   "settingsGroupNotifications": {
     "message": "Bildirimler"
@@ -797,6 +824,12 @@
   "noDropsLeftDescription": {
     "message": "Toplanacak tüm droplar bittiğinde haber ver."
   },
+  "notifyProblemsTitle": {
+    "message": "Sorunlar"
+  },
+  "notifyProblemsDescription": {
+    "message": "Bir hesabın yeniden giriş yapması gerektiğinde veya farm çalışmayı durdurduğunda haber ver."
+  },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook'u"
   },
@@ -806,11 +839,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Bu bir Discord webhook URL'si değil. Kanalın Entegrasyonlar ayarlarından kopyalayın; https://discord.com/api/webhooks/ ile başlar."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "ntfy konusu"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Yukarıdaki uyarıları bir ntfy konusuna da gönderin; ntfy.sh üzerinde ya da kendi sunucunuzda. Açık bir konunun URL'sini bilen herkes onu okuyabilir, bu yüzden tahmin edilmesi zor bir konu adı seçin."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "Konu URL'si"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "Bu bir konu URL'si değil. Sunucunun adresi ile konunun adından oluşur, örneğin https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Erişim token'ı (yalnızca konu gerektiriyorsa)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "Bu bir ntfy erişim token'ı değil. ntfy hesabınızdan kopyalayın; tk_ ile başlar."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "ntfy sunucusu bu konuya erişimi reddetti. Erişim token'ını ve token'ın konuya yazma iznine sahip olup olmadığını kontrol edin."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "Bu adres mesajı ntfy konusu olarak kabul etmedi. Konu URL'sini kontrol edin."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram botu"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Yukarıdaki uyarıları kendi botunuz aracılığıyla bir Telegram sohbetine de gönderin. Botu @BotFather ile oluşturun, sonra ona bir mesaj gönderin ya da grubunuza ekleyin."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Bot token'ı"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "Bu bir bot token'ı değil. @BotFather'dan kopyalayın; bir sayı, iki nokta üst üste ve uzun bir koddan oluşur."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "Sohbet kimliği"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "Bu bir sohbet kimliği değil. Bir sayıdır; grup için eksi işaretiyle başlar, ya da herkese açık bir kanalın @name'idir."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram bu bot token'ını kabul etmiyor. @BotFather'dan yeniden kopyalayın."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "Bot bu sohbete yazamıyor. Sohbet kimliğini ve bota mesaj gönderip göndermediğinizi ya da botu gruba ekleyip eklemediğinizi kontrol edin."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON webhook'u"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Yukarıdaki her uyarıyı JSON olarak kendi adresinize de gönderin; örneğin bir ev otomasyon sunucusuna. Adresini yapıştırın ya da boş bırakın."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot bu adresi kullanamaz. http:// ya da https:// ile başlamalı ve içinde kullanıcı adı, parola ya da # bulunmamalıdır."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "Sunucu erişimi reddetti. URL'nin, gerekiyorsa anahtarıyla birlikte, eksiksiz olduğunu kontrol edin."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "Sunucunun bu adreste bir şeyi yok. URL'yi kontrol edin."
+  },
   "notificationChannelTestButton": {
     "message": "Test gönder"
   },
   "notificationChannelTestSent": {
-    "message": "Test mesajı gönderildi. Kanalı kontrol edin."
+    "message": "Test mesajı gönderildi. Ulaşıp ulaşmadığını kontrol edin."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord bu webhook'u artık kabul etmiyor. Silinmiş olabilir; yeni bir URL yapıştırın."
@@ -821,8 +917,23 @@
   "notificationChannelTestUnreachable": {
     "message": "$1 ile bağlantı kurulamadı. Bağlantınızı kontrol edip tekrar deneyin."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Sunucuya ulaşılamadı. Adresi, sunucunun çalıştığını ve Lurkloot'un çalıştığı yerden erişilebildiğini kontrol edin."
+  },
+  "notificationChannelTestServerError": {
+    "message": "Sunucu $1 hatasıyla yanıt verdi."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "Bu adres, Lurkloot'un takip etmediği başka bir adrese yönlendiriyor. Son adresi girin."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 test mesajını kabul etmedi."
+  },
+  "notificationChannelNotSaved": {
+    "message": "Kaydedilemedi: $1. Tekrar denemek için alanda Enter tuşuna basın."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "Kaydedilmiş erişim token'ı önceki sunucuya aitti, bu yüzden silindi. Bu sunucu gerektiriyorsa onun token'ını girin."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Lurkloot'un çalıştığı yerde $1 ile ayarlanır. Değiştirmek için orada düzenleyin."
@@ -1055,6 +1166,9 @@
   "campaignRejectionRewardTypesObtained": {
     "message": "Farm'ladığınız türlerdeki ödülleri kazanıldı."
   },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Yalnızca atladığınız ödüller kaldı."
+  },
   "campaignRejectionNoRewards": {
     "message": "Bu kampanyada farmlanabilir ödül yok."
   },
@@ -1099,6 +1213,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "Twitch bonus kullanılabilir olur olmaz al. Kapatırsanız yalnızca dakikada bir kontrol edilir."
+  },
+  "joinRaidsTitle": {
+    "message": "Baskınlara katıl"
+  },
+  "joinRaidsDescription": {
+    "message": "İzlenen kanal başka bir kanala baskın yaptığında baskına katıl. Bunun bonus puan verip vermeyeceğine Twitch karar verir. Lurkloot bu yüzden diğer kanala geçmez."
   },
   "alwaysEnterChatTitle": {
     "message": "Kanal sohbetine her zaman katıl"
@@ -1361,11 +1481,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 platformunda toplanacak başka drop kalmadı."
   },
+  "notificationSignInNeeded": {
+    "message": "Giriş gerekli"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "$1 hesabınızın oturumu kapandı. Farm yapmaya devam etmek için $1 hesabınıza yeniden giriş yapın."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farm çalışmayı durdurdu"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1 üzerindeki farm sürekli başarısız oluyor. Ne olduğunu görmek için Lurkloot'u açın."
+  },
   "notificationTestTitle": {
     "message": "Lurkloot test mesajı"
   },
   "notificationTestMessage": {
-    "message": "Ödül ve drop kalmadı uyarıları buraya gönderilecek."
+    "message": "Lurkloot uyarılarını buraya gönderecek."
   },
   "notificationCampaignEnds": {
     "message": "$1 bitiyor"
@@ -1657,6 +1789,9 @@
   },
   "activityFarmingStopped": {
     "message": "$2 üzerinde $1 toplanması durduruldu: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1, $2 saatine kadar ertelendi: izlemek drop ilerlemesi kazandırmadı."
   },
   "activityRewardClaimed": {
     "message": "$2 kampanyasından $1 alındı."
@@ -2432,6 +2567,21 @@
   "rewardMissed": {
     "message": "Zamanında kazanılmadı"
   },
+  "rewardSkip": {
+    "message": "Atla"
+  },
+  "rewardSkipNamed": {
+    "message": "Atla: $1"
+  },
+  "rewardSkipped": {
+    "message": "Atlandı"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Yine de farm'lanıyor: başka bir ödül önce buna ihtiyaç duyuyor"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "$1 atlamayı geri al"
+  },
   "rankReasonPinned": {
     "message": "$1. sıraya sabitlendi"
   },
@@ -2551,6 +2701,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "Hangi alev simgelerinin baştan açık olacağı. Kendiniz açıp kapattığınız bir kanal, ayarladığınız gibi kalır."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "İkinci bir kanaldan kanal puanı kazan"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Lurkloot bir kanalı izlerken, kanal puanları için İzleme listesindeki bir sonraki canlı kanalı da izler. İzleme serileri önceliklidir."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Ayrıca izleniyor"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot bu kanalı da, şu an izlediği kanalın yanında, kanal puanları için izler."
   },
   "watchStreakKeeping": {
     "message": "Şu an sürdürülüyor"
@@ -3067,6 +3229,12 @@
   },
   "appDismiss": {
     "message": "Kapat"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 yayınlandı."
+  },
+  "appUpdateHow": {
+    "message": "Nasıl güncellenir"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 kurulmaya hazır."

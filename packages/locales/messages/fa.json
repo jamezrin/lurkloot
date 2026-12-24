@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "فارم‌کردن همه"
   },
+  "queueFixUndoSkips": {
+    "message": "واگردانی ردشده‌ها"
+  },
   "queueFixGames": {
     "message": "رفتن به بازی‌ها"
   },
@@ -343,6 +346,24 @@
   },
   "watchingLabel": {
     "message": "در حال تماشا"
+  },
+  "switchChannel": {
+    "message": "تغییر کانال"
+  },
+  "switchChannelSearching": {
+    "message": "در حال جستجوی کانال دیگری…"
+  },
+  "switchChannelDone": {
+    "message": "اکنون در حال تماشای $1"
+  },
+  "switchChannelNone": {
+    "message": "در حال حاضر کانال دیگری برای تغییر وجود ندارد"
+  },
+  "switchChannelLimited": {
+    "message": "برگه‌های زیادی باز شده. بعداً دوباره امتحان کنید."
+  },
+  "switchChannelFailed": {
+    "message": "تغییر کانال انجام نشد. دوباره امتحان کنید."
   },
   "farmingLabel": {
     "message": "در حال فارم"
@@ -647,6 +668,12 @@
   "expired": {
     "message": "منقضی‌شده"
   },
+  "campaignSetAside": {
+    "message": "تا $1 کنار گذاشته شد، چون تماشای آن هیچ پیشرفتی در دراپ نداشت. کمپین‌های دیگر اولویت دارند."
+  },
+  "campaignSetAsideFarming": {
+    "message": "تماشای آن هیچ پیشرفتی در دراپ ایجاد نمی‌کند. با این حال تماشا می‌شود، چون در حال حاضر چیز دیگری برای فارم وجود ندارد."
+  },
   "excluded": {
     "message": "کنارگذاشته‌شده"
   },
@@ -780,7 +807,7 @@
     "message": "به‌محض بارگذاری افزونه، فارم را شروع کند."
   },
   "notificationsDescription": {
-    "message": "هشدار برای آماده‌شدن پاداش‌ها یا پایان کمپین‌ها."
+    "message": "هشدار دربارهٔ پاداش‌ها، کمپین‌های تمام‌شده و مشکل‌هایی که به شما نیاز دارند."
   },
   "settingsGroupNotifications": {
     "message": "اعلان‌ها"
@@ -797,6 +824,12 @@
   "noDropsLeftDescription": {
     "message": "وقتی همهٔ کمپین‌های فعال تمام شدند، اعلان بده."
   },
+  "notifyProblemsTitle": {
+    "message": "مشکلات"
+  },
+  "notifyProblemsDescription": {
+    "message": "اعلان بده وقتی حسابی نیاز به ورود دوباره دارد یا فارم از کار می‌افتد."
+  },
   "notificationChannelDiscordTitle": {
     "message": "وب‌هوک Discord"
   },
@@ -806,11 +839,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "این نشانی وب‌هوک Discord نیست. آن را از تنظیمات Integrations کانال کپی کنید؛ با https://discord.com/api/webhooks/ شروع می‌شود."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "موضوع ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "هشدارهای بالا را همچنین به یک موضوع ntfy ارسال کنید، روی ntfy.sh یا روی سرور خودتان. هرکس نشانی یک موضوع باز را داشته باشد می‌تواند آن را بخواند، پس نامی انتخاب کنید که حدس زدنش سخت باشد."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "نشانی موضوع"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "این نشانی موضوع نیست. نشانی سرور و نام موضوع است، مانند https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "توکن دسترسی (فقط اگر موضوع به آن نیاز دارد)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "این توکن دسترسی ntfy نیست. آن را از حساب ntfy خود کپی کنید؛ با tk_ شروع می‌شود."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "سرور ntfy دسترسی به این موضوع را رد کرد. توکن دسترسی را بررسی کنید و اینکه اجازهٔ نوشتن در موضوع را دارد."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "این نشانی پیام را به‌عنوان موضوع ntfy نپذیرفت. نشانی موضوع را بررسی کنید."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "ربات Telegram"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "هشدارهای بالا را همچنین به یک گفتگوی Telegram از ربات خودتان ارسال کنید. ربات را با @BotFather بسازید، سپس برایش پیامی بفرستید یا آن را به گروه اضافه کنید."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "توکن ربات"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "این توکن ربات نیست. آن را از @BotFather کپی کنید؛ یک عدد، یک دونقطه و یک کد بلند است."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "شناسهٔ گفتگو"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "این شناسهٔ گفتگو نیست. یک عدد است که برای گروه با علامت منفی شروع می‌شود، یا @name یک کانال عمومی."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram این توکن ربات را نمی‌پذیرد. دوباره آن را از @BotFather کپی کنید."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "ربات نمی‌تواند در این گفتگو بنویسد. شناسهٔ گفتگو را بررسی کنید و اینکه پیامی برای ربات فرستاده‌اید یا آن را به گروه اضافه کرده‌اید."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "وب‌هوک JSON"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "هر هشدار بالا را به‌صورت JSON به یک نشانی دلخواه خودتان هم بفرستید، مثلاً یک سرور خانهٔ هوشمند. نشانی آن را بچسبانید یا این بخش را خالی بگذارید."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot نمی‌تواند از این نشانی استفاده کند. باید با http:// یا https:// شروع شود و نام کاربری، رمز عبور یا # نداشته باشد."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "سرور دسترسی را رد کرد. بررسی کنید که نشانی کامل باشد، همراه با هر کلیدی که لازم دارد."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "سرور در این نشانی چیزی ندارد. نشانی را بررسی کنید."
+  },
   "notificationChannelTestButton": {
     "message": "ارسال آزمایشی"
   },
   "notificationChannelTestSent": {
-    "message": "پیام آزمایشی ارسال شد. کانال را بررسی کنید."
+    "message": "پیام آزمایشی ارسال شد. بررسی کنید که رسیده باشد."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord دیگر این وب‌هوک را نمی‌پذیرد. ممکن است حذف شده باشد؛ نشانی جدید را بچسبانید."
@@ -821,8 +917,23 @@
   "notificationChannelTestUnreachable": {
     "message": "اتصال به $1 برقرار نشد. اتصال را بررسی کنید و دوباره امتحان کنید."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "به سرور نرسیدیم. نشانی را بررسی کنید و اینکه سرور روشن باشد و از محلی که Lurkloot اجرا می‌شود در دسترس باشد."
+  },
+  "notificationChannelTestServerError": {
+    "message": "سرور با خطای $1 پاسخ داد."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "این نشانی به نشانی دیگری هدایت می‌شود که Lurkloot دنبال نمی‌کند. نشانی نهایی را وارد کنید."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 پیام آزمایشی را نپذیرفت."
+  },
+  "notificationChannelNotSaved": {
+    "message": "ذخیره نشد: $1. برای دوباره امتحان کردن، در فیلد Enter را بزنید."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "توکن دسترسی ذخیره‌شده مربوط به سرور قبلی بود، پس حذف شد. اگر این سرور به آن نیاز دارد، توکن آن را وارد کنید."
   },
   "notificationChannelEnvironmentNote": {
     "message": "با متغیر $1 در محلی که Lurkloot اجرا می‌شود تنظیم شده است. برای تغییر، همان‌جا آن را عوض کنید."
@@ -1055,6 +1166,9 @@
   "campaignRejectionRewardTypesObtained": {
     "message": "پاداش‌های این کمپین از نوع‌هایی که فارم می‌کنید دریافت شده‌اند."
   },
+  "campaignRejectionRewardsSkipped": {
+    "message": "فقط پاداش‌هایی که رد کرده‌اید باقی مانده‌اند."
+  },
   "campaignRejectionNoRewards": {
     "message": "این کمپین پاداش قابل فارم ندارد."
   },
@@ -1099,6 +1213,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "به‌محض اینکه Twitch آن را در دسترس قرار داد، پاداش را دریافت کن. خاموشش کن تا فقط هر دقیقه یک‌بار بررسی شود."
+  },
+  "joinRaidsTitle": {
+    "message": "پیوستن به ریید‌ها"
+  },
+  "joinRaidsDescription": {
+    "message": "وقتی کانالی که تماشا می‌شود به کانال دیگری ریید می‌زند، به آن ریید بپیوند. Twitch تصمیم می‌گیرد که آیا این کار امتیاز پاداش می‌دهد. Lurkloot به‌خاطر این کار به کانال دیگر نمی‌رود."
   },
   "alwaysEnterChatTitle": {
     "message": "همیشه وارد گفت‌وگوی کانال شو"
@@ -1361,11 +1481,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 دراپ واجد شرایطی برای فارم ندارد."
   },
+  "notificationSignInNeeded": {
+    "message": "نیاز به ورود"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "حساب $1 شما خارج شده است. برای ادامهٔ فارم دوباره وارد $1 شوید."
+  },
+  "notificationFarmingStopped": {
+    "message": "فارم از کار افتاده است"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "فارم در $1 مدام شکست می‌خورد. برای دیدن علت، Lurkloot را باز کنید."
+  },
   "notificationTestTitle": {
     "message": "پیام آزمایشی Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "اعلان‌های پاداش و «دراپی نمانده» در این کانال ارسال خواهند شد."
+    "message": "Lurkloot هشدارهایش را اینجا ارسال می‌کند."
   },
   "notificationCampaignEnds": {
     "message": "پایان کمپین $1"
@@ -1657,6 +1789,9 @@
   },
   "activityFarmingStopped": {
     "message": "فارم‌کردن $1 از $2 متوقف شد: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 تا $2 کنار گذاشته شد: تماشای آن هیچ پیشرفتی در دراپ نداشت."
   },
   "activityRewardClaimed": {
     "message": "$1 از $2 دریافت شد."
@@ -2432,6 +2567,21 @@
   "rewardMissed": {
     "message": "به‌موقع کسب نشد"
   },
+  "rewardSkip": {
+    "message": "رد کردن"
+  },
+  "rewardSkipNamed": {
+    "message": "رد کردن $1"
+  },
+  "rewardSkipped": {
+    "message": "ردشده"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "همچنان فارم می‌شود: پاداش دیگری اول به آن نیاز دارد"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "واگردانی رد کردن $1"
+  },
   "rankReasonPinned": {
     "message": "در $1 سنجاق شده"
   },
@@ -2551,6 +2701,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "کدام شعله‌ها از ابتدا روشن باشند. کانالی که خودت تغییر می‌دهی، همان‌طور که تنظیم کرده‌ای می‌ماند."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "کسب امتیاز کانال در کانال دوم"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "وقتی Lurkloot یک کانال را تماشا می‌کند، برای امتیاز کانال، کانال زنده بعدی در فهرست تماشای تو را هم تماشا می‌کند. تداوم‌های تماشا اولویت دارند."
+  },
+  "watchlistAlsoWatching": {
+    "message": "همچنین تماشا"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot این کانال را علاوه بر کانالی که اکنون تماشا می‌کند، برای امتیاز کانال هم تماشا می‌کند."
   },
   "watchStreakKeeping": {
     "message": "در حال حفظ"
@@ -3067,6 +3229,12 @@
   },
   "appDismiss": {
     "message": "بستن"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 منتشر شد."
+  },
+  "appUpdateHow": {
+    "message": "نحوه به‌روزرسانی"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 آماده نصب است."

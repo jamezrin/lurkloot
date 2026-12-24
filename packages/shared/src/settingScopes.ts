@@ -14,6 +14,7 @@ export const SETTING_SCOPES = {
   pauseOnManualWatch: "extension",
   notifyRewardEarned: "all",
   notifyNoDropsLeft: "all",
+  notifyProblems: "all",
   autoStartDropFarming: "extension",
   idleWatchlistFallbackOnly: "old-layout",
   preferKnownChannels: "account",

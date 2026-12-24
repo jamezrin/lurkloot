@@ -2269,6 +2269,37 @@ describe("scheduler tick", () => {
     );
   });
 
+  // A selection that was prepared for an older state is dropped, and the tick
+  // then selects without looking at the user's request (#1456).
+  it("keeps a request to leave the channel that its selection did not evaluate", async () => {
+    const twitch = adapter("twitch", [campaign("drops")], [channel("creator")]);
+    const tickSettings = settings({
+      platform: {
+        twitch: { enabled: true, watchlistChannels: [] },
+        kick: { enabled: false, watchlistChannels: [] },
+      },
+    });
+    const tickAdapters = { twitch, kick: adapter("kick", [], []) };
+    const { state } = await runSchedulerTick(baseState, tickSettings, tickAdapters);
+    const { campaignId, rewardId } = state.sessions.twitch;
+    const request = { id: "press", from: "creator", campaignId: campaignId!, rewardId: rewardId! };
+    const asked = {
+      ...state,
+      sessions: { ...state.sessions, twitch: { ...state.sessions.twitch, channelSwitch: request } },
+    };
+    const after = async (runningSwitchIds?: { twitch: string }) =>
+      (await runSchedulerTick(asked, tickSettings, tickAdapters, { runningSwitchIds })).state
+        .sessions.twitch;
+
+    expect(await after({ twitch: "press" })).toMatchObject({
+      status: "watching",
+      channelSwitch: request,
+    });
+    // Nobody waits for it.
+    expect((await after()).channelSwitch).toBeUndefined();
+    expect((await after({ twitch: "another" })).channelSwitch).toBeUndefined();
+  });
+
   it("does not repeat diagnostics for an unchanged healthy target", async () => {
     const twitch = adapter("twitch", [campaign("drops")], [channel("creator")]);
     const tickSettings = settings({

@@ -29,7 +29,17 @@ To open it from your other devices, see [Opening it from another machine](/guide
 - `LURKLOOT_SERVE_TRUSTED_NETWORKS` lists devices that do not need it. See [Skipping the token on your own network](/guide/headless/app#skipping-the-token-on-your-own-network).
 - `LURKLOOT_SERVE_INSECURE=1` removes the check for everyone. Read [Turning the check off](/guide/headless/app#turning-the-check-off) before you use it.
 
-To post alerts to Discord, add `LURKLOOT_DISCORD_WEBHOOK_URL=` and the webhook's URL as a line in `.env`, then run `docker compose up -d` again. See [Discord notifications](/guide/settings/discord-notifications).
+## Alerts
+
+To send alerts to Discord, ntfy, Telegram or your own webhook, add the [variables of that service](/guide/settings/notifications#in-the-cli) as lines in `.env`, then run `docker compose up -d` again. For Discord:
+
+```bash
+LURKLOOT_DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/…
+```
+
+If you downloaded `compose.yaml` before Lurkloot could send to ntfy, Telegram or a webhook, download it again, or add their variables under `environment` in yours. You can also set everything in the web app instead. See [Send alerts to other apps](/guide/settings/notifications).
+
+To stop Lurkloot from [checking for new versions](/guide/headless/config#checking-for-new-versions), add `LURKLOOT_UPDATE_CHECK=0` there the same way. A `compose.yaml` from before this setting does not pass it on. With one, add `LURKLOOT_UPDATE_CHECK: "0"` under `environment:` in that file instead.
 
 ## Without the web app
 
@@ -58,6 +68,8 @@ docker compose logs -f
 Without Compose, use `docker logs -f lurkloot`.
 
 ## Updating
+
+Lurkloot [tells you when a newer version is out](/guide/headless/overview#new-versions). To get it:
 
 ```bash
 docker compose pull && docker compose up -d

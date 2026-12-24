@@ -114,6 +114,14 @@ describe("@lurkloot/desktop contract with serve and the app UI", () => {
     }
   });
 
+  it("switches off serve's own check for a newer version, as the Android app does (#1452)", () => {
+    const name = tsConst(ts("cli/src/runtime/updateCheck.ts"), "UPDATE_CHECK_ENV");
+    expect(name).toBeTruthy();
+    expect(rustConst(rust("sidecar.rs"), "UPDATE_CHECK_ENV")).toBe(name);
+    expect(rust("sidecar.rs")).toContain('env.push((UPDATE_CHECK_ENV.into(), "0".into()));');
+    expect(ts("android/src/start.cjs")).toContain(`process.env.${name} = "0";`);
+  });
+
   it("names the same host signal, sign-in event and window fragment as the app UI (#1026)", () => {
     const shell = rust("twitch_sign_in.rs");
     const app = ts("app-ui/src/desktopHost.ts");

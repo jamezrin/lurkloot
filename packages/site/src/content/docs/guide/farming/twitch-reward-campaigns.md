@@ -43,7 +43,7 @@ A lane only evolves a badge you already own. If you do not have that badge, watc
 
 ## In the CLI
 
-The [CLI's app](/guide/headless/app) and the desktop app list your codes the same way. Whether Twitch shows them can depend on [how you signed in](/guide/headless/sign-in). The reminder can go to [Discord](/guide/settings/discord-notifications), and follows the same setting as the other reward alerts:
+The [CLI's app](/guide/headless/app) and the desktop app list your codes the same way. Whether Twitch shows them can depend on [how you signed in](/guide/headless/sign-in). The reminder can go to [Discord, ntfy, Telegram or an address of your own](/guide/settings/notifications), and follows the same setting as the other reward alerts:
 
 ```jsonc title="config.json"
 {

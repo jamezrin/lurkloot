@@ -53,6 +53,7 @@ function cliEnv(overrides?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     SA_TWITCH_DEVICE_ID: undefined,
     SA_TWITCH_CLIENT_ID: undefined,
     SA_KICK_SESSION_TOKEN: undefined,
+    LURKLOOT_UPDATE_CHECK: undefined,
     ...overrides,
   };
 }
@@ -1496,17 +1497,36 @@ describe("settings commands", () => {
       "transport",
       "storage",
       "uiPreferences",
+      "updateCheck",
       "authDir",
       "settings",
       "accounts",
     ]);
     expect(printed.settings).toEqual({
       ...DEFAULT_DOCUMENT.shared,
-      notifications: { discord: { webhookUrl: "[redacted]" } },
+      notifications: {
+        ...DEFAULT_DOCUMENT.shared.notifications,
+        discord: { webhookUrl: "[redacted]" },
+      },
     });
     expect(printed.accounts).toEqual({
       twitch: { ...defaultAccountSettings("twitch"), autoClaim: false },
       kick: { ...defaultAccountSettings("kick"), autoClaim: false, enabled: false },
+    });
+  });
+
+  it("warns about a notification channel that is only partly set up", () => {
+    const botToken = "123456789:AbCdEfGhIjKlMnOpQrStUvWxYz012345678";
+    write({ settings: { schemaVersion, notifications: { telegram: { botToken } } } });
+    const missing = "Nothing is sent to Telegram: notifications.telegram.chatId is not set";
+    const { stdout, stderr } = run(["validate-config"]);
+    expect(stderr).toContain(missing);
+    expect(stdout + stderr).not.toContain(botToken);
+    const complete = run(["validate-config"], { LURKLOOT_TELEGRAM_CHAT_ID: "42424242" });
+    expect(complete.stderr).not.toContain("Telegram");
+    expect(JSON.parse(complete.stdout).settings.notifications.telegram).toEqual({
+      botToken: "[redacted]",
+      chatId: "42424242",
     });
   });
 
@@ -1560,6 +1580,26 @@ describe("settings commands", () => {
       expect(warnings[0]).toContain("accounts.kick-3");
       expect(warnings[0]).toContain("lurkloot auth status");
       expect(warnings[0]).not.toContain("nightowl");
+    }
+  });
+
+  it("says whether it checks for new versions, by the setting and the variable", () => {
+    const checks = (env?: NodeJS.ProcessEnv) =>
+      JSON.parse(run(["validate-config"], env).stdout).updateCheck;
+    write({});
+    expect(checks()).toBe(true);
+    expect(checks({ LURKLOOT_UPDATE_CHECK: "0" })).toBe(false);
+    write({ updateCheck: false });
+    expect(checks()).toBe(false);
+    expect(checks({ LURKLOOT_UPDATE_CHECK: "1" })).toBe(false);
+  });
+
+  it("refuses to start with a check that is neither on nor off", () => {
+    write({});
+    for (const command of [["validate-config"], ["run"], ["serve", "--port", "0"]]) {
+      const result = runCli(configPath, command, { LURKLOOT_UPDATE_CHECK: "nope" });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toBe("LURKLOOT_UPDATE_CHECK must be 1 or 0\n");
     }
   });
 
@@ -2016,5 +2056,14 @@ describe("subscription marks in the generated config", () => {
 
     expect(config.accounts.twitch.subscribedRewardMarks).toEqual([]);
     expect(config.accounts.kick.subscribedRewardMarks).toEqual([]);
+  });
+});
+
+describe("skipped rewards in the generated config", () => {
+  it("lists skippedRewards for both platforms", () => {
+    const config = parseJsonc(defaultConfigJsonc());
+
+    expect(config.accounts.twitch.skippedRewards).toEqual([]);
+    expect(config.accounts.kick.skippedRewards).toEqual([]);
   });
 });

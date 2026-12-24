@@ -13,6 +13,7 @@ import type {
   ResolvedCompatibility,
 } from "@lurkloot/shared/compatibility";
 import { removalsOf, shownAccountId } from "@lurkloot/shared/campaignFilters";
+import { farmedRewards } from "@lurkloot/shared/campaignFarming";
 import { awaitsPick } from "@lurkloot/shared/campaignPicks";
 import { isCodeReward, isWatchReward } from "@lurkloot/shared/rewards";
 import type { PlatformAdapter } from "../platforms/adapter";
@@ -43,7 +44,13 @@ const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationChallengeClaimed: "Challenge reward claimed",
   notificationChallengeReward: "You won a $1 card from your $2 challenge.",
   notificationTestTitle: "Lurkloot test message",
-  notificationTestMessage: "Reward and no-drops alerts will be posted here.",
+  notificationSignInNeeded: "Sign-in needed",
+  notificationSignInNeededMessage:
+    "Your $1 account is signed out. Sign in to $1 again to keep farming.",
+  notificationFarmingStopped: "Farming stopped working",
+  notificationFarmingStoppedMessage:
+    "Farming on $1 keeps failing. Open Lurkloot to see what went wrong.",
+  notificationTestMessage: "Lurkloot will post its alerts here.",
   notificationCampaignEnds: "Ends $1",
   notificationCampaignEnded: "Ended $1",
 };
@@ -69,12 +76,13 @@ function pickedDropsExhausted(
         && !awaitsPick(id, settings.platform[platform])
         && !excludedCampaignIds.includes(id),
     );
+  const earnable = (campaign: DropCampaign) => hasEarnableReward(campaign, settings);
   const picks = picksOf(state);
-  if (picks.length > 0) return !picks.some(hasEarnableReward);
+  if (picks.length > 0) return !picks.some(earnable);
   return (
     previous !== undefined
     && shownAccountId(previous, platform) === shownAccountId(state, platform)
-    && picksOf(previous).some(hasEarnableReward)
+    && picksOf(previous).some(earnable)
   );
 }
 
@@ -107,13 +115,15 @@ function newlyEarnedRewards(
   return earned;
 }
 
-function hasEarnableReward(campaign: DropCampaign): boolean {
+// Judged by the rewards the Queue farms: one the user skipped, or of a type they
+// leave out, is no drop they wait for.
+function hasEarnableReward(campaign: DropCampaign, settings: EngineSettings): boolean {
   return (
     campaign.status === "active"
     && !hasCampaignEnded(campaign)
     && campaign.accountLinked !== false
     && (!campaign.eligibility || campaign.eligibility === "eligible")
-    && campaign.rewards.some(
+    && farmedRewards(campaign, settings).some(
       (reward) =>
         isWatchReward(reward)
         && reward.status !== "claimed"
@@ -653,7 +663,7 @@ export function createReporting<S extends EngineSettings>(
               removalsOf(state.removedCampaigns?.[platform], shownAccountId(state, platform))
                 ?.length,
             ))
-          && state.campaigns[platform].every((campaign) => !hasEarnableReward(campaign))
+          && state.campaigns[platform].every((campaign) => !hasEarnableReward(campaign, settings))
         );
       };
 

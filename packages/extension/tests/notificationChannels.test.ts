@@ -114,7 +114,12 @@ const discord = (webhookUrl: unknown) => ({ notifications: { discord: { webhookU
 
 describe("notifications setting", () => {
   it("is off by default", () => {
-    expect(DEFAULT_SETTINGS.notifications).toEqual({ discord: { webhookUrl: "" } });
+    expect(DEFAULT_SETTINGS.notifications).toEqual({
+      discord: { webhookUrl: "" },
+      ntfy: { topicUrl: "", accessToken: "" },
+      telegram: { botToken: "", chatId: "" },
+      webhook: { url: "" },
+    });
     expect(mergeEngineSettings(undefined).notifications.discord.webhookUrl).toBe("");
   });
 
@@ -148,11 +153,11 @@ describe("notifications setting", () => {
     );
     expect(
       applySettingsPatch(current, { notifications: { discord: { webhookUrl: "" } } }).notifications,
-    ).toEqual({ discord: { webhookUrl: "" } });
+    ).toEqual(DEFAULT_NOTIFICATION_SETTINGS);
     expect(
       overlaySettingsPatch(current, { notifications: { slack: { token: "t" } } } as never)
         .notifications,
-    ).toEqual({ discord: { webhookUrl: CANONICAL }, slack: { token: "t" } });
+    ).toEqual({ ...current.notifications, slack: { token: "t" } });
   });
 
   it("is never exported", () => {
@@ -167,7 +172,10 @@ describe("notifications setting", () => {
     const payload = buildSettingsExportPayload(DEFAULT_SETTINGS);
     const file = {
       ...payload,
-      settings: { ...payload.settings, notifications: { discord: { webhookUrl: CANONICAL } } },
+      settings: {
+        ...payload.settings,
+        notifications: { ...DEFAULT_NOTIFICATION_SETTINGS, discord: { webhookUrl: CANONICAL } },
+      },
     };
     const { settings } = parseSettingsImportPayload(JSON.parse(JSON.stringify(file)));
     expect(settings).not.toHaveProperty("notifications");
@@ -177,7 +185,7 @@ describe("notifications setting", () => {
 
   it("withoutUnexportedSettings leaves every other setting", () => {
     const settings = mergeSettings({
-      notifications: { discord: { webhookUrl: CANONICAL } },
+      notifications: { ...DEFAULT_NOTIFICATION_SETTINGS, discord: { webhookUrl: CANONICAL } },
       pollIntervalMinutes: 7,
     });
     const { notifications: _dropped, ...rest } = settings;
@@ -201,8 +209,8 @@ describe("diagnostic redaction", () => {
 });
 
 describe("notification channel specs", () => {
-  it("register Discord, with defaults that parse as themselves", () => {
-    expect(NOTIFICATION_CHANNEL_IDS).toEqual(["discord"]);
+  it("register every channel, with defaults that parse as themselves", () => {
+    expect(NOTIFICATION_CHANNEL_IDS).toEqual(["discord", "ntfy", "telegram", "webhook"]);
     for (const id of NOTIFICATION_CHANNEL_IDS) {
       const spec = NOTIFICATION_CHANNELS[id];
       expect(spec.id).toBe(id);
@@ -213,7 +221,11 @@ describe("notification channel specs", () => {
         spec.titleKey,
         spec.descriptionKey,
         spec.unauthorizedKey,
-        ...spec.fields.map((field) => field.invalidKey),
+        ...(spec.destinationKey ? [spec.destinationKey] : []),
+        ...spec.fields.flatMap((field) => [
+          field.invalidKey,
+          ...(field.labelKey ? [field.labelKey] : []),
+        ]),
       ]) {
         expect(key).toMatch(/^[A-Za-z0-9]+$/);
       }
@@ -259,7 +271,7 @@ describe("notification settings block", () => {
     });
     expect(parseNotificationSettings({ discord: { webhookUrl: CANONICAL } })).toEqual({
       ok: true,
-      settings: { discord: { webhookUrl: CANONICAL } },
+      settings: { ...DEFAULT_NOTIFICATION_SETTINGS, discord: { webhookUrl: CANONICAL } },
     });
     const result = parseNotificationSettings({
       discord: { webhookUrl: "https://example.com/hook", colour: "red" },
@@ -291,7 +303,7 @@ describe("notification settings block", () => {
         discord: { webhookUrl: `${CANONICAL}?x=1`, unknown: true },
         slack: { token: "t" },
       }),
-    ).toEqual({ discord: { webhookUrl: CANONICAL } });
+    ).toEqual({ ...DEFAULT_NOTIFICATION_SETTINGS, discord: { webhookUrl: CANONICAL } });
     expect(
       normalizeNotificationSettings({ discord: { webhookUrl: "https://example.com/hook" } }),
     ).toEqual(DEFAULT_NOTIFICATION_SETTINGS);
@@ -302,22 +314,31 @@ describe("notification settings block", () => {
   });
 
   it("overlays a patch per channel, keeping what it does not name and what it does not know", () => {
-    const current = { discord: { webhookUrl: CANONICAL } };
+    const current = { ...DEFAULT_NOTIFICATION_SETTINGS, discord: { webhookUrl: CANONICAL } };
     expect(overlayNotificationSettings(current, undefined)).toBe(current);
     expect(overlayNotificationSettings(current, {})).toEqual(current);
-    expect(overlayNotificationSettings(current, { discord: { webhookUrl: "" } })).toEqual({
-      discord: { webhookUrl: "" },
-    });
+    expect(overlayNotificationSettings(current, { discord: { webhookUrl: "" } })).toEqual(
+      DEFAULT_NOTIFICATION_SETTINGS,
+    );
     expect(
       overlayNotificationSettings(current, { discord: { extra: 1 }, slack: { token: "t" } }),
-    ).toEqual({ discord: { webhookUrl: CANONICAL, extra: 1 }, slack: { token: "t" } });
+    ).toEqual({
+      ...current,
+      discord: { webhookUrl: CANONICAL, extra: 1 },
+      slack: { token: "t" },
+    });
     // A patch of the wrong shape is kept as sent, for validation to reject.
-    expect(overlayNotificationSettings(current, { discord: "x" })).toEqual({ discord: "x" });
+    expect(overlayNotificationSettings(current, { discord: "x" })).toEqual({
+      ...current,
+      discord: "x",
+    });
     expect(overlayNotificationSettings(current, "x")).toBe("x");
   });
 
   it("lists every secret that is set", () => {
     expect(notificationSecrets(DEFAULT_NOTIFICATION_SETTINGS)).toEqual([]);
-    expect(notificationSecrets({ discord: { webhookUrl: CANONICAL } })).toEqual([CANONICAL]);
+    expect(
+      notificationSecrets({ ...DEFAULT_NOTIFICATION_SETTINGS, discord: { webhookUrl: CANONICAL } }),
+    ).toEqual([CANONICAL]);
   });
 });

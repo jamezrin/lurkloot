@@ -2,6 +2,7 @@ import type {
   ActivityPage,
   ActivitySessionsPage,
   CategorySearchResult,
+  ChannelSwitchResult,
   DiagnosticsExport,
   PlaybackControl,
   RewardCodeReveal,
@@ -65,6 +66,7 @@ function handleDemoMessage(
   | DiagnosticsExport
   | RewardCodeReveal
   | RewardLaneSelection
+  | ChannelSwitchResult
   | undefined {
   switch (message.type) {
     case "getSnapshot":
@@ -113,6 +115,9 @@ function handleDemoMessage(
       };
     case "selectRewardLane":
       return { selected: true };
+    // The demo's channels never change.
+    case "switchChannel":
+      return { outcome: "no_other_channel" };
     // Not a code of any platform or game, and it says so.
     case "revealRewardCode":
       return { ok: true, code: DEMO_REWARD_CODE };
@@ -208,9 +213,11 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         strictCampaignAvailability: false,
         endingBeforeDailyRewards: false,
         channelPointsPushClaim: true,
+        joinRaids: false,
         watchStreakDefault: "picked",
         watchStreakChannels: ["rivalspilot", "lootforge", "starboundkat"],
         watchStreakIgnoredChannels: [],
+        watchlistSecondChannel: false,
         categoryMode: "include",
         rewardFilter: defaultRewardFilter("twitch"),
         unlinkedCampaigns: "include",

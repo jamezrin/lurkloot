@@ -1,6 +1,7 @@
 import type { EngineSettings } from "@lurkloot/shared/models";
 import { createAuthHealth } from "./authHealth";
 import { createChannelPoints } from "./channelPoints";
+import { createChannelSwitch } from "./channelSwitch";
 import { createChatPresence } from "./chatPresence";
 import { createClaimService } from "./claimService";
 import {
@@ -25,6 +26,7 @@ import { bindManagedPageContexts } from "./managedPageContexts";
 import { createManualWatch } from "./manualWatch";
 import { createMessageHandler } from "./messages";
 import { createRemovedCampaigns } from "./removedCampaigns";
+import { bindProblemAlerts } from "./problemAlerts";
 import { createRewardCodes } from "./rewardCodes";
 import { createReporting } from "./reporting";
 import { createSettingsTransitions } from "./settingsTransitions";
@@ -135,6 +137,7 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
   const transaction = createStateTransaction({
     ...ports.storage,
     lockTracker: ports.testing?.lockTracker,
+    warn: (message) => calls.diagnosticEvent("warn", message),
     tabRegistry,
   });
   const reportingSlice = createReportingSlice();
@@ -172,11 +175,14 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createSettingsTransitions(transaction, { policySlice }, calls),
     ...createLifecycle(ports, { lifecycleSlice, tabRegistry }, calls),
     ...createRemovedCampaigns(calls),
+    ...createChannelSwitch(calls),
     ...createMessageHandler(calls),
   } satisfies ControllerCalls<S>);
 
   if (capabilities.browserTabs)
     bindManagedPageContexts(tabRegistry, ports.storage, transaction, lifecycleSlice, calls);
+
+  bindProblemAlerts(ports, transaction, { lifecycleSlice }, calls);
 
   // Prime the in-memory integrity token from storage (twitchIntegrity.ts).
   calls.startInitialTwitchIntegrityLoad();

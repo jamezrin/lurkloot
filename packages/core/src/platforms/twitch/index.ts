@@ -46,8 +46,13 @@ import {
   type RewardCodeSource,
   type WatchStreakSource,
   watchlistStatusFromCheck,
+  withUnreadProgress,
 } from "../adapter";
-import type { ChannelPointsPushController, PlaybackNotice } from "../../core/channelPointsPush";
+import {
+  type ChannelPointsPushController,
+  type PlaybackNotice,
+  RaidJoinUnsupportedError,
+} from "../../core/channelPointsPush";
 import { TwitchChannelPointsPushController } from "./channelPointsPush";
 import {
   campaignHasClaimableReward,
@@ -279,6 +284,7 @@ const TWITCH_QUERIES = {
   availableDropsHash: "782dad0f032942260171d2d80a654f88bdd0c5a9dddc392e9bc92218a0f42d20",
   channelPointsHash: "374314de591e69925fce3ddc2bcf085796f56ebb8cad67a0daa3165c03adc345",
   claimCommunityPointsHash: "46aaeebe02c99afdf4fc97c7c0cba964124bf6b0af229395f1f6d1feed05b3d0",
+  joinRaidHash: "c6a332a86d1087fbbb1a8623aa01bd1313d2386e7c63be60fdb2d1901f01a4ae",
   claimHash: "a455deea71bdc9015b78eb49f4acfbce8baa7ccbedd28e549bb025bd0f751930",
 };
 
@@ -1350,6 +1356,26 @@ export function createTwitchGqlTransport(
   };
 }
 
+// A live channel as a watch event names it. Undefined while the channel is
+// offline, or when the answer left its ids out.
+function liveChannelFromCheck({
+  live,
+  candidate,
+}: ChannelCheck): WatchStreakLiveChannel | undefined {
+  const { channelId, broadcastId, username, displayName, categoryId, categoryName } = candidate;
+  if (!live || !channelId || !broadcastId) return undefined;
+  return {
+    channelId,
+    login: username.toLowerCase(),
+    ...(displayName ? { displayName } : {}),
+    stream: {
+      broadcastId,
+      ...(categoryId ? { gameId: categoryId } : {}),
+      ...(categoryName ? { gameName: categoryName } : {}),
+    },
+  };
+}
+
 export class TwitchAdapter implements PlatformAdapter {
   platform = "twitch" as const;
   readonly candidateLookupConcurrency = 3 as const;
@@ -1486,7 +1512,7 @@ export class TwitchAdapter implements PlatformAdapter {
         `Twitch reward campaign discovery failed; keeping the last reward campaigns: ${errorMessage(error)}`,
         "twitch",
       );
-      rewardCampaigns = this.discoveryState.rewardCampaigns.retainedCampaigns();
+      rewardCampaigns = this.retainedRewardCampaigns(farmedCampaignId);
     }
     if (rewardCampaigns.length === 0) return campaigns;
     // The reward path describes these campaigns fully; a drop source that also
@@ -1511,10 +1537,11 @@ export class TwitchAdapter implements PlatformAdapter {
     if (!listed) {
       // A listing that failed recently keeps the last campaigns until it is
       // due again.
-      if (cache.attemptedRecently("listing", LISTING_FRESH_MS)) return cache.retainedCampaigns();
+      if (cache.attemptedRecently("listing", LISTING_FRESH_MS))
+        return this.retainedRewardCampaigns(farmedCampaignId);
       cache.recordAttempt("listing");
       listed = await this.listRewardCampaigns(cache, signal);
-      if (!listed) return cache.retainedCampaigns();
+      if (!listed) return this.retainedRewardCampaigns(farmedCampaignId);
     }
     if (listed.length === 0) {
       cache.retain([]);
@@ -1542,7 +1569,7 @@ export class TwitchAdapter implements PlatformAdapter {
       [...new Set(structures.flatMap(rewardCampaignTracks))],
       signal,
     );
-    const progress = await this.rewardCampaignProgress(
+    const { progress, listed: read } = await this.rewardCampaignProgress(
       cache,
       structures,
       listings,
@@ -1577,7 +1604,18 @@ export class TwitchAdapter implements PlatformAdapter {
       )
       .filter((campaign): campaign is DropCampaign => Boolean(campaign));
     cache.retain(campaigns);
-    return campaigns;
+    // Its progress is the last one known unless a tray listed it just now.
+    return farmedCampaignId && read.has(farmedCampaignId)
+      ? campaigns
+      : withUnreadProgress(campaigns, farmedCampaignId);
+  }
+
+  // The reward campaigns of the last refresh that could list them.
+  private retainedRewardCampaigns(farmedCampaignId: string | undefined): DropCampaign[] {
+    return withUnreadProgress(
+      this.discoveryState.rewardCampaigns.retainedCampaigns(),
+      farmedCampaignId,
+    );
   }
 
   // The farmable reward campaigns, or undefined when the listing failed.
@@ -1746,7 +1784,7 @@ export class TwitchAdapter implements PlatformAdapter {
     farmedCampaignId: string | undefined,
     watchedChannelId: string | undefined,
     signal?: AbortSignal,
-  ): Promise<Map<string, TwitchRewardGroupSelf>> {
+  ): Promise<{ progress: Map<string, TwitchRewardGroupSelf>; listed: ReadonlySet<string> }> {
     const groupIdsOf = (campaign: TwitchDropsCampaign): string[] =>
       (campaign.rewardGroups ?? []).map((group) => group.id).filter((id): id is string => !!id);
     const progress = new Map<string, TwitchRewardGroupSelf>();
@@ -1834,7 +1872,7 @@ export class TwitchAdapter implements PlatformAdapter {
       `Twitch reward campaign progress: ${campaigns.filter((campaign) => campaign.id && listed.has(campaign.id)).length}/${campaigns.length} campaigns listed by a drops tray this refresh (${probes} probe channels${probed.length > 0 ? `: ${probed.join(", ")}` : ""}${farmed && watchedChannelId ? ", watched channel read" : ""})`,
       "twitch",
     );
-    return progress;
+    return { progress, listed };
   }
 
   // The directory slug of a category, remembered on the discovery state.
@@ -2459,7 +2497,12 @@ export class TwitchAdapter implements PlatformAdapter {
       session?.status === "watching" ? session.channel?.channelId : undefined,
     );
     if (!session?.channel || session.status !== "watching") return campaigns;
-    return this.mergeCurrentSessionProgress(campaigns, session.channel, options.signal);
+    return this.mergeCurrentSessionProgress(
+      campaigns,
+      session.channel,
+      session.campaignId,
+      options.signal,
+    );
   }
 
   private async fetchCampaignDetails(
@@ -2792,10 +2835,16 @@ export class TwitchAdapter implements PlatformAdapter {
       probe,
     );
     return Object.fromEntries(
-      streams.checks.map((check) => [
-        check.candidate.username.toLowerCase(),
-        watchlistStatusFromCheck(check),
-      ]),
+      streams.checks.map((check) => {
+        const live = liveChannelFromCheck(check);
+        return [
+          check.candidate.username.toLowerCase(),
+          {
+            ...watchlistStatusFromCheck(check),
+            ...(live ? { channelId: live.channelId, stream: live.stream } : {}),
+          },
+        ];
+      }),
     );
   }
 
@@ -2862,7 +2911,8 @@ export class TwitchAdapter implements PlatformAdapter {
     read: (options) => this.readWatchStreaks(options),
     findStreams: (logins, options) => this.findStreakStreams(logins, options),
     findFollows: (channelIds, options) => this.findStreakFollows(channelIds, options),
-    sendEvent: (entry, accountId, options) => this.sendStreakWatchEvent(entry, accountId, options),
+    sendEvent: (channel, accountId, options) =>
+      this.sendStreakWatchEvent(channel, accountId, options),
   };
 
   // Plain attempts, like the list: a rejection only leaves follows unknown.
@@ -2904,39 +2954,24 @@ export class TwitchAdapter implements PlatformAdapter {
       signal,
       probe,
     );
-    return checks.flatMap(({ live, candidate }) => {
-      const { channelId, broadcastId, username, displayName, categoryId, categoryName } = candidate;
-      if (!live || !channelId || !broadcastId) return [];
-      return [
-        {
-          channelId,
-          login: username.toLowerCase(),
-          ...(displayName ? { displayName } : {}),
-          stream: {
-            broadcastId,
-            ...(categoryId ? { gameId: categoryId } : {}),
-            ...(categoryName ? { gameName: categoryName } : {}),
-          },
-        },
-      ];
-    });
+    return checks.flatMap((check) => liveChannelFromCheck(check) ?? []);
   }
 
   // Twitch answers 204 even to an event it discards, so this only says the
   // request went through.
   private async sendStreakWatchEvent(
-    entry: WatchStreakEntry,
+    { channelId, login, stream }: Pick<WatchStreakEntry, "channelId" | "login" | "stream">,
     accountId: string,
     { signal }: AdapterOperationOptions = {},
   ): Promise<void> {
-    if (!entry.stream) throw new Error("The channel is not live");
+    if (!stream) throw new Error("The channel is not live");
     const input = await buildSpadeInput({
-      broadcastId: entry.stream.broadcastId,
-      channelId: entry.channelId,
-      channelLogin: entry.login,
+      broadcastId: stream.broadcastId,
+      channelId,
+      channelLogin: login,
       userId: accountId,
-      gameId: entry.stream.gameId,
-      gameName: entry.stream.gameName,
+      gameId: stream.gameId,
+      gameName: stream.gameName,
       player: "site",
     });
     const result = await this.gql<{ sendSpadeEvents?: { statusCode?: number } }>(
@@ -4178,12 +4213,13 @@ export class TwitchAdapter implements PlatformAdapter {
       signal,
       claimId: providedClaimId,
       channelId: providedChannelId,
+      bestEffort,
     }: ChannelPointsClaimOptions = {},
   ): Promise<boolean> {
     let claimId = providedClaimId;
     let channelId = providedChannelId;
     if (!claimId || !channelId) {
-      const context = await this.gqlWithIntegrityRetry<TwitchChannelPointsData>(
+      const lookup = [
         "ChannelPointsContext",
         TWITCH_QUERIES.channelPointsHash,
         { channelLogin: channel.username },
@@ -4191,11 +4227,18 @@ export class TwitchAdapter implements PlatformAdapter {
         undefined,
         this.emit,
         signal,
-      );
+      ] as const;
+      const context = bestEffort
+        ? await this.gql<TwitchChannelPointsData>(...lookup)
+        : await this.gqlWithIntegrityRetry<TwitchChannelPointsData>(...lookup);
       channelId = context.data?.community?.channel?.id;
       claimId = context.data?.community?.channel?.self?.communityPoints?.availableClaim?.id;
       if (!channelId || !claimId) return false;
+      if (providedChannelId && channelId !== providedChannelId) return false;
     }
+
+    // With whatever token is held: getting one could open a page.
+    if (bestEffort) return await this.runChannelPointsClaim(claimId, channelId, signal);
 
     // Like a drop claim, this mutation is gated on Client-Integrity. Ensure one
     // exists first (a no-op fast path when a token is already captured), then
@@ -4236,6 +4279,38 @@ export class TwitchAdapter implements PlatformAdapter {
       integrityOverride,
     );
     return result.data?.claimCommunityPoints?.status !== "CLAIM_NOT_AVAILABLE";
+  }
+
+  // One attempt with the integrity token already held (#1457); only the shared
+  // transport may replay it, after a transient GQL error. It never
+  // calls ensureIntegrity: minting can open a twitch.tv page, and tokens refused
+  // for raids would put minting on hold for drop claims too. Only the web client
+  // needs a token.
+  async joinRaid(raidId: string, { signal }: AdapterOperationOptions = {}): Promise<void> {
+    if (
+      (this.options.clientId ?? TWITCH_CLIENT_ID) === TWITCH_CLIENT_ID
+      && !this.options.currentIntegrity?.()
+    )
+      throw new Error("no Twitch integrity token is held");
+    let answer: { error?: { code?: string } | null } | null | undefined;
+    try {
+      const result = await this.gql<{ joinRaid?: typeof answer }>(
+        "JoinRaid",
+        TWITCH_QUERIES.joinRaidHash,
+        { input: { raidID: raidId } },
+        undefined,
+        undefined,
+        this.emit,
+        signal,
+      );
+      answer = result.data?.joinRaid;
+    } catch (error) {
+      if (/PersistedQueryNotFound/i.test(errorMessage(error)))
+        throw new RaidJoinUnsupportedError("Twitch no longer knows the JoinRaid request");
+      throw error;
+    }
+    if (!answer || answer.error)
+      throw new Error(`Twitch refused the raid: ${answer?.error?.code ?? "no reason given"}`);
   }
 
   // Tabless farming: send Twitch's minute-watched telemetry instead of opening a
@@ -4296,8 +4371,16 @@ export class TwitchAdapter implements PlatformAdapter {
   private async mergeCurrentSessionProgress(
     campaigns: DropCampaign[],
     channel: ChannelCandidate,
+    farmedCampaignId: string | undefined,
     signal?: AbortSignal,
   ): Promise<DropCampaign[]> {
+    // Without an answer about the running session the minutes are the
+    // inventory's, which can be behind while the campaign earns every minute. A
+    // reward campaign's come from the drops tray, not from this read.
+    const unread = () =>
+      farmedCampaignId && this.discoveryState.rewardCampaigns.isRewardCampaign(farmedCampaignId)
+        ? campaigns
+        : withUnreadProgress(campaigns, farmedCampaignId);
     try {
       const streamInfo = await this.gqlWithIntegrityRetry<TwitchStreamInfoData>(
         "VideoPlayerStreamInfoOverlayChannel",
@@ -4309,7 +4392,7 @@ export class TwitchAdapter implements PlatformAdapter {
         signal,
       );
       const channelId = streamInfo.data?.user?.id;
-      if (!channelId) return campaigns;
+      if (!channelId) return unread();
 
       // Captured immediately before this request so progress from a session
       // that outlives an account switch cannot become availability evidence.
@@ -4324,7 +4407,10 @@ export class TwitchAdapter implements PlatformAdapter {
         signal,
       );
       const drop = current.data?.currentUser?.dropCurrentSession;
-      if (!drop?.dropID || drop.currentMinutesWatched == null) return campaigns;
+      // No current drop is an answer too: it is what a channel that credits
+      // nothing has to say.
+      if (drop === null || drop?.dropID === "") return campaigns;
+      if (!drop?.dropID || drop.currentMinutesWatched == null) return unread();
       const currentMinutesWatched = drop.currentMinutesWatched;
       const matchingCampaigns = campaigns.filter((campaign) =>
         campaign.rewards.some((reward) => reward.id === drop.dropID),
@@ -4398,7 +4484,7 @@ export class TwitchAdapter implements PlatformAdapter {
         `Could not merge current session progress for ${channel.username}: ${message}`,
         "twitch",
       );
-      return campaigns;
+      return unread();
     }
   }
 
