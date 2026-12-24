@@ -22,6 +22,9 @@ import { deferred, drainMicrotasks, farming, harness } from "../helpers/backgrou
 // Problem alerts (#1449), through the controller: ticks a minute apart, with
 // the answers of the auth probe and of discovery decided by each test.
 
+// Hours of ticks take a few seconds, and longer on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 const MINUTE = 60_000;
 const START = Date.parse("2026-12-24T10:00:00.000Z");
 const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890";
