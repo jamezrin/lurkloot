@@ -87,6 +87,7 @@ export function createTickRun<S extends EngineSettings>(
     | "reportBestEffort"
     | "reportUnsupportedSettings"
     | "selectionAlreadyCommitted"
+    | "runningSwitchId"
     | "selectionBackoffDue"
     | "selectionBypassesBackoff"
     | "selectionIsForced"
@@ -135,6 +136,7 @@ export function createTickRun<S extends EngineSettings>(
     reportBestEffort,
     reportUnsupportedSettings,
     selectionAlreadyCommitted,
+    runningSwitchId,
     selectionBackoffDue,
     selectionBypassesBackoff,
     selectionIsForced,
@@ -639,6 +641,12 @@ export function createTickRun<S extends EngineSettings>(
               signal,
               campaignEvaluationFingerprints: tickSlice.campaignEvaluationFingerprints,
               selections,
+              runningSwitchIds: Object.fromEntries(
+                schedulerPlatforms.map((schedulerPlatform) => [
+                  schedulerPlatform,
+                  runningSwitchId(schedulerPlatform),
+                ]),
+              ),
               selectionIsCurrent: Object.fromEntries(
                 schedulerPlatforms.map((selectionPlatform) => {
                   const prepared = preparedSelections[selectionPlatform];

@@ -11,6 +11,18 @@ const MAX_TICKS = 3;
 // would otherwise look up all the channels again.
 const NOTHING_FOUND_MS = 10_000;
 
+// The drop and channel a press is about, and the id that marks it.
+type SwitchRequest = NonNullable<WatchSession["channelSwitch"]>;
+
+interface Press {
+  from: string;
+  result: Promise<ChannelSwitchResult>;
+  // The request it put on the session, unless it was refused.
+  asked?: SwitchRequest;
+  // Set once it found nothing: how long that answer stands for the same drop.
+  until?: number;
+}
+
 // Moving a drop to another channel at the user's request (#1456). The request
 // is a mark on the watch session, and the platform's own tick answers it
 // (answerChannelSwitch in scheduler.ts), so a switch goes through the same
@@ -45,12 +57,10 @@ export function createChannelSwitch<S extends EngineSettings>(
   // One switch per platform at a time. A second press for the same channel, from
   // this client or another, gets the answer of the one that is running, or that
   // has just found nothing.
-  const presses: Partial<
-    Record<Platform, { from: string; result: Promise<ChannelSwitchResult>; until?: number }>
-  > = {};
+  const presses: Partial<Record<Platform, Press>> = {};
   // The request the press that is running put on the session. In memory only, so
   // one found in storage after a restart is nobody's.
-  const requests: Partial<Record<Platform, string>> = {};
+  const requests: Partial<Record<Platform, SwitchRequest>> = {};
 
   async function switchChannel({
     platform,
@@ -60,14 +70,24 @@ export function createChannelSwitch<S extends EngineSettings>(
     if (!from) return { outcome: "not_watching" };
     for (;;) {
       const current = presses[platform];
-      if (!current || (current.until !== undefined && Date.now() >= current.until)) break;
-      if (current.from === from) return current.result;
-      if (current.until !== undefined) break;
-      await current.result.catch(() => undefined);
+      if (!current) break;
+      if (current.until === undefined) {
+        if (current.from === from) return current.result;
+        await current.result.catch(() => undefined);
+        continue;
+      }
+      if (current.from !== from || Date.now() >= current.until) break;
+      // The answer was for one drop, and another may be watched by now.
+      const session = (await readState()).sessions[platform];
+      if (presses[platform] !== current) continue;
+      if (current.asked && watchesStill(session, current.asked)) return current.result;
+      break;
     }
-    const press: NonNullable<(typeof presses)[Platform]> = {
+    const press: Press = {
       from,
-      result: run(platform, from).then(
+      result: run(platform, from, (request) => {
+        press.asked = request;
+      }).then(
         (result) => {
           if (result.outcome === "no_other_channel") press.until = Date.now() + NOTHING_FOUND_MS;
           else delete presses[platform];
@@ -83,10 +103,16 @@ export function createChannelSwitch<S extends EngineSettings>(
     return press.result;
   }
 
-  async function run(platform: Platform, from: string): Promise<ChannelSwitchResult> {
+  async function run(
+    platform: Platform,
+    from: string,
+    onAsked: (request: SwitchRequest) => void,
+  ): Promise<ChannelSwitchResult> {
     const id = crypto.randomUUID();
     const refused = await request(platform, id, from);
     if (refused) return refused;
+    const asked = requests[platform]!;
+    onAsked(asked);
     try {
       for (let ticks = 0; ticks < MAX_TICKS; ticks += 1) {
         // The first tick looks for channels again: discovery stops at the first
@@ -101,13 +127,15 @@ export function createChannelSwitch<S extends EngineSettings>(
         trackBackgroundWork(completeTickAndHandOff(batch).catch(() => undefined));
         const [settled] = await batch.settled;
         const session = (await readState()).sessions[platform];
-        // Without a finished search nobody knows whether there is another.
-        const searched = discoverySnapshot(platform).lastAttempt?.complete === true;
+        // Without a finished search nobody knows whether there is another, nor
+        // while a channel that may be one could not be checked.
+        const attempt = discoverySnapshot(platform).lastAttempt;
+        const searched = attempt?.complete === true;
         const answered = session.channelSwitch?.id !== id;
-        if (settled?.status === "rejected" || !searched) return outcome(session, from, false);
-        if (answered) return outcome(session, from, true);
+        if (settled?.status === "rejected" || !searched) return outcome(session, asked, false);
+        if (answered) return outcome(session, asked, !attempt.metrics?.uncheckedAlternatives);
       }
-      return outcome((await readState()).sessions[platform], from, false);
+      return outcome((await readState()).sessions[platform], asked, false);
     } finally {
       delete requests[platform];
       await withdraw(platform, id);
@@ -139,13 +167,12 @@ export function createChannelSwitch<S extends EngineSettings>(
           refused = { outcome: "limited" };
         } else {
           // Before the commit, so no tick meets a request it takes for nobody's.
-          requests[platform] = id;
+          const { campaignId, rewardId } = session;
+          const channelSwitch = { id, from, campaignId, rewardId };
+          requests[platform] = channelSwitch;
           return {
             ...state,
-            sessions: {
-              ...state.sessions,
-              [platform]: { ...session, channelSwitch: { id, from } },
-            },
+            sessions: { ...state.sessions, [platform]: { ...session, channelSwitch } },
           };
         }
         return undefined;
@@ -167,10 +194,14 @@ export function createChannelSwitch<S extends EngineSettings>(
     }, [platform]);
   }
 
-  return { switchChannel, runningSwitchId: (platform) => requests[platform] };
+  return { switchChannel, runningSwitchId: (platform) => requests[platform]?.id };
 }
 
-type DropSession = WatchSession & { channel: NonNullable<WatchSession["channel"]> };
+type DropSession = WatchSession & {
+  channel: NonNullable<WatchSession["channel"]>;
+  campaignId: string;
+  rewardId: string;
+};
 
 function watchesDrop(session: WatchSession): session is DropSession {
   return (
@@ -182,14 +213,31 @@ function watchesDrop(session: WatchSession): session is DropSession {
   );
 }
 
+function watchesSameDrop(session: WatchSession, asked: SwitchRequest): session is DropSession {
+  return (
+    watchesDrop(session)
+    && session.campaignId === asked.campaignId
+    && session.rewardId === asked.rewardId
+  );
+}
+
+function watchesStill(session: WatchSession, asked: SwitchRequest): boolean {
+  return watchesSameDrop(session, asked) && session.channel.username.toLowerCase() === asked.from;
+}
+
 function channelName(channel: DropSession["channel"]): string {
   return channel.displayName ?? channel.username;
 }
 
-function outcome(session: WatchSession, from: string, answered: boolean): ChannelSwitchResult {
+// `searchedAll`: a search made for the request has looked at every channel.
+function outcome(
+  session: WatchSession,
+  asked: SwitchRequest,
+  searchedAll: boolean,
+): ChannelSwitchResult {
   if (session.status === "error") return { outcome: "failed" };
-  if (!watchesDrop(session)) return { outcome: "not_watching" };
-  if (session.channel.username.toLowerCase() !== from)
+  if (!watchesSameDrop(session, asked)) return { outcome: "not_watching" };
+  if (session.channel.username.toLowerCase() !== asked.from)
     return { outcome: "switched", channel: channelName(session.channel) };
-  return { outcome: answered ? "no_other_channel" : "failed" };
+  return { outcome: searchedAll ? "no_other_channel" : "failed" };
 }

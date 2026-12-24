@@ -518,6 +518,8 @@ export function createDiscovery<S extends EngineSettings>(
       return undefined;
     return {
       ...prepared.result,
+      // It answered nothing about a request that is on the session now (#1456).
+      channelSwitch: undefined,
       decision: {
         ...decision,
         reason: "Keeping already committed snapshot selection",

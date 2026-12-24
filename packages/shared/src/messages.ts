@@ -163,12 +163,14 @@ export type ChannelSwitchResult =
   | { outcome: "switched"; channel: string }
   // The search finished, and no other channel can be watched for it now.
   | { outcome: "no_other_channel" }
-  // Nobody knows whether there is another channel: the search did not finish.
+  // Nobody knows whether there is another channel: the search did not finish, or
+  // could not check a channel that may be one.
   | { outcome: "failed" }
   // Several tabs were opened in the last minutes, so another tick could look like
   // a tab that keeps reopening. Nothing was looked for.
   | { outcome: "limited" }
-  // No drop is being watched, or it stopped meanwhile.
+  // No drop is being watched, or the one the user asked about ended or gave way
+  // to another meanwhile.
   | { outcome: "not_watching" };
 
 export interface CategorySearchResult {

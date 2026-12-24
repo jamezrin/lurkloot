@@ -2351,27 +2351,36 @@ channel (#1456). Nothing but the platform's tick starts or moves a watch, so the
 button only leaves a request for it:
 
 - **Request.** `switchChannel` names the channel the user saw. `channelSwitch.ts`
-  puts `WatchSession.channelSwitch = { id, from }` on the session, runs the
+  puts `WatchSession.channelSwitch = { id, from, campaignId, rewardId }` on the
+  session, so the request is for one drop on one channel, runs the
   platform's tick at once (trigger `channel_switch`) and replies with what came
   of it. If the watch has already left that channel, for another client's press
   say, nothing more happens. A press while one is running for the same channel
   gets that one's answer, and so does one within ten seconds of "no other
-  channel".
+  channel", as long as the same drop is still watched there.
 - **Lifetime.** The `id` belongs to one press, and only the process that took the
   press knows it (`runningSwitchId`, in memory). Discovery and selection see the
   request only while that press waits (`requestedSession` in `discovery.ts`).
-  When the press ends without an answer, the request is withdrawn. When the
+  The request stays on the session until a selection has evaluated it
+  (`SnapshotSelectionResult.channelSwitch` is set). A tick that was already
+  running when the user pressed selects from an older state and says nothing about
+  it, so it leaves the request for the press's own tick. A press runs three ticks
+  at most. When it ends without an answer, the request is withdrawn. When the
   process dies first, the request stays in storage, but the next process ignores
   it and its first tick removes it. Either way it never moves the watch later on.
 - **Discovery.** Discovery normally stops at the channel being watched, so with a
   request it looks past it and marks the snapshot with the request's id
   (`switchId`). Only that snapshot can answer. One collected before the press, or
   for an earlier one, says nothing about other channels now. A refresh that failed
-  gives the answer `failed`, never "no other channel".
+  gives the answer `failed`, never "no other channel". So does one that found no
+  other channel but could not check one that may be (a best-effort check that
+  failed, `uncheckedAlternatives` in the refresh metrics). `failed` is not
+  repeated without a search.
 - **Selection.** `answerChannelSwitch` in `scheduler.ts` runs after the ordinary
   selection. A reward that finished, a campaign that ended and a higher-ranked
-  campaign are handled as on any tick. Only a drop that would stay on that
-  channel is moved, by the ordinary channel ranking without the channel being
+  campaign are handled as on any tick, and the drop that follows is not moved: the
+  answer is `not_watching`. Only the drop the request names, while it would stay
+  on that channel, is moved, by the ordinary channel ranking without the channel being
   left and those on hold for the reward. If none remains, the watch goes on
   untouched.
 - **No evidence.** This tick comes seconds after another one, so minutes that did
@@ -2397,7 +2406,7 @@ button only leaves a request for it:
   the detector, and so does a press.
 
 `backgroundController/channelSwitch.test.ts`, `discoverySnapshot.test.ts` ("a
-request to leave the current channel") cover this.
+request to leave the current channel") and `scheduler.test.ts` cover this.
 `channelSwitchPopup.test.tsx` covers the button. It shows only for a drop
 (`canSwitchChannel`), and not when the campaign is limited to one channel.
 

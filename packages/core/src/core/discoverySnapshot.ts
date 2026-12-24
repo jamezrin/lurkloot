@@ -45,6 +45,9 @@ export interface DiscoveryRefreshMetrics {
   cacheMisses: number;
   batchRequests: number;
   singleFallbacks: number;
+  // Channels that may count for the drop the user asked to move (#1456), but
+  // whose best-effort check failed. Absent when there are none.
+  uncheckedAlternatives?: number;
 }
 
 export interface DiscoverySnapshot {
@@ -146,6 +149,7 @@ export async function collectDiscoverySnapshot(
   const followedChannels = followedResult.value;
   const excluded = new Set(settings?.platform[adapter.platform].excludedChannels);
   const switchFrom = session?.channelSwitch?.from;
+  let uncheckedAlternatives = 0;
   const knownChannels = new Map<string, ChannelCandidate>();
   if (preferKnownChannels) {
     const limit = adapter.knownChannelLimit ?? 100;
@@ -414,7 +418,14 @@ export async function collectDiscoverySnapshot(
     for (const [index, request] of batchRequestsToCheck.entries()) {
       const check = batch.checks[index];
       if (!check) {
-        if (request.bestEffort) continue;
+        if (request.bestEffort) {
+          if (
+            request.campaign?.id === session?.channelSwitch?.campaignId
+            && request.channel.username.toLowerCase() !== switchFrom
+          )
+            uncheckedAlternatives += 1;
+          continue;
+        }
         if (
           request.alwaysCheck
           || !request.campaign
@@ -461,6 +472,7 @@ export async function collectDiscoverySnapshot(
       cacheMisses,
       batchRequests,
       singleFallbacks,
+      ...(uncheckedAlternatives > 0 ? { uncheckedAlternatives } : {}),
     },
   };
 }

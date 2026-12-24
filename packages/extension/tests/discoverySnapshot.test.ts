@@ -1018,7 +1018,14 @@ describe("collectDiscoverySnapshot", () => {
     });
 
     it("looks past the channel the user asked to leave (#1456)", async () => {
-      const leaving = watchingCurrent({ channelSwitch: { id: "press", from: "current" } });
+      const leaving = watchingCurrent({
+        channelSwitch: {
+          id: "press",
+          from: "current",
+          campaignId: campaign.id,
+          rewardId: "reward",
+        },
+      });
       expect(await observed(leaving)).toEqual(["current", "held"]);
       expect(await observed(leaving, ["held", "other"])).toEqual([
         "current",
@@ -1076,7 +1083,8 @@ describe("collectDiscoverySnapshot", () => {
       playbackChecks: 0,
       watchMode: "tabless" as const,
     };
-    const asked = { ...session, channelSwitch: { id: "press", from: "one" } };
+    const request = { id: "press", from: "one", campaignId: "campaign", rewardId: "reward" };
+    const asked = { ...session, channelSwitch: request };
 
     async function select(
       collectedFor: SchedulerState["sessions"]["twitch"],
@@ -1117,10 +1125,11 @@ describe("collectDiscoverySnapshot", () => {
     it("is not answered by a snapshot collected before it", async () => {
       const result = await select(session, asked);
       expect(result.decision.channel?.username).toBe("one");
-      expect(result.channelSwitch).toBe("waiting");
+      // Not evaluated, so it stays for the tick of the press.
+      expect(result.channelSwitch).toBeUndefined();
 
-      const earlier = { ...asked, channelSwitch: { id: "earlier", from: "one" } };
-      expect((await select(earlier, asked)).channelSwitch).toBe("waiting");
+      const earlier = { ...asked, channelSwitch: { ...request, id: "earlier" } };
+      expect((await select(earlier, asked)).channelSwitch).toBeUndefined();
     });
 
     it("moves the drop once a snapshot looked further", async () => {
@@ -1134,6 +1143,15 @@ describe("collectDiscoverySnapshot", () => {
       expect(result.channelSwitch).toBe("moved");
     });
 
+    it("leaves another drop than the one the user asked about alone", async () => {
+      for (const other of [{ rewardId: "earlier" }, { campaignId: "earlier" }]) {
+        const about = { ...asked, channelSwitch: { ...request, ...other } };
+        const result = await select(about, about);
+        expect(result.decision.channel?.username).toBe("one");
+        expect(result.channelSwitch).toBe("answered");
+      }
+    });
+
     it("never hands out a channel on hold for the reward", async () => {
       const held = {
         ...asked,
@@ -1145,7 +1163,7 @@ describe("collectDiscoverySnapshot", () => {
       };
       const result = await select(held, held);
       expect(result.decision.channel?.username).toBe("one");
-      expect(result.channelSwitch).toBeUndefined();
+      expect(result.channelSwitch).toBe("answered");
 
       // A hold belongs to one reward.
       const other = {
@@ -1159,7 +1177,7 @@ describe("collectDiscoverySnapshot", () => {
       const moved = { ...asked, channel: candidate("two") };
       const result = await select(moved, moved);
       expect(result.decision.channel?.username).toBe("two");
-      expect(result.channelSwitch).toBeUndefined();
+      expect(result.channelSwitch).toBe("answered");
     });
   });
 

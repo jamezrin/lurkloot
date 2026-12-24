@@ -206,6 +206,105 @@ describe.each(["twitch", "kick"] as const)("switch channel on %s", (platform) =>
     expect(session().channel?.username).toBe("two");
   });
 
+  // The running tick read the state before the press, so what it selects says
+  // nothing about the request, and must leave it for the tick of the press.
+  describe("a press while an ordinary refresh runs", () => {
+    async function pressDuringRefresh(...usernames: string[]) {
+      const run = await watching(...usernames);
+      const { env, adapter, press } = run;
+      const refresh = vi.mocked(adapter.refreshCampaigns).getMockImplementation()!;
+      const started = deferred<void>();
+      const gate = deferred<void>();
+      vi.mocked(adapter.refreshCampaigns).mockImplementationOnce(async (...args) => {
+        started.resolve();
+        await gate.promise;
+        return refresh(...args);
+      });
+      vi.setSystemTime(Date.now() + 10 * MINUTE);
+      const running = env.rawController.tick([platform], "alarm");
+      await started.promise;
+      const pressed = press("one");
+      await vi.waitFor(() => expect(run.session().channelSwitch).toBeDefined());
+      return { ...run, pressed, finish: () => (gate.resolve(), running) };
+    }
+
+    it("is answered by a search of its own", async () => {
+      const { pressed, finish, session } = await pressDuringRefresh("one", "two");
+      await finish();
+      expect(await pressed).toEqual({ outcome: "switched", channel: "two" });
+      expect(session().channel?.username).toBe("two");
+      expect(session().channelSwitch).toBeUndefined();
+    });
+
+    it("ends, with a bounded number of ticks, when there is no other channel", async () => {
+      const { env, adapter, offline, pressed, finish, session, tick, held } =
+        await pressDuringRefresh("one", "two");
+      offline.add("two");
+      const refreshes = vi.mocked(adapter.refreshCampaigns).mock.calls.length;
+      const tabs = env.state.criticalHealth?.[platform]?.managedTabOpens.length;
+      await finish();
+      expect(await pressed).toEqual({ outcome: "no_other_channel" });
+      await env.controller.settleBackgroundWork();
+      // One search for the press, and nothing left behind that asks for more.
+      expect(vi.mocked(adapter.refreshCampaigns).mock.calls.length).toBe(refreshes + 1);
+      expect(session()).toMatchObject({ channel: { username: "one" } });
+      expect(session().channelSwitch).toBeUndefined();
+      offline.delete("two");
+      for (let count = 0; count < 180; count += 1) {
+        vi.setSystemTime(Date.now() + MINUTE);
+        await tick();
+        expect(session().channelSwitch).toBeUndefined();
+      }
+      expect(held().filter(({ stalls }) => stalls === 0)).toEqual([]);
+      expect(vi.mocked(adapter.refreshCampaigns).mock.calls.length).toBeLessThanOrEqual(
+        refreshes + 1 + 180,
+      );
+      expect(env.state.criticalHealth?.[platform]?.managedTabOpens.length ?? 0).toBeLessThanOrEqual(
+        tabs ?? 0,
+      );
+    }, 20_000);
+  });
+
+  it("does not repeat an answer that was for another reward", async () => {
+    const { adapter, env, offline, world, press, session } = await watching("one", "two");
+    offline.add("two");
+    expect(await press()).toEqual({ outcome: "no_other_channel" });
+    const searches = vi.mocked(adapter.refreshCampaigns).mock.calls.length;
+    // The reward was claimed and the next one is farmed on the same channel.
+    world.rewardId = "next-reward";
+    env.state.sessions[platform] = { ...session(), rewardId: "next-reward" };
+    offline.delete("two");
+    vi.setSystemTime(Date.now() + 2_000);
+    expect(await press("one")).toEqual({ outcome: "switched", channel: "two" });
+    expect(vi.mocked(adapter.refreshCampaigns).mock.calls.length).toBe(searches + 1);
+  });
+
+  it("does not say there is no other channel when a channel could not be checked", async () => {
+    const { env, adapter, offline, press, session } = await watching("one", "two");
+    offline.add("two");
+    env.settings.platform[platform].watchlistChannels = ["known"];
+    let reachable = false;
+    adapter.checkChannels = vi.fn(async (requests: readonly ChannelCheckRequest[]) => ({
+      checks: requests.map(({ channel: candidate, bestEffort }) =>
+        candidate.username === "known" && bestEffort && !reachable
+          ? undefined
+          : {
+              live: !offline.has(candidate.username),
+              categoryMatches: true,
+              campaignMatches: true,
+              candidate,
+            },
+      ),
+      uniqueChannelChecks: requests.length,
+    }));
+    expect(await press()).toEqual({ outcome: "failed" });
+    expect(session()).toMatchObject({ status: "watching", channel: { username: "one" } });
+
+    // So the next press looks again at once.
+    reachable = true;
+    expect(await press()).toEqual({ outcome: "switched", channel: "known" });
+  });
+
   it("does nothing when the watch already left the channel the user saw", async () => {
     const { press, session, held } = await watching("one", "two");
     expect(await press("two")).toEqual({ outcome: "switched", channel: "one" });
@@ -232,11 +331,11 @@ describe.each(["twitch", "kick"] as const)("switch channel on %s", (platform) =>
   it("leaves a reward that finished meanwhile to the ordinary selection", async () => {
     const { world, press, session, held } = await watching("one", "two");
     world.rewardId = "next-reward";
-    await press("one");
-    // The next reward starts with no hold from the one before.
-    expect(session()).toMatchObject({ rewardId: "next-reward" });
+    // The drop the user asked about is over. The next one is not moved for it.
+    expect(await press("one")).toEqual({ outcome: "not_watching" });
+    expect(session()).toMatchObject({ rewardId: "next-reward", channel: { username: "one" } });
     expect(session().channelSwitch).toBeUndefined();
-    expect(held().map(({ stalls }) => stalls)).toEqual(held().map(() => 0));
+    expect(held()).toEqual([]);
   });
 
   it("does not restart a watch when the campaign ended meanwhile", async () => {
@@ -328,7 +427,12 @@ describe.each(["twitch", "kick"] as const)("switch channel on %s", (platform) =>
     const { env, press, session, tick, held } = await watching("one", "two");
     env.state.sessions[platform] = {
       ...session(),
-      channelSwitch: { id: "gone", from: "one" },
+      channelSwitch: {
+        id: "gone",
+        from: "one",
+        campaignId: `${platform}-campaign`,
+        rewardId: "reward",
+      },
     };
     vi.setSystemTime(Date.now() + 20 * MINUTE);
     await tick();
@@ -338,7 +442,12 @@ describe.each(["twitch", "kick"] as const)("switch channel on %s", (platform) =>
     // Neither does it get in the way of a new one.
     env.state.sessions[platform] = {
       ...session(),
-      channelSwitch: { id: "gone", from: "one" },
+      channelSwitch: {
+        id: "gone",
+        from: "one",
+        campaignId: `${platform}-campaign`,
+        rewardId: "reward",
+      },
     };
     expect(await press()).toEqual({ outcome: "switched", channel: "two" });
   });
@@ -402,7 +511,10 @@ describe.each(["twitch", "kick"] as const)("switch channel on %s", (platform) =>
     for (let count = 0; count < 10; count += 1) {
       vi.setSystemTime(Date.now() + 15_000);
       // The limit is the platform's: another reward does not start it over.
-      if (count % 2 === 1) world.rewardId = `reward-${count}`;
+      if (count % 2 === 1) {
+        world.rewardId = `reward-${count}`;
+        env.state.sessions[platform] = { ...session(), rewardId: world.rewardId };
+      }
       outcomes.push((await press()).outcome);
       expect(env.state.criticalHealth?.[platform]).toMatchObject({
         status: "ok",

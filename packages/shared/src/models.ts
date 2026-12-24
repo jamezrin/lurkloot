@@ -301,11 +301,12 @@ export interface WatchSession {
     rewardId: string;
     channels: Array<{ login: string; until: string; stalls: number }>;
   };
-  // The user asked to move this drop off the channel `from`, a lowercased login
-  // (#1456). `id` belongs to that press: only the process that took it knows the
+  // The user asked to move this drop, the reward of the campaign named here, off
+  // the channel `from`, a lowercased login (#1456). Another drop is not moved
+  // for it. `id` belongs to that press: only the process that took it knows the
   // id, so a request left in storage by one that is gone is ignored, and the
   // next tick removes it.
-  channelSwitch?: { id: string; from: string };
+  channelSwitch?: { id: string; from: string; campaignId: string; rewardId: string };
   errorChecks?: number;
   retryAfter?: string;
   status: "idle" | "starting" | "watching" | "paused" | "error";

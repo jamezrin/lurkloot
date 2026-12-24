@@ -962,10 +962,10 @@ export interface SnapshotSelectionResult {
   campaignsChecked: number;
   candidatesChecked: number;
   fastPath: boolean;
-  // What became of the user's request to leave the channel. "waiting": the
-  // snapshot was not made for it, so it is left for the next tick. Absent when
-  // nothing was asked, or the watch stays because there is no other channel.
-  channelSwitch?: "moved" | "waiting";
+  // What this selection made of the user's request to leave the channel:
+  // "answered" when it moves nothing for it. Absent when it did not evaluate the
+  // request, which then stays for the next tick.
+  channelSwitch?: "moved" | "answered";
   backoff?: CampaignSearchBackoff;
   backoffSkippedMs?: number;
 }
@@ -1201,7 +1201,8 @@ async function* selectWatchSources(
 // Answers the user's request to leave the channel being watched (#1456), on top
 // of an ordinary selection. The ordinary one decides first: a reward that is
 // finished, a campaign that ended or a higher-ranked one is handled as on any
-// tick, and only a drop it would still farm on that channel is moved. The
+// tick, and only the drop the user asked about, while it would still be farmed
+// on that channel, is moved. The
 // channel ranking is the ordinary one too, without the channel being left and
 // those on hold for the reward: offering a held channel would hand back one the
 // user just left. With no other channel the selection stands, so the current
@@ -1214,20 +1215,25 @@ async function answerChannelSwitch(
   adapter: ReturnType<typeof selectionAdapterFromDiscoverySnapshot>,
   signal?: AbortSignal,
 ): Promise<SnapshotSelectionResult> {
-  const from = previous.channelSwitch?.from;
-  if (!from) return selection;
+  const request = previous.channelSwitch;
+  if (!request) return selection;
+  const { from } = request;
+  const answered: SnapshotSelectionResult = { ...selection, channelSwitch: "answered" };
   // Left over from a watch that has since ended.
-  if (previous.channel?.username.toLowerCase() !== from) return selection;
+  if (previous.channel?.username.toLowerCase() !== from) return answered;
   const { action, campaign, reward, channel } = selection.decision;
-  if (action !== "watch" || !campaign || !reward || channel?.username.toLowerCase() !== from) {
-    const moved =
-      action === "watch"
-      && campaign?.id === previous.campaignId
-      && reward?.id === previous.rewardId;
-    return moved ? { ...selection, channelSwitch: "moved" } : selection;
-  }
-  if (snapshot.switchId !== previous.channelSwitch?.id)
-    return { ...selection, channelSwitch: "waiting" };
+  // The drop ended, or gave way to another, which nobody asked to move.
+  if (
+    action !== "watch"
+    || !campaign
+    || !reward
+    || campaign.id !== request.campaignId
+    || reward.id !== request.rewardId
+  )
+    return answered;
+  if (channel?.username.toLowerCase() !== from) return { ...selection, channelSwitch: "moved" };
+  // The snapshot did not look for another channel.
+  if (snapshot.switchId !== request.id) return selection;
   const scope = { campaignId: campaign.id, rewardId: reward.id };
   const passedOver = new Set([
     from,
@@ -1250,10 +1256,10 @@ async function answerChannelSwitch(
     false,
     true,
   );
-  if (!other) return selection;
+  if (!other) return answered;
   const reason = "The user asked for another channel";
-  // When the ordinary selection already ended the previous watch, for a reward
-  // that was finished say, that stays the reason it ended.
+  // When the ordinary selection already ended the previous watch, that stays the
+  // reason it ended.
   return {
     ...selection,
     decision: {
@@ -1642,6 +1648,9 @@ export interface SchedulerTickInput {
   campaignEvaluationFingerprints?: Partial<Record<Platform, string>>;
   selections?: Partial<Record<Platform, SnapshotSelectionResult>>;
   selectionIsCurrent?: Partial<Record<Platform, () => boolean>>;
+  // The request to leave the channel that a press waits on (#1456). Any other
+  // one on a session is nobody's.
+  runningSwitchIds?: Partial<Record<Platform, string>>;
 }
 
 // A tick in progress: the draft next state, its decisions and its events. The
@@ -2408,8 +2417,13 @@ export async function* decidePlatformTick(
       campaigns,
       selection.channelSwitch === "moved",
     );
-    // Answered, left by a process that is gone, or there is no drop to move.
-    if (selection.channelSwitch !== "waiting" || !session.campaignId)
+    // A request stays until a selection has evaluated it. One left by a process
+    // that is gone, or without a drop to move, goes at once.
+    if (
+      selection.channelSwitch
+      || !session.campaignId
+      || session.channelSwitch?.id !== input.runningSwitchIds?.[platform]
+    )
       session.channelSwitch = undefined;
     session.supplementalWatch = supplemental
       ? { id: supplemental.id, tablessOnly: true }
