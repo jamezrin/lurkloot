@@ -287,7 +287,7 @@ each account's `state.json` in its folder on the CLI).
 
 | State group | Where it lives | Written by | Invalidated by | Commit boundary | Restart | Hosts |
 | --- | --- | --- | --- | --- | --- | --- |
-| Scheduler state (`sessions`, `authHealth`, `campaigns`, `criticalHealth`, `accountProgress`, backoffs, `lastTickAt`) | Persisted | Ticks, heartbeats, auth, claims, the account-progress job, message handlers | Newer commits for the same platform | The transaction's `commit` / `commitPlatformSnapshot`, merged per platform by `mergePlatformState` (derived from `SCHEDULER_STATE_MERGE`) | Reloaded. `reconcileStartup` runs `staleStartupCleanup` on both hosts | Both |
+| Scheduler state (`sessions`, `authHealth`, `campaigns`, `criticalHealth`, `accountProgress`, backoffs, `campaignHolds`, `lastTickAt`) | Persisted | Ticks, heartbeats, auth, claims, the account-progress job, message handlers | Newer commits for the same platform | The transaction's `commit` / `commitPlatformSnapshot`, merged per platform by `mergePlatformState` (derived from `SCHEDULER_STATE_MERGE`) | Reloaded. `reconcileStartup` runs `staleStartupCleanup` on both hosts | Both |
 | Discovery lanes (`discoveryLanes`, `discoveryEvents`) | In memory, one `DiscoverySnapshotLane` per platform | `refreshDiscovery` | Settings saves that are not ranking-only, auth invalidation, `refreshDiscovery` itself, reset and shutdown | None: a snapshot is published by revision, not stored | Rediscovered on the first tick | Both |
 | Selection (`selectionCache`, `selectionRuns`, `pendingSelections`, `selectionGeneration`) | In memory | `prepareSelection` (before the lock), `reselectUnderLock` (inside it, never through `selectionRuns`) | `invalidateSelection`: every settings save (including ranking-only), auth invalidation, heartbeat results, playback telemetry, reset, shutdown | Consumed inside `runTick`'s platform lock | Recomputed | Both |
 | Tick admission (`tickAdmission`, `activeTicks`, `tickBatches`, `backgroundWork`) | In memory | `tick`, `tickInBackground`, `tickAndHandOff` | Disable, reset, shutdown | None | Empty | Both. Extension alarms and CLI intervals request ticks per platform |
@@ -2316,9 +2316,8 @@ the no-progress rotation (#400) moved it away, so the session records a
 - **Creation.** Only a move creates a hold: the channel the rotation leaves.
   A stalled channel the rotation stays on, because nothing else qualified,
   gets none.
-- **Length.** 30 minutes (`NO_PROGRESS_HOLD_MS`), doubling with each further
-  stall on the same channel for the same reward, up to four hours
-  (`NO_PROGRESS_HOLD_MAX_MS`). It expires because a stall is only
+- **Length.** 30 minutes, doubling with each further stall on the same channel
+  for the same reward, up to four hours (`noProgressHoldMs`). It expires because a stall is only
   `offlineRetryLimit` flat progress readings (three by default) and platforms
   report progress late, so a channel that earns can be marked too. It grows
   because a campaign can earn on fewer channels than its allow list says, for
@@ -2342,6 +2341,58 @@ the no-progress rotation (#400) moved it away, so the session records a
   for the farmed campaign while its progress is flat or a hold is active.
   `discoverySnapshot.test.ts` ("channels the no-progress rotation leaves")
   covers this.
+
+A campaign can credit nothing on any of its channels. Rotating channels never
+leaves it, so it would keep every campaign below it from being farmed (#1448).
+The scheduler therefore keeps a *campaign hold* per campaign
+(`SchedulerState.campaignHolds`, `CampaignHold`):
+
+- **Owner.** `decidePlatformTick` writes the records once per tick
+  (`updateCampaignHolds`, over `nextCampaignHolds` in
+  `packages/core/src/core/campaignHolds.ts`). The engine and the popup read
+  when a campaign is set aside through `campaignsSetAside` in
+  `@lurkloot/shared/campaignHolds`, so they agree on it. The records are part
+  of the state and not of the session: `noProgressChannels` goes once another
+  reward is farmed, and these must outlive that and a restart.
+- **Scope.** One campaign, the reward being earned, and the account that
+  watched.
+- **Evidence.** Watch time counts only from a check that read progress again,
+  found it flat, and kept the watch or gave up on its channel for that reason
+  (`uncreditedWatch`). The channel has to be live, and the heartbeat or the
+  playback healthy. So a first reading on a channel, an offline channel, a
+  pause, a sign-out, a failed refresh and a tick that reuses an older snapshot
+  never count, and one check counts for three minutes at most, because a longer
+  gap can hide a computer that slept. Watchlist sessions, supplemental sources
+  and rewards that watching does not advance have no reading, so they never
+  have a record. This is not a failure: `criticalHealth` does not read it.
+- **Setting aside.** `selectWatchTarget` decides it when a channel stalls, so
+  the same tick moves on. It takes 15 minutes of evidence
+  (`CAMPAIGN_HOLD_MIN_UNCREDITED_MS`), well past the few minutes by which
+  platforms report late, and three channels tried, or every live one if there
+  are fewer. For that, a stall is also looked for when the farmed campaign is
+  not at the top of the ranking, as when the one above it has no live channel.
+- **Length.** Like a channel's hold: 30 minutes, then twice as long each time,
+  up to four hours. The campaign is never skipped for good.
+- **Selection.** `rankForWatching` puts campaigns set aside after all the
+  others. They stay in the list, so when nothing else can be farmed one is
+  still watched, as before, and Drops never yields to a source below it because
+  of a hold. The startup search, which selects from the first campaigns it has
+  read, leaves them out until every campaign was read.
+- **Next round.** The channels already tried go last in selection and in
+  discovery, the one tried longest ago first, so a campaign with many channels
+  goes on where it stopped instead of starting over.
+- **Release.** `currentCampaignHolds` drops a record when the reading rises
+  above the highest one seen, which is a credited minute, and when that reward
+  is no longer the one being earned (claimed, expired, excluded). A lower
+  reading is not credit: once the watch leaves, the reading comes from the
+  slower inventory. The user pinning the campaign, or moving its pin above
+  another, ends the hold too.
+- **Reporting.** Each hold emits one `campaign_set_aside` activity event, and
+  the campaign's Queue card says until when it is set aside.
+
+A managed tab is reused across these switches, so holds never open tabs in a
+loop. `campaignHolds.test.ts` drives this for up to 48 hours of ticks, and
+`backgroundController/campaignHolds.test.ts` through the whole tick.
 
 For exactly how a campaign's farmability (`campaignFarmable`, feeding `isEligible`) and the popup list it lands in (`campaignSection`) are decided — and why they deliberately diverge on reward timing — see [`campaign-farmability-visibility.md`](campaign-farmability-visibility.md).
 

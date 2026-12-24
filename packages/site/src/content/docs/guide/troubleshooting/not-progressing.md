@@ -25,6 +25,17 @@ The extension only works while your browser is open and the computer is awake. T
 
 A drop only counts on channels taking part in the campaign. By default, Lurkloot checks every minute and moves on after three checks find the channel offline or streaming another game. It also moves on when the same number of checks in a row show no new progress, because some channels do not count even when they look right. For a while after that, Lurkloot prefers other channels for that reward. It still goes back to the channel if it is the only one that qualifies. See [Prefer followed and Watchlist channels](/guide/choosing/channels#prefer-followed-and-watchlist-channels). If you think a channel should count and it does not, try turning on **Strict campaign availability** (Twitch), which uses only the channels Twitch lists.
 
+## Does the campaign count at all?
+
+Sometimes a campaign counts no watch time on any channel. When about 15 minutes of watching on a few of its channels, or on the only one that is live, earn nothing, Lurkloot sets the campaign aside and farms the next one. Its card in the Queue says until when, and Activity gets an entry.
+
+- The first wait is 30 minutes. Then Lurkloot tries the campaign again, starting with channels it has not tried yet. Each time that earns nothing, the wait doubles, up to 4 hours. It never gives up on a campaign.
+- As soon as the campaign earns a minute, it is back in its usual place.
+- If nothing else can be farmed, Lurkloot keeps trying it instead of waiting.
+- To try it again right away, pin it, or drag its pin above another one.
+
+If you see this on a campaign that counts when you watch it yourself, please [report it](/guide/troubleshooting/report-a-problem).
+
 ## Is background watching counting?
 
 If background watching stops counting, the extension opens the stream in a muted tab after 5 failed checks. The desktop app and the CLI have no tabs to fall back to, so there it keeps trying without one. If you see a tab open, that is it working. Leave the tab open.
