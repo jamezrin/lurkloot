@@ -22,7 +22,7 @@ import {
   type DiscoverySnapshot,
   type DiscoverySnapshotState,
 } from "../core/discoverySnapshot";
-import { triedChannels } from "../core/campaignHolds";
+import { currentCampaignHolds, triedChannels } from "../core/campaignHolds";
 import { rememberedClaims } from "../core/removedCampaigns";
 import { type ControllerSlices, type DiscoverySlice, lateBound } from "./context";
 import type { BackgroundHostPorts } from "./hostPorts";
@@ -174,12 +174,17 @@ export function createDiscovery<S extends EngineSettings>(
               tickAdapter?.onRankedPrefix
                 ? (snapshot) => tickAdapter.onRankedPrefix!({ ...snapshot, accountId }, signal)
                 : undefined,
-              new Map(
-                (state.campaignHolds?.[platform] ?? []).map((hold) => [
-                  hold.campaignId,
-                  triedChannels(hold),
-                ]),
-              ),
+              // Only the records the selection will go by: it cannot choose a
+              // channel that was left out because of any other.
+              (campaigns) =>
+                new Map(
+                  currentCampaignHolds(state.campaignHolds?.[platform], {
+                    campaigns,
+                    pins: settings.platform[platform].campaignPins,
+                    accountId,
+                    now: Date.now(),
+                  }).map((hold) => [hold.campaignId, triedChannels(hold)]),
+                ),
             );
             return { ...result, accountId };
           } finally {

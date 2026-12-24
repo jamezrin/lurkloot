@@ -66,19 +66,36 @@ function world(platform: Platform) {
   };
 }
 
+interface RunOptions {
+  // Minutes the platform credited before the run.
+  credited?: number;
+  accountId?: string;
+  pins?: string[];
+}
+
 async function run(
   platform: Platform,
   minutes: number,
   restartAt?: number,
   campaignHolds?: SchedulerState["campaignHolds"],
+  { credited = 0, accountId, pins = [] }: RunOptions = {},
 ) {
   const { watched, campaigns, candidates } = world(platform);
+  watched.dead = credited;
   const settings: ExtensionSettings = {
     ...DEFAULT_SETTINGS,
     tablessMode: false,
     platform: {
-      twitch: { ...DEFAULT_SETTINGS.platform.twitch, enabled: platform === "twitch" },
-      kick: { ...DEFAULT_SETTINGS.platform.kick, enabled: platform === "kick" },
+      twitch: {
+        ...DEFAULT_SETTINGS.platform.twitch,
+        enabled: platform === "twitch",
+        campaignPins: pins,
+      },
+      kick: {
+        ...DEFAULT_SETTINGS.platform.kick,
+        enabled: platform === "kick",
+        campaignPins: pins,
+      },
     },
   };
   const start = (initialState?: SchedulerState) => {
@@ -87,7 +104,15 @@ async function run(
     env[platform].listCandidateChannels = vi.fn(async ({ id }: DropCampaign) => candidates(id));
     return env;
   };
-  let env = start(campaignHolds && mergeSchedulerState({ campaignHolds }));
+  const health = { status: "healthy" as const, accountId };
+  let env = start(
+    campaignHolds
+      && mergeSchedulerState({
+        campaignHolds,
+        ...(accountId ? { authHealth: { twitch: health, kick: health } } : {}),
+      }),
+  );
+  if (accountId) env[platform].checkAuthHealth = vi.fn(async () => health);
   const timeline: string[] = [];
   for (let minute = 0; minute < minutes; minute += 1) {
     vi.setSystemTime(START + minute * MINUTE);
@@ -153,6 +178,39 @@ describe("campaign holds in the background controller", () => {
         ],
       });
       expect(timeline).toEqual([first]);
+    }
+  });
+
+  // Discovery stops at the first live channel, so one it checks in the wrong
+  // order is one that selection cannot choose.
+  it.each<[string, RunOptions, string]>([
+    ["applies", {}, "dead1"],
+    ["ended with a credited minute", { credited: 1 }, "dead0"],
+    ["belongs to another account", { accountId: "new" }, "dead0"],
+    ["belongs to this account", { accountId: "old" }, "dead1"],
+    ["ended when the user pinned the campaign", { pins: ["dead"] }, "dead0"],
+  ])("orders the channels it finds by the record that %s", async (_case, options, first) => {
+    for (const platform of ["twitch", "kick"] as const) {
+      const { timeline } = await run(
+        platform,
+        1,
+        undefined,
+        {
+          [platform]: [
+            {
+              campaignId: "dead",
+              rewardId: "reward-dead",
+              ...(options.accountId ? { accountId: "old" } : {}),
+              watched: {},
+              uncreditedMs: 0,
+              channels: ["dead0"],
+              holds: 1,
+            },
+          ],
+        },
+        options,
+      );
+      expect([platform, timeline]).toEqual([platform, [first]]);
     }
   });
 });

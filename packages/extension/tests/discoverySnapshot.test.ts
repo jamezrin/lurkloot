@@ -955,7 +955,7 @@ describe("collectDiscoverySnapshot", () => {
         undefined,
         undefined,
         undefined,
-        new Map([[campaign.id, tried]]),
+        () => new Map([[campaign.id, tried]]),
       );
       return result.campaigns[0]?.candidates.map(
         ({ candidate, live }) => `${candidate.username}${live ? "" : " (offline)"}`,

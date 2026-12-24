@@ -126,7 +126,7 @@ export async function collectDiscoverySnapshot(
   reconcileCampaigns: (campaigns: DropCampaign[]) => DropCampaign[] = (campaigns) => campaigns,
   onRankedPrefix?: (snapshot: DiscoverySnapshot) => Promise<boolean>,
   // The logins to check after the others, by campaign (triedChannels).
-  triedChannels?: ReadonlyMap<string, readonly string[]>,
+  triedChannels?: (campaigns: DropCampaign[]) => ReadonlyMap<string, readonly string[]>,
 ): Promise<DiscoveryRefreshResult> {
   // Both operations belong to this refresh's fetch-observation lifecycle. Drain
   // the pair even when inventory fails before a followed-channel fallback ends.
@@ -140,6 +140,7 @@ export async function collectDiscoverySnapshot(
   if (campaignResult.status === "rejected") throw campaignResult.reason;
   if (followedResult.status === "rejected") throw followedResult.reason;
   const campaigns = reconcileCampaigns(campaignResult.value);
+  const triedLogins = triedChannels?.(campaigns);
   const followedChannels = followedResult.value;
   const excluded = new Set(settings?.platform[adapter.platform].excludedChannels);
   const knownChannels = new Map<string, ChannelCandidate>();
@@ -273,7 +274,7 @@ export async function collectDiscoverySnapshot(
         ? heldLogins(noProgressEntries(record, record), eligibilityTime)
         : [],
     );
-    const tried = triedChannels?.get(campaign.id) ?? [];
+    const tried = triedLogins?.get(campaign.id) ?? [];
     if (held.size > 0 || tried.length > 0) {
       // The current channel keeps its place unless it is held: a match before
       // it would leave its liveness unread.
