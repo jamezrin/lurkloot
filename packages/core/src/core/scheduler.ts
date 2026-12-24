@@ -2804,12 +2804,13 @@ export async function* decidePlatformTick(
           tab.tabId === undefined ? "Watch tab cleanup completed" : "Waiting for watch tab cleanup";
         observation = apiErrorObservation(new Error(message));
         tick.state.sessions[platform] = {
-          ...clearedWatchSession(previous, {
-            status: tab.tabId === undefined ? "idle" : "error",
-            reasonCode: "platform_error",
-            message,
-            retryAfter: undefined,
-          }),
+          // Keep the channel and failed heartbeat history. Forgetting them
+          // would restart tabless watching and reset the fallback backoff.
+          ...previous,
+          status: tab.tabId === undefined ? "idle" : "error",
+          reasonCode: "platform_error",
+          message,
+          retryAfter: undefined,
           ...tab,
           lastCheckedAt: new Date().toISOString(),
         };

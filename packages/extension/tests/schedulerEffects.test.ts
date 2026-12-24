@@ -669,41 +669,52 @@ describe("scheduler tick decisions from plain inputs", () => {
       }
     });
 
-    it("stops a day of rejections even when every first close fails", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      try {
-        const creator = channel("creator");
-        const opens: number[] = [];
-        let current = state;
-        for (let minute = 0; minute < 1440; minute++) {
-          vi.setSystemTime(Date.UTC(2026, 6, 1, 0, minute));
-          const { tick } = await decide(input(drops(), creator, { state: current }), {
-            openWatchTab: () => {
-              opens.push(minute);
-              throw new UnusableWatchTabError(9, blocked, {
-                openedManagedTab: true,
-                unclosedTab: {
-                  platform: "twitch",
-                  tabId: 9,
-                  ownedByExtension: true,
-                  channelUrl: creator.url,
+    it.each([false, true])(
+      "stops a day of rejected tabs with alternating close failures (tabless %s)",
+      async (tablessMode) => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          const creator = channel("creator");
+          const opens: number[] = [];
+          let current = state;
+          for (let minute = 0; minute < 1440; minute++) {
+            vi.setSystemTime(Date.UTC(2026, 6, 1, 0, minute));
+            const { tick } = await decide(
+              input(drops(), creator, { state: current, settings: settings({ tablessMode }) }),
+              {
+                openWatchTab: () => {
+                  opens.push(minute);
+                  throw new UnusableWatchTabError(9, blocked, {
+                    openedManagedTab: true,
+                    unclosedTab: {
+                      platform: "twitch",
+                      tabId: 9,
+                      ownedByExtension: true,
+                      channelUrl: creator.url,
+                    },
+                  });
                 },
-              });
-            },
-            stopWatchTab: () => "stopped",
+                stopWatchTab: () => "stopped",
+              },
+            );
+            current = tick.state;
+            const session = current.sessions.twitch;
+            if (session.status === "watching" && session.watchMode === "tabless") {
+              session.lastHeartbeatOk = false;
+              session.heartbeatChecks = (session.heartbeatChecks ?? 0) + 1;
+            }
+          }
+          expect(opens.length).toBeGreaterThan(1);
+          expect(opens.at(-1)).toBeLessThan(120);
+          expect(current.criticalHealth?.twitch).toMatchObject({
+            status: "flagged",
+            breakerOpen: true,
           });
-          current = tick.state;
+        } finally {
+          vi.useRealTimers();
         }
-        expect(opens.length).toBeGreaterThan(1);
-        expect(opens.at(-1)).toBeLessThan(120);
-        expect(current.criticalHealth?.twitch).toMatchObject({
-          status: "flagged",
-          breakerOpen: true,
-        });
-      } finally {
-        vi.useRealTimers();
-      }
-    });
+      },
+    );
 
     it("tracks the rejected destination and can continue tabless during cleanup", async () => {
       const first = await decide(input(drops(), channel("old")));

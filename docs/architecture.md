@@ -762,7 +762,7 @@ On a conflict, or when the selection went stale, the decision is dropped. `tickE
 records the rewards the tick claimed, its Kick challenge poll stamp (newest wins, #588) and the
 managed tab it closed. The opening registry holds the full managed handle until commit or
 cleanup. After releasing the lock, the tick forces cleanup of any tab only the discarded decision
-opened, even with auto-close off. A refused close persists as `pendingClose` before the next tick. A conflict also requests a `tick_superseded` follow-up
+opened, even with auto-close off. The release records the open for churn detection. If the tick already closed the tab, the discarded tick records that open instead. A refused close persists as `pendingClose` before the next tick. A conflict also requests a `tick_superseded` follow-up
 tick, which re-selects from the discovery already held. An aborted tick (reset, shutdown) discards its decision but still runs tab cleanup.
 
 With the tick unlocked, the claim jobs no longer queue behind it, so every claim path reserves first
@@ -2827,7 +2827,7 @@ Stopping behavior depends on ownership and settings:
 
 - Extension-managed watch tabs are closed when `autoCloseFinishedDrops` allows it.
 - A refused close keeps both the session tab ID and the managed handle across pauses, sign-out, idle decisions and switches to tabless watching. The next stop retries the same tab. A resumed tab watch can reuse it.
-- Failed preparation, including browser configuration errors, counts as a managed open. A failed close marks the handle `pendingClose`. For a reused tab the handle follows the attempted destination. A cleanup tick blocks a replacement tab and preserves failure evidence so alternating refused and successful closes cannot reset the breaker. Tabless watching can proceed during cleanup. Leftover tabs have no playback or ad-focus authority, and closing one by hand leaves a tabless watch running.
+- Failed preparation, including browser configuration errors, counts as a managed open. A failed close marks the handle `pendingClose`. For a reused tab the handle follows the attempted destination. A cleanup tick blocks a replacement tab and preserves the failed heartbeat history, fallback mode and failure evidence so alternating refused and successful closes cannot reset the breaker. Tabless watching can proceed during cleanup. Leftover tabs have no playback or ad-focus authority, and closing one by hand leaves a tabless watch running.
 - A failed handoff keeps the session handle while the browser still reports the tab open. A user tab stays user-owned.
 - Reused user tabs are unmuted, unpinned, and left open.
 

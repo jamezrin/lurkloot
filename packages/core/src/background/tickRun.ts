@@ -751,6 +751,7 @@ export function createTickRun<S extends EngineSettings>(
             : { state: latest };
           // The tick's finally block owns cleanup even if this commit is aborted.
           if (facts.openedTab) noteOpeningWatchTab(tabRegistry, facts.openedTab);
+          if (facts.event) emit(facts.event);
           for (const event of factEvents) emit(event);
           emit({ category: "diagnostic", level: "debug", platform, message: reason });
           await persistPlatformAndReport(
