@@ -741,7 +741,7 @@
     "message": "Začne farmit hned po načtení rozšíření."
   },
   "notificationsDescription": {
-    "message": "Upozornění, když jsou odměny připravené nebo kampaně skončí."
+    "message": "Upozornění na odměny, ukončené kampaně a problémy, které vyžadují váš zásah."
   },
   "settingsGroupNotifications": {
     "message": "Oznámení"
@@ -757,6 +757,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Upozornit, když jsou všechny aktivní kampaně vyčerpané."
+  },
+  "notifyProblemsTitle": {
+    "message": "Problémy"
+  },
+  "notifyProblemsDescription": {
+    "message": "Upozornit, když se účet musí znovu přihlásit nebo farmení přestane fungovat."
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
@@ -1328,11 +1334,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 nemá žádné vhodné drops k farmení."
   },
+  "notificationSignInNeeded": {
+    "message": "Vyžaduje přihlášení"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Váš účet $1 je odhlášen. Přihlaste se znovu k $1 a pokračujte ve farmení."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farmení přestalo fungovat"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Farmení na $1 stále selhává. Otevřete Lurkloot a zjistěte, co se pokazilo."
+  },
   "notificationTestTitle": {
     "message": "Testovací zpráva Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Upozornění na odměny a na dropy, které už nezbývají, se budou posílat sem."
+    "message": "Lurkloot sem bude posílat svá upozornění."
   },
   "notificationCampaignEnds": {
     "message": "Končí $1"

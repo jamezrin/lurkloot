@@ -89,6 +89,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   pauseOnManualWatch: true,
   notifyRewardEarned: true,
   notifyNoDropsLeft: true,
+  notifyProblems: true,
   autoStartDropFarming: true,
   idleWatchlistFallbackOnly: true,
   preferKnownChannels: true,
@@ -222,6 +223,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
       value?.notifyNoDropsLeft,
       DEFAULT_ENGINE_SETTINGS.notifyNoDropsLeft,
     ),
+    notifyProblems: booleanOr(value?.notifyProblems, DEFAULT_ENGINE_SETTINGS.notifyProblems),
     autoStartDropFarming: booleanOr(
       value?.autoStartDropFarming,
       DEFAULT_ENGINE_SETTINGS.autoStartDropFarming,

@@ -188,8 +188,8 @@ account:
 ```
 
 - In `settings`: `offlineRetryLimit`, `pollIntervalMinutes`, `postClaimHandoff` and its two timings,
-  `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`,
-  `watchPauseSchedule` and `compatibility`.
+  `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyNoDropsLeft`, `notifyProblems`,
+  `notifications`, `watchPauseSchedule` and `compatibility`.
 - In an account's entry: `enabled`, `autoClaim`, `priorityMode`, `preferKnownChannels`,
   `completedByRewardFilter`, `keepFinishedCampaigns`, `skipUnfinishableRewards`,
   `deadlineSafetyMarginMinutes`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`,
@@ -1112,8 +1112,9 @@ See the [multi-account guide](https://lurkloot.jamezrin.com/guide/accounts/multi
 ## Discord notifications
 
 The CLI has no desktop notifications, but it can post the alerts that
-`notifyRewardEarned` and `notifyNoDropsLeft` turn on (reward earned or claimed,
-Kick challenge rewards, no drops left) to a Discord channel webhook. Anyone in the
+`notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` turn on (reward earned
+or claimed, Kick challenge rewards, no drops left, an account that needs to sign in
+again, farming that keeps failing) to a Discord channel webhook. Anyone in the
 channel can see the account username when it is known. Set
 `settings.notifications.discord.webhookUrl` in `config.json`, or the
 `LURKLOOT_DISCORD_WEBHOOK_URL` environment variable, which takes precedence, is

@@ -741,7 +741,7 @@
     "message": "به‌محض بارگذاری افزونه، فارم را شروع کند."
   },
   "notificationsDescription": {
-    "message": "هشدار برای آماده‌شدن پاداش‌ها یا پایان کمپین‌ها."
+    "message": "هشدار دربارهٔ پاداش‌ها، کمپین‌های تمام‌شده و مشکل‌هایی که به شما نیاز دارند."
   },
   "settingsGroupNotifications": {
     "message": "اعلان‌ها"
@@ -757,6 +757,12 @@
   },
   "noDropsLeftDescription": {
     "message": "وقتی همهٔ کمپین‌های فعال تمام شدند، اعلان بده."
+  },
+  "notifyProblemsTitle": {
+    "message": "مشکلات"
+  },
+  "notifyProblemsDescription": {
+    "message": "اعلان بده وقتی حسابی نیاز به ورود دوباره دارد یا فارم از کار می‌افتد."
   },
   "notificationChannelDiscordTitle": {
     "message": "وب‌هوک Discord"
@@ -1328,11 +1334,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 دراپ واجد شرایطی برای فارم ندارد."
   },
+  "notificationSignInNeeded": {
+    "message": "نیاز به ورود"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "حساب $1 شما خارج شده است. برای ادامهٔ فارم دوباره وارد $1 شوید."
+  },
+  "notificationFarmingStopped": {
+    "message": "فارم از کار افتاده است"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "فارم در $1 مدام شکست می‌خورد. برای دیدن علت، Lurkloot را باز کنید."
+  },
   "notificationTestTitle": {
     "message": "پیام آزمایشی Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "اعلان‌های پاداش و «دراپی نمانده» در این کانال ارسال خواهند شد."
+    "message": "Lurkloot هشدارهایش را اینجا ارسال می‌کند."
   },
   "notificationCampaignEnds": {
     "message": "پایان کمپین $1"

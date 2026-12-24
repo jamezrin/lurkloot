@@ -354,6 +354,20 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
               />
             ),
           },
+          {
+            id: "general.notifications.problems",
+            scope: scopeOf("notifyProblems"),
+            titleKey: "notifyProblemsTitle",
+            descriptionKey: "notifyProblemsDescription",
+            render: () => (
+              <SettingRow
+                title={t("notifyProblemsTitle")}
+                description={t("notifyProblemsDescription")}
+                checked={settings.notifyProblems}
+                onChange={setFlag("notifyProblems")}
+              />
+            ),
+          },
           // One entry per notification channel, drawn from its spec.
           ...NOTIFICATION_CHANNEL_IDS.map(
             (id): SettingsEntryDef => ({

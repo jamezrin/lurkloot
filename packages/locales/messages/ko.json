@@ -741,7 +741,7 @@
     "message": "확장 프로그램이 로드되면 바로 파밍을 시작합니다."
   },
   "notificationsDescription": {
-    "message": "보상을 받을 수 있거나 캠페인이 끝날 때 알립니다."
+    "message": "보상, 끝난 캠페인, 확인이 필요한 문제에 대한 알림."
   },
   "settingsGroupNotifications": {
     "message": "알림"
@@ -757,6 +757,12 @@
   },
   "noDropsLeftDescription": {
     "message": "활성 캠페인이 모두 소진되면 알립니다."
+  },
+  "notifyProblemsTitle": {
+    "message": "문제"
+  },
+  "notifyProblemsDescription": {
+    "message": "계정을 다시 로그인해야 하거나 파밍이 작동하지 않으면 알립니다."
   },
   "notificationChannelDiscordTitle": {
     "message": "Discord 웹후크"
@@ -1328,11 +1334,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1에 파밍할 적격 드롭이 없습니다."
   },
+  "notificationSignInNeeded": {
+    "message": "로그인 필요"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "$1 계정이 로그아웃되었습니다. 파밍을 계속하려면 $1에 다시 로그인하세요."
+  },
+  "notificationFarmingStopped": {
+    "message": "파밍이 작동하지 않습니다"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1에서 파밍이 계속 실패하고 있습니다. Lurkloot를 열어 무엇이 잘못됐는지 확인하세요."
+  },
   "notificationTestTitle": {
     "message": "Lurkloot 테스트 메시지"
   },
   "notificationTestMessage": {
-    "message": "보상 및 남은 드롭 없음 알림이 이곳에 게시됩니다."
+    "message": "Lurkloot의 알림이 이곳에 게시됩니다."
   },
   "notificationCampaignEnds": {
     "message": "$1 종료"

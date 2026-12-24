@@ -89,10 +89,11 @@ export interface CliSettings {
   // Kill switch for the critical-failure detector, which runs in the shared
   // scheduler/controller regardless of host. See EngineSettings.criticalFailurePromptEnabled.
   criticalFailurePromptEnabled: boolean;
-  // Gate the controller's reward/no-drops notifications, which the CLI renders
+  // Gate the controller's reward, no-drops and problem notifications, which the CLI renders
   // as log lines (see runtime/run.ts createNotification).
   notifyRewardEarned: boolean;
   notifyNoDropsLeft: boolean;
+  notifyProblems: boolean;
   // The daily watch pause window (#1162), run by the shared engine.
   watchPauseSchedule: WatchPauseSchedule;
   // The notification channels the alerts above are also posted to (#1214),
@@ -125,6 +126,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   criticalFailurePromptEnabled: DEFAULT_SETTINGS.criticalFailurePromptEnabled,
   notifyRewardEarned: DEFAULT_SETTINGS.notifyRewardEarned,
   notifyNoDropsLeft: DEFAULT_SETTINGS.notifyNoDropsLeft,
+  notifyProblems: DEFAULT_SETTINGS.notifyProblems,
   watchPauseSchedule: { ...DEFAULT_WATCH_PAUSE_SCHEDULE },
   notifications: structuredClone(DEFAULT_NOTIFICATION_SETTINGS),
   // Both platforms on by default. The extension ships them off so a fresh
@@ -162,6 +164,7 @@ const CLI_SETTING_KEYS = new Set<string>([
   "enabledLogLevels",
   "notifyRewardEarned",
   "notifyNoDropsLeft",
+  "notifyProblems",
   "watchPauseSchedule",
   "notifications",
   "platform",
@@ -689,6 +692,7 @@ function parseMigratedCliSettings(
     ),
     notifyRewardEarned: booleanOr(v.notifyRewardEarned, DEFAULT_CLI_SETTINGS.notifyRewardEarned),
     notifyNoDropsLeft: booleanOr(v.notifyNoDropsLeft, DEFAULT_CLI_SETTINGS.notifyNoDropsLeft),
+    notifyProblems: booleanOr(v.notifyProblems, DEFAULT_CLI_SETTINGS.notifyProblems),
     watchPauseSchedule: normalizeWatchPauseSchedule(v.watchPauseSchedule),
     notifications: normalizeNotificationSettings(v.notifications),
     platform: normalizePlatform(v.platform, v.idleWatchlistFallbackOnly, diagnostics),

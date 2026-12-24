@@ -55,6 +55,26 @@ export interface PlatformAuthHealth {
   login?: string;
 }
 
+// What the problem alerts remember about one platform (core/problemAlerts.ts),
+// so an alert goes out once per problem, across restarts.
+export interface PlatformProblemAlerts {
+  // The last account a check found signed in. Absent: none ever was, so there
+  // is no sign-in to lose. Empty when the platform did not say which.
+  account?: { id?: string; login?: string };
+  // The first refusal since the last accepted check, once a second check did
+  // not contradict it. Until then auth health holds it.
+  refusedSince?: string;
+  // The check that settled the sign-out the user was last told about.
+  signInToldAt?: string;
+  // The first accepted check since then, the same way.
+  acceptedSince?: string;
+  // The flaggedAt of the critical failure the user was told about.
+  toldFailure?: string;
+  // The alerts still to be delivered, by key, each with the notification
+  // channels that failed to. Kept so that a restart does not lose them.
+  undelivered?: Record<string, string[]>;
+}
+
 export type CampaignStatus = "active" | "upcoming" | "expired" | "completed";
 
 export type RewardStatus = "locked" | "in_progress" | "claimable" | "claimed";
@@ -684,6 +704,9 @@ export interface EngineSettings {
   pauseOnManualWatch: boolean;
   notifyRewardEarned: boolean;
   notifyNoDropsLeft: boolean;
+  // An account that has to sign in again, and a platform whose farming the
+  // critical failure detector flagged.
+  notifyProblems: boolean;
   autoStartDropFarming: boolean;
   /** @deprecated Compatibility input for profiles without watchSourcePriority. */
   idleWatchlistFallbackOnly: boolean;
@@ -849,6 +872,7 @@ export interface SchedulerState {
   // Per-platform critical-failure detection. Persisted so the flag survives an
   // MV3 service-worker restart; its counters are reset on restore.
   criticalHealth?: Partial<Record<Platform, CriticalHealthState>>;
+  problemAlerts?: Partial<Record<Platform, PlatformProblemAlerts>>;
   managedWatchTabs?: Partial<Record<Platform, ManagedWatchTab>>;
   managedPageContextTabs?: Partial<Record<Platform, ManagedPageContextTab>>;
   manualWatch?: Partial<Record<Platform, ManualWatchState>>;

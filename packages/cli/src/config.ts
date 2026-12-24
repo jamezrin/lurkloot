@@ -101,6 +101,8 @@ export function defaultConfigJsonc(): string {
     "criticalFailurePromptEnabled": ${json(defaults.criticalFailurePromptEnabled)},
     "notifyRewardEarned": ${json(defaults.notifyRewardEarned)},
     "notifyNoDropsLeft": ${json(defaults.notifyNoDropsLeft)},
+    // An account has to sign in again, or the detector above flags a platform.
+    "notifyProblems": ${json(defaults.notifyProblems)},
     // Also post those alerts to other places. Discord: paste the channel
     // webhook's URL (https://discord.com/api/webhooks/...), or leave it empty.
     // It lets anyone who has it post there, so keep this file private, or set

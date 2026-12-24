@@ -66,6 +66,8 @@ export const SCHEDULER_STATE_MERGE = {
   // Written by the user's removals and by dropRemovedCampaigns, which every
   // commit runs on the merged state. A tick's copy may predate a removal.
   removedCampaigns: "global",
+  // Written only by problemAlerts.ts, from the commits it observes.
+  problemAlerts: "global",
   // Written only by stampObtainedRewards, which every commit runs on the merged
   // state. A tick's copy may predate a reward another commit stamped.
   obtainedRewardTimes: "global",

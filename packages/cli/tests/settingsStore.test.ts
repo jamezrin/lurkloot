@@ -72,6 +72,7 @@ const MUTATIONS: Record<string, unknown> = {
   criticalFailurePromptEnabled: false,
   notifyRewardEarned: false,
   notifyNoDropsLeft: false,
+  notifyProblems: false,
   watchPauseSchedule: {
     enabled: true,
     start: "22:30",

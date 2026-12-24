@@ -42,7 +42,7 @@ These go under `settings`. Everything else belongs to an account:
 
 - `pollIntervalMinutes` and `offlineRetryLimit`
 - `postClaimHandoff`, `postClaimHandoffIntervalSeconds` and `postClaimHandoffMaxSeconds`
-- `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications` and `criticalFailurePromptEnabled`
+- `notifyRewardEarned`, `notifyNoDropsLeft`, `notifyProblems`, `notifications` and `criticalFailurePromptEnabled`
 - `watchPauseSchedule`
 - `compatibility`
 
