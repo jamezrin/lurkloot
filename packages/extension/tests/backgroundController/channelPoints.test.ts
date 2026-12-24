@@ -1095,11 +1095,18 @@ describe("background controller", () => {
 
       it("sends nothing when the record cannot be saved", async () => {
         const { env, join, push } = await watchingRaids();
-        env.deps.saveState.mockRejectedValueOnce(new Error("disk full"));
+        const saveState = env.deps.saveState.getMockImplementation()!;
+        let failures = 0;
+        env.deps.saveState.mockImplementation(async (state, ...rest) => {
+          // Only the first save of a raid fails: others can come before it.
+          if (state.raidJoins && failures++ === 0) throw new Error("disk full");
+          await saveState(state, ...rest);
+        });
         push.emitRaid("raid-1");
         await env.rawController.settleBackgroundWork();
         push.emitRaid("raid-1");
         await env.rawController.settleBackgroundWork();
+        expect(failures).toBe(1);
         expect(join).not.toHaveBeenCalled();
       });
 
@@ -1144,9 +1151,9 @@ describe("background controller", () => {
       ])("sends nothing when %s while the raid is recorded", async (_name, change) => {
         const { env, join, push } = await watchingRaids();
         const saveState = env.deps.saveState.getMockImplementation()!;
-        env.deps.saveState.mockImplementationOnce(async (...args) => {
-          await saveState(...args);
-          change(env);
+        env.deps.saveState.mockImplementation(async (state, ...rest) => {
+          await saveState(state, ...rest);
+          if (state.raidJoins) change(env);
         });
         push.emitRaid("raid-1");
         await env.rawController.settleBackgroundWork();
