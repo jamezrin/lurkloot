@@ -134,13 +134,15 @@ function dueLogins(
 interface AskedChannel {
   login: string;
   checkedAt: string;
+  // When it was asked, by the service's own count (`moment`).
+  asked: number;
   // Undefined when the read failed or was refused.
   answer?: Exclude<ChannelPointsBalanceRead, { outcome: "refused" }>;
 }
 
 function entryAfter(
   previous: ChannelPointsBalanceEntry | undefined,
-  { checkedAt, answer }: AskedChannel,
+  { checkedAt, answer }: Pick<AskedChannel, "checkedAt" | "answer">,
 ): ChannelPointsBalanceEntry {
   if (!answer) return { ...previous, checkedAt };
   const channelId = answer.channelId ?? previous?.channelId;
@@ -167,8 +169,8 @@ export function createChannelPointsBalances<S extends EngineSettings>(
 ): Pick<
   ControllerCalls<S>,
   | "abortChannelPointsBalanceReads"
+  | "channelPointsBalanceReceiver"
   | "ensureChannelPointsBalanceJob"
-  | "noteChannelPointsBalance"
   | "runChannelPointsBalanceReads"
 > {
   const {
@@ -187,6 +189,18 @@ export function createChannelPointsBalances<S extends EngineSettings>(
   // Set when a run could not be stored. Without its stamps every wake would ask
   // about the same channels again.
   const unstoredUntil = new Map<Platform, number>();
+  // A balance is as new as the moment it was asked for, or sent without being
+  // asked. The moments are counted, since two can share a millisecond and the
+  // clock can move back, and only while this service lives, as requests do.
+  let moment = 0;
+  const newest = new Map<string, number>();
+  // Whether nothing newer is known of the channel, which this then is.
+  function isNewest(platform: Platform, login: string, asked: number): boolean {
+    const key = `${platform}:${login}`;
+    if ((newest.get(key) ?? 0) > asked) return false;
+    newest.set(key, asked);
+    return true;
+  }
   // Moved by every abort (shutdown, host reset), and captured before a run
   // loads anything, so one that straddles an abort never reads or commits.
   let abortGeneration = 0;
@@ -299,10 +313,10 @@ export function createChannelPointsBalances<S extends EngineSettings>(
     for (const login of due) {
       if (!isCurrent()) return;
       if (asked.length > 0 && !(await stillWanted(platform, login, accountId))) break;
-      const checkedAt = new Date().toISOString();
+      const question = { login, checkedAt: new Date().toISOString(), asked: ++moment };
       const read = await readOne(adapter, login, accountId, signal, emit);
       if (!isCurrent()) return;
-      asked.push({ login, checkedAt, ...("answer" in read ? { answer: read.answer } : {}) });
+      asked.push({ ...question, ...("answer" in read ? { answer: read.answer } : {}) });
       if (!("answer" in read)) {
         holdMs = read.holdMs;
         break;
@@ -315,13 +329,10 @@ export function createChannelPointsBalances<S extends EngineSettings>(
       if (signedInAccount(latest, platform) !== accountId || listed.length === 0) return undefined;
       const channels = { ...keptBalances(latest, platform, listed)?.channels };
       for (const channel of asked) {
-        const previous = channels[channel.login];
         if (!listed.includes(channel.login)) continue;
-        // The platform sent a newer balance by itself while this one was read. A
-        // stamp later than now is no such balance: the clock moved back.
-        const seenAt = Date.parse(previous?.fetchedAt ?? "");
-        if (seenAt > Date.parse(channel.checkedAt) && seenAt <= Date.now()) continue;
-        channels[channel.login] = entryAfter(previous, channel);
+        // The platform sent a newer balance by itself while this one was read.
+        if (!isNewest(platform, channel.login, channel.asked)) continue;
+        channels[channel.login] = entryAfter(channels[channel.login], channel);
       }
       return withBalances(latest, platform, {
         accountId,
@@ -385,9 +396,22 @@ export function createChannelPointsBalances<S extends EngineSettings>(
     }
   }
 
+  // Made when something is asked that may answer with a balance, or when a live
+  // event brings one.
+  function channelPointsBalanceReceiver(
+    platform: Platform,
+  ): (seen: ChannelPointsBalanceSeen) => void {
+    const asked = ++moment;
+    return (seen) => storeSeenBalance(platform, seen, asked);
+  }
+
   // Stores a balance the platform sent by itself, for a Watchlist channel of the
   // account signed in. Returns at once, so no claim or event waits on it.
-  function noteChannelPointsBalance(platform: Platform, seen: ChannelPointsBalanceSeen): void {
+  function storeSeenBalance(
+    platform: Platform,
+    seen: ChannelPointsBalanceSeen,
+    asked: number,
+  ): void {
     const generation = abortGeneration;
     if (!current(generation)) return;
     trackBackgroundWork(
@@ -397,7 +421,10 @@ export function createChannelPointsBalances<S extends EngineSettings>(
           await commit(
             platform,
             () => current(generation),
-            (latest) => withSeenBalance(latest, platform, logins, seen, Date.now()),
+            (latest) =>
+              withSeenBalance(latest, platform, logins, seen, Date.now(), (login) =>
+                isNewest(platform, login, asked),
+              ),
           );
         } catch (error) {
           debug(
@@ -413,8 +440,8 @@ export function createChannelPointsBalances<S extends EngineSettings>(
 
   return {
     abortChannelPointsBalanceReads,
+    channelPointsBalanceReceiver,
     ensureChannelPointsBalanceJob,
-    noteChannelPointsBalance,
     runChannelPointsBalanceReads,
   };
 }
@@ -425,6 +452,7 @@ function withSeenBalance(
   logins: readonly string[],
   { points, login: named, channelId, accountId }: ChannelPointsBalanceSeen,
   now: number,
+  isNewest: (login: string) => boolean,
 ): SchedulerState | undefined {
   if (signedInAccount(state, platform) !== accountId) return undefined;
   const kept = keptBalances(state, platform, logins);
@@ -435,7 +463,7 @@ function withSeenBalance(
           (key) => kept?.channels[key]?.channelId === channelId,
         )
       : undefined);
-  if (!login || !logins.includes(login)) return undefined;
+  if (!login || !logins.includes(login) || !isNewest(login)) return undefined;
   const previous = kept?.channels[login];
   if (previous?.points === points && !olderThan(previous.fetchedAt, SEEN_RESTAMP_MS, now))
     return undefined;
@@ -446,7 +474,6 @@ function withSeenBalance(
     channels: {
       ...kept?.channels,
       [login]: entryAfter(previous, {
-        login,
         checkedAt,
         answer: { outcome: "balance", points, ...(channelId ? { channelId } : {}) },
       }),

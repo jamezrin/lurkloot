@@ -118,7 +118,7 @@ export class ChannelPointsClaimGate {
 export function registerChannelPointsClaimEffect(
   executor: TickEffectExecutor,
   gate: ChannelPointsClaimGate,
-  onBalance?: ControllerCalls<EngineSettings>["noteChannelPointsBalance"],
+  balanceReceiver?: ControllerCalls<EngineSettings>["channelPointsBalanceReceiver"],
 ): TickEffectExecutor {
   return executor.register("claimChannelPoints", async ({ platform, channel }, context) => {
     const adapter = context.adapters[platform];
@@ -127,7 +127,7 @@ export function registerChannelPointsClaimEffect(
       async () =>
         (await adapter.claimChannelPoints?.(channel, {
           signal: context.signal,
-          onBalance: (seen) => onBalance?.(platform, seen),
+          onBalance: balanceReceiver?.(platform),
         })) ?? false,
     );
   });
@@ -154,7 +154,7 @@ export function createChannelPoints<S extends EngineSettings>(
     | "trackBackgroundWork"
     | "tickInBackground"
     | "recordWatchStreakPayout"
-    | "noteChannelPointsBalance"
+    | "channelPointsBalanceReceiver"
   >,
 ): Pick<
   ControllerCalls<S>,
@@ -177,7 +177,7 @@ export function createChannelPoints<S extends EngineSettings>(
     trackBackgroundWork,
     tickInBackground,
     recordWatchStreakPayout,
-    noteChannelPointsBalance,
+    channelPointsBalanceReceiver,
   } = lateBound(calls);
   // The Hermes observer: the channel-points topic and, since #759, the watched
   // channel's playback topic. A failed start stops and clears it, so the next
@@ -559,7 +559,7 @@ export function createChannelPoints<S extends EngineSettings>(
             : {}),
           onBalance: ({ userId, channelId: on, balance }: PointsBalanceNotice) => {
             if (push.current !== controller) return;
-            noteChannelPointsBalance("twitch", {
+            channelPointsBalanceReceiver("twitch")({
               accountId: userId,
               channelId: on,
               points: balance,
@@ -792,7 +792,7 @@ export function createChannelPoints<S extends EngineSettings>(
             async () =>
               (await adapter.claimChannelPoints?.(channel, {
                 signal,
-                onBalance: (seen) => noteChannelPointsBalance("twitch", seen),
+                onBalance: channelPointsBalanceReceiver("twitch"),
               })) ?? false,
           );
         });
@@ -803,7 +803,7 @@ export function createChannelPoints<S extends EngineSettings>(
   }
 
   function registerTwitchChannelPointsEffects(executor: TickEffectExecutor): TickEffectExecutor {
-    return registerChannelPointsClaimEffect(executor, claims, noteChannelPointsBalance);
+    return registerChannelPointsClaimEffect(executor, claims, channelPointsBalanceReceiver);
   }
 
   return {

@@ -695,7 +695,11 @@ describe("Balances the platform sends by itself", () => {
     });
   });
 
-  it("keeps a balance that arrived while an older read was out", async () => {
+  it.each([
+    ["later", 1000],
+    ["in the same millisecond", 0],
+    ["after the clock moved back", -60 * MINUTE],
+  ])("keeps a balance that arrived %s while an older read was out", async (_name, moved) => {
     const env = watchingEnv();
     const answer = deferred<ChannelPointsBalanceRead>();
     const read = stubRead(env, "twitch", () => answer.promise);
@@ -706,11 +710,42 @@ describe("Balances the platform sends by itself", () => {
 
     const run = runJob(env);
     await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
-    vi.setSystemTime(START + 1000);
+    vi.setSystemTime(START + moved);
     await claimJob(env);
+    // It moves on again before the answer is stored.
+    vi.setSystemTime(START + 2 * moved);
     answer.resolve({ outcome: "balance", points: 500, accountId: "42" });
     await run;
 
     expect(balances(env, "twitch")?.channels.dano?.points).toBe(510);
+  });
+
+  it("keeps a live event's balance over a bonus chest check asked before it", async () => {
+    const env = watchingEnv(
+      stored("twitch", {
+        channels: {
+          dano: { checkedAt: at(-5), fetchedAt: at(-5), points: 500, channelId: "77" },
+        },
+      }),
+    );
+    await env.controller.tick(["twitch"]);
+    await env.controller.settleBackgroundWork();
+    env.twitch.claimChannelPoints = vi.fn(async (_channel, options) => {
+      env.channelPointsPushController.onBalance?.({ userId: "42", channelId: "77", balance: 510 });
+      await env.controller.settleBackgroundWork();
+      options?.onBalance?.({ login: "dano", channelId: "77", accountId: "42", points: 500 });
+      return false;
+    });
+
+    await claimJob(env);
+    expect(balances(env, "twitch")?.channels.dano?.points).toBe(510);
+
+    // The next check was asked after it.
+    env.twitch.claimChannelPoints = vi.fn(async (_channel, options) => {
+      options?.onBalance?.({ login: "dano", channelId: "77", accountId: "42", points: 460 });
+      return false;
+    });
+    await claimJob(env);
+    expect(balances(env, "twitch")?.channels.dano?.points).toBe(460);
   });
 });

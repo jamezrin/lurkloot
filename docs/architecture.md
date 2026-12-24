@@ -253,7 +253,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `supplementalSources.ts` | the supplemental target effect handler (#591) | none | 1 |
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `watchlistStatus.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
-| `channelPointsBalances.ts` | its own in-flight runs, the platforms without balances and the hold after a run that could not be stored (#1455), `lifecycleSlice` (read) | `reporting`, `stateCommit`, `tickAdmission` | 4 |
+| `channelPointsBalances.ts` | its own in-flight runs, the platforms without balances, the count that tells which balance is newest and the hold after a run that could not be stored (#1455), `lifecycleSlice` (read) | `reporting`, `stateCommit`, `tickAdmission` | 4 |
 | `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels and the channels the user is playing (#1272), `lifecycleSlice` (read) | `reporting`, `stateCommit` | 6 |
 | `claimService.ts` | its own handoffs, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
@@ -1845,7 +1845,7 @@ tested too (#598).
 | No import cycles between engine modules, no Twitch/Kick branches in the facade, no browser-tab code outside the extension (#591) | `engineBoundary.test.ts` |
 | Lock order, nested commits, commit results, hooks and settings effects | `stateTransaction.test.ts`; `backgroundController/stateCommit.test.ts` ("calls after-commit hooks…") |
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
-| Channel points balances: at most one read per channel an hour, one at a time and five a run, on both platforms and for a Watchlist past its limit; hours of refused or failed reads end in one request per hold; no tab is opened, closed or navigated for one; another account's balances are never kept (#1455) | `backgroundController/channelPointsBalances.test.ts`; `browserTabs.test.ts` ("existing page context only"); `backgroundEntrypoint.test.ts`; `coreBoundary.test.ts` (one writer, no platform names) |
+| Channel points balances: at most one read per channel an hour, one at a time and five a run, on both platforms and for a Watchlist past its limit; hours of refused or failed reads end in one request per hold; no tab is opened, closed or navigated for one; an older answer never replaces a newer balance; another account's balances are never kept (#1455) | `backgroundController/channelPointsBalances.test.ts`; `browserTabs.test.ts` ("existing page context only"); `backgroundEntrypoint.test.ts`; `coreBoundary.test.ts` (one writer, no platform names) |
 | Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
 
 ## Runtime Messages
@@ -2881,13 +2881,16 @@ Balances are read only to be shown: nothing in farming, claiming or selection us
 - **What arrives anyway comes first.** On Twitch, the bonus chest check already asks for the
   channel's points context, and the live points events carry the balance after every gain and spend.
   Both hand it over (`ChannelPointsClaimOptions.onBalance`, `ChannelPointsPushOwners.onBalance`) to
-  `noteChannelPointsBalance`, which returns at once, so no claim or event waits on the store. Both
-  name the account, and a balance of any other account is ignored. An event names its channel by id
-  alone, so entries keep `channelId`. An unchanged balance is stamped again only every 30 minutes, so
-  the minutely check costs two writes an hour. While that check runs and its answer carries the
-  balance, the watched channel is not due for a read. That depends on Twitch answering its stored
-  `ChannelPointsContext` query: the inline fallback asks for neither the balance nor the account, and
-  then the channel is read by the job like any other.
+  what `channelPointsBalanceReceiver` made, which returns at once, so no claim or event waits on the
+  store. Both name the account, and a balance of any other account is ignored. An event names its
+  channel by id alone, so entries keep `channelId`. An unchanged balance is stamped again only every
+  30 minutes, so the minutely check costs two writes an hour. While that check runs and its answer
+  carries the balance, the watched channel is not due for a read. That depends on Twitch answering its
+  stored `ChannelPointsContext` query: the inline fallback asks for neither the balance nor the
+  account, and then the channel is read by the job like any other.
+- **The newest question wins.** Answers can overtake each other, so a balance counts from when it was
+  asked for, and a live event's from when it arrived. The service numbers those moments itself and
+  drops a balance older than the one it has. The clock is not used for this, as it can move back.
 - **Adapter**: the optional `fetchChannelPointsBalance(login)` answers `balance`, `none` or `refused`,
   and rejects on an ordinary failure. Twitch sends `WatchlistPointsBalance`, a small query of its own
   (the claim check's context carries the whole rewards menu), as a plain attempt: no integrity mint,

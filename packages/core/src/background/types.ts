@@ -469,9 +469,10 @@ export interface ControllerCalls<S extends EngineSettings> {
   abortChannelPointsBalanceReads(reason: string): void;
   ensureChannelPointsBalanceJob(): Promise<void>;
   runChannelPointsBalanceReads(): Promise<void>;
-  // A balance the platform sent by itself. Returns at once; the commit is
-  // background work.
-  noteChannelPointsBalance(platform: Platform, seen: ChannelPointsBalanceSeen): void;
+  // For a balance that comes with something else. Call it before asking for that:
+  // the balance counts as being as old as this call. What it returns takes the
+  // balance and returns at once; the commit is background work.
+  channelPointsBalanceReceiver(platform: Platform): (seen: ChannelPointsBalanceSeen) => void;
 
   // watchStreakLane.ts
   abortWatchStreaks(reason: string): void;
