@@ -200,6 +200,7 @@ describe("background integrity alarm wiring", () => {
       runWatchlistStatusPolls: vi.fn(async () => undefined),
       runChannelPointsBalanceReads: vi.fn(async () => undefined),
       runWatchStreaks: vi.fn(async () => undefined),
+      runRewardCodes: vi.fn(async () => undefined),
     };
     const listener = controllerModule.createBackgroundAlarmListener({
       runJob: async (name) => {
@@ -220,6 +221,7 @@ describe("background integrity alarm wiring", () => {
     listener({ name: "lurkloot.watchlist-status" });
     listener({ name: "lurkloot.channel-points-balances" });
     listener({ name: "lurkloot.watch-streaks" });
+    listener({ name: "lurkloot.reward-codes" });
     listener({ name: "unrelated.alarm" });
 
     expect(runner.runTwitchIntegrityRefresh).toHaveBeenCalledOnce();
@@ -228,6 +230,7 @@ describe("background integrity alarm wiring", () => {
     expect(runner.runWatchlistStatusPolls).toHaveBeenCalledOnce();
     expect(runner.runChannelPointsBalanceReads).toHaveBeenCalledOnce();
     expect(runner.runWatchStreaks).toHaveBeenCalledOnce();
+    expect(runner.runRewardCodes).toHaveBeenCalledOnce();
     expect(runner.tickAndHandOff).toHaveBeenNthCalledWith(1, ["twitch"], "alarm");
     expect(runner.tickAndHandOff).toHaveBeenNthCalledWith(2, ["kick"], "alarm");
     expect(runner.tickAndHandOff).toHaveBeenCalledTimes(2);

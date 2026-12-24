@@ -65,6 +65,9 @@ export const SCHEDULER_STATE_MERGE = {
   // Written only by the channel points balance service, in commits of its own. A
   // tick's copy may predate a read or a live event.
   channelPointsBalances: "global",
+  // Written only by the reward-code service, which commits outside the tick. A
+  // tick's copy may predate a redeemed mark or a reminder.
+  rewardCodes: "global",
   // Written only by the farming-session reconcile, in a commit of its own; a
   // platform tick never owns it.
   farmingSessions: "global",

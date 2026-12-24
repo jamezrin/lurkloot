@@ -215,6 +215,45 @@
   "completedRemoveAllConfirm": {
     "message": "Удалить все навсегда?"
   },
+  "rewardCodesTitle": {
+    "message": "Коды наград"
+  },
+  "rewardCodeExpires": {
+    "message": "Истекает $1"
+  },
+  "rewardCodeShow": {
+    "message": "Показать код"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 не вернул код. Попробуйте ещё раз или найдите его в своём инвентаре дропов."
+  },
+  "rewardCodeCopy": {
+    "message": "Копировать код"
+  },
+  "rewardCodeCopied": {
+    "message": "Скопировано"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Не удалось скопировать код. Выделите его и скопируйте вручную."
+  },
+  "rewardCodeRedeem": {
+    "message": "Активировать"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Отметить как активированный"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Отметить как неактивированный"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Показать активированные ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Скрыть активированные"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 не показывает Lurkloot ваши коды наград. Найдите их в своём инвентаре дропов."
+  },
   "settingsTitle": {
     "message": "Настройки"
   },
@@ -1471,6 +1510,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Найдите код для $1 в своём инвентаре дропов на $2."
+  },
+  "notificationCodeExpiring": {
+    "message": "Код скоро истечёт"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Ваш код для $1 истечёт меньше чем через день. Активируйте его до этого."
+  },
+  "notificationCodeExpires": {
+    "message": "Истекает $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

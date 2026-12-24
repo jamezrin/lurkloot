@@ -20,6 +20,7 @@ export const ACCOUNT_PROGRESS_ALARM_NAME = "lurkloot.account-progress";
 export const WATCHLIST_STATUS_ALARM_NAME = "lurkloot.watchlist-status";
 export const CHANNEL_POINTS_BALANCE_ALARM_NAME = "lurkloot.channel-points-balances";
 export const WATCH_STREAK_ALARM_NAME = "lurkloot.watch-streaks";
+export const REWARD_CODES_ALARM_NAME = "lurkloot.reward-codes";
 export const TWITCH_INTEGRITY_ALARM_NAME = "lurkloot.twitch-integrity";
 // One-shot, armed for the next daily watch pause boundary (#1162).
 export const WATCH_PAUSE_ALARM_NAME = "lurkloot.watch-pause";

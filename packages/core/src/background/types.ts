@@ -3,6 +3,7 @@ import type {
   CoreRuntimeMessage,
   NotificationTestResult,
   PlaybackControl,
+  RewardCodeReveal,
   ChannelSwitchResult,
   RewardLaneSelection,
   RuntimeSnapshot,
@@ -503,6 +504,19 @@ export interface ControllerCalls<S extends EngineSettings> {
   abortWatchStreaks(reason: string): void;
   ensureWatchStreakJob(): Promise<void>;
   runWatchStreaks(): Promise<void>;
+
+  // rewardCodes.ts
+  abortRewardCodes(reason: string): void;
+  ensureRewardCodesJob(): Promise<void>;
+  runRewardCodes(): Promise<void>;
+  // The only answer that carries a code.
+  revealRewardCode(
+    message: Extract<CoreRuntimeMessage, { type: "revealRewardCode" }>,
+  ): Promise<RewardCodeReveal>;
+  markRewardCodeRedeemed(
+    message: Extract<CoreRuntimeMessage, { type: "markRewardCodeRedeemed" }>,
+  ): Promise<RuntimeSnapshot<S>>;
+
   // A payout the platform announced. Returns at once; the commit is background
   // work.
   recordWatchStreakPayout(platform: Platform, notice: WatchStreakNotice): void;
@@ -735,6 +749,7 @@ export interface ControllerCalls<S extends EngineSettings> {
     | RuntimeSnapshot<S>
     | PlaybackControl
     | CategorySearchResult
+    | RewardCodeReveal
     | RewardLaneSelection
     | ChannelSwitchResult
     | NotificationTestResult

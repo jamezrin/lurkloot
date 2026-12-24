@@ -215,6 +215,45 @@
   "completedRemoveAllConfirm": {
     "message": "¿Eliminar todo permanentemente?"
   },
+  "rewardCodesTitle": {
+    "message": "Códigos de recompensa"
+  },
+  "rewardCodeExpires": {
+    "message": "Caduca $1"
+  },
+  "rewardCodeShow": {
+    "message": "Mostrar código"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 no devolvió el código. Inténtalo de nuevo o búscalo en tu inventario de drops."
+  },
+  "rewardCodeCopy": {
+    "message": "Copiar código"
+  },
+  "rewardCodeCopied": {
+    "message": "Copiado"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "No se pudo copiar el código. Selecciónalo y cópialo tú mismo."
+  },
+  "rewardCodeRedeem": {
+    "message": "Canjear"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Marcar como canjeado"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Marcar como no canjeado"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Mostrar canjeados ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Ocultar canjeados"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 no muestra a Lurkloot tus códigos de recompensa. Encuéntralos en tu inventario de drops."
+  },
   "settingsTitle": {
     "message": "Configuración"
   },
@@ -1471,6 +1510,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Busca el código de $1 en tu inventario de drops de $2."
+  },
+  "notificationCodeExpiring": {
+    "message": "El código caduca pronto"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Tu código de $1 caduca en menos de un día. Canjéalo antes."
+  },
+  "notificationCodeExpires": {
+    "message": "Caduca $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

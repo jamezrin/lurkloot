@@ -37,6 +37,7 @@
     "./i18n": "./src/i18n.ts",
     "./logging": "./src/logging.ts",
     "./rewards": "./src/rewards.ts",
+    "./rewardCodes": "./src/rewardCodes.ts",
     "./rewardEvents": "./src/rewardEvents.ts",
     "./farmingSessions": "./src/farmingSessions.ts",
     "./activityHistory": "./src/activityHistory.ts",

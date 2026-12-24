@@ -17,6 +17,7 @@ import { normalizeRemovedCampaigns } from "./removedCampaigns";
 import { normalizeCampaignAccounts, normalizeCampaignHistory } from "./campaignHistory";
 import { normalizeCampaignHolds } from "./campaignHolds";
 import { normalizeObtainedRewardTimes } from "./obtainedRewards";
+import { normalizeRewardCodes } from "./rewardCodes";
 import { normalizeStoredCampaigns } from "./storedCampaigns";
 
 const AUTH_STATUSES = new Set<PlatformAuthStatus>([
@@ -173,6 +174,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
   const campaignHolds = normalizeCampaignHolds(stored?.campaignHolds);
   const campaignAccounts = normalizeCampaignAccounts(stored?.campaignAccounts);
   const problemAlerts = normalizeProblemAlerts(stored?.problemAlerts);
+  const rewardCodes = normalizeRewardCodes(stored?.rewardCodes);
   return {
     ...DEFAULT_STATE,
     ...operationalState,
@@ -194,6 +196,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
     ...(secondChannels ? { secondChannels } : { secondChannels: undefined }),
     ...(removedCampaigns ? { removedCampaigns } : { removedCampaigns: undefined }),
     ...(obtainedRewardTimes ? { obtainedRewardTimes } : { obtainedRewardTimes: undefined }),
+    ...(rewardCodes ? { rewardCodes } : { rewardCodes: undefined }),
     ...(campaignHistory ? { campaignHistory } : { campaignHistory: undefined }),
     ...(campaignHolds ? { campaignHolds } : { campaignHolds: undefined }),
     ...(campaignAccounts ? { campaignAccounts } : { campaignAccounts: undefined }),

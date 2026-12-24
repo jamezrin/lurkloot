@@ -28,6 +28,7 @@ import { createManualWatch } from "./manualWatch";
 import { createMessageHandler } from "./messages";
 import { createRemovedCampaigns } from "./removedCampaigns";
 import { bindProblemAlerts } from "./problemAlerts";
+import { createRewardCodes } from "./rewardCodes";
 import { createReporting } from "./reporting";
 import { createSettingsTransitions } from "./settingsTransitions";
 import { createStateCommit } from "./stateCommit";
@@ -56,6 +57,7 @@ export {
   WATCHLIST_STATUS_ALARM_NAME,
   CHANNEL_POINTS_BALANCE_ALARM_NAME,
   WATCH_STREAK_ALARM_NAME,
+  REWARD_CODES_ALARM_NAME,
   TWITCH_INTEGRITY_ALARM_NAME,
   WATCH_PAUSE_ALARM_NAME,
   TWITCH_INTEGRITY_REFRESH_LEAD_MS,
@@ -163,6 +165,7 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createWatchlistStatus(ports, { lifecycleSlice }, calls),
     ...createChannelPointsBalances(ports, { lifecycleSlice }, calls),
     ...createWatchStreakLane(ports, { lifecycleSlice }, calls),
+    ...createRewardCodes(ports, { lifecycleSlice }, calls),
     ...createFarmingSessions(ports, calls),
     ...createAuthHealth(ports, tabRegistry, calls),
     ...createManualWatch(ports, { tabRegistry, lifecycleSlice }, calls),

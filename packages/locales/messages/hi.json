@@ -215,6 +215,45 @@
   "completedRemoveAllConfirm": {
     "message": "सभी स्थायी रूप से हटाएँ?"
   },
+  "rewardCodesTitle": {
+    "message": "इनाम कोड"
+  },
+  "rewardCodeExpires": {
+    "message": "समाप्ति: $1"
+  },
+  "rewardCodeShow": {
+    "message": "कोड दिखाएँ"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 ने कोड नहीं दिया। फिर से कोशिश करें, या इसे अपनी drops इन्वेंट्री में खोजें।"
+  },
+  "rewardCodeCopy": {
+    "message": "कोड कॉपी करें"
+  },
+  "rewardCodeCopied": {
+    "message": "कॉपी हो गया"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "कोड कॉपी नहीं हो सका। इसे चुनकर खुद कॉपी करें।"
+  },
+  "rewardCodeRedeem": {
+    "message": "रिडीम करें"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "रिडीम किया गया चिह्नित करें"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "रिडीम नहीं किया गया चिह्नित करें"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "रिडीम किए गए दिखाएँ ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "रिडीम किए गए छिपाएँ"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 आपके इनाम कोड Lurkloot को नहीं दिखा रहा है। इन्हें अपनी drops इन्वेंट्री में खोजें।"
+  },
   "settingsTitle": {
     "message": "सेटिंग्स"
   },
@@ -1471,6 +1510,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "$2 पर अपनी drops इन्वेंट्री में $1 का कोड खोजें।"
+  },
+  "notificationCodeExpiring": {
+    "message": "कोड जल्द समाप्त होने वाला है"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "$1 के लिए आपका कोड एक दिन से कम में समाप्त हो जाएगा। उससे पहले रिडीम करें।"
+  },
+  "notificationCodeExpires": {
+    "message": "समाप्ति: $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

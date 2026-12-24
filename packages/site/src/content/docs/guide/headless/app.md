@@ -77,7 +77,7 @@ By default the app only answers on the machine it runs on. To reach it from else
 - Put it behind a reverse proxy that serves HTTPS, such as Caddy or Traefik, so the token and your password are never sent in the clear. With nginx, add `proxy_set_header Host $http_host;`.
 - Keep the plain HTTP port itself closed to other machines, for example with a firewall, so the only way in is through the proxy.
 
-Do not expose it to the internet without HTTPS and a token. Anyone who can use it can change your settings and sign-ins.
+Do not expose it to the internet without HTTPS and a token. Anyone who can use it can change your settings and sign-ins, and see your Twitch reward codes.
 
 ## Skipping the token on your own network
 
@@ -89,7 +89,7 @@ LURKLOOT_SERVE_TRUSTED_NETWORKS="192.168.1.0/24" lurkloot serve --host 0.0.0.0
 
 Then open the app by the machine's IP address, such as `http://192.168.1.10:8420/`.
 
-Every device in that range can change your settings and sign you in or out, so only list a network where you trust everyone.
+Every device in that range can change your settings, sign you in or out, and see and redeem your Twitch [reward codes](/guide/farming/twitch-reward-campaigns#code-rewards), so only list a network where you trust everyone. Over plain `http://`, a code you show also crosses the network unencrypted. To see codes from another device, use a reverse proxy with HTTPS.
 
 - Use the IP address, not a name such as `nas.local`. Under a name the app still needs the token.
 - Through a reverse proxy the app still needs the token. Do not list the proxy's own address.
@@ -107,6 +107,6 @@ LURKLOOT_SERVE_INSECURE=1 lurkloot serve --host 0.0.0.0
 
 The app then also opens under a name such as `nas.local`, and through a reverse proxy. Any token or list of trusted devices you set is ignored.
 
-Anyone who can reach that address can change your settings and sign you in or out, and a harmful web page you visit may be able to as well. List your own network instead if you can. Use this only when something else controls who gets in, such as a proxy with its own sign-in, and never open the port to the internet.
+Anyone who can reach that address can change your settings, sign you in or out, and see and redeem your Twitch reward codes, and a harmful web page you visit may be able to as well. List your own network instead if you can. Use this only when something else controls who gets in, such as a proxy with its own sign-in, and never open the port to the internet.
 
 With Docker Compose, add the line to `.env` and change the port as described above.

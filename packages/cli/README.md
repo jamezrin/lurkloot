@@ -907,7 +907,12 @@ codes; a failed device login has the same ones in `errorCode`:
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,
 `removeCompletedCampaigns` (`platform` and a list of `campaignIds`), `selectRewardLane`,
-`switchChannel` (`platform` and the `channel` login to leave), `searchCategories`, `dismissCriticalFailure`, the settings
+`switchChannel` (`platform` and the `channel` login to leave),
+`revealRewardCode` (`platform`, the `accountId` of the list in `state.rewardCodes`,
+`campaignId` and `rewardId`; answers `{ ok: true, code }` with a reward's code, which is
+stored nowhere, or `{ ok: false }`), `markRewardCodeRedeemed` (the same plus a boolean
+`redeemed`),
+`searchCategories`, `dismissCriticalFailure`, the settings
 messages `saveSettings`, `updateIdleWatchlist`, `setPlatformEnabled`, `setAutomation`
 and `setTwitchExtensionEnabled`, and the activity messages `getActivity`,
 `getActivitySessions` and `clearActivity`. The provider toggle takes
@@ -1022,7 +1027,10 @@ LURKLOOT_SERVE_TRUSTED_NETWORKS="192.168.1.0/24" lurkloot serve --host 0.0.0.0
 ```
 
 Any device in those ranges can do everything the app can: change settings, sign
-in and log out. Anyone else needs the token, or is refused with a 403 if none is
+in and log out, and read your Twitch reward codes, which whoever has them can
+redeem. This example is plain HTTP, so anyone who can watch the network can read
+a code shown to another machine: put an HTTPS proxy in front of it to read codes
+from there. Anyone else needs the token, or is refused with a 403 if none is
 set. This machine keeps access when there is no token; when there is one, add
 `127.0.0.1` to skip it here too. `serve` refuses to start on an entry it cannot
 read, and on a `/0` range.
@@ -1051,7 +1059,8 @@ address of each client refused access without a token.
 `LURKLOOT_SERVE_INSECURE=1` turns the check off: `serve` binds any address with no
 token, and lets in everyone who can reach it, by host name and through a proxy
 too. It wins over `LURKLOOT_SERVE_TOKEN` and `LURKLOOT_SERVE_TRUSTED_NETWORKS`,
-and `serve` logs a warning when it starts.
+and `serve` logs a warning when it starts. Whoever is let in can change settings,
+sign in and log out, and read your Twitch reward codes.
 
 ```bash
 LURKLOOT_SERVE_INSECURE=1 lurkloot serve --host 0.0.0.0
@@ -1124,7 +1133,8 @@ See the [multi-account guide](https://lurkloot.jamezrin.com/guide/accounts/multi
 
 The CLI has no desktop notifications, but it can send the alerts that
 `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` turn on (reward earned
-or claimed, Kick challenge rewards, no drops left, an account that needs to sign in
+or claimed, Kick challenge rewards, a reward code about to
+expire, no drops left, an account that needs to sign in
 again, farming that keeps failing) to Discord, ntfy, Telegram and a JSON webhook.
 Anyone who can read them there can see the account username when it is known. Each
 channel is off while its settings are empty. Set them in `config.json`, in the app,

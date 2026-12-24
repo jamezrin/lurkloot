@@ -3,6 +3,7 @@ import { ACCOUNT_PROGRESS_JOBS } from "./accountProgress";
 import { CHANNEL_POINTS_BALANCE_JOBS } from "./channelPointsBalances";
 import { WATCHLIST_STATUS_JOBS } from "./watchlistStatus";
 import { WATCH_STREAK_JOBS } from "./watchStreakLane";
+import { REWARD_CODES_JOBS } from "./rewardCodes";
 import { KICK_ALARM_NAME, TWITCH_ALARM_NAME } from "./constants";
 import { TWITCH_CHANNEL_POINTS_JOBS } from "./channelPoints";
 import { DROP_CLAIM_JOBS } from "./claimService";
@@ -58,6 +59,7 @@ export interface JobRunner {
   runWatchlistStatusPolls(): Promise<void>;
   runChannelPointsBalanceReads(): Promise<void>;
   runWatchStreaks(): Promise<void>;
+  runRewardCodes(): Promise<void>;
   runTwitchIntegrityRefresh(): Promise<void>;
   runWatchPauseBoundary(): Promise<void>;
 }
@@ -84,6 +86,7 @@ export const BACKGROUND_JOBS: Readonly<Record<string, BackgroundJob>> = {
   ...WATCHLIST_STATUS_JOBS,
   ...CHANNEL_POINTS_BALANCE_JOBS,
   ...WATCH_STREAK_JOBS,
+  ...REWARD_CODES_JOBS,
 };
 
 export function jobIsInert(name: string, capabilities: HostCapabilities): boolean {

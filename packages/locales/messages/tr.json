@@ -215,6 +215,45 @@
   "completedRemoveAllConfirm": {
     "message": "Tümü kalıcı olarak kaldırılsın mı?"
   },
+  "rewardCodesTitle": {
+    "message": "Ödül kodları"
+  },
+  "rewardCodeExpires": {
+    "message": "Son kullanma: $1"
+  },
+  "rewardCodeShow": {
+    "message": "Kodu göster"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 kodu döndürmedi. Tekrar dene ya da drop envanterinde bul."
+  },
+  "rewardCodeCopy": {
+    "message": "Kodu kopyala"
+  },
+  "rewardCodeCopied": {
+    "message": "Kopyalandı"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Kod kopyalanamadı. Kodu seçip kendin kopyala."
+  },
+  "rewardCodeRedeem": {
+    "message": "Kullan"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Kullanıldı olarak işaretle"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Kullanılmadı olarak işaretle"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Kullanılanları göster ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Kullanılanları gizle"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1, ödül kodlarını Lurkloot'a göstermiyor. Bunları drop envanterinde bul."
+  },
   "settingsTitle": {
     "message": "Ayarlar"
   },
@@ -1471,6 +1510,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "$2 üzerindeki drop envanterinde $1 için kodu bul."
+  },
+  "notificationCodeExpiring": {
+    "message": "Kodunun süresi yakında doluyor"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "$1 için kodunun süresi bir günden kısa sürede dolacak. Ondan önce kullan."
+  },
+  "notificationCodeExpires": {
+    "message": "Son kullanma: $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

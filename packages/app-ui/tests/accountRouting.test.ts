@@ -925,6 +925,21 @@ const RECIPIENTS: {
     ["kick"],
   ],
   switchChannel: [{ type: "switchChannel", platform: "kick", channel: "a" }, ["kick"]],
+  revealRewardCode: [
+    { type: "revealRewardCode", platform: "kick", accountId: "a", campaignId: "c", rewardId: "r" },
+    ["kick"],
+  ],
+  markRewardCodeRedeemed: [
+    {
+      type: "markRewardCodeRedeemed",
+      platform: "kick",
+      accountId: "a",
+      campaignId: "c",
+      rewardId: "r",
+      redeemed: true,
+    },
+    ["kick"],
+  ],
   searchCategories: [{ type: "searchCategories", platform: "kick", query: "x" }, ["kick"]],
   dismissCriticalFailure: [{ type: "dismissCriticalFailure", platform: "kick" }, ["kick"]],
   getActivity: [{ type: "getActivity", platform: "kick", category: "activity" }, ["kick"]],

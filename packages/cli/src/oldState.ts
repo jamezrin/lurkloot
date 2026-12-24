@@ -180,6 +180,7 @@ const ENTRIES: Record<
   }),
   secondChannels: shape({ accountId: text, channelId: text, login: text, sent: count }),
   raidJoins: listOf(text),
+  rewardCodes: shape({ accountId: text, checkedAt: text, records: listOf(isRecord) }),
   chatPresence: shape({ state: text }),
 };
 

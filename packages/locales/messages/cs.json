@@ -215,6 +215,45 @@
   "completedRemoveAllConfirm": {
     "message": "Odebrat vše trvale?"
   },
+  "rewardCodesTitle": {
+    "message": "Odměnové kódy"
+  },
+  "rewardCodeExpires": {
+    "message": "Vyprší $1"
+  },
+  "rewardCodeShow": {
+    "message": "Zobrazit kód"
+  },
+  "rewardCodeShowFailed": {
+    "message": "$1 kód nevrátil. Zkus to znovu, nebo ho najdi ve svém inventáři drops."
+  },
+  "rewardCodeCopy": {
+    "message": "Kopírovat kód"
+  },
+  "rewardCodeCopied": {
+    "message": "Zkopírováno"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "Kód se nepodařilo zkopírovat. Označ ho a zkopíruj ručně."
+  },
+  "rewardCodeRedeem": {
+    "message": "Uplatnit"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "Označit jako uplatněný"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "Označit jako neuplatněný"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "Zobrazit uplatněné ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "Skrýt uplatněné"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 Lurkloot nezobrazuje tvoje odměnové kódy. Najdi je ve svém inventáři drops."
+  },
   "settingsTitle": {
     "message": "Nastavení"
   },
@@ -1471,6 +1510,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "Najdi kód pro $1 ve svém inventáři drops na $2."
+  },
+  "notificationCodeExpiring": {
+    "message": "Kód brzy vyprší"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "Tvůj kód pro $1 vyprší za méně než den. Uplatni ho do té doby."
+  },
+  "notificationCodeExpires": {
+    "message": "Vyprší $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

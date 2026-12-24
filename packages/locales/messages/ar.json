@@ -215,6 +215,45 @@
   "completedRemoveAllConfirm": {
     "message": "حذف الكل نهائيًا؟"
   },
+  "rewardCodesTitle": {
+    "message": "رموز المكافآت"
+  },
+  "rewardCodeExpires": {
+    "message": "ينتهي $1"
+  },
+  "rewardCodeShow": {
+    "message": "إظهار الرمز"
+  },
+  "rewardCodeShowFailed": {
+    "message": "لم تُرجع $1 الرمز. حاول مرة أخرى، أو ابحث عنه في مخزون الإسقاطات (Drops) لديك."
+  },
+  "rewardCodeCopy": {
+    "message": "نسخ الرمز"
+  },
+  "rewardCodeCopied": {
+    "message": "تم النسخ"
+  },
+  "rewardCodeCopyFailed": {
+    "message": "تعذّر نسخ الرمز. حدّده وانسخه بنفسك."
+  },
+  "rewardCodeRedeem": {
+    "message": "استرداد"
+  },
+  "rewardCodeMarkRedeemed": {
+    "message": "وضع علامة كمُسترد"
+  },
+  "rewardCodeMarkNotRedeemed": {
+    "message": "وضع علامة كغير مُسترد"
+  },
+  "rewardCodesShowRedeemed": {
+    "message": "إظهار المُستردة ($1)"
+  },
+  "rewardCodesHideRedeemed": {
+    "message": "إخفاء المُستردة"
+  },
+  "rewardCodesUnavailable": {
+    "message": "$1 لا يعرض على Lurkloot رموز مكافآتك. ابحث عنها في مخزون الإسقاطات (Drops) لديك."
+  },
   "settingsTitle": {
     "message": "الإعدادات"
   },
@@ -1471,6 +1510,15 @@
   },
   "notificationCodeReadyMessage": {
     "message": "ابحث عن الرمز الخاص بـ $1 في مخزون الإسقاطات (Drops) لديك على $2."
+  },
+  "notificationCodeExpiring": {
+    "message": "الرمز ينتهي قريبًا"
+  },
+  "notificationCodeExpiringMessage": {
+    "message": "ينتهي رمزك لـ $1 خلال أقل من يوم. استرده قبل ذلك."
+  },
+  "notificationCodeExpires": {
+    "message": "ينتهي $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

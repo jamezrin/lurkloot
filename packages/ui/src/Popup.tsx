@@ -24,6 +24,7 @@ import type {
   CliCredentialBlob,
   DiagnosticsExport,
   ChannelSwitchResult,
+  RewardCodeReveal,
   RewardLaneSelection,
   RuntimeMessage,
   RuntimeSnapshot,
@@ -37,6 +38,7 @@ import type {
   ExtensionSettings,
   LanguageOverride,
   Platform,
+  RewardCodeRecord,
   PlatformSettings,
   TwitchExtensionProviderId,
   WatchSourceId,
@@ -62,7 +64,13 @@ import {
   type CampaignChoicePatch,
 } from "@lurkloot/shared/campaignPicks";
 import { signedInAccountOnly } from "@lurkloot/shared/platformState";
-import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
+import { signedInRewardCodes } from "@lurkloot/shared/rewardCodes";
+import {
+  applySubscriptionMarks,
+  isCodeReward,
+  isRewardObtained,
+  subscriptionMarkKey,
+} from "@lurkloot/shared/rewards";
 import {
   type SkippedRewardSettings,
   toggleSkippedRewardPatch,
@@ -96,6 +104,7 @@ import { createTranslator, needsFallbackCatalog } from "./translator";
 import { type PopupHostViewFrame, type PopupView, viewForHost, viewForPlatform } from "./shell";
 import { DEFAULT_HOST_CAPABILITIES, HostCapabilitiesContext } from "./hostCapabilities";
 import { GamesPanel } from "./games";
+import { RewardCodesSection } from "./rewardCodes";
 import {
   GITHUB_STAR_NUDGE_MIN_DAYS,
   GUIDE_URL,
@@ -1505,6 +1514,35 @@ export function PopupFrame({
     }
   }
 
+  async function markRewardCodeRedeemed(
+    accountId: string,
+    { campaignId, rewardId }: RewardCodeRecord,
+    redeemed: boolean,
+  ): Promise<boolean> {
+    const visits = accountVisitsRef.current;
+    try {
+      const next = await sendChange<RuntimeSnapshot>({
+        type: "markRewardCodeRedeemed",
+        platform,
+        accountId,
+        campaignId,
+        rewardId,
+        redeemed,
+      });
+      if (!isForShownAccount(next, visits)) return true;
+      snapshotRequestGenerationRef.current += 1;
+      setSnapshot(snapshotWithMergedSettings(next));
+      // A mark that was refused leaves the record as it was.
+      const record = signedInRewardCodes(next.state, platform)?.records.find(
+        (each) => each.campaignId === campaignId && each.rewardId === rewardId,
+      );
+      return Boolean(record?.redeemedAt) === redeemed;
+    } catch (error) {
+      console.error("Failed to mark a reward code", error);
+      return false;
+    }
+  }
+
   async function refreshNow(): Promise<void> {
     if (!snapshot || refreshing) return;
     const visits = accountVisitsRef.current;
@@ -2031,17 +2069,44 @@ export function PopupFrame({
       onSearchCategories={(query) => searchCategories(platform, query)}
     />
   );
+  const rewardCodes = signedInRewardCodes(snapshot.state, platform);
   const completedPanel = (
-    <CompletedPanel
-      platform={platform}
-      accountId={historyAccountId}
-      campaigns={campaigns}
-      gameMap={gameMap}
-      focus={campaignFocus}
-      refreshing={refreshing}
-      onRefreshCampaign={() => refreshNow()}
-      onRemove={removeCompletedCampaigns}
-    />
+    <div className="space-y-3">
+      <RewardCodesSection
+        // A code shown for one account must not stay for the next one.
+        key={JSON.stringify([platform, rewardCodes?.accountId, snapshot.accountKeys?.[platform]])}
+        platform={platform}
+        list={rewardCodes}
+        hasCodeRewards={listedCampaigns.some(({ rewards }) =>
+          rewards.some((reward) => isCodeReward(reward) && isRewardObtained(reward)),
+        )}
+        onReveal={async ({ campaignId, rewardId }) =>
+          rewardCodes
+            ? sendRead<RewardCodeReveal>({
+                type: "revealRewardCode",
+                platform,
+                accountId: rewardCodes.accountId,
+                campaignId,
+                rewardId,
+              })
+            : { ok: false }
+        }
+        onMarkRedeemed={async (record, redeemed) =>
+          rewardCodes !== undefined
+          && markRewardCodeRedeemed(rewardCodes.accountId, record, redeemed)
+        }
+      />
+      <CompletedPanel
+        platform={platform}
+        accountId={historyAccountId}
+        campaigns={campaigns}
+        gameMap={gameMap}
+        focus={campaignFocus}
+        refreshing={refreshing}
+        onRefreshCampaign={() => refreshNow()}
+        onRemove={removeCompletedCampaigns}
+      />
+    </div>
   );
   const queueContent = (
     <>

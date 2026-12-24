@@ -5,6 +5,7 @@ import {
   CHANNEL_POINTS_BALANCE_ALARM_NAME,
   WATCHLIST_STATUS_ALARM_NAME,
   WATCH_STREAK_ALARM_NAME,
+  REWARD_CODES_ALARM_NAME,
   KICK_ALARM_NAME,
   KICK_CHALLENGES_ALARM_NAME,
   KICK_DROP_CLAIMS_ALARM_NAME,
@@ -402,6 +403,7 @@ describe.each(CAPABILITY_SETS)("background controller contract: $name host", (ca
       WATCHLIST_STATUS_ALARM_NAME,
       CHANNEL_POINTS_BALANCE_ALARM_NAME,
       WATCH_STREAK_ALARM_NAME,
+      REWARD_CODES_ALARM_NAME,
     ];
 
     // Behavior change (#590): the CLI registers the one-minute channel-points
