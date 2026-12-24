@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "全部挂机"
   },
+  "queueFixUndoSkips": {
+    "message": "撤销跳过"
+  },
   "queueFixGames": {
     "message": "打开游戏"
   },
@@ -1123,6 +1126,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "其属于你挂机类型的奖励已获得。"
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "只剩下你设置了跳过的奖励。"
   },
   "campaignRejectionNoRewards": {
     "message": "此掉宝活动没有可挂机获取的奖励。"
@@ -2512,6 +2518,21 @@
   },
   "rewardMissed": {
     "message": "未能及时获得"
+  },
+  "rewardSkip": {
+    "message": "跳过"
+  },
+  "rewardSkipNamed": {
+    "message": "跳过 $1"
+  },
+  "rewardSkipped": {
+    "message": "已跳过"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "仍会挂机：另一个奖励需要先获得它"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "撤销跳过 $1"
   },
   "rankReasonPinned": {
     "message": "置顶第 $1 位"

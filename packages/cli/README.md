@@ -196,7 +196,7 @@ account:
   `categoryMode`, `rewardFilter`, `campaignPins`, `excludedCampaignIds`, `campaignMode`, `pickedCampaignIds`,
   `unlinkedCampaigns`,
   `categories`, `favouriteCategories`,
-  `blockedCategories`, `subscribedRewardMarks` and `alwaysEnterChat`. A Twitch account also has
+  `blockedCategories`, `subscribedRewardMarks`, `skippedRewards` and `alwaysEnterChat`. A Twitch account also has
   `autoClaimChannelPoints`, `channelPointsPushClaim`, `joinRaids`, `strictCampaignAvailability`,
   `endingBeforeDailyRewards`, `watchlistSecondChannel`, `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has
   `autoClaimChallenges`.

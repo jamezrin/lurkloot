@@ -33,6 +33,7 @@ import {
 } from "@lurkloot/shared/rewardFilter";
 import {
   evaluateCampaignFarming,
+  farmedRewards,
   farmingRewardFilter,
   rewardsInFarmingScope,
   type CampaignFarmingEvaluation,
@@ -679,6 +680,14 @@ function noEligibleCampaignReason(campaigns: DropCampaign[], settings: EngineSet
   ) {
     return "All campaigns are completed";
   }
+  if (
+    notExcluded.every((campaign) => {
+      const evaluation = evaluateCampaignFarming(campaign, settings);
+      return !evaluation.farmable && evaluation.code === "rewards_skipped";
+    })
+  ) {
+    return "Only skipped rewards are left";
+  }
   if (onlyWaitingSubscriptionCampaigns(campaigns, settings)) {
     return "Waiting for a qualifying subscription";
   }
@@ -808,8 +817,9 @@ function onlySubscriptionCampaigns(campaigns: DropCampaign[], settings: EngineSe
   return (
     notExcluded.length > 0
     && notExcluded.every((campaign) => {
-      // A subscription the user marked counts as done here too.
-      const remainingRewards = campaign.rewards.filter(
+      // A subscription the user marked counts as done here too. A reward the user
+      // skipped, or leaves out by type, does not count at all.
+      const remainingRewards = farmedRewards(campaign, settings).filter(
         (reward) => !isRewardObtained(reward) && reward.status !== "claimable",
       );
       return remainingRewards.length > 0 && remainingRewards.every(isSubscriptionReward);
@@ -1912,6 +1922,7 @@ const CAMPAIGN_REJECTION_LABELS: Record<CampaignFarmingRejectionCode, string> = 
   not_picked: "not picked",
   reward_type_filtered: "no reward of the types being farmed",
   reward_types_obtained: "rewards of the types being farmed already earned",
+  rewards_skipped: "only skipped rewards left",
   no_rewards: "no rewards",
   no_unclaimed_rewards: "no unclaimed rewards",
   reward_prerequisites_unmet: "reward prerequisites unmet",
@@ -3350,6 +3361,9 @@ async function shouldKeepWatching(
     return stopWatching("Current channel is blocked", "channel_excluded");
   }
   if (previous.rewardId && nextDecision.reward?.id !== previous.rewardId) {
+    // Skipped, or its type left out: the user's choice, not a better reward.
+    if (previousReward && !farmedRewards(previousCampaign!, settings).includes(previousReward))
+      return stopWatching("Current reward is no longer farmed", "target_changed");
     const { reason, reasonCode } = classifyRewardSwitch(nextDecision);
     return stopWatching(reason, reasonCode);
   }

@@ -135,6 +135,7 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
   const transaction = createStateTransaction({
     ...ports.storage,
     lockTracker: ports.testing?.lockTracker,
+    warn: (message) => calls.diagnosticEvent("warn", message),
     tabRegistry,
   });
   const reportingSlice = createReportingSlice();

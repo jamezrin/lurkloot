@@ -119,6 +119,7 @@ const PER_PLATFORM: Record<string, Backing> = {
   favouriteCategories: engine("scheduler campaign priority and CLI live discovery games"),
   blockedCategories: engine("scheduler campaign filter"),
   subscribedRewardMarks: engine("scheduler subscription detection"),
+  skippedRewards: engine("scheduler reward filter"),
 };
 const BACKING: Record<string, Backing> = {
   autoClaim: engine("claim service"),

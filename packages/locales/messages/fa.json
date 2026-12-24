@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "فارم‌کردن همه"
   },
+  "queueFixUndoSkips": {
+    "message": "واگردانی ردشده‌ها"
+  },
   "queueFixGames": {
     "message": "رفتن به بازی‌ها"
   },
@@ -1123,6 +1126,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "پاداش‌های این کمپین از نوع‌هایی که فارم می‌کنید دریافت شده‌اند."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "فقط پاداش‌هایی که رد کرده‌اید باقی مانده‌اند."
   },
   "campaignRejectionNoRewards": {
     "message": "این کمپین پاداش قابل فارم ندارد."
@@ -2512,6 +2518,21 @@
   },
   "rewardMissed": {
     "message": "به‌موقع کسب نشد"
+  },
+  "rewardSkip": {
+    "message": "رد کردن"
+  },
+  "rewardSkipNamed": {
+    "message": "رد کردن $1"
+  },
+  "rewardSkipped": {
+    "message": "ردشده"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "همچنان فارم می‌شود: پاداش دیگری اول به آن نیاز دارد"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "واگردانی رد کردن $1"
   },
   "rankReasonPinned": {
     "message": "در $1 سنجاق شده"

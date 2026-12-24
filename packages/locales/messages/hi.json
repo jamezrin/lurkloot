@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "सब फ़ार्म करें"
   },
+  "queueFixUndoSkips": {
+    "message": "छोड़ना पूर्ववत करें"
+  },
   "queueFixGames": {
     "message": "गेम्स खोलें"
   },
@@ -1123,6 +1126,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "आपके फ़ार्म किए जाने वाले प्रकारों के इसके इनाम मिल चुके हैं।"
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "केवल वे इनाम बचे हैं जिन्हें आपने छोड़ा है।"
   },
   "campaignRejectionNoRewards": {
     "message": "इस कैंपेन में फ़ार्म करने योग्य रिवॉर्ड नहीं हैं।"
@@ -2512,6 +2518,21 @@
   },
   "rewardMissed": {
     "message": "समय पर नहीं मिला"
+  },
+  "rewardSkip": {
+    "message": "छोड़ें"
+  },
+  "rewardSkipNamed": {
+    "message": "$1 छोड़ें"
+  },
+  "rewardSkipped": {
+    "message": "छोड़ा गया"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "फिर भी फ़ार्म हो रहा है: दूसरे इनाम को पहले इसकी ज़रूरत है"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "$1 छोड़ना पूर्ववत करें"
   },
   "rankReasonPinned": {
     "message": "$1 पर पिन किया"

@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "すべてファーム"
   },
+  "queueFixUndoSkips": {
+    "message": "スキップを元に戻す"
+  },
   "queueFixGames": {
     "message": "ゲームを開く"
   },
@@ -1123,6 +1126,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "ファームする種類の報酬はすでに獲得済みです。"
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "残っているのはスキップした報酬だけです。"
   },
   "campaignRejectionNoRewards": {
     "message": "このキャンペーンにファーム可能な報酬がありません。"
@@ -2512,6 +2518,21 @@
   },
   "rewardMissed": {
     "message": "時間内に獲得できず"
+  },
+  "rewardSkip": {
+    "message": "スキップ"
+  },
+  "rewardSkipNamed": {
+    "message": "$1をスキップ"
+  },
+  "rewardSkipped": {
+    "message": "スキップ済み"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "引き続きファーム中: 別の報酬に先に必要です"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "$1のスキップを元に戻す"
   },
   "rankReasonPinned": {
     "message": "$1 でピン留め"

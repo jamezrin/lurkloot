@@ -107,6 +107,9 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.twitch.favouriteCategories": [{ id: "2", name: "Game Two" }],
   "platform.twitch.blockedCategories": [{ id: "3", name: "Game Three" }],
   "platform.twitch.subscribedRewardMarks": ["campaign-a:reward-1"],
+  "platform.twitch.skippedRewards": [
+    { campaignId: "campaign-a", rewardId: "reward-2", endsAt: "2999-01-01T00:00:00Z" },
+  ],
   "platform.twitch.autoClaimChannelPoints": false,
   "platform.twitch.strictCampaignAvailability": true,
   "platform.twitch.endingBeforeDailyRewards": true,
@@ -137,6 +140,7 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.kick.favouriteCategories": [{ id: "11", name: "Kick Favourite" }],
   "platform.kick.blockedCategories": [{ id: "12", name: "Kick Blocked" }],
   "platform.kick.subscribedRewardMarks": ["kick-campaign:reward-2"],
+  "platform.kick.skippedRewards": [{ campaignId: "kick-campaign", rewardId: "reward-3" }],
   "platform.kick.autoClaimChallenges": false,
   "platform.kick.alwaysEnterChat": true,
   "compatibility.twitch.profile": "twitch-2026-07",

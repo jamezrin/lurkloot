@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farm semua"
   },
+  "queueFixUndoSkips": {
+    "message": "Urungkan lewati"
+  },
   "queueFixGames": {
     "message": "Buka Game"
   },
@@ -1123,6 +1126,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Hadiah dari jenis yang Anda farm sudah diperoleh."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Hanya hadiah yang Anda lewati yang tersisa."
   },
   "campaignRejectionNoRewards": {
     "message": "Kampanye ini tidak punya hadiah yang bisa di-farm."
@@ -2512,6 +2518,21 @@
   },
   "rewardMissed": {
     "message": "Tidak diperoleh tepat waktu"
+  },
+  "rewardSkip": {
+    "message": "Lewati"
+  },
+  "rewardSkipNamed": {
+    "message": "Lewati $1"
+  },
+  "rewardSkipped": {
+    "message": "Dilewati"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Tetap di-farm: hadiah lain membutuhkannya lebih dulu"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Urungkan lewati $1"
   },
   "rankReasonPinned": {
     "message": "Disematkan di $1"

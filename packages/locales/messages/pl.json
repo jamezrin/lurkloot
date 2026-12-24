@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farmuj wszystko"
   },
+  "queueFixUndoSkips": {
+    "message": "Cofnij pominięcia"
+  },
   "queueFixGames": {
     "message": "Otwórz Gry"
   },
@@ -1123,6 +1126,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Nagrody z typów, które farmisz, są już zdobyte."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Zostały tylko pominięte przez ciebie nagrody."
   },
   "campaignRejectionNoRewards": {
     "message": "Ta kampania nie ma nagród do farmienia."
@@ -2512,6 +2518,21 @@
   },
   "rewardMissed": {
     "message": "Nie zdobyto na czas"
+  },
+  "rewardSkip": {
+    "message": "Pomiń"
+  },
+  "rewardSkipNamed": {
+    "message": "Pomiń $1"
+  },
+  "rewardSkipped": {
+    "message": "Pominięta"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Nadal farmiona: inna nagroda najpierw jej potrzebuje"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Cofnij pominięcie nagrody $1"
   },
   "rankReasonPinned": {
     "message": "Przypięte na $1"

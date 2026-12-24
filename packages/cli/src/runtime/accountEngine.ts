@@ -96,10 +96,13 @@ const TICK_JOBS: Record<Platform, string> = { twitch: TWITCH_ALARM_NAME, kick: K
 export function createSubscriptionWaitReporter(
   logger: Logger,
   label?: string,
-): (state: SchedulerState) => void {
+): (state: SchedulerState, settings: EngineSettings) => void {
   const seen = new Set<string>();
-  return (state) => {
-    const waits = subscriptionWaitKeys([...state.campaigns.twitch, ...state.campaigns.kick]);
+  return (state, settings) => {
+    const waits = subscriptionWaitKeys(
+      [...state.campaigns.twitch, ...state.campaigns.kick],
+      settings,
+    );
     for (const key of seen) {
       if (!waits.has(key)) seen.delete(key);
     }
@@ -138,6 +141,8 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
   let dispatchJob: (name: string) => void = () => undefined;
   const jobs = createNodeJobScheduler((name) => dispatchJob(name));
   const firstTicks = new Set<Platform>();
+  // The settings the controller last read, for the log line below.
+  let lastSettings: EngineSettings | undefined;
   const controller = createBackgroundController({
     startingAccount: (platform) => firstTicks.has(platform),
     // No browser tabs or integrity capture.
@@ -147,7 +152,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     // redirect: "manual" included.
     notifications: { fetch: (url, init) => fetch(url, init), accountName: options.accountName },
     storage: {
-      loadSettings: () => settingsStore.load(),
+      loadSettings: async () => (lastSettings = await settingsStore.load()),
       saveSettings: (next) => trackStorageWrite(() => settingsStore.save(next)),
       ...(settingsStore.applyPatch
         ? { applySettingsPatch: settingsStore.applyPatch.bind(settingsStore) }
@@ -321,7 +326,8 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
   // logged yet. The engine decides everything else.
   const reportSubscriptionWaits = createSubscriptionWaitReporter(logger, options.label);
   controller.onCommit((change) => {
-    if (change.kind === "state") reportSubscriptionWaits(change.state);
+    if (change.kind === "state" && lastSettings)
+      reportSubscriptionWaits(change.state, lastSettings);
   });
 
   const executeJob = async (name: string) => {
@@ -355,7 +361,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
   // Waits already stored are logged once, even when no tick changes them.
   const reportStoredSubscriptionWaits = async () => {
     try {
-      reportSubscriptionWaits(await loadRuntimeState());
+      reportSubscriptionWaits(await loadRuntimeState(), await settingsStore.load());
     } catch (error) {
       logger.error(errorMessage(error), scoped("run"));
     }

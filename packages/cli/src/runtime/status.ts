@@ -1,4 +1,5 @@
-import type { DropCampaign, DropReward } from "@lurkloot/shared/models";
+import { farmedRewards } from "@lurkloot/shared/campaignFarming";
+import type { DropCampaign, DropReward, EngineSettings } from "@lurkloot/shared/models";
 import {
   applySubscriptionMarks,
   campaignHasWatchRewards,
@@ -46,11 +47,15 @@ export function formatDiscoveredCampaign(
   return [`• ${campaign.name}${waiting}`, ...campaign.rewards.map(formatReward)];
 }
 
-export function subscriptionWaitKeys(campaigns: DropCampaign[]): Map<string, string> {
+// Only for rewards the settings farm: one that is skipped is not waited for.
+export function subscriptionWaitKeys(
+  campaigns: DropCampaign[],
+  settings: EngineSettings,
+): Map<string, string> {
   const waits = new Map<string, string>();
   for (const campaign of campaigns) {
     if (!campaignCanWaitForSubscription(campaign)) continue;
-    for (const reward of campaign.rewards) {
+    for (const reward of farmedRewards(campaign, settings)) {
       if (!isWaitingSubscriptionReward(reward)) continue;
       const required = reward.requiredSubs ?? 1;
       waits.set(

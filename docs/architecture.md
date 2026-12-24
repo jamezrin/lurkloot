@@ -1901,7 +1901,7 @@ The extension's dispatcher checks the sender before any handler runs. `src/core/
 Important setting groups:
 
 - Global automation: `autoStartDropFarming` and per-platform `enabled`. Farming is active while any platform is enabled; there is no master switch.
-- Farming behavior: `autoClaim`, `platform.twitch.autoClaimChannelPoints`, `priorityMode`, and per platform `campaignPins`, `excludedCampaignIds`, `campaignMode`, `pickedCampaignIds`, `rewardFilter` and `unlinkedCampaigns`.
+- Farming behavior: `autoClaim`, `platform.twitch.autoClaimChannelPoints`, `priorityMode`, and per platform `campaignPins`, `excludedCampaignIds`, `campaignMode`, `pickedCampaignIds`, `rewardFilter`, `skippedRewards` and `unlinkedCampaigns`.
 - Platform preferences: `platform[platform].watchSourcePriority`, `platform[platform].watchlistChannels`, `platform[platform].excludedChannels`, `platform[platform].categoryMode`, `platform[platform].categories`, `platform[platform].favouriteCategories`, and `platform[platform].blockedCategories`.
 
 `campaignMode` is `"all"` or `"picked"`. In `picked`, `evaluateCampaignFarming`
@@ -2098,7 +2098,39 @@ still counts under `only`. Only matching rewards and the rewards they wait on
 are targeted (`rewardsInFarmingScope`): a campaign with none is skipped with
 `reward_type_filtered`, carrying `filteredBy` to say which part of the filter
 excluded it, and one whose matching rewards are earned with
-`reward_types_obtained`. Claiming is not narrowed. Only a pin counts as an explicit override for keep-watching — a
+`reward_types_obtained`.
+`skippedRewards` (#1459) leaves out single rewards by the same rule, not by a
+second filter beside it: `campaignRewardFilter` adds the campaign's skipped
+reward ids to the filter it returns, so scope, ranking, the active reward,
+`completedByRewardFilter` and the popup all follow. A card's reward count,
+watch time and next reward leave skipped rewards out too (`countedRewards` in
+`viewModels.ts`). A skipped reward a wanted
+one waits on therefore stays in scope. Skips are keyed by campaign and reward
+id, never by benefit, since several rewards can grant one benefit.
+`campaignFilterMiss` ignores them, so its reasons stay about the types, and a
+campaign with only skipped rewards of the farmed types left is skipped with
+`rewards_skipped`. Hosts change the list only through the patches in
+`@lurkloot/shared/skippedRewards`. Each entry records when its campaign ends:
+`prepareSettingsCommit` updates that end from the listed campaign, and drops the
+entries 30 days past it whose campaign neither the stored list nor the
+finished-campaign history has (`refreshSkippedRewards`). It does so with every
+settings save and at startup, never on a tick: only a save can add a skip, so
+the list cannot grow between them, and `lurkloot run`, which drops every save,
+has nothing to repeat. The rule errs on the late side, because a campaign can be
+extended and one refresh can miss it: while a platform's stored list is empty,
+as after a lost sign-in, none of its skips change, and a failed read of the
+scheduler state is reported and leaves the settings save to go through without
+this step. What remains is an extension that no save or startup saw, followed 30
+days after the old end by a list that has other campaigns but not this one. It
+changes the settings object
+`applySettingsPatch` returned rather than a copy, since the CLI's settings hub
+knows that object by identity. The list is also capped (`MAX_SKIPPED_REWARDS`).
+The no-drops-left alert, the Watchlist's subscription-only suppression and the
+CLI's subscription-wait log judge the same rewards (`farmedRewards`). The alert
+marks a platform running out, so both sides of that change are judged by the
+current settings: a choice that leaves nothing to farm sends it when it stops a
+watch, not when the platform was idle already.
+Claiming is not narrowed by either. Only a pin counts as an explicit override for keep-watching — a
 favourite ranks what is picked next but never abandons earned progress.
 - Tab/playback behavior: `tablessMode`, `muteFarmingTabs`, `keepFarmingVideosUnmuted`, `pauseOnManualWatch`, `autoCloseFinishedDrops`, `offlineRetryLimit`.
 - Notifications: `notifyRewardEarned`, `notifyNoDropsLeft`, `notifyProblems`, and the `notifications` channel block (CLI hosts only; see "Notification Channels").

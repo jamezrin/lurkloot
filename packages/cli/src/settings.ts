@@ -17,6 +17,7 @@ import {
   IDLE_WATCHLIST_LIMIT,
 } from "@lurkloot/shared/settings";
 import { CAMPAIGN_MODES, normalizeCampaignMode } from "@lurkloot/shared/campaignPicks";
+import { normalizeSkippedRewards } from "@lurkloot/shared/skippedRewards";
 import { WATCH_STREAK_DEFAULTS } from "@lurkloot/shared/watchStreaks";
 import {
   normalizeRewardFilter,
@@ -189,6 +190,7 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "favouriteCategories",
     "blockedCategories",
     "subscribedRewardMarks",
+    "skippedRewards",
     "autoClaimChannelPoints",
     "strictCampaignAvailability",
     "endingBeforeDailyRewards",
@@ -216,6 +218,7 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "favouriteCategories",
     "blockedCategories",
     "subscribedRewardMarks",
+    "skippedRewards",
     "autoClaimChallenges",
     "alwaysEnterChat",
   ]),
@@ -758,6 +761,7 @@ function normalizePlatform(
         favouriteCategories: normalizeCategorySelections(ps.favouriteCategories),
         blockedCategories: normalizeCategorySelections(ps.blockedCategories),
         subscribedRewardMarks: normalizeSubscriptionMarks(ps.subscribedRewardMarks),
+        skippedRewards: normalizeSkippedRewards(ps.skippedRewards),
         alwaysEnterChat: booleanOr(ps.alwaysEnterChat, false),
       },
     };

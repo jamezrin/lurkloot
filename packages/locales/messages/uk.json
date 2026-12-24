@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Фармити всі"
   },
+  "queueFixUndoSkips": {
+    "message": "Скасувати пропуски"
+  },
   "queueFixGames": {
     "message": "Відкрити «Ігри»"
   },
@@ -1123,6 +1126,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Нагороди її типів, які ви фармите, уже отримано."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Залишилися тільки нагороди, які ви пропустили."
   },
   "campaignRejectionNoRewards": {
     "message": "У цій кампанії немає нагород, які можна фармити."
@@ -2512,6 +2518,21 @@
   },
   "rewardMissed": {
     "message": "Не встигли отримати"
+  },
+  "rewardSkip": {
+    "message": "Пропустити"
+  },
+  "rewardSkipNamed": {
+    "message": "Пропустити $1"
+  },
+  "rewardSkipped": {
+    "message": "Пропущена"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Фармиться попри це: іншій нагороді вона потрібна раніше"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Скасувати пропуск $1"
   },
   "rankReasonPinned": {
     "message": "Закріплено на $1"

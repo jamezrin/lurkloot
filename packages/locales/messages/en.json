@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farm all"
   },
+  "queueFixUndoSkips": {
+    "message": "Undo skips"
+  },
   "queueFixGames": {
     "message": "Open Games"
   },
@@ -1123,6 +1126,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Its rewards of the types you farm are earned."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Only rewards you skipped are left."
   },
   "campaignRejectionNoRewards": {
     "message": "This campaign has no farmable rewards."
@@ -2512,6 +2518,21 @@
   },
   "rewardMissed": {
     "message": "Not earned in time"
+  },
+  "rewardSkip": {
+    "message": "Skip"
+  },
+  "rewardSkipNamed": {
+    "message": "Skip $1"
+  },
+  "rewardSkipped": {
+    "message": "Skipped"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Still farmed: another reward needs it first"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Undo skipping $1"
   },
   "rankReasonPinned": {
     "message": "Pinned at $1"

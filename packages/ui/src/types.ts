@@ -117,6 +117,12 @@ export type RewardView = {
   // The reward can be marked (or unmarked): a subscription reward the platform
   // has not released.
   canMarkSubscription?: boolean;
+  // The user skipped this reward and it is not earned (#1459).
+  skipped?: boolean;
+  // Skipped, but farmed all the same: a reward the user wants needs it first.
+  skippedButNeeded?: boolean;
+  // The reward can be skipped, or its skip undone.
+  canSkip?: boolean;
   art: string;
   tint: string;
   imageUrl?: string;

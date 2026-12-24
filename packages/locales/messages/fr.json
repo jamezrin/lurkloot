@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Tout farmer"
   },
+  "queueFixUndoSkips": {
+    "message": "Ne plus ignorer"
+  },
   "queueFixGames": {
     "message": "Ouvrir Jeux"
   },
@@ -1123,6 +1126,9 @@
   },
   "campaignRejectionRewardTypesObtained": {
     "message": "Ses récompenses des types que tu farmes sont obtenues."
+  },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Il ne reste que des récompenses que vous avez ignorées."
   },
   "campaignRejectionNoRewards": {
     "message": "Cette campagne n'a aucune récompense à farmer."
@@ -2512,6 +2518,21 @@
   },
   "rewardMissed": {
     "message": "Pas obtenue à temps"
+  },
+  "rewardSkip": {
+    "message": "Ignorer"
+  },
+  "rewardSkipNamed": {
+    "message": "Ignorer $1"
+  },
+  "rewardSkipped": {
+    "message": "Ignorée"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Farmée malgré tout : une autre récompense en a besoin d'abord"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Annuler : ne plus ignorer $1"
   },
   "rankReasonPinned": {
     "message": "Épinglée au rang $1"
