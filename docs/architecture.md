@@ -254,6 +254,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `watchlistStatus.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels and the channels the user is playing (#1272), `lifecycleSlice` (read) | `reporting`, `stateCommit` | 6 |
+| `rewardCodes.ts` | its own request queue per platform and the codes being shown (#1454), `lifecycleSlice` (read) | `lifecycle`, `reporting`, `stateCommit` | 5 |
 | `claimService.ts` | its own handoffs, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
 | `settingsTransitions.ts` | the transaction, `policySlice` (each platform's switch transition and settings-commit participants; Twitch's settings-transition generation is in `twitchIntegrity.ts`), `lifecycleSlice` (read) | `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `kickRuntime`, `lifecycle`, `stateCommit`, `tickAdmission` | 8 |
@@ -1845,12 +1846,13 @@ tested too (#598).
 | Lock order, nested commits, commit results, hooks and settings effects | `stateTransaction.test.ts`; `backgroundController/stateCommit.test.ts` ("calls after-commit hooks…") |
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
 | Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
+| Reward codes: a code appears only in the answer to `revealRewardCode`; reads stay bounded and quiet over days of refusals; one reminder per code across restarts; nothing outlives an account switch (#1454) | `backgroundController/rewardCodes.test.ts`; `twitchRewardCodes.test.ts`; `rewardCodesPopup.test.tsx`; `coreBoundary.test.ts` |
 
 ## Runtime Messages
 
 The popup and content scripts do not call adapters directly. They send typed runtime messages from `@lurkloot/shared/messages`:
 
-- Popup messages: `getSnapshot`, `saveSettings`, `setPlatformEnabled`, `setAutomation`, `tickNow`, and `claimReward`.
+- Popup messages: `getSnapshot`, `saveSettings`, `setPlatformEnabled`, `setAutomation`, `tickNow`, `claimReward`, `revealRewardCode` and `markRewardCodeRedeemed`.
 - Content-script messages: `getPlaybackControl`, `playbackTelemetry`, `getTabId` and `updateIdleWatchlist`.
 
 The extension's dispatcher checks the sender before any handler runs. `src/core/messageSenders.ts` tells the popup and the app tab (`page`), the in-page panel (`panel`) and everything else (`content`) apart by the document address the browser reports, and names the senders of every message type. Only `page` may export credentials or diagnostics, or reset the extension. A content script's `updateIdleWatchlist` is answered without the snapshot other senders get. The check sits in the background because hiding an action in the panel's adapter does not stop that document from sending the message, and a content script shares its process with the page. A new message type does not compile until its senders are named, and a new extension page counts as `content` until it is added. `activityMessages.test.ts` guards this.
@@ -2389,6 +2391,7 @@ which set their headers directly:
 - Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If `StreamInfo` fails, validation falls back to parsing channel page HTML.
 - Special Events (`509663`) and IRL (`509672`) campaigns with an allow list skip the category match (#784): their participating channels stream their own category. The watch still reports the category the channel is actually streaming. Without an allow list, the streamed category must match as usual.
 - Reward claiming calls `DropsPage_ClaimDropRewards`.
+- The codes of finished reward campaigns are read apart from everything here: see [Reward codes](#reward-codes-1454).
 - Reward campaigns (#904) are campaigns that Twitch lists apart from drop campaigns. Some are sitewide, such as the Pokémon badge events; others belong to one game, such as Fallout 76's code rewards (#1073). `packages/core/src/platforms/twitch/rewardCampaigns.ts` owns their queries and parsing, and they join the normal Drops queue as `DropCampaign`s with `sitewide` taken from Twitch's `isSitewide`. The adapter remembers which campaigns are reward campaigns (`TwitchRewardCampaignCache.isRewardCampaign`), and claims their groups by the drops tray's statuses whether or not they are sitewide.
   - Discovery: an inline `rewardCampaignsAvailableToUser` query lists them, keeping the watch-based ones, sitewide or not. Each campaign's structure comes from an inline `dropsCampaign(id)` query: reward groups, their `categories`, and repeat and lane config. A campaign whose groups name no category earns in the game the listing gives it, which also supplies its `gameName`, box art and directory slug. The persisted dashboard query is left alone, because the CLI's integrity check replays it.
   - Progress: per-user progress (`self`) comes only from a channel's drops tray (`channelDropCampaignsProgress`). The farmed campaign's progress is read from the watched channel on every refresh. Every other campaign is read from live channels in its categories, at most every few minutes. A sitewide campaign is listed by any channel's tray, so one channel per category is read. Each campaign due gets a fair share of the per-refresh probe limit, so a campaign with many categories, or one no tray ever lists, cannot starve another.
@@ -2591,6 +2594,59 @@ platform, that the scheduler does not mention streaks, and that no streak reques
 restarts, manual watching and tab mode. Keeping a streak from a CLI sign-in has not been verified
 live; reading the list has, for all three.
 
+## Reward codes (#1454)
+
+Some Twitch reward campaigns give a code to redeem on the game's site. Lurkloot lists the codes the
+account has, shows one when the user asks, and reminds them once before an unredeemed one expires.
+`background/rewardCodes.ts` owns the feature and is the only writer of `state.rewardCodes`. Its
+rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
+`@lurkloot/shared/rewardCodes`. None of them names a platform.
+
+- **The code is never kept.** It is a bearer value: whoever has it can redeem it. State holds the
+  reward, the game, the expiry date, the redeem link and the user's marks, and no type there has a
+  place for a code. The seam makes the difference: `RewardCodeSource.check` answers whether there
+  is a code and until when, and only `reveal` answers with it. `revealRewardCode` passes that answer
+  to the popup and stores nothing, and the popup keeps it in the row's component until the view
+  closes. The message is `POPUP_UI` only, answers for codes already found for the account signed in,
+  and `serve` sends it with `cache-control: no-store` like every answer.
+- **Where one could leak.** State and its CLI copies, the snapshot, activity, diagnostics, both
+  exports, the failure report, the settings export, the console, OS notifications, channel posts and
+  their keys, and a redeem link that carries the code. Requests drop the transport's own diagnostics,
+  since an error can quote the answer, a failure is reported without its text, and a link holding the
+  code is dropped. `backgroundController/rewardCodes.test.ts` runs the real Twitch adapter against
+  answers and errors that carry a code and looks for it in every one of these.
+- **Twitch's source** (`platforms/twitch/rewardCodes.ts`). `list` reads the persisted `Inventory` with
+  `fetchRewardCampaigns: true` for `completedRewardCampaigns`; `check` and `reveal` ask the persisted
+  `RewardCodeModal`. The inventory does not say which rewards have a code, and Twitch answers
+  `server error` for one that has none, so that exact message counts as no code. Anything else, an
+  integrity rejection or a dropped query included, is `unavailable`. All are plain requests, not
+  `gqlWithIntegrityRetry`: none may open a tab or refresh a token.
+- **The job.** `lurkloot.reward-codes` wakes every minute on every host, never inside a tick, and
+  mostly only compares stamps. The inventory is read every 6 hours, and every 15 minutes for an hour
+  after a code reward was obtained whose code is not found yet. A read asks about at most 10 rewards,
+  one request at a time per platform, each with a 20 s limit. A code that was found is not asked about
+  again, and a reward that answers "no code" five times is taken to have none. The attempt is stamped
+  before the first request, so storage that fails causes no reads. `lurkloot run --once` does not run
+  the job.
+- **A refusal is quiet.** A read that is not answered ends there and is tried again after 30 minutes,
+  doubling to 6 hours. It is a debug line, never an auth status, a platform error, a backoff or an
+  entry for the critical-failure detector. The popup says so only when a finished reward came with a
+  code.
+- **The reminder.** One per code, 24 hours before it expires, or after half the time left when it was
+  found later than that. It needs no request, so an outage or a platform switched off does not hold it
+  back; a signed-out account does. `remindedAt` is committed before `notify`, so a restart can lose a
+  reminder but not repeat it. It is a `code_expiring` notification under `notifyRewardEarned`, and
+  says the reward, the game and the date.
+- **Per account.** A list names its account. Another healthy account's first read replaces it, marks
+  included, and while nobody or somebody else is signed in the popup shows none of it. A reward the
+  inventory stops listing is hidden, and its marks are kept for 30 days or until the code expires, so
+  one incomplete answer does not bring a redeemed code back. At most 200 rewards are kept.
+- **One writer.** The key merges as `global`, so a tick that started before a mark never restores the
+  older copy.
+
+Not verified live: whether each kind of sign-in is answered (the browser's web session, and the CLI's
+browser, code and imported ones). One that is refused shows no codes and says so.
+
 ## Tabless Watch
 
 Tabless watching is the default (`tablessMode: true`). When it is on, or the host has no browser tabs, supported adapters create a `TablessWatchController` instead of opening a watch tab. Twitch's default web heartbeat requests HLS segment headers. Older minute-watched heartbeats stay selectable. Kick maintains a viewer WebSocket and sends watch livestream events. The one-minute watch alarm records heartbeat health in the platform session. A browser host falls back to a visible muted tab after repeated failures, and that tab plays stream video. The headless CLI keeps retrying tabless heartbeats because it cannot open a tab.
@@ -2658,7 +2714,8 @@ engine, the popup and the CLI read the same answer.
 The CLI hosts (`run`, `serve` and its app, Docker, the desktop app) can send the alerts
 `notifyRewardEarned` and `notifyNoDropsLeft` already emit to notification channels besides the
 host's own notification port. Discord (a channel webhook) is the only channel shipped. There are
-no separate toggles: reward earned, a manual claim, a Kick challenge reward and no drops left reach
+no separate toggles: reward earned, a manual claim, a Kick challenge reward, a
+[reward code about to expire](#reward-codes-1454) and no drops left reach
 every configured channel exactly when they reach the host's own notification port. The extensions
 declare no `notificationChannels` capability and pass no `notifications` port, show no channel
 settings, and their manifests and store listings are unchanged; a configured channel stored there

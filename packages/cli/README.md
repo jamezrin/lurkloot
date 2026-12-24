@@ -866,6 +866,9 @@ codes; a failed device login has the same ones in `errorCode`:
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,
 `removeCompletedCampaigns` (`platform` and a list of `campaignIds`), `selectRewardLane`,
+`revealRewardCode` (`platform`, `campaignId` and `rewardId`; answers `{ ok: true, code }` with a
+reward's code, which is stored nowhere, or `{ ok: false }`), `markRewardCodeRedeemed` (the same
+plus a boolean `redeemed`),
 `searchCategories`, `dismissCriticalFailure`, the settings
 messages `saveSettings`, `updateIdleWatchlist`, `setPlatformEnabled`, `setAutomation`
 and `setTwitchExtensionEnabled`, and the activity messages `getActivity`,
@@ -1079,7 +1082,7 @@ See the [multi-account guide](https://lurkloot.jamezrin.com/guide/accounts/multi
 
 The CLI has no desktop notifications, but it can post the alerts that
 `notifyRewardEarned` and `notifyNoDropsLeft` turn on (reward earned or claimed,
-Kick challenge rewards, no drops left) to a Discord channel webhook. Anyone in the
+Kick challenge rewards, a reward code about to expire, no drops left) to a Discord channel webhook. Anyone in the
 channel can see the account username when it is known. Set
 `settings.notifications.discord.webhookUrl` in `config.json`, or the
 `LURKLOOT_DISCORD_WEBHOOK_URL` environment variable, which takes precedence, is

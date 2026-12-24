@@ -6,14 +6,28 @@ sidebar:
 support:
   extension: "yes"
   cli: "yes"
-  note: In the CLI, pick lanes from its app.
+  note: In the CLI, pick lanes and see your codes from its app.
 ---
 
 Besides game drops, Twitch runs reward campaigns, which its drops page lists under *Open Reward Campaigns*. Some are sitewide, such as badge events: watching any channel in the campaign's categories counts. Others belong to one game, such as a game's code rewards: only that game's channels taking part in the campaign count, so Lurkloot watches one Twitch confirms is taking part. Lurkloot puts both in the same [Queue](/guide/popup/queue) as drops and farms them the same way. Campaigns that need a subscription are left out.
 
 ## Code rewards
 
-Some game reward campaigns give you a code to redeem on the game's own site. Lurkloot farms the watch time and, with reward notifications on, tells you when the code is ready. The reward then shows under *Rewards* at the bottom of your Twitch Drops Inventory, marked as a code: press Redeem there to see it. Redeeming it on the game's site is up to you.
+Some game reward campaigns give you a code to redeem on the game's own site. Lurkloot farms the watch time and, with **Reward earned** notifications on, tells you when the code is ready. Redeeming it on the game's site is up to you.
+
+Your codes are listed under **Reward codes**, at the top of **Completed**, with the game and the date each one expires. It can take a while for a new one to appear there, up to a few hours.
+
+- **Show code** asks Twitch for the code and shows it. **Copy code** then copies it.
+- **Redeem** opens the page where you redeem it, when Twitch gives one.
+- **Mark as redeemed** hides the code from the list. To bring it back, press **Show redeemed** and then **Mark as not redeemed**. This is only a note for you: Lurkloot cannot tell whether a code was used.
+
+With **Reward earned** on, you also get one reminder about a day before a code you have not marked expires. If Lurkloot only finds the code later than that, the reminder comes sooner.
+
+Anyone who has a code can redeem it, so Lurkloot does not save it. It asks Twitch each time you press **Show code**, and the code is never in a notification, in Activity or in an exported log.
+
+Codes and your marks belong to the Twitch account they were earned with. If you sign in to another Twitch account, Lurkloot starts over with that account's codes and forgets the marks of the first.
+
+If Twitch does not show the codes to Lurkloot, it says so there. Find them under *Rewards* at the bottom of your Twitch Drops Inventory instead, marked as a code. Farming goes on as usual.
 
 ## Rewards that repeat
 
@@ -26,6 +40,18 @@ Some badge campaigns have more than one *lane*: several badges you can evolve, o
 When a campaign needs a choice, it shows under **Action required** with a picker, **Pick a lane to earn**. Choose one, and Lurkloot equips it on Twitch and farms it. The lane you are on is marked **Equipped**. Your pick shows as equipped straight away. If Twitch refuses it, the picker goes back to the lane you had and says **Couldn't equip that lane.**
 
 A lane only evolves a badge you already own. If you do not have that badge, watching earns nothing on that lane, so the picker only offers lanes where Twitch reports progress for you.
+
+## In the CLI
+
+The [CLI's app](/guide/headless/app) and the desktop app list your codes the same way. Whether Twitch shows them can depend on [how you signed in](/guide/headless/sign-in). The reminder can go to [Discord](/guide/settings/discord-notifications), and follows the same setting as the other reward alerts:
+
+```jsonc title="config.json"
+{
+  "settings": {
+    "notifyRewardEarned": true
+  }
+}
+```
 
 ## Things to know
 

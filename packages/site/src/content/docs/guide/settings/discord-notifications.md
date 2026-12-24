@@ -15,10 +15,10 @@ They post the same alerts the **Notifications** settings turn on:
 
 | Alert | When |
 | --- | --- |
-| **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. |
+| **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. Also once when a [reward code](/guide/farming/twitch-reward-campaigns#code-rewards) you have not marked as redeemed is about to expire. |
 | **No drops left** | Every active campaign on a platform is used up. When you farm [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick), only those count. |
 
-Each alert shows the platform’s color and, when known, the username of the account that earned the reward or ran out of drops. A drop reward alert shows the reward, plus, when they are known, its picture (or the game's box art when the reward has none), the game, and when the campaign ends. A Kick daily challenge alert shows the card won, with its picture when there is one, and no game or campaign end. A no-drops alert leaves out the reward, picture, game and campaign end. Turning an alert off under **Notifications** stops it on Discord too.
+Each alert shows the platform’s color and, when known, the username of the account that earned the reward or ran out of drops. A drop reward alert shows the reward, plus, when they are known, its picture (or the game's box art when the reward has none), the game, and when the campaign ends. A code alert shows the reward, the game and when the code expires, never the code itself. A Kick daily challenge alert shows the card won, with its picture when there is one, and no game or campaign end. A no-drops alert leaves out the reward, picture, game and campaign end. Turning an alert off under **Notifications** stops it on Discord too.
 
 ## Get a webhook URL
 
