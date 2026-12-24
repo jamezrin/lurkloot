@@ -110,7 +110,11 @@ Run only one desktop app or CLI at a time against the same data folder. Two runn
 }
 ```
 
-Or set the `LURKLOOT_UPDATE_CHECK=0` environment variable, which works whatever the file says. The desktop app does not use this setting: it has [its own updates](/guide/desktop/using#updates).
+Or set the `LURKLOOT_UPDATE_CHECK=0` environment variable, which works whatever the file says.
+
+If the CLI can only reach the internet through a proxy, set in `HTTPS_PROXY`, the check needs `NODE_USE_ENV_PROXY=1` as well. Without it, the check goes around the proxy, fails, and you are told of no new version. If you do not want to set it, turn the check off.
+
+The desktop app does not use this setting: it has [its own updates](/guide/desktop/using#updates).
 
 ## Differences from the extension
 

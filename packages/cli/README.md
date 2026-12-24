@@ -333,12 +333,19 @@ every host, with a deprecation warning.
 
 `run` and `serve` ask GitHub for the latest stable release
 (`GET https://api.github.com/repos/jamezrin/lurkloot/releases/latest`) a minute
-after they start and then every 8 hours, counted across restarts and once per
-process however many accounts it farms. When it is newer than the version that
+after they start and then every 8 hours, once per process however many accounts
+it farms. The 8 hours count across restarts as long as the state directory is
+kept; a container recreated without a volume asks again after each start. When it is newer than the version that
 runs, the log gets one line, once per version, and [the app](#the-app) shows a
-notice until it is dismissed. Nothing is downloaded or installed. The request
+notice until it is dismissed in that browser (in all of them with
+`"uiPreferences": "server"`). Nothing is downloaded or installed. The request
 carries no version, account, setting or identifier, follows no redirect and
 gives up after 10 seconds; a failure is a `--log debug` line.
+
+The check is a plain Node request, so it uses the proxy in `HTTPS_PROXY` only
+with `NODE_USE_ENV_PROXY=1` set as well. Kick requests through impit use
+`HTTPS_PROXY` by themselves. On a network that allows only the proxy, set both or
+turn the check off; otherwise it fails each time.
 
 `"updateCheck": false` at the top level of the config, or
 `LURKLOOT_UPDATE_CHECK=0` in the environment, turns it off, and then no request

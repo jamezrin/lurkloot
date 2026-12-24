@@ -1146,7 +1146,11 @@ turns into a notice. `packages/cli/tests/updateCheck.test.ts` guards its rules:
   `close` gives up on a request under way. A failure is one debug line.
 - The time of a request is saved in the `updateCheck` document before the request is sent, and the
   next one is due 8 hours after it, whichever process sends it. If the time cannot be saved, there is
-  no request, so a container that restarts in a loop cannot ask each time.
+  no request, so a container that restarts in a loop cannot ask each time. One recreated without its
+  data does ask again, on each start that lasts a minute.
+- The document names the last version the log announced apart from the latest one, which can be the
+  version that ran before the user went back. It is saved before the line is written, so a line never
+  comes twice.
 - The request has no cookie, version, account or install identifier and follows no redirect. Of the
   answer only a tag of the form `vX.Y.Z` counts. The version comes from it, and the link is made from the
   fixed repository address and that version, never copied from the answer.
