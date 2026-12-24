@@ -73,6 +73,7 @@ const MUTATIONS: Record<string, unknown> = {
   criticalFailurePromptEnabled: false,
   notifyRewardEarned: false,
   notifyNoDropsLeft: false,
+  notifyProblems: false,
   watchPauseSchedule: {
     enabled: true,
     start: "22:30",
@@ -81,6 +82,11 @@ const MUTATIONS: Record<string, unknown> = {
   },
   "notifications.discord.webhookUrl":
     "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456",
+  "notifications.ntfy.topicUrl": "https://ntfy.example/drops-4711",
+  "notifications.ntfy.accessToken": "tk_AbCdEf0123456789AbCdEf0123456",
+  "notifications.telegram.botToken": "123456789:AbCdEfGhIjKlMnOpQrStUvWxYz012345678",
+  "notifications.telegram.chatId": "-1001234567890",
+  "notifications.webhook.url": "https://hooks.example/lurkloot?key=1",
   "platform.twitch.enabled": false,
   "platform.twitch.watchSourcePriority": ["watchlist", "drops", "nopixel", "fortnite", "alienware"],
   "platform.twitch.watchlistChannels": ["alpha", "beta", "gamma"],
@@ -102,13 +108,18 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.twitch.favouriteCategories": [{ id: "2", name: "Game Two" }],
   "platform.twitch.blockedCategories": [{ id: "3", name: "Game Three" }],
   "platform.twitch.subscribedRewardMarks": ["campaign-a:reward-1"],
+  "platform.twitch.skippedRewards": [
+    { campaignId: "campaign-a", rewardId: "reward-2", endsAt: "2999-01-01T00:00:00Z" },
+  ],
   "platform.twitch.autoClaimChannelPoints": false,
   "platform.twitch.strictCampaignAvailability": true,
   "platform.twitch.endingBeforeDailyRewards": true,
   "platform.twitch.channelPointsPushClaim": false,
+  "platform.twitch.joinRaids": true,
   "platform.twitch.watchStreakDefault": "watchlist",
   "platform.twitch.watchStreakChannels": ["alpha"],
   "platform.twitch.watchStreakIgnoredChannels": ["gamma"],
+  "platform.twitch.watchlistSecondChannel": true,
   "platform.twitch.alwaysEnterChat": true,
   "platform.kick.enabled": false,
   "platform.kick.watchSourcePriority": ["watchlist", "drops"],
@@ -130,6 +141,7 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.kick.favouriteCategories": [{ id: "11", name: "Kick Favourite" }],
   "platform.kick.blockedCategories": [{ id: "12", name: "Kick Blocked" }],
   "platform.kick.subscribedRewardMarks": ["kick-campaign:reward-2"],
+  "platform.kick.skippedRewards": [{ campaignId: "kick-campaign", rewardId: "reward-3" }],
   "platform.kick.autoClaimChallenges": false,
   "platform.kick.alwaysEnterChat": true,
   "compatibility.twitch.profile": "twitch-2026-07",
@@ -664,6 +676,38 @@ async function change(
   await store.save(account, settings);
   return settings;
 }
+
+// An older version refuses a config with a channel it does not know, even an
+// empty one, so a channel nobody set up must not appear in the file (#1450).
+describe.each([
+  ["old", BASE_CONFIG],
+  ["old, from an older version", '{ "settings": { "pollIntervalMinutes": 5 } }'],
+  [
+    "old, from an older version, with Discord",
+    `{ "settings": { "notifications": { "discord": { "webhookUrl": "${WEBHOOK}" } } } }`,
+  ],
+  ["accounts", ACCOUNTS_CONFIG],
+])("notification channels in a config of the %s layout", (_layout, text) => {
+  const channels = () => Object.keys(readRaw().settings.notifications ?? {});
+
+  it("are written only once they are used", async () => {
+    writeFileSync(configPath, text, "utf8");
+    const before = channels();
+    const store = createAccountsConfigStore(configPath);
+    await change(store, TWITCH, (settings) => {
+      settings.pollIntervalMinutes = 20;
+    });
+    expect(channels()).toEqual(before);
+    await change(store, TWITCH, (settings) => {
+      settings.notifications.discord.webhookUrl = WEBHOOK.replace("1234", "4321");
+    });
+    expect(channels()).toEqual(["discord"]);
+    await change(store, TWITCH, (settings) => {
+      settings.notifications.ntfy.topicUrl = "https://ntfy.example/drops-4711";
+    });
+    expect(channels()).toEqual(["discord", "ntfy"]);
+  });
+});
 
 describe.each([
   ["old", BASE_CONFIG],

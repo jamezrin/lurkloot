@@ -9,10 +9,19 @@ import type {
   EngineNotification,
   NotificationAdapter,
   NotificationDeliveryOutcome,
+  NotificationRelevance,
+  NotificationStillWanted,
 } from "@lurkloot/core/notifications/types";
 import type { EngineSettings, ExtensionSettings } from "@lurkloot/shared/models";
+import { DEFAULT_NOTIFICATION_SETTINGS } from "@lurkloot/shared/notificationChannels";
 import { DEFAULT_SETTINGS, mergeEngineSettings } from "@lurkloot/shared/settings";
-import { allDiagnostics, campaign, farming, harness } from "../helpers/backgroundController";
+import {
+  allDiagnostics,
+  campaign,
+  deferred,
+  farming,
+  harness,
+} from "../helpers/backgroundController";
 
 // Notification channel delivery (#1214). Through the controller, with the
 // Discord adapter: the same alerts as the OS notification reach the webhook in
@@ -25,7 +34,10 @@ const TOKEN = "AbC_def-123456789012345678901234567890";
 const WEBHOOK = `https://discord.com/api/webhooks/${ID}/${TOKEN}`;
 const OTHER_WEBHOOK = `https://discord.com/api/webhooks/${ID}/other-token-1234567890`;
 
-const discord = (webhookUrl: string) => ({ discord: { webhookUrl } });
+const discord = (webhookUrl: string) => ({
+  ...DEFAULT_NOTIFICATION_SETTINGS,
+  discord: { webhookUrl },
+});
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -290,7 +302,7 @@ describe("Discord alerts through the controller", () => {
       status: 404,
     });
     expect(postedHeadings(env.deps.notificationFetch!)).toEqual([
-      "### Lurkloot test message\nReward and no-drops alerts will be posted here.",
+      "### Lurkloot test message\nLurkloot will post its alerts here.",
     ]);
 
     // Latched: an alert sends nothing.
@@ -419,8 +431,8 @@ function owner(...adapters: NotificationAdapter[]) {
     setUrl(next: string) {
       settings = mergeEngineSettings({ notifications: discord(next) });
     },
-    queue(notification = alert()) {
-      return api.notify(settings, notification);
+    queue(notification = alert(), stillWanted?: NotificationStillWanted) {
+      return api.notify(settings, notification, stillWanted);
     },
     async send(notification = alert()) {
       await api.notify(settings, notification);
@@ -469,6 +481,16 @@ describe("notification delivery owner", () => {
       message: "m1",
       accountName: "nightowl",
     });
+  });
+
+  it("uses an alert's own account name only on a host that names none itself", async () => {
+    const channel = fakeAdapter("shared", delivered);
+    const hook = owner(channel.adapter);
+    const alert = { ...hook.alert(), accountName: "earlier-user" };
+    hook.accountName.mockReturnValue(undefined);
+    await hook.send(alert);
+    expect(channel.notify.mock.calls[0]![0].accountName).toBeUndefined();
+    expect(hook.hostNotify).toHaveBeenLastCalledWith({ title: "Reward earned", message: "m1" });
   });
 
   it("shows the OS notification first, then queues for every configured channel", async () => {
@@ -604,6 +626,30 @@ describe("notification delivery owner", () => {
     expect(hook.warnings().at(-1)).toContain("paused for 60s");
   });
 
+  // A redirect, or an address with nothing behind it: the user has to act, but
+  // it may also come right by itself, so it costs what an outage costs.
+  it("backs off from a setup problem that may pass, and says what it is", async () => {
+    const fake = fakeAdapter(
+      "fake",
+      outcome({ kind: "unavailable", status: 404, problem: "destination" }),
+    );
+    const hook = owner(fake.adapter);
+    const start = Date.now();
+    for (let minute = 0; minute < 24 * 60; minute += 1) {
+      vi.setSystemTime(start + minute * MINUTE);
+      await hook.send();
+    }
+    // Two requests for each alert it tries: hourly once the pause is at its cap.
+    expect(fake.notify.mock.calls.length).toBeLessThanOrEqual(60);
+    expect(hook.warnings()[0]).toBe(
+      "Fake fake delivery failed after 2 attempts (status=404, check its destination); notifications are paused for 60s",
+    );
+
+    fake.notify.mockImplementation(outcome({ kind: "unavailable", problem: "redirect" }));
+    await hook.testNotificationChannel("fake");
+    expect(hook.warnings().at(-1)).toBe("Fake fake test message failed (its address redirects)");
+  });
+
   it("keeps each channel's bounds to itself", async () => {
     const failing = fakeAdapter("failing", outcome({ kind: "unauthorized", status: 401 }));
     const working = fakeAdapter("working", delivered);
@@ -666,6 +712,40 @@ describe("notification delivery owner", () => {
 
     await hook.send(hook.alert(key));
     expect(fake.notify).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks whether a standing alert is still wanted before every request", async () => {
+    const held = deferred<NotificationDeliveryOutcome>();
+    const fake = fakeAdapter("fake", delivered);
+    fake.notify.mockImplementationOnce(() => held.promise as never);
+    const hook = owner(fake.adapter);
+    const relevance: NotificationRelevance[] = [];
+    const stillWanted = async () => relevance.shift() ?? "wanted";
+
+    // Queued behind a slow request, and no longer true by the time it is its turn.
+    await hook.queue();
+    const flushed = hook.flush();
+    await hook.queue(hook.alert("problem:1"), stillWanted);
+    relevance.push("obsolete");
+    held.resolve({ kind: "delivered" });
+    await flushed;
+    expect(fake.notify).toHaveBeenCalledOnce();
+    expect(hook.undeliveredNotification("problem:1").channels).toEqual([]);
+
+    // Between two attempts, for now only: the channel still owes it.
+    fake.notify.mockImplementation(outcome({ kind: "network" }));
+    relevance.push("wanted", "later");
+    await hook.queue(hook.alert("problem:2"), stillWanted);
+    await hook.flush();
+    expect(fake.notify).toHaveBeenCalledTimes(2);
+    expect(hook.undeliveredNotification("problem:2").channels).toEqual(["fake"]);
+
+    // Withdrawn during the last request: nothing is owed.
+    relevance.push("wanted", "wanted", "obsolete");
+    await hook.queue(hook.alert("problem:3"), stillWanted);
+    await hook.flush();
+    expect(fake.notify).toHaveBeenCalledTimes(4);
+    expect(hook.undeliveredNotification("problem:3").channels).toEqual([]);
   });
 
   it("sends an alert dropped by a pause or a full queue once it is raised again", async () => {
@@ -773,6 +853,18 @@ describe("notification delivery owner", () => {
     [
       { kind: "unavailable", status: 502 },
       { ok: false, reason: "unavailable", status: 502 },
+    ],
+    [
+      { kind: "unauthorized", status: 403, problem: "destination" },
+      { ok: false, reason: "unauthorized", status: 403, problem: "destination" },
+    ],
+    [
+      { kind: "rejected", status: 400, problem: "access" },
+      { ok: false, reason: "rejected", status: 400, problem: "access" },
+    ],
+    [
+      { kind: "unavailable", problem: "redirect" },
+      { ok: false, reason: "unavailable", problem: "redirect" },
     ],
     [{ kind: "network" }, { ok: false, reason: "network" }],
     [{ kind: "timeout" }, { ok: false, reason: "timeout" }],

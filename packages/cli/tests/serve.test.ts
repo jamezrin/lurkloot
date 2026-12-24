@@ -30,7 +30,7 @@ import {
   tokenlessRefusal,
 } from "../src/runtime/controlPlane";
 import { parseTrustedNetworks } from "../src/runtime/trustedNetworks";
-import { serveLoop, startAccountControlPlane } from "../src/runtime/serve";
+import { serveLoop, type ServeOptions, startAccountControlPlane } from "../src/runtime/serve";
 import {
   accountCredentialHealth,
   farmAccounts,
@@ -312,6 +312,7 @@ describe("control plane message allow-list", () => {
         "selectRewardLane",
         "setAutomation",
         "setPlatformEnabled",
+        "switchChannel",
         "testNotificationChannel",
         "tickNow",
         "updateIdleWatchlist",
@@ -329,6 +330,7 @@ describe("control plane message allow-list", () => {
     { type: "updateIdleWatchlist", platform: "kick", channel: "someone", action: "add" },
     { type: "claimReward", platform: "twitch", campaignId: "c", rewardId: "r" },
     { type: "selectRewardLane", platform: "twitch", campaignId: "c", track: "t", lane: "l" },
+    { type: "switchChannel", platform: "twitch", channel: "someone" },
     { type: "searchCategories", platform: "twitch", query: "valorant" },
     { type: "dismissCriticalFailure", platform: "kick" },
     { type: "removeCompletedCampaigns", platform: "twitch", campaignIds: ["c"] },
@@ -821,7 +823,12 @@ describe("the list of accounts", () => {
           deviceLogin: null,
         },
       ],
-      notificationChannels: { discord: { environmentFields: [] } },
+      notificationChannels: {
+        discord: { environmentFields: [] },
+        ntfy: { environmentFields: [] },
+        telegram: { environmentFields: [] },
+        webhook: { environmentFields: [] },
+      },
       deviceLogins: { twitch: null, kick: null },
     });
     // It picks safe fields only, never the platform's user id.
@@ -1356,6 +1363,46 @@ describe("accounts of their own", () => {
 });
 
 describe("serveLoop", () => {
+  // The version runs from the record of an earlier check, so nothing is asked.
+  async function updateOf(options: Pick<ServeOptions, "updateCheck">) {
+    const storage = memoryRuntimeStorage();
+    await storage.updateCheck.write({ checkedAt: new Date().toISOString(), latest: "2.0.0" });
+    const stop = new AbortController();
+    let port = 0;
+    const running = serveLoop({
+      binding: { host: "127.0.0.1", port: 0 },
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
+      statePath: "/nonexistent/state.json",
+      storage,
+      ...accountsOn(idleTransport()),
+      logger: quiet,
+      stopSignal: stop.signal,
+      describeCredentials: noCredentials,
+      onListening: (address) => {
+        port = address.port;
+      },
+      ...options,
+    });
+    try {
+      await vi.waitFor(() => expect(port).not.toBe(0));
+      return ((await send(port, { path: "/v1/accounts" })).json as AccountsAnswer).update;
+    } finally {
+      stop.abort("done");
+      await running;
+    }
+  }
+
+  it("tells the app of a newer version, and of none when the check is off", async () => {
+    const asked = vi.fn<typeof fetch>();
+    expect(await updateOf({ updateCheck: { version: "1.25.0", fetch: asked } })).toEqual({
+      version: "2.0.0",
+      notesUrl: "https://github.com/jamezrin/lurkloot/releases/tag/v2.0.0",
+    });
+    expect(await updateOf({ updateCheck: { version: "2.0.0", fetch: asked } })).toBeUndefined();
+    expect(await updateOf({})).toBeUndefined();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it("farms with the shared loop and answers the API until SIGTERM", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "serve-test-"));
     const transport = idleTransport();

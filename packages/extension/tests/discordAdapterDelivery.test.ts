@@ -68,7 +68,7 @@ describe("postDiscordWebhook", () => {
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "omit",
-      redirect: "error",
+      redirect: "manual",
       referrerPolicy: "no-referrer",
       cache: "no-store",
     });
@@ -84,6 +84,8 @@ describe("postDiscordWebhook", () => {
     [403, { kind: "unavailable", status: 403 }],
     [400, { kind: "rejected", status: 400 }],
     [413, { kind: "rejected", status: 413 }],
+    // Never followed: the webhook's URL holds its token.
+    [302, { kind: "unavailable", status: 302, problem: "redirect" }],
     [500, { kind: "unavailable", status: 500 }],
     [503, { kind: "unavailable", status: 503 }],
   ])("reads status %i", async (status, outcome) => {

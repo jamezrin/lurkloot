@@ -424,6 +424,94 @@ describe.each(["twitch", "kick"] as const)("preferred stream languages on %s", (
     expect(languageRequests(fake.requests)).toHaveLength(platform === "twitch" ? 3 : 9);
   });
 
+  it("looks up a campaign that credited nothing after the others", async () => {
+    const categories = ["13", "14", "15", "16"];
+    const fake = platformWith(platform, () =>
+      categories.flatMap((category) =>
+        [...busy, french].map((stream) => ({
+          ...stream,
+          login: `${stream.login}-${category}`,
+          category,
+        })),
+      ),
+    );
+    const campaigns = categories.map((id) => campaign(platform, { id, categoryId: id }));
+    const adapter = fake.adapter();
+    vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue(campaigns);
+    const settings = settingsFor(platform, ["fr"]);
+    settings.platform[platform].campaignPins = categories;
+    const found = async (tried: ReadonlyMap<string, readonly string[]>) => {
+      const result = await collectDiscoverySnapshot(
+        adapter,
+        undefined,
+        new AbortController().signal,
+        Date.now,
+        false,
+        [],
+        undefined,
+        settings,
+        undefined,
+        undefined,
+        () => tried,
+      );
+      return result.campaigns
+        .filter(({ candidates }) =>
+          candidates.some(({ candidate }) => candidate.username.startsWith("french")),
+        )
+        .map((entry) => entry.campaign.id);
+    };
+    expect(await found(new Map([["13", ["busy0-13"]]]))).toEqual(["14", "15", "16"]);
+  });
+
+  it("moves to the next channel in the language when the user asks to leave one", async () => {
+    const other = { login: "french-2", language: "fr", viewers: 5 };
+    const fake = platformWith(platform, () => [...busy, french, other]);
+    const settings = settingsFor(platform, ["fr"]);
+    const { channel } = await refresh(platform, fake, settings);
+    expect(channel?.username).toBe("french");
+    advance(11);
+    const channelSwitch = {
+      id: "press",
+      from: "french",
+      campaignId: "campaign",
+      rewardId: "reward",
+    };
+    const decision = await refresh(platform, fake, settings, {
+      session: watching(platform, channel!, { channelSwitch }),
+    });
+    expect(decision.channel?.username).toBe("french-2");
+    expect(decision.reasonCode).toBe("channel_switched");
+  });
+
+  it("does not go back to a language that earned nothing when the user asks to leave", async () => {
+    const third = { login: "french-3", language: "fr", viewers: 9_997.5 };
+    const fake = platformWith(platform, () => [...busy, third]);
+    const settings = settingsFor(platform, ["fr"]);
+    const current = { platform, username: "busy0", url: "", language: "en" } as ChannelCandidate;
+    const decision = await refresh(platform, fake, settings, {
+      session: watching(platform, current, {
+        channelSwitch: {
+          id: "press",
+          from: "busy0",
+          campaignId: "campaign",
+          rewardId: "reward",
+        },
+        noProgressChannels: {
+          campaignId: "campaign",
+          rewardId: "reward",
+          channels: ["french", "french-2"].map((login) => ({
+            login,
+            until: new Date(Date.now() - MINUTE).toISOString(),
+            stalls: 1,
+            language: "fr" as const,
+          })),
+        },
+      }),
+    });
+    expect(decision.channel?.username).toBe("busy1");
+    expect(decision.reasonCode).toBe("channel_switched");
+  });
+
   it("moves a running drop to a better language once, and never back and forth", async () => {
     const live = new Map([...busy, spanish].map((stream) => [stream.login, stream]));
     const fake = platformWith(platform, () => [...live.values()]);

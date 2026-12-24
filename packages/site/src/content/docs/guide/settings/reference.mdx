@@ -33,7 +33,7 @@ See [Themes](/guide/settings/themes) for the looks you can choose from.
 | **Pause when watching manually** | On | Pause while you watch a stream yourself. See [Background watching](/guide/settings/background-watching#watching-a-stream-yourself). | No |
 | **Daily watch pause** | Off | Stop watching during the same hours every day. See [Daily watch pause](/guide/settings/daily-pause). | Yes |
 | **Hide tips** | Off | Remove tips from the Queue. | No |
-| **Show panel on Twitch and Kick** | On | Add an **Open Lurkloot** button to twitch.tv and kick.com. | No |
+| **Show panel on Twitch and Kick** | Off | Add an **Open Lurkloot** button to twitch.tv and kick.com. | No |
 
 ## Sign-in for this page
 
@@ -54,8 +54,12 @@ Shared by all accounts.
 | Setting | Default | What it does | CLI |
 | --- | --- | --- | --- |
 | **Reward earned** | On | Notify when a drop reward is ready or claimed. | Logged |
-| **No drops left** | On | Notify when every active campaign is used up. When you farm [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick), only those count. | Logged |
-| **Discord webhook** | Empty | Also post these alerts to a Discord channel. See [Discord notifications](/guide/settings/discord-notifications). | Only the CLI |
+| **No drops left** | On | Notify when every active campaign is used up. Rewards you [skipped or don't farm](/guide/choosing/rewards-to-farm) don't count. If nothing was being farmed when you left out the last one, there is no alert. When you farm [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick), only those count. | Logged |
+| **Problems** | On | Notify when an account needs to sign in again, or when farming on a platform keeps failing. Once per problem. | Logged |
+| **Discord webhook** | Empty | Also post these alerts to a Discord channel. See [Discord](/guide/settings/notifications#discord). | Only the CLI |
+| **ntfy topic** | Empty | Also send them to a topic on ntfy.sh or on your own server. See [ntfy](/guide/settings/notifications#ntfy). | Only the CLI |
+| **Telegram bot** | Empty | Also send them to a Telegram chat, from your own bot. See [Telegram](/guide/settings/notifications#telegram). | Only the CLI |
+| **JSON webhook** | Empty | Also send them as JSON to an address of your own. See [JSON webhook](/guide/settings/notifications#json-webhook). | Only the CLI |
 
 ## Drops
 
@@ -84,7 +88,9 @@ Each account has its own. Each platform has its own section with:
 | --- | --- | --- | --- |
 | **Watch-source priority** | Both | [Watch-source priority](/guide/choosing/watch-source-priority) | Yes |
 | **Auto-claim channel points** | Twitch | [Channel points](/guide/farming/channel-points) | Yes |
+| **Join raids** | Twitch | [Channel points](/guide/farming/channel-points#raids) | Yes |
 | **Keep streaks on** | Twitch | [Watch streaks](/guide/farming/watch-streaks) | Yes |
+| **Earn points on a second channel** | Twitch | [Watchlist](/guide/farming/watchlist#points-on-a-second-channel) | Yes |
 | **Auto-claim daily challenges** | Kick | [Kick daily challenges](/guide/farming/kick-challenges) | Yes |
 | **Games and categories** | Both | [Games and categories](/guide/choosing/games) | Yes |
 | **Campaigns to farm** | Both | [Farm only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick) | Yes |

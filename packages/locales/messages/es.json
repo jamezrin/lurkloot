@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "Farmear todas"
   },
+  "queueFixUndoSkips": {
+    "message": "Deshacer omisiones"
+  },
   "queueFixGames": {
     "message": "Abrir Juegos"
   },
@@ -304,6 +307,24 @@
   },
   "watchingLabel": {
     "message": "Viendo"
+  },
+  "switchChannel": {
+    "message": "Cambiar de canal"
+  },
+  "switchChannelSearching": {
+    "message": "Buscando otro canal…"
+  },
+  "switchChannelDone": {
+    "message": "Ahora viendo $1"
+  },
+  "switchChannelNone": {
+    "message": "Ahora mismo no hay otro canal al que cambiar"
+  },
+  "switchChannelLimited": {
+    "message": "Se abrieron demasiadas pestañas. Inténtalo más tarde."
+  },
+  "switchChannelFailed": {
+    "message": "No se pudo cambiar de canal. Inténtalo de nuevo."
   },
   "farmingLabel": {
     "message": "Farmeando"
@@ -608,6 +629,12 @@
   "expired": {
     "message": "Caducadas"
   },
+  "campaignSetAside": {
+    "message": "Aplazada hasta $1, porque verla no generó progreso de drops. Las demás campañas van primero."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Verla no genera progreso de drops. Sigue viéndose porque ahora mismo no hay nada más que farmear."
+  },
   "excluded": {
     "message": "Excluidas"
   },
@@ -741,7 +768,7 @@
     "message": "Empieza a farmear en cuanto se carga la extensión."
   },
   "notificationsDescription": {
-    "message": "Alertas cuando las recompensas están listas o las campañas terminan."
+    "message": "Alertas sobre recompensas, campañas terminadas y problemas que requieren tu atención."
   },
   "settingsGroupNotifications": {
     "message": "Notificaciones"
@@ -758,6 +785,12 @@
   "noDropsLeftDescription": {
     "message": "Notifica cuando se agotan todas las campañas activas."
   },
+  "notifyProblemsTitle": {
+    "message": "Problemas"
+  },
+  "notifyProblemsDescription": {
+    "message": "Notifica cuando una cuenta necesite volver a iniciar sesión o el farmeo deje de funcionar."
+  },
   "notificationChannelDiscordTitle": {
     "message": "Webhook de Discord"
   },
@@ -767,11 +800,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Eso no es una URL de webhook de Discord. Cópiala desde Integraciones en los ajustes del canal; empieza por https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "Tema de ntfy"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Envía también las alertas de arriba a un tema de ntfy, en ntfy.sh o en tu propio servidor. Cualquiera que conozca la URL de un tema abierto puede leerlo, así que elige un nombre de tema difícil de adivinar."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "URL del tema"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "Eso no es una URL de tema. Es la dirección del servidor y el nombre del tema, como https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Token de acceso (solo si el tema lo necesita)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "Eso no es un token de acceso de ntfy. Cópialo de tu cuenta de ntfy; empieza por tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "El servidor de ntfy ha rechazado el acceso a este tema. Revisa el token de acceso y que tenga permiso para escribir en el tema."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "Esta dirección no aceptó el mensaje como un tema de ntfy. Revisa la URL del tema."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Bot de Telegram"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Envía también las alertas de arriba a un chat de Telegram, desde tu propio bot. Crea el bot con @BotFather y luego envíale un mensaje o añádelo al grupo."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Token del bot"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "Eso no es un token de bot. Cópialo de @BotFather; es un número, dos puntos y un código largo."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "ID del chat"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "Eso no es un ID de chat. Es un número, que empieza con un signo menos en el caso de un grupo, o el @name de un canal público."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram no acepta este token de bot. Cópialo de @BotFather otra vez."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "El bot no puede escribir en este chat. Revisa el ID del chat y que le hayas enviado un mensaje al bot o lo hayas añadido al grupo."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "Webhook JSON"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Envía también cada alerta de arriba en JSON a una dirección tuya, como un servidor de domótica. Pega su URL o déjala vacía."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot no puede usar esta dirección. Debe empezar por http:// o https://, sin nombre de usuario, contraseña ni # en ella."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "El servidor ha rechazado el acceso. Revisa que la URL esté completa, con la clave que necesite."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "El servidor no tiene nada en esta dirección. Revisa la URL."
+  },
   "notificationChannelTestButton": {
     "message": "Enviar prueba"
   },
   "notificationChannelTestSent": {
-    "message": "Mensaje de prueba enviado. Revisa el canal."
+    "message": "Mensaje de prueba enviado. Comprueba que haya llegado."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord ya no acepta este webhook. Puede que se haya eliminado; pega una URL nueva."
@@ -782,8 +878,23 @@
   "notificationChannelTestUnreachable": {
     "message": "No se pudo conectar con $1. Revisa la conexión e inténtalo de nuevo."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "No se pudo contactar con el servidor. Revisa la dirección y que el servidor esté en marcha y sea accesible desde donde se ejecuta Lurkloot."
+  },
+  "notificationChannelTestServerError": {
+    "message": "El servidor respondió con el error $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "Esta dirección redirige a otra, que Lurkloot no sigue. Escribe la dirección final."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 no aceptó el mensaje de prueba."
+  },
+  "notificationChannelNotSaved": {
+    "message": "No se pudo guardar: $1. Pulsa Intro en el campo para volver a intentarlo."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "El token de acceso guardado era del servidor anterior, así que se eliminó. Introduce el de este servidor si lo necesita."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Lo define $1 donde se ejecuta Lurkloot. Cámbialo ahí."
@@ -1031,6 +1142,9 @@
   "campaignRejectionRewardTypesObtained": {
     "message": "Sus recompensas de los tipos que farmeas ya están conseguidas."
   },
+  "campaignRejectionRewardsSkipped": {
+    "message": "Solo quedan recompensas que omitiste."
+  },
   "campaignRejectionNoRewards": {
     "message": "Esta campaña no tiene recompensas farmeables."
   },
@@ -1075,6 +1189,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "Reclama el bono en cuanto Twitch lo pone disponible. Desactívalo para comprobar solo una vez por minuto."
+  },
+  "joinRaidsTitle": {
+    "message": "Unirse a incursiones"
+  },
+  "joinRaidsDescription": {
+    "message": "Cuando el canal que se esté viendo haga una incursión a otro, únete a la incursión. Twitch decide si eso da puntos de bonificación. Lurkloot no cambia al otro canal por ello."
   },
   "alwaysEnterChatTitle": {
     "message": "Entrar siempre al chat del canal"
@@ -1337,11 +1457,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 no tiene drops elegibles para farmear."
   },
+  "notificationSignInNeeded": {
+    "message": "Necesita iniciar sesión"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Tu cuenta de $1 ha cerrado sesión. Vuelve a iniciar sesión en $1 para seguir farmeando."
+  },
+  "notificationFarmingStopped": {
+    "message": "El farmeo dejó de funcionar"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "El farmeo en $1 sigue fallando. Abre Lurkloot para ver qué salió mal."
+  },
   "notificationTestTitle": {
     "message": "Mensaje de prueba de Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Las alertas de recompensas obtenidas y de que no quedan drops se publicarán aquí."
+    "message": "Lurkloot publicará sus alertas aquí."
   },
   "notificationCampaignEnds": {
     "message": "Termina $1"
@@ -1624,6 +1756,9 @@
   },
   "activityFarmingStopped": {
     "message": "Se dejó de conseguir $1 de $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "Se aplazó $1 hasta $2: verla no generó progreso de drops."
   },
   "activityRewardClaimed": {
     "message": "Se reclamó $1 de $2."
@@ -2399,6 +2534,21 @@
   "rewardMissed": {
     "message": "No se consiguió a tiempo"
   },
+  "rewardSkip": {
+    "message": "Omitir"
+  },
+  "rewardSkipNamed": {
+    "message": "Omitir $1"
+  },
+  "rewardSkipped": {
+    "message": "Omitida"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "Se farmea igual: otra recompensa la necesita antes"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "Deshacer la omisión de $1"
+  },
   "rankReasonPinned": {
     "message": "Fijada en el puesto $1"
   },
@@ -2518,6 +2668,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "Qué llamas empiezan activadas. Un canal que cambies tú mismo se mantiene como lo configuraste."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "Ganar puntos de canal en un segundo canal"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Mientras Lurkloot ve un canal, también ve el siguiente canal en directo de tu lista de visualización por sus puntos de canal. Las rachas de visualización tienen prioridad."
+  },
+  "watchlistAlsoWatching": {
+    "message": "También viendo"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot también ve este canal por sus puntos de canal, además del que está viendo ahora."
   },
   "watchStreakKeeping": {
     "message": "Manteniendo"
@@ -3034,6 +3196,12 @@
   },
   "appDismiss": {
     "message": "Descartar"
+  },
+  "appUpdateAvailable": {
+    "message": "Ya está disponible Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Cómo actualizar"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 está listo para instalarse."

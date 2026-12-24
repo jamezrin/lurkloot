@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "모두 파밍"
   },
+  "queueFixUndoSkips": {
+    "message": "건너뜀 실행 취소"
+  },
   "queueFixGames": {
     "message": "게임 열기"
   },
@@ -304,6 +307,24 @@
   },
   "watchingLabel": {
     "message": "시청 중"
+  },
+  "switchChannel": {
+    "message": "채널 전환"
+  },
+  "switchChannelSearching": {
+    "message": "다른 채널을 찾는 중…"
+  },
+  "switchChannelDone": {
+    "message": "지금 $1 시청 중"
+  },
+  "switchChannelNone": {
+    "message": "전환할 다른 채널이 없습니다"
+  },
+  "switchChannelLimited": {
+    "message": "탭을 너무 많이 열었습니다. 나중에 다시 시도하세요."
+  },
+  "switchChannelFailed": {
+    "message": "채널을 전환하지 못했습니다. 다시 시도하세요."
   },
   "farmingLabel": {
     "message": "파밍 중"
@@ -608,6 +629,12 @@
   "expired": {
     "message": "만료됨"
   },
+  "campaignSetAside": {
+    "message": "$1까지 보류했습니다. 시청해도 드롭 진행이 없었기 때문입니다. 다른 캠페인을 먼저 진행합니다."
+  },
+  "campaignSetAsideFarming": {
+    "message": "시청해도 드롭 진행은 쌓이지 않습니다. 지금은 다른 파밍할 항목이 없어서 계속 시청 중입니다."
+  },
   "excluded": {
     "message": "제외됨"
   },
@@ -741,7 +768,7 @@
     "message": "확장 프로그램이 로드되면 바로 파밍을 시작합니다."
   },
   "notificationsDescription": {
-    "message": "보상을 받을 수 있거나 캠페인이 끝날 때 알립니다."
+    "message": "보상, 끝난 캠페인, 확인이 필요한 문제에 대한 알림."
   },
   "settingsGroupNotifications": {
     "message": "알림"
@@ -758,6 +785,12 @@
   "noDropsLeftDescription": {
     "message": "활성 캠페인이 모두 소진되면 알립니다."
   },
+  "notifyProblemsTitle": {
+    "message": "문제"
+  },
+  "notifyProblemsDescription": {
+    "message": "계정을 다시 로그인해야 하거나 파밍이 작동하지 않으면 알립니다."
+  },
   "notificationChannelDiscordTitle": {
     "message": "Discord 웹후크"
   },
@@ -767,11 +800,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Discord 웹후크 URL이 아닙니다. 채널의 연동 설정에서 복사하세요. URL은 https://discord.com/api/webhooks/ 로 시작합니다."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "ntfy 주제"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "위의 알림을 ntfy 주제로도 보냅니다. ntfy.sh나 직접 운영하는 서버를 사용할 수 있습니다. 공개 주제의 URL을 아는 사람은 누구나 읽을 수 있으므로, 추측하기 어려운 주제 이름을 고르세요."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "주제 URL"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "주제 URL이 아닙니다. 서버 주소와 주제 이름을 포함한 URL이어야 하며, 예를 들어 https://ntfy.sh/my-topic 같은 형식입니다."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "액세스 토큰 (주제에 필요한 경우에만)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "ntfy 액세스 토큰이 아닙니다. ntfy 계정에서 복사하세요. tk_로 시작합니다."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "ntfy 서버가 이 주제에 대한 접근을 거부했습니다. 액세스 토큰과 해당 주제에 쓸 권한이 있는지 확인하세요."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "이 주소가 메시지를 ntfy 주제로 받아들이지 않았습니다. 주제 URL을 확인하세요."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram 봇"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "위의 알림을 직접 만든 봇을 통해 Telegram 채팅으로도 보냅니다. @BotFather로 봇을 만든 다음, 봇에게 메시지를 보내거나 그룹에 추가하세요."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "봇 토큰"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "봇 토큰이 아닙니다. @BotFather에서 복사하세요. 숫자, 콜론, 긴 코드로 이루어져 있습니다."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "채팅 ID"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "채팅 ID가 아닙니다. 채팅 ID는 숫자이며, 그룹이면 마이너스 기호로 시작합니다. 공개 채널이면 @name입니다."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram이 이 봇 토큰을 받아들이지 않습니다. @BotFather에서 다시 복사하세요."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "봇이 이 채팅에 쓸 수 없습니다. 채팅 ID를 확인하고, 봇에게 메시지를 보냈는지 또는 그룹에 추가했는지 확인하세요."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON 웹후크"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "위의 각 알림을 JSON으로 직접 관리하는 주소로도 보냅니다. 예를 들어 홈 자동화 서버가 될 수 있습니다. URL을 붙여넣거나 비워 두세요."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot이 이 주소를 사용할 수 없습니다. http:// 또는 https://로 시작해야 하며, 사용자 이름, 비밀번호 또는 #이 없어야 합니다."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "서버가 접근을 거부했습니다. 필요한 키를 포함해 URL이 완전한지 확인하세요."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "서버의 이 주소에는 아무것도 없습니다. URL을 확인하세요."
+  },
   "notificationChannelTestButton": {
     "message": "테스트 전송"
   },
   "notificationChannelTestSent": {
-    "message": "테스트 메시지를 보냈습니다. 채널을 확인하세요."
+    "message": "테스트 메시지를 보냈습니다. 도착했는지 확인하세요."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord가 이 웹후크를 더 이상 받지 않습니다. 삭제되었을 수 있습니다. 새 URL을 붙여넣으세요."
@@ -782,8 +878,23 @@
   "notificationChannelTestUnreachable": {
     "message": "$1에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "서버에 연결할 수 없습니다. 주소를 확인하고, 서버가 실행 중이며 Lurkloot이 실행되는 곳에서 접근할 수 있는지 확인하세요."
+  },
+  "notificationChannelTestServerError": {
+    "message": "서버가 오류 $1로 응답했습니다."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "이 주소는 다른 주소로 리디렉션되는데, Lurkloot은 이를 따라가지 않습니다. 최종 주소를 입력하세요."
+  },
   "notificationChannelTestFailed": {
     "message": "$1: 테스트 메시지를 받아들이지 않았습니다."
+  },
+  "notificationChannelNotSaved": {
+    "message": "저장하지 못했습니다: $1. 입력란에서 Enter를 눌러 다시 시도하세요."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "저장된 액세스 토큰은 이전 서버의 것이었으므로 삭제되었습니다. 이 서버에 필요하다면 이 서버용 토큰을 입력하세요."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Lurkloot이 실행되는 곳의 $1 환경 변수로 설정됩니다. 변경하려면 그곳에서 수정하세요."
@@ -1031,6 +1142,9 @@
   "campaignRejectionRewardTypesObtained": {
     "message": "파밍하는 유형의 보상은 이미 획득했습니다."
   },
+  "campaignRejectionRewardsSkipped": {
+    "message": "건너뛴 보상만 남아 있습니다."
+  },
   "campaignRejectionNoRewards": {
     "message": "이 캠페인에는 파밍할 보상이 없습니다."
   },
@@ -1075,6 +1189,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "Twitch에서 보너스를 제공하는 즉시 수령합니다. 끄면 1분에 한 번만 확인합니다."
+  },
+  "joinRaidsTitle": {
+    "message": "레이드 참여"
+  },
+  "joinRaidsDescription": {
+    "message": "시청 중인 채널이 다른 채널로 레이드하면 그 레이드에 참여합니다. 보너스 포인트 지급 여부는 Twitch가 결정합니다. Lurkloot은 이 때문에 다른 채널로 이동하지 않습니다."
   },
   "alwaysEnterChatTitle": {
     "message": "항상 채널 채팅 참여"
@@ -1337,11 +1457,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1에 파밍할 적격 드롭이 없습니다."
   },
+  "notificationSignInNeeded": {
+    "message": "로그인 필요"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "$1 계정이 로그아웃되었습니다. 파밍을 계속하려면 $1에 다시 로그인하세요."
+  },
+  "notificationFarmingStopped": {
+    "message": "파밍이 작동하지 않습니다"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1에서 파밍이 계속 실패하고 있습니다. Lurkloot를 열어 무엇이 잘못됐는지 확인하세요."
+  },
   "notificationTestTitle": {
     "message": "Lurkloot 테스트 메시지"
   },
   "notificationTestMessage": {
-    "message": "보상 및 남은 드롭 없음 알림이 이곳에 게시됩니다."
+    "message": "Lurkloot의 알림이 이곳에 게시됩니다."
   },
   "notificationCampaignEnds": {
     "message": "$1 종료"
@@ -1624,6 +1756,9 @@
   },
   "activityFarmingStopped": {
     "message": "$1 파밍을 $2에서 중지했습니다: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 캠페인을 $2까지 보류했습니다: 시청해도 드롭 진행이 없었습니다."
   },
   "activityRewardClaimed": {
     "message": "$1을(를) $2에서 수령했습니다."
@@ -2399,6 +2534,21 @@
   "rewardMissed": {
     "message": "시간 내 미획득"
   },
+  "rewardSkip": {
+    "message": "건너뛰기"
+  },
+  "rewardSkipNamed": {
+    "message": "$1 건너뛰기"
+  },
+  "rewardSkipped": {
+    "message": "건너뜀"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "그래도 파밍됨: 다른 보상에 먼저 필요합니다"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "$1 건너뛰기 실행 취소"
+  },
   "rankReasonPinned": {
     "message": "$1에 고정"
   },
@@ -2518,6 +2668,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "처음부터 켜 둘 불꽃 버튼입니다. 직접 바꾼 채널은 설정한 대로 유지됩니다."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "두 번째 채널에서 채널 포인트 얻기"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Lurkloot이 한 채널을 시청하는 동안, 시청 목록에서 다음으로 방송 중인 채널도 채널 포인트를 위해 함께 시청합니다. 시청 연속 기록이 우선입니다."
+  },
+  "watchlistAlsoWatching": {
+    "message": "함께 시청 중"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot은 지금 시청 중인 채널과 함께, 이 채널도 채널 포인트를 위해 시청합니다."
   },
   "watchStreakKeeping": {
     "message": "유지 중"
@@ -3034,6 +3196,12 @@
   },
   "appDismiss": {
     "message": "닫기"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1이(가) 출시되었습니다."
+  },
+  "appUpdateHow": {
+    "message": "업데이트 방법"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 설치할 준비가 되었습니다."

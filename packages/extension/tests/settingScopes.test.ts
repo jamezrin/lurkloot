@@ -39,6 +39,7 @@ describe("setting scopes", () => {
         "criticalFailurePromptEnabled",
         "notifications",
         "notifyNoDropsLeft",
+        "notifyProblems",
         "notifyRewardEarned",
         "offlineRetryLimit",
         "pollIntervalMinutes",

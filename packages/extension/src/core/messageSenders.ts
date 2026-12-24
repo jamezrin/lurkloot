@@ -56,6 +56,7 @@ const ALLOWED_SENDERS: Record<RuntimeMessage["type"], readonly MessageSenderKind
   claimReward: POPUP_UI,
   removeCompletedCampaigns: POPUP_UI,
   selectRewardLane: POPUP_UI,
+  switchChannel: POPUP_UI,
   searchCategories: POPUP_UI,
   tickNow: POPUP_UI,
   resumeAfterManualClose: POPUP_UI,

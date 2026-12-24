@@ -6,7 +6,7 @@ sidebar:
 support:
   extension: "yes"
   cli: "partial"
-  note: The CLI keeps the same Activity history and shows it in its app, but it has no desktop notifications. It writes events to its log instead, and can post alerts to Discord.
+  note: The CLI keeps the same Activity history and shows it in its app, but it has no desktop notifications. It writes events to its log instead, and can send alerts to Discord, ntfy, Telegram or your own webhook.
 ---
 
 import GuidePopup from "../../../../components/guide/GuidePopup.astro";
@@ -25,13 +25,16 @@ import GuidePopup from "../../../../components/guide/GuidePopup.astro";
 
 ## Notifications
 
-Lurkloot can show desktop notifications through your browser. Both are on by default. Turn them on or off under **Notifications** in Settings:
+Lurkloot can show desktop notifications through your browser. All are on by default. Turn them on or off under **Notifications** in Settings:
 
 | Notification | When |
 | --- | --- |
 | **Reward earned** | A drop reward is ready, or has been claimed for you. Kick daily challenge rewards notify too. |
 | **No drops left** | Every active campaign on a platform is used up, so there is nothing left to farm there. When you farm [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick), only those count. |
+| **Problems** | An account needs to sign in again, or farming on a platform keeps failing. |
+
+A problem is notified once, not on every check, and names the platform and, when known, the account. *Sign-in needed* comes about ten minutes after Twitch or Kick stops accepting the sign-in, so a short hiccup or an outage does not raise it. Sign in on the site again and farming goes on by itself. *Farming stopped working* means Lurkloot kept failing for a long time: open the popup to see what went wrong. If both happen together you only get the first. Accounts you never signed in and platforms you turned off do not notify.
 
 If notifications never appear, check that your browser and operating system allow notifications from your browser.
 
-The CLI has no desktop notifications. It can post the same alerts to a Discord channel instead: see [Discord notifications](/guide/settings/discord-notifications).
+The CLI has no desktop notifications. It can send the same alerts to Discord, ntfy, Telegram or an address of your own instead: see [Send alerts to other apps](/guide/settings/notifications).

@@ -24,6 +24,13 @@ import { DEFAULT_STATE } from "../../src/core/storage";
 import { createTabRegistry, forgetManagedPageContextTabs } from "@lurkloot/core/tabRegistry";
 import { hostPortsFromMocks } from "./hostPorts";
 
+// An established install: the account has been seen signed in before. The first
+// healthy check ever saves a record of its own for the problem alerts (#1449).
+const SIGNED_IN_BEFORE: SchedulerState["problemAlerts"] = {
+  twitch: { account: {} },
+  kick: { account: {} },
+};
+
 // The extension declares browser tabs. Opening the watch tab is the tab-mode
 // watcher reconciliation.
 function extensionTabMocks(recorder: TickBaselineRecorder) {
@@ -367,6 +374,7 @@ async function runExtensionHeartbeatOverlapCell(
   };
   let state: SchedulerState = {
     ...structuredClone(DEFAULT_STATE),
+    problemAlerts: SIGNED_IN_BEFORE,
     authHealth: {
       ...DEFAULT_STATE.authHealth,
       [platform]: { status: "healthy" },
@@ -517,7 +525,10 @@ export async function runExtensionBaselineCell(
       },
     },
   };
-  let state: SchedulerState = structuredClone(DEFAULT_STATE);
+  let state: SchedulerState = {
+    ...structuredClone(DEFAULT_STATE),
+    problemAlerts: SIGNED_IN_BEFORE,
+  };
   if (
     scenario === "stable"
     || scenario === "retained"

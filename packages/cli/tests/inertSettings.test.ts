@@ -62,6 +62,7 @@ const KNOWN_GAPS: ReadonlyArray<{
 const WARNING_SAMPLES = {
   "platform.twitch.watchStreakDefault": "all",
   "platform.twitch.watchStreakChannels": ["streamer"],
+  "platform.twitch.watchlistSecondChannel": true,
   "platform.kick.alwaysEnterChat": true,
 };
 
@@ -118,6 +119,7 @@ const PER_PLATFORM: Record<string, Backing> = {
   favouriteCategories: engine("scheduler campaign priority and CLI live discovery games"),
   blockedCategories: engine("scheduler campaign filter"),
   subscribedRewardMarks: engine("scheduler subscription detection"),
+  skippedRewards: engine("scheduler reward filter"),
 };
 const BACKING: Record<string, Backing> = {
   autoClaim: engine("claim service"),
@@ -141,10 +143,16 @@ const BACKING: Record<string, Backing> = {
   },
   notifyRewardEarned: engine("controller notifications, logged by the CLI"),
   notifyNoDropsLeft: engine("controller notifications, logged by the CLI"),
+  notifyProblems: engine("controller notifications, logged by the CLI"),
   watchPauseSchedule: engine("scheduler watch pause and its boundary job"),
   "notifications.discord.webhookUrl": engine(
     "controller notifications, also posted to the Discord webhook",
   ),
+  "notifications.ntfy.topicUrl": engine("controller notifications, also posted to the ntfy topic"),
+  "notifications.ntfy.accessToken": engine("the ntfy request's Authorization header"),
+  "notifications.telegram.botToken": engine("controller notifications, also sent by the bot"),
+  "notifications.telegram.chatId": engine("the chat the bot sends them to"),
+  "notifications.webhook.url": engine("controller notifications, also posted to the address"),
   "twitchExtensions.nopixel.enabled": engine("supplemental source selection and driver admission"),
   "twitchExtensions.nopixel.autoOpenPacks": engine("NoPixel driver pack opening"),
   "twitchExtensions.fortnite.enabled": engine("supplemental source selection and driver admission"),

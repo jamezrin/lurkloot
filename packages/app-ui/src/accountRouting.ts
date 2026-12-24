@@ -50,6 +50,7 @@ const ROUTES: Record<
   claimReward: "platform",
   removeCompletedCampaigns: "platform",
   selectRewardLane: "platform",
+  switchChannel: "platform",
   searchCategories: "platform",
   dismissCriticalFailure: "platform",
   getActivity: "platform",
@@ -74,6 +75,7 @@ const CHANGES: ReadonlySet<RuntimeMessage["type"]> = new Set([
   "claimReward",
   "removeCompletedCampaigns",
   "selectRewardLane",
+  "switchChannel",
   "dismissCriticalFailure",
   "resumeAfterManualClose",
 ]);

@@ -17,6 +17,7 @@ import {
 } from "./models";
 import { DEFAULT_CAMPAIGN_MODE, normalizeCampaignMode } from "./campaignPicks";
 import { defaultRewardFilter, normalizeRewardFilter } from "./rewardFilter";
+import { normalizeSkippedRewards } from "./skippedRewards";
 import { normalizePreferredStreamLanguages } from "./streamLanguages";
 import { DEFAULT_UNLINKED_CAMPAIGN_MODE, normalizeUnlinkedCampaignMode } from "./unlinkedCampaigns";
 import { DEFAULT_WATCH_PAUSE_SCHEDULE, normalizeWatchPauseSchedule } from "./watchPauseSchedule";
@@ -90,6 +91,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   pauseOnManualWatch: true,
   notifyRewardEarned: true,
   notifyNoDropsLeft: true,
+  notifyProblems: true,
   autoStartDropFarming: true,
   idleWatchlistFallbackOnly: true,
   preferKnownChannels: true,
@@ -114,13 +116,16 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       favouriteCategories: [],
       blockedCategories: [],
       subscribedRewardMarks: [],
+      skippedRewards: [],
       autoClaimChannelPoints: true,
       strictCampaignAvailability: false,
       endingBeforeDailyRewards: false,
       channelPointsPushClaim: true,
+      joinRaids: false,
       watchStreakDefault: "picked",
       watchStreakChannels: [],
       watchStreakIgnoredChannels: [],
+      watchlistSecondChannel: false,
       alwaysEnterChat: false,
     },
     kick: {
@@ -139,6 +144,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       favouriteCategories: [],
       blockedCategories: [],
       subscribedRewardMarks: [],
+      skippedRewards: [],
       autoClaimChallenges: true,
       alwaysEnterChat: false,
     },
@@ -195,7 +201,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   // installs are unaffected: they have persisted an explicit value already, and
   // no migration overrides it.
   diagnosticLogging: true,
-  showInPagePanel: true,
+  showInPagePanel: false,
 };
 
 // Normalizes the universal engine contract. The engine (packages/core) and any
@@ -223,6 +229,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
       value?.notifyNoDropsLeft,
       DEFAULT_ENGINE_SETTINGS.notifyNoDropsLeft,
     ),
+    notifyProblems: booleanOr(value?.notifyProblems, DEFAULT_ENGINE_SETTINGS.notifyProblems),
     autoStartDropFarming: booleanOr(
       value?.autoStartDropFarming,
       DEFAULT_ENGINE_SETTINGS.autoStartDropFarming,
@@ -274,6 +281,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         favouriteCategories: normalizeCategorySelections(platform?.twitch?.favouriteCategories),
         blockedCategories: normalizeCategorySelections(platform?.twitch?.blockedCategories),
         subscribedRewardMarks: normalizeSubscriptionMarks(platform?.twitch?.subscribedRewardMarks),
+        skippedRewards: normalizeSkippedRewards(platform?.twitch?.skippedRewards),
         alwaysEnterChat: booleanOr(platform?.twitch?.alwaysEnterChat, false),
         autoClaimChannelPoints: booleanOr(
           platform?.twitch?.autoClaimChannelPoints,
@@ -291,7 +299,15 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
           platform?.twitch?.channelPointsPushClaim,
           DEFAULT_ENGINE_SETTINGS.platform.twitch.channelPointsPushClaim,
         ),
+        joinRaids: booleanOr(
+          platform?.twitch?.joinRaids,
+          DEFAULT_ENGINE_SETTINGS.platform.twitch.joinRaids,
+        ),
         ...normalizeWatchStreakSettings(platform?.twitch),
+        watchlistSecondChannel: booleanOr(
+          platform?.twitch?.watchlistSecondChannel,
+          DEFAULT_ENGINE_SETTINGS.platform.twitch.watchlistSecondChannel,
+        ),
       },
       kick: {
         enabled: booleanOr(platform?.kick?.enabled, DEFAULT_ENGINE_SETTINGS.platform.kick.enabled),
@@ -316,6 +332,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         favouriteCategories: normalizeCategorySelections(platform?.kick?.favouriteCategories),
         blockedCategories: normalizeCategorySelections(platform?.kick?.blockedCategories),
         subscribedRewardMarks: normalizeSubscriptionMarks(platform?.kick?.subscribedRewardMarks),
+        skippedRewards: normalizeSkippedRewards(platform?.kick?.skippedRewards),
         alwaysEnterChat: booleanOr(platform?.kick?.alwaysEnterChat, false),
         autoClaimChallenges: booleanOr(
           platform?.kick?.autoClaimChallenges,

@@ -355,6 +355,20 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
               />
             ),
           },
+          {
+            id: "general.notifications.problems",
+            scope: scopeOf("notifyProblems"),
+            titleKey: "notifyProblemsTitle",
+            descriptionKey: "notifyProblemsDescription",
+            render: () => (
+              <SettingRow
+                title={t("notifyProblemsTitle")}
+                description={t("notifyProblemsDescription")}
+                checked={settings.notifyProblems}
+                onChange={setFlag("notifyProblems")}
+              />
+            ),
+          },
           // One entry per notification channel, drawn from its spec.
           ...NOTIFICATION_CHANNEL_IDS.map(
             (id): SettingsEntryDef => ({
@@ -844,6 +858,26 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             ),
           };
 
+    const raidEntries: SettingsEntryDef[] =
+      platform === "twitch"
+        ? [
+            {
+              id: "twitch.joinRaids",
+              scope: scopeOf("platform"),
+              titleKey: "joinRaidsTitle",
+              descriptionKey: "joinRaidsDescription",
+              render: () => (
+                <SettingRow
+                  title={t("joinRaidsTitle")}
+                  description={t("joinRaidsDescription")}
+                  checked={settings.platform.twitch.joinRaids}
+                  onChange={(value) => void platformPatch("twitch", { joinRaids: value })}
+                />
+              ),
+            },
+          ]
+        : [];
+
     // Kick presence needs the Chrome offscreen relay (#754); on a host
     // without it the background warns once that the setting has no effect.
     const chatEntry: SettingsEntryDef = {
@@ -865,6 +899,30 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         />
       ),
     };
+
+    const secondChannelEntries: SettingsEntryDef[] =
+      platform === "twitch"
+        ? [
+            {
+              id: "twitch.watchlistSecondChannel",
+              scope: scopeOf("platform"),
+              titleKey: "watchlistSecondChannelTitle",
+              descriptionKey: "watchlistSecondChannelDescription",
+              render: () => (
+                <SettingRow
+                  title={t("watchlistSecondChannelTitle")}
+                  description={t("watchlistSecondChannelDescription")}
+                  checked={settings.platform.twitch.watchlistSecondChannel}
+                  onChange={(value) =>
+                    void onSettingsChange({
+                      platform: { twitch: { watchlistSecondChannel: value } },
+                    })
+                  }
+                />
+              ),
+            },
+          ]
+        : [];
 
     // The same setting as the one at the top of the Watchlist's Streaks tab.
     const streakChoice = watchStreakChoiceFor(settings, platform);
@@ -1156,7 +1214,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     return {
       id: platform,
       description: t(platform === "twitch" ? "twitchSectionDescription" : "kickSectionDescription"),
-      rows: [claimEntry, ...streakEntries, chatEntry],
+      rows: [claimEntry, ...raidEntries, ...streakEntries, ...secondChannelEntries, chatEntry],
       groups,
     };
   };

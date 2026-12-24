@@ -20,7 +20,9 @@ import {
   Pin,
   Plus,
   RotateCcw,
+  SkipForward,
   Star,
+  TimerOff,
   Trash2,
   Users,
 } from "lucide-react";
@@ -35,6 +37,7 @@ import {
   PopupRuntimeContext,
   RewardLaneContext,
   rewardLaneKey,
+  SkippedRewardContext,
   SubscriptionMarkContext,
   useT,
 } from "./context";
@@ -192,6 +195,7 @@ export function CampaignCard({
   const { locale } = React.useContext(I18nContext);
   const runtime = React.useContext(PopupRuntimeContext);
   const toggleSubscriptionMark = React.useContext(SubscriptionMarkContext);
+  const skippedRewards = React.useContext(SkippedRewardContext);
   const stats = campaignStats(campaign);
   const timeline = campaignTimeline(campaign);
   // `terminal` is "this campaign is over": the Completed view renders expired
@@ -336,6 +340,22 @@ export function CampaignCard({
                 tone: "muted",
                 icon: <MousePointerClick size={12} />,
                 label: t("actionRequired"),
+              } as const,
+            ]
+          : []),
+        ...(campaign.setAsideUntil && !farmingRejection
+          ? [
+              {
+                key: "set-aside",
+                tone: "warning",
+                icon: <TimerOff size={12} />,
+                // It is only farmed meanwhile when nothing else can be.
+                label: farmingNow
+                  ? t("campaignSetAsideFarming")
+                  : t(
+                      "campaignSetAside",
+                      formatClockTime(Date.parse(campaign.setAsideUntil), locale),
+                    ),
               } as const,
             ]
           : []),
@@ -781,6 +801,15 @@ export function CampaignCard({
                   onToggleSubscriptionMark={
                     toggleSubscriptionMark
                       ? (rewardId) => toggleSubscriptionMark(campaign.id, rewardId)
+                      : undefined
+                  }
+                  onToggleSkip={
+                    skippedRewards
+                      ? (rewardId) =>
+                          skippedRewards.toggle(
+                            { id: campaign.id, endsAt: campaign.ends || undefined },
+                            rewardId,
+                          )
                       : undefined
                   }
                 />
@@ -1542,10 +1571,12 @@ function RewardCarousel({
   rewards,
   missed = false,
   onToggleSubscriptionMark,
+  onToggleSkip,
 }: {
   rewards: RewardView[];
   missed?: boolean;
   onToggleSubscriptionMark?: (rewardId: string) => void;
+  onToggleSkip?: (rewardId: string) => void;
 }) {
   const t = useT();
   const rowRef = useRef<HTMLDivElement>(null);
@@ -1607,6 +1638,7 @@ function RewardCarousel({
             reward={reward}
             missed={missed}
             onToggleSubscriptionMark={onToggleSubscriptionMark}
+            onToggleSkip={onToggleSkip}
           />
         ))}
       </div>
@@ -1651,6 +1683,7 @@ const REJECTION_KEYS: Record<Rejection["code"], string> = {
   not_picked: "campaignRejectionNotPicked",
   reward_type_filtered: "campaignRejectionRewardKind",
   reward_types_obtained: "campaignRejectionRewardTypesObtained",
+  rewards_skipped: "campaignRejectionRewardsSkipped",
   no_rewards: "campaignRejectionNoRewards",
   no_unclaimed_rewards: "campaignRejectionNoUnclaimedRewards",
   reward_prerequisites_unmet: "campaignRejectionPrerequisites",
@@ -1738,14 +1771,65 @@ function SubscriptionMarkControl({ marked, onToggle }: { marked: boolean; onTogg
   );
 }
 
+// Skips the reward, or says it is skipped with Undo where Skip was (#1459). Both
+// are one button, so the keyboard keeps its place. Without `onToggle` it only
+// says so.
+function SkipControl({ reward, onToggle }: { reward: RewardView; onToggle?(): void }) {
+  const t = useT();
+  if (!reward.skipped && !onToggle) return null;
+  return (
+    <div className="mt-auto pt-1.5 text-meta font-semibold">
+      {reward.skippedButNeeded && onToggle ? (
+        <div
+          data-reward-skip-needed
+          className="mb-0.5 leading-tight font-medium text-zinc-500 dark:text-zinc-400"
+        >
+          {t("rewardSkippedButNeeded")}
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-x-1">
+        {reward.skipped ? (
+          <span
+            data-reward-skipped
+            className="flex items-center gap-1 text-zinc-700 dark:text-zinc-200"
+          >
+            <SkipForward size={11} className="rtl:-scale-x-100" aria-hidden />
+            {t("rewardSkipped")}
+          </span>
+        ) : null}
+        {onToggle ? (
+          <button
+            type="button"
+            data-reward-skip={reward.skipped ? "undo" : "skip"}
+            aria-label={t(reward.skipped ? "rewardSkipUndoNamed" : "rewardSkipNamed", reward.name)}
+            onClick={onToggle}
+            className={cn(
+              "flex min-h-6 items-center gap-1 rounded text-zinc-600 outline-none hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-300 dark:hover:text-zinc-50",
+              reward.skipped
+                && "underline decoration-zinc-300 underline-offset-2 hover:decoration-current dark:decoration-zinc-600",
+            )}
+          >
+            {reward.skipped ? null : (
+              <SkipForward size={11} className="rtl:-scale-x-100" aria-hidden />
+            )}
+            {t(reward.skipped ? "subscriptionMarkUndo" : "rewardSkip")}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function RewardTile({
   reward,
   missed = false,
   onToggleSubscriptionMark,
+  onToggleSkip,
 }: {
   reward: RewardView;
   missed?: boolean;
   onToggleSubscriptionMark?: (rewardId: string) => void;
+  onToggleSkip?: (rewardId: string) => void;
 }) {
   const t = useT();
   // Earned and claimable come from the platform: a subscription mark is the
@@ -1757,8 +1841,9 @@ function RewardTile({
     || (reward.requirement === "watch"
       && !reward.subscriptionMarked
       && (reward.progress ?? 0) >= 100);
-  // An expired campaign's unearned rewards are gone, not pending.
-  const lost = missed && !reward.obtained;
+  // An expired campaign's unearned rewards are gone, not pending. A skipped one
+  // was not wanted, so it is not missed either.
+  const lost = missed && !reward.obtained && !reward.skipped;
   // Never on an expired campaign: marking cannot bring a reward back.
   const markControl =
     onToggleSubscriptionMark && reward.canMarkSubscription && !missed ? (
@@ -1773,7 +1858,7 @@ function RewardTile({
       data-reward-missed={lost || undefined}
       data-reward-badge={reward.badge ? "" : undefined}
       className={cn(
-        "w-[128px] shrink-0 rounded-xl border bg-white p-2 dark:bg-zinc-900",
+        "flex w-[128px] shrink-0 flex-col rounded-xl border bg-white p-2 dark:bg-zinc-900",
         lost
           ? "border-dashed border-zinc-300 dark:border-zinc-700"
           : "border-zinc-200 dark:border-zinc-800",
@@ -1784,6 +1869,7 @@ function RewardTile({
         className={cn(
           "relative mb-2 flex h-[68px] items-center justify-center overflow-hidden rounded-lg bg-zinc-50 dark:bg-zinc-800/40",
           lost && "opacity-50 grayscale",
+          reward.skipped && !reward.skippedButNeeded && "opacity-40",
         )}
       >
         <ImageWithFallback
@@ -1851,7 +1937,8 @@ function RewardTile({
             <div className="mt-1 text-meta font-semibold leading-tight text-amber-600 dark:text-amber-400">
               {t("rewardMissed")}
             </div>
-          ) : reward.ineligibilityReason === "insufficient_time" ? (
+          ) : reward.ineligibilityReason === "insufficient_time"
+            && (!reward.skipped || reward.skippedButNeeded) ? (
             <div className="mt-1 text-meta font-semibold leading-tight text-amber-600 dark:text-amber-400">
               {t("insufficientTimeRemaining")}
             </div>
@@ -1887,6 +1974,10 @@ function RewardTile({
           {reward.laneUnequipped ? t("rewardLaneNotEquipped") : t("actionRequired")}
         </div>
       )}
+      <SkipControl
+        reward={reward}
+        onToggle={onToggleSkip && reward.canSkip ? () => onToggleSkip(reward.id) : undefined}
+      />
     </div>
   );
 }

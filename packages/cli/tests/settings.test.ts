@@ -647,3 +647,20 @@ describe("subscription marks in the CLI config", () => {
     expect(settings.platform.kick.subscribedRewardMarks).toEqual([]);
   });
 });
+
+describe("skipped rewards in the CLI config", () => {
+  it("accepts and normalizes skippedRewards on both platforms", () => {
+    const skipped = { campaignId: "campaign", rewardId: "reward", endsAt: "2999-01-01T00:00:00Z" };
+    const settings = parseCliSettings({
+      platform: {
+        twitch: { skippedRewards: [skipped, skipped, { campaignId: "campaign" }, "broken"] },
+        kick: { skippedRewards: [{ campaignId: "campaign", rewardId: "reward" }] },
+      },
+    });
+
+    expect(settings.platform.twitch.skippedRewards).toEqual([skipped]);
+    expect(settings.platform.kick.skippedRewards).toEqual([
+      { campaignId: "campaign", rewardId: "reward" },
+    ]);
+  });
+});

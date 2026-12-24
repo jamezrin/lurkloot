@@ -2,12 +2,13 @@ import { Socket } from "node:net";
 import type { Readable } from "node:stream";
 import { withAbortSignal, withTimeout } from "@lurkloot/core/abort";
 import { errorMessage } from "@lurkloot/shared/errors";
+import { notificationSecrets } from "@lurkloot/shared/notificationChannels";
 import { type Account, type LocalCredentialHealth, platformOf } from "../accountRegistry";
 import { deleteConfigSettings, describeOldDocuments } from "../accountRemoval";
 import { environmentManagedFields } from "../notificationEnv";
 import type { DocumentStore } from "../runtimeStorage";
 import { toEngineSettings } from "../settings";
-import { composeAccountSettings } from "../settingsDocument";
+import { type AccountRef, composeAccountSettings } from "../settingsDocument";
 import { createAccountsConfigStore, describeConversion } from "../settingsStore";
 import { accountRoutes, type AccountRoutesOptions } from "./accountRoutes";
 import { defaultAppRoot } from "./appAssets";
@@ -103,7 +104,7 @@ export async function startAccountControlPlane(
     | "readyOutput"
     | "diagnosticSecrets"
   > &
-    Pick<AccountRoutesOptions, "loadSettings" | "pauseAll"> &
+    Pick<AccountRoutesOptions, "loadSettings" | "pauseAll" | "availableUpdate"> &
     Pick<AuthFlowsOptions, "updateSettings"> &
     Partial<Pick<AuthFlowsOptions, "deleteSettings">> & {
       // What nothing deletes of an account that is removed.
@@ -184,6 +185,7 @@ export async function startAccountControlPlane(
         ...accountRoutes({
           supervisor,
           pauseAll: options.pauseAll,
+          availableUpdate: options.availableUpdate,
           loadSettings: options.loadSettings,
           describeCredentials: options.describeCredentials,
           registryAccounts: options.registryAccounts,
@@ -260,7 +262,7 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
     exitWithInput,
     ...rest
   } = options;
-  const settingsStore =
+  const configStore =
     rest.settingsStore
     ?? (configPath
       ? createAccountsConfigStore(configPath, {
@@ -272,9 +274,24 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
             ),
         })
       : undefined);
+  // The caller knows the config as it was at the start. A notification secret
+  // saved since then has to stay out of the diagnostics as well.
+  const savedSecrets = new Set<string>();
+  const settingsStore = configStore && {
+    ...configStore,
+    load: async (account: AccountRef) => {
+      const settings = await configStore.load(account);
+      for (const secret of notificationSecrets(settings.notifications)) savedSecrets.add(secret);
+      return settings;
+    },
+  };
   const updateSettings = settingsStore?.update?.bind(settingsStore);
   const runOptions = { ...rest, ...(settingsStore ? { settingsStore } : {}) };
-  const diagnosticSecrets = () => [binding.token, ...(rest.diagnosticSecrets?.() ?? [])];
+  const diagnosticSecrets = () => [
+    binding.token,
+    ...(rest.diagnosticSecrets?.() ?? []),
+    ...savedSecrets,
+  ];
   const stop = exitWithInput ? new AbortController() : undefined;
   const release = exitWithInput
     ? watchStreamEnd(exitWithInput, () => stop?.abort("Input closed (--exit-with-stdin)"))
@@ -292,10 +309,11 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
               : stop.signal,
           }
         : {}),
-      startHost: (supervisor, preferences, pauseAll) =>
+      startHost: (supervisor, preferences, pauseAll, updates) =>
         startAccountControlPlane(supervisor, {
           binding,
           pauseAll,
+          availableUpdate: updates?.available,
           describeCredentials,
           registryAccounts,
           logger: runOptions.logger,

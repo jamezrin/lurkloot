@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "全部挂机"
   },
+  "queueFixUndoSkips": {
+    "message": "撤销跳过"
+  },
   "queueFixGames": {
     "message": "打开游戏"
   },
@@ -304,6 +307,24 @@
   },
   "watchingLabel": {
     "message": "正在观看"
+  },
+  "switchChannel": {
+    "message": "切换频道"
+  },
+  "switchChannelSearching": {
+    "message": "正在查找其他频道…"
+  },
+  "switchChannelDone": {
+    "message": "正在观看 $1"
+  },
+  "switchChannelNone": {
+    "message": "目前没有可切换的其他频道"
+  },
+  "switchChannelLimited": {
+    "message": "近期打开的标签页过多。请稍后再试。"
+  },
+  "switchChannelFailed": {
+    "message": "无法切换频道，请重试。"
   },
   "farmingLabel": {
     "message": "挂机中"
@@ -608,6 +629,12 @@
   "expired": {
     "message": "已过期"
   },
+  "campaignSetAside": {
+    "message": "已暂缓至 $1，因为观看未增加掉宝进度。其他活动优先。"
+  },
+  "campaignSetAsideFarming": {
+    "message": "观看它不会增加掉宝进度。由于目前没有其他可挂机的内容，它仍在被观看。"
+  },
   "excluded": {
     "message": "已排除"
   },
@@ -741,7 +768,7 @@
     "message": "扩展加载后立即开始挂机。"
   },
   "notificationsDescription": {
-    "message": "奖励可领取或掉宝活动结束时提醒你。"
+    "message": "关于奖励、已结束的掉宝活动以及需要你处理的问题的提醒。"
   },
   "settingsGroupNotifications": {
     "message": "通知"
@@ -758,6 +785,12 @@
   "noDropsLeftDescription": {
     "message": "所有进行中的掉宝活动都已无奖励可挂机时通知你。"
   },
+  "notifyProblemsTitle": {
+    "message": "问题"
+  },
+  "notifyProblemsDescription": {
+    "message": "当账号需要重新登录或挂机停止工作时通知你。"
+  },
   "notificationChannelDiscordTitle": {
     "message": "Discord Webhook"
   },
@@ -767,11 +800,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "这不是 Discord webhook URL。请从频道的“集成”设置中复制，它以 https://discord.com/api/webhooks/ 开头。"
   },
+  "notificationChannelNtfyTitle": {
+    "message": "ntfy 主题"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "同时将上述提醒发送到 ntfy 主题，可以使用 ntfy.sh 或你自己的服务器。任何知道公开主题 URL 的人都能读取，因此请选择一个难以猜到的主题名称。"
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "主题 URL"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "这不是主题 URL。它由服务器地址和主题名称组成，例如 https://ntfy.sh/my-topic。"
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "访问令牌（仅当主题需要时）"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "这不是 ntfy 访问令牌。请从你的 ntfy 账户中复制，它以 tk_ 开头。"
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "ntfy 服务器拒绝访问此主题。请检查访问令牌，以及它是否有权写入该主题。"
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "此地址没有将消息识别为 ntfy 主题。请检查主题 URL。"
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram 机器人"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "同时将上述提醒通过你自己的机器人发送到 Telegram 聊天。用 @BotFather 创建机器人，然后给它发一条消息，或把它添加到群组中。"
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "机器人令牌"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "这不是机器人令牌。请从 @BotFather 复制，它由数字、冒号和一长串代码组成。"
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "聊天 ID"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "这不是聊天 ID。它是一个数字（群组的以减号开头），或者是公开频道的 @name。"
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram 不接受此机器人令牌。请重新从 @BotFather 复制。"
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "机器人无法在此聊天中发送消息。请检查聊天 ID，并确认你已给机器人发过消息或已将其添加到群组。"
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON Webhook"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "同时将上面的每条提醒以 JSON 格式发送到你自己的地址，例如家庭自动化服务器。粘贴其 URL，或留空。"
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot 无法使用此地址。它必须以 http:// 或 https:// 开头，且不能包含用户名、密码或 #。"
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "服务器拒绝访问。请检查 URL 是否完整，包括它所需的密钥。"
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "此地址上的服务器没有内容。请检查 URL。"
+  },
   "notificationChannelTestButton": {
     "message": "发送测试"
   },
   "notificationChannelTestSent": {
-    "message": "测试消息已发送，请查看频道。"
+    "message": "测试消息已发送。请确认是否已收到。"
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord 不再接受此 webhook。它可能已被删除，请粘贴新的 URL。"
@@ -782,8 +878,23 @@
   "notificationChannelTestUnreachable": {
     "message": "无法连接到 $1，请检查网络连接后重试。"
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "无法连接到服务器。请检查地址，并确认服务器正在运行，且可以从运行 Lurkloot 的设备访问。"
+  },
+  "notificationChannelTestServerError": {
+    "message": "服务器返回错误 $1。"
+  },
+  "notificationChannelTestRedirected": {
+    "message": "此地址会重定向到另一个地址，Lurkloot 不会跟随重定向。请输入最终地址。"
+  },
   "notificationChannelTestFailed": {
     "message": "$1 未接受测试消息。"
+  },
+  "notificationChannelNotSaved": {
+    "message": "无法保存：$1。请在该输入框中按回车键重试。"
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "已保存的访问令牌属于之前的服务器，因此已被移除。如果此服务器需要，请输入此服务器的令牌。"
   },
   "notificationChannelEnvironmentNote": {
     "message": "由 Lurkloot 运行环境中的 $1 设置。请在该处更改。"
@@ -1031,6 +1142,9 @@
   "campaignRejectionRewardTypesObtained": {
     "message": "其属于你挂机类型的奖励已获得。"
   },
+  "campaignRejectionRewardsSkipped": {
+    "message": "只剩下你设置了跳过的奖励。"
+  },
   "campaignRejectionNoRewards": {
     "message": "此掉宝活动没有可挂机获取的奖励。"
   },
@@ -1075,6 +1189,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "一旦 Twitch 提供奖励即领取。关闭后每分钟只检查一次。"
+  },
+  "joinRaidsTitle": {
+    "message": "加入突袭"
+  },
+  "joinRaidsDescription": {
+    "message": "当正在观看的频道突袭另一个频道时，加入该突袭。是否获得奖励点数由 Twitch 决定。Lurkloot 不会因此切换到另一个频道。"
   },
   "alwaysEnterChatTitle": {
     "message": "始终进入频道聊天室"
@@ -1337,11 +1457,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 没有符合条件的掉宝可供挂机。"
   },
+  "notificationSignInNeeded": {
+    "message": "需要登录"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "你的 $1 账号已退出登录。请重新登录 $1 以继续挂机。"
+  },
+  "notificationFarmingStopped": {
+    "message": "挂机停止工作"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1 上的挂机持续失败。打开 Lurkloot 查看问题所在。"
+  },
   "notificationTestTitle": {
     "message": "Lurkloot 测试消息"
   },
   "notificationTestMessage": {
-    "message": "奖励和没有剩余掉宝的提醒将发送到这里。"
+    "message": "Lurkloot 会将提醒发送到这里。"
   },
   "notificationCampaignEnds": {
     "message": "$1结束"
@@ -1624,6 +1756,9 @@
   },
   "activityFarmingStopped": {
     "message": "已停止挂机，目标为 $2 中的 $1：$3。"
+  },
+  "activityCampaignSetAside": {
+    "message": "已将 $1 暂缓至 $2：观看未增加掉宝进度。"
   },
   "activityRewardClaimed": {
     "message": "已领取 $2 中的 $1。"
@@ -2399,6 +2534,21 @@
   "rewardMissed": {
     "message": "未能及时获得"
   },
+  "rewardSkip": {
+    "message": "跳过"
+  },
+  "rewardSkipNamed": {
+    "message": "跳过 $1"
+  },
+  "rewardSkipped": {
+    "message": "已跳过"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "仍会挂机：另一个奖励需要先获得它"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "撤销跳过 $1"
+  },
   "rankReasonPinned": {
     "message": "置顶第 $1 位"
   },
@@ -2518,6 +2668,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "哪些火焰按钮默认开启。你自己切换过的频道会保持你设定的状态。"
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "在第二个频道赚取频道点数"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Lurkloot 观看一个频道时，也会同时观看“观看列表”中下一个正在直播的频道，以获取其频道点数。观看连续记录优先。"
+  },
+  "watchlistAlsoWatching": {
+    "message": "同时观看"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "除了当前观看的频道，Lurkloot 还会同时观看此频道，以获取其频道点数。"
   },
   "watchStreakKeeping": {
     "message": "正在保持"
@@ -3034,6 +3196,12 @@
   },
   "appDismiss": {
     "message": "关闭"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 已发布。"
+  },
+  "appUpdateHow": {
+    "message": "如何更新"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 已准备好安装。"

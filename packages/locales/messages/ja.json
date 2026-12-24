@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "すべてファーム"
   },
+  "queueFixUndoSkips": {
+    "message": "スキップを元に戻す"
+  },
   "queueFixGames": {
     "message": "ゲームを開く"
   },
@@ -304,6 +307,24 @@
   },
   "watchingLabel": {
     "message": "視聴中"
+  },
+  "switchChannel": {
+    "message": "チャンネルを切り替え"
+  },
+  "switchChannelSearching": {
+    "message": "別のチャンネルを探しています…"
+  },
+  "switchChannelDone": {
+    "message": "現在 $1 を視聴中"
+  },
+  "switchChannelNone": {
+    "message": "切り替え先のチャンネルはありません"
+  },
+  "switchChannelLimited": {
+    "message": "タブを開きすぎです。後でお試しください。"
+  },
+  "switchChannelFailed": {
+    "message": "切り替えに失敗しました。再試行してください。"
   },
   "farmingLabel": {
     "message": "ファーム中"
@@ -608,6 +629,12 @@
   "expired": {
     "message": "期限切れ"
   },
+  "campaignSetAside": {
+    "message": "$1 まで保留しました。視聴してもドロップ進捗が得られなかったためです。他のキャンペーンを優先します。"
+  },
+  "campaignSetAsideFarming": {
+    "message": "視聴してもドロップ進捗は得られません。ほかに今ファームできるものがないため、視聴は続けられています。"
+  },
   "excluded": {
     "message": "除外"
   },
@@ -741,7 +768,7 @@
     "message": "拡張機能の読み込み直後からファームを開始します。"
   },
   "notificationsDescription": {
-    "message": "報酬の準備ができたときやキャンペーンが終了したときに通知します。"
+    "message": "報酬、終了したキャンペーン、対応が必要な問題についてのアラート。"
   },
   "settingsGroupNotifications": {
     "message": "通知"
@@ -758,6 +785,12 @@
   "noDropsLeftDescription": {
     "message": "有効なキャンペーンがすべて終了したら通知します。"
   },
+  "notifyProblemsTitle": {
+    "message": "問題"
+  },
+  "notifyProblemsDescription": {
+    "message": "アカウントの再サインインが必要になったとき、またはファームが機能しなくなったときに通知します。"
+  },
   "notificationChannelDiscordTitle": {
     "message": "Discord Webhook"
   },
@@ -767,11 +800,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Discord Webhook の URL ではありません。チャンネルの連携設定からコピーしてください。URL は https://discord.com/api/webhooks/ で始まります。"
   },
+  "notificationChannelNtfyTitle": {
+    "message": "ntfy トピック"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "上のアラートを ntfy のトピックにも送信します。送信先は ntfy.sh でも自分のサーバーでも構いません。公開トピックの URL を知っている人は誰でも読めるため、推測されにくいトピック名を選んでください。"
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "トピックの URL"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "トピックの URL ではありません。サーバーのアドレスとトピック名を含む形式で、例えば https://ntfy.sh/my-topic のようになります。"
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "アクセストークン（トピックで必要な場合のみ）"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "ntfy のアクセストークンではありません。ntfy のアカウントからコピーしてください。tk_ で始まります。"
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "ntfy サーバーがこのトピックへのアクセスを拒否しました。アクセストークンと、トピックへの書き込み権限があるかを確認してください。"
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "このアドレスはメッセージを ntfy のトピックとして受け付けませんでした。トピックの URL を確認してください。"
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram ボット"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "上のアラートを、自分のボットから Telegram のチャットにも送信します。@BotFather でボットを作成し、ボットにメッセージを送るか、グループに追加してください。"
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "ボットトークン"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "ボットトークンではありません。@BotFather からコピーしてください。数字、コロン、長いコードの形式です。"
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "チャット ID"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "チャット ID ではありません。チャット ID は数字です（グループの場合はマイナス記号で始まります）。または公開チャンネルの @name です。"
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram がこのボットトークンを受け付けません。@BotFather からもう一度コピーしてください。"
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "ボットがこのチャットに書き込めません。チャット ID を確認し、ボットにメッセージを送ったか、グループに追加したかを確認してください。"
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON Webhook"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "上の各アラートを、自分で用意したアドレスに JSON 形式でも送信します。例えばホームオートメーションのサーバーなどです。URL を貼り付けるか、空のままにしてください。"
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot はこのアドレスを使用できません。http:// または https:// で始まり、ユーザー名、パスワード、# を含んではいけません。"
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "サーバーがアクセスを拒否しました。必要なキーを含め、URL が完全か確認してください。"
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "サーバーのこのアドレスには何もありません。URL を確認してください。"
+  },
   "notificationChannelTestButton": {
     "message": "テスト送信"
   },
   "notificationChannelTestSent": {
-    "message": "テストメッセージを送信しました。チャンネルを確認してください。"
+    "message": "テストメッセージを送信しました。届いているか確認してください。"
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord はこの Webhook をもう受け付けていません。削除された可能性があります。新しい URL を貼り付けてください。"
@@ -782,8 +878,23 @@
   "notificationChannelTestUnreachable": {
     "message": "$1 に接続できませんでした。接続を確認して、もう一度お試しください。"
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "サーバーに接続できませんでした。アドレスを確認し、サーバーが起動していて、Lurkloot が動いている場所から接続できるかを確認してください。"
+  },
+  "notificationChannelTestServerError": {
+    "message": "サーバーがエラー $1 を返しました。"
+  },
+  "notificationChannelTestRedirected": {
+    "message": "このアドレスは別のアドレスにリダイレクトされますが、Lurkloot はそれをたどりません。最終的なアドレスを入力してください。"
+  },
   "notificationChannelTestFailed": {
     "message": "$1 がテストメッセージを受け付けませんでした。"
+  },
+  "notificationChannelNotSaved": {
+    "message": "保存できませんでした: $1。入力欄で Enter キーを押して、もう一度お試しください。"
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "保存されていたアクセストークンは以前のサーバー用だったため、削除されました。このサーバーで必要な場合は、そのトークンを入力してください。"
   },
   "notificationChannelEnvironmentNote": {
     "message": "Lurkloot の実行環境で $1 により設定されています。変更はそちらで行ってください。"
@@ -1031,6 +1142,9 @@
   "campaignRejectionRewardTypesObtained": {
     "message": "ファームする種類の報酬はすでに獲得済みです。"
   },
+  "campaignRejectionRewardsSkipped": {
+    "message": "残っているのはスキップした報酬だけです。"
+  },
   "campaignRejectionNoRewards": {
     "message": "このキャンペーンにファーム可能な報酬がありません。"
   },
@@ -1075,6 +1189,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "Twitch が利用可能にしたらすぐボーナスを受け取ります。オフにすると1分に1回だけチェックします。"
+  },
+  "joinRaidsTitle": {
+    "message": "レイドに参加"
+  },
+  "joinRaidsDescription": {
+    "message": "視聴中のチャンネルが別のチャンネルにレイドを送ったとき、そのレイドに参加します。ボーナスポイントが付くかどうかは Twitch が決めます。Lurkloot はそのために別のチャンネルへ移動することはありません。"
   },
   "alwaysEnterChatTitle": {
     "message": "常にチャンネルチャットに参加"
@@ -1337,11 +1457,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 にはファームできる対象ドロップがありません。"
   },
+  "notificationSignInNeeded": {
+    "message": "サインインが必要"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "$1 のアカウントからサインアウトされています。ファームを続けるには、$1 に再サインインしてください。"
+  },
+  "notificationFarmingStopped": {
+    "message": "ファームが機能しなくなりました"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1 でのファームが失敗し続けています。Lurkloot を開いて原因を確認してください。"
+  },
   "notificationTestTitle": {
     "message": "Lurkloot テストメッセージ"
   },
   "notificationTestMessage": {
-    "message": "報酬とドロップなしのアラートがここに投稿されます。"
+    "message": "Lurkloot のアラートがここに投稿されます。"
   },
   "notificationCampaignEnds": {
     "message": "$1に終了予定"
@@ -1624,6 +1756,9 @@
   },
   "activityFarmingStopped": {
     "message": "$1 を $2 からファーム停止: $3。"
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 を $2 まで保留: 視聴してもドロップ進捗がありませんでした。"
   },
   "activityRewardClaimed": {
     "message": "$1 を $2 から受け取りました。"
@@ -2399,6 +2534,21 @@
   "rewardMissed": {
     "message": "時間内に獲得できず"
   },
+  "rewardSkip": {
+    "message": "スキップ"
+  },
+  "rewardSkipNamed": {
+    "message": "$1をスキップ"
+  },
+  "rewardSkipped": {
+    "message": "スキップ済み"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "引き続きファーム中: 別の報酬に先に必要です"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "$1のスキップを元に戻す"
+  },
   "rankReasonPinned": {
     "message": "$1 でピン留め"
   },
@@ -2518,6 +2668,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "最初からオンになっている炎ボタンです。自分で切り替えたチャンネルは、設定したままになります。"
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "2つ目のチャンネルでチャンネルポイントを獲得"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Lurkloot は1つのチャンネルを視聴中、ウォッチリストにある次の配信中のチャンネルもチャンネルポイント獲得のために視聴します。視聴ストリークが優先されます。"
+  },
+  "watchlistAlsoWatching": {
+    "message": "同時に視聴中"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot は今視聴しているチャンネルと並行して、このチャンネルもチャンネルポイント獲得のために視聴します。"
   },
   "watchStreakKeeping": {
     "message": "維持中"
@@ -3034,6 +3196,12 @@
   },
   "appDismiss": {
     "message": "閉じる"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 が公開されました。"
+  },
+  "appUpdateHow": {
+    "message": "更新方法"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 をインストールできます。"

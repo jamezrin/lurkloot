@@ -42,7 +42,7 @@ These go under `settings`. Everything else belongs to an account:
 
 - `pollIntervalMinutes` and `offlineRetryLimit`
 - `postClaimHandoff`, `postClaimHandoffIntervalSeconds` and `postClaimHandoffMaxSeconds`
-- `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications` and `criticalFailurePromptEnabled`
+- `notifyRewardEarned`, `notifyNoDropsLeft`, `notifyProblems`, `notifications` and `criticalFailurePromptEnabled`
 - `watchPauseSchedule`
 - `compatibility`
 
@@ -100,11 +100,27 @@ The CLI starts with its own preferences and leaves each browser's choices untouc
 
 Run only one desktop app or CLI at a time against the same data folder. Two running copies can overwrite each other's changes.
 
+## Checking for new versions
+
+`lurkloot run` and `lurkloot serve` ask GitHub up to three times a day [whether a newer version is out](/guide/headless/overview#new-versions). To turn that off, add `updateCheck` alongside `settings` and restart the CLI. It then sends no such request, and tells you about no new version.
+
+```jsonc title="config.json"
+{
+  "updateCheck": false
+}
+```
+
+Or set the `LURKLOOT_UPDATE_CHECK=0` environment variable, which works whatever the file says.
+
+If the CLI can only reach the internet through a proxy, set in `HTTPS_PROXY`, the check needs `NODE_USE_ENV_PROXY=1` as well. Without it, the check goes around the proxy, fails, and you are told of no new version. If you do not want to set it, turn the check off.
+
+The desktop app does not use this setting: it has [its own updates](/guide/desktop/using#updates).
+
 ## Differences from the extension
 
 - **Both platforms start switched on.** Turn one off with `"enabled": false` in its account.
 - **Extension-only settings are refused,** with an error naming them. These are the tab settings, pause while watching, auto-start, language and diagnostic logs. So you cannot simply paste the extension's settings into `config.json`.
-- **Your sign-in is never in `config.json`.** It is kept separately in the `auth` folder. The one secret the file can hold is an optional [Discord webhook](/guide/settings/discord-notifications), which you can set as the `LURKLOOT_DISCORD_WEBHOOK_URL` environment variable instead.
+- **Your sign-in is never in `config.json`.** It is kept separately in the `auth` folder. The only secrets the file can hold are the addresses and tokens for [alerts to other apps](/guide/settings/notifications), such as a Discord webhook. You can set those as [environment variables](/guide/settings/notifications#in-the-cli) instead.
 - **How much the log shows:** set it with `--log debug|info|warn|error` on the command line, not in the file.
 
 ## Connection setting

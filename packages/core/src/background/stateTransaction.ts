@@ -5,8 +5,10 @@ import {
   type Platform,
   type SchedulerState,
 } from "@lurkloot/shared/models";
+import { errorMessage } from "@lurkloot/shared/errors";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import { normalizeRewardFilter, rewardGroupKinds } from "@lurkloot/shared/rewardFilter";
+import { refreshSkippedRewards } from "@lurkloot/shared/skippedRewards";
 import type { PlatformAdapter } from "../platforms/adapter";
 import {
   currentManagedPageContextTabs,
@@ -75,6 +77,7 @@ const STREAK_PLATFORM_SETTING_KEYS = new Set([
   "watchStreakDefault",
   "watchStreakChannels",
   "watchStreakIgnoredChannels",
+  "watchlistSecondChannel",
 ]);
 
 // Whether moving a campaign into `group` leaves its reward kinds as they were.
@@ -230,8 +233,24 @@ export interface StateTransactionPorts<S extends EngineSettings> {
   saveState(state: SchedulerState): Promise<void>;
   applySettingsPatch?(current: S, patch: SettingsPatch): S;
   lockTracker?: LockTracker;
+  // Reports a failure that costs the commit nothing but upkeep.
+  warn?(message: string): void;
   // The controller's tab registry, whose page-context snapshot the commit merges.
   tabRegistry: TabRegistry;
+}
+
+// The end of every campaign the popup can still list, of any account: those
+// Completed keeps and the stored ones, whose end is the newer.
+function listedCampaignEnds(
+  state: SchedulerState,
+  platform: Platform,
+): ReadonlyMap<string, string | undefined> {
+  return new Map(
+    [
+      ...(state.campaignHistory?.[platform] ?? []).map(({ campaign }) => campaign),
+      ...state.campaigns[platform],
+    ].map(({ id, endsAt }) => [id, endsAt]),
+  );
 }
 
 // Count absent timestamps against the campaigns that will actually be stored.
@@ -611,7 +630,8 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
 
   // Loads the settings once and works out the commit: the patch computed from
   // the stored value, the resulting settings, and each platform's effect. The
-  // caller holds the settings lock and saves with saveSettingsCommit.
+  // caller holds the settings lock and saves with saveSettingsCommit. Whatever
+  // the patch, the stored skips are brought up to date with it.
   async function prepareSettingsCommit(
     update: (current: S) => SettingsPatch,
     apply: ((current: S, patch: SettingsPatch) => S) | undefined = ports.applySettingsPatch,
@@ -627,7 +647,44 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
     if (!apply) {
       throw new Error("applySettingsPatch dependency is required to mutate settings");
     }
-    return { previous, patch, settings: apply(previous, patch), effects };
+    const settings = await withCurrentSkips(previous, apply(previous, patch));
+    return { previous, patch, settings, effects };
+  }
+
+  // Brings the skipped rewards up to date (refreshSkippedRewards) in `settings`
+  // itself: a host can know the object applySettingsPatch returned by identity,
+  // as the CLI's settings hub does. Only `previous`, returned unpatched, is
+  // copied first. Done on saves and at startup, since only a save adds a skip,
+  // so the engine never writes settings on its own. No effect follows: neither
+  // an end nor a campaign that is gone has a part in farming.
+  async function withCurrentSkips(previous: S, settings: S): Promise<S> {
+    if (!PLATFORMS.some((name) => settings.platform[name].skippedRewards?.length)) return settings;
+    // Only the read may fail: the save, which can be the one that turns farming
+    // off, goes through without the upkeep, and the next one makes up for it.
+    const state = await withLock("commit", async () => {
+      try {
+        return await ports.loadState();
+      } catch (error) {
+        ports.warn?.(`Could not bring the skipped rewards up to date: ${errorMessage(error)}`);
+        return undefined;
+      }
+    });
+    if (!state) return settings;
+    const now = Date.now();
+    let result = settings;
+    for (const name of PLATFORMS) {
+      // An empty list, as after a lost sign-in, says nothing about any campaign.
+      if (state.campaigns[name].length === 0) continue;
+      const skips = settings.platform[name].skippedRewards ?? [];
+      const skippedRewards = refreshSkippedRewards(skips, listedCampaignEnds(state, name), now);
+      if (skippedRewards === skips) continue;
+      if (result === previous) result = { ...settings };
+      result.platform = {
+        ...result.platform,
+        [name]: { ...result.platform[name], skippedRewards },
+      };
+    }
+    return result;
   }
 
   async function saveSettingsCommit(

@@ -179,6 +179,9 @@
   "queueFixFarmAll": {
     "message": "सब फ़ार्म करें"
   },
+  "queueFixUndoSkips": {
+    "message": "छोड़ना पूर्ववत करें"
+  },
   "queueFixGames": {
     "message": "गेम्स खोलें"
   },
@@ -304,6 +307,24 @@
   },
   "watchingLabel": {
     "message": "देख रहा है"
+  },
+  "switchChannel": {
+    "message": "चैनल बदलें"
+  },
+  "switchChannelSearching": {
+    "message": "कोई दूसरा चैनल ढूंढ रहे हैं…"
+  },
+  "switchChannelDone": {
+    "message": "अब $1 देख रहे हैं"
+  },
+  "switchChannelNone": {
+    "message": "अभी बदलने के लिए कोई और चैनल नहीं है"
+  },
+  "switchChannelLimited": {
+    "message": "बहुत सारे टैब खोले गए। बाद में फिर कोशिश करें।"
+  },
+  "switchChannelFailed": {
+    "message": "चैनल नहीं बदला जा सका। फिर कोशिश करें।"
   },
   "farmingLabel": {
     "message": "फ़ार्मिंग"
@@ -608,6 +629,12 @@
   "expired": {
     "message": "समाप्त"
   },
+  "campaignSetAside": {
+    "message": "$1 तक टाला गया, क्योंकि इसे देखने से कोई ड्रॉप प्रगति नहीं मिली। अन्य अभियान पहले चलेंगे।"
+  },
+  "campaignSetAsideFarming": {
+    "message": "इसे देखने से कोई ड्रॉप प्रगति नहीं मिलती। फिर भी इसे देखा जा रहा है, क्योंकि अभी कुछ और फ़ार्म करने के लिए नहीं है।"
+  },
   "excluded": {
     "message": "हटाया गया"
   },
@@ -741,7 +768,7 @@
     "message": "एक्सटेंशन लोड होते ही फ़ार्मिंग शुरू करें।"
   },
   "notificationsDescription": {
-    "message": "रिवॉर्ड तैयार होने या अभियान समाप्त होने पर अलर्ट।"
+    "message": "इनाम, समाप्त कैंपेन और उन समस्याओं के बारे में अलर्ट जिन पर आपको ध्यान देना है।"
   },
   "settingsGroupNotifications": {
     "message": "सूचनाएँ"
@@ -758,6 +785,12 @@
   "noDropsLeftDescription": {
     "message": "सभी सक्रिय कैंपेन समाप्त होने पर सूचित करें।"
   },
+  "notifyProblemsTitle": {
+    "message": "समस्याएँ"
+  },
+  "notifyProblemsDescription": {
+    "message": "जब किसी खाते को फिर से साइन इन करना पड़े या फ़ार्म काम करना बंद कर दे, तो सूचित करें।"
+  },
   "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
   },
@@ -767,11 +800,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "यह Discord webhook URL नहीं है। इसे चैनल की Integrations सेटिंग्स से कॉपी करें; यह https://discord.com/api/webhooks/ से शुरू होता है।"
   },
+  "notificationChannelNtfyTitle": {
+    "message": "ntfy टॉपिक"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "ऊपर के अलर्ट ntfy टॉपिक पर भी भेजें, ntfy.sh पर या अपने खुद के सर्वर पर। खुले टॉपिक का URL जानने वाला कोई भी उसे पढ़ सकता है, इसलिए ऐसा टॉपिक नाम चुनें जिसका अंदाज़ा लगाना मुश्किल हो।"
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "टॉपिक URL"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "यह टॉपिक URL नहीं है। इसमें सर्वर का पता और टॉपिक का नाम होता है, जैसे https://ntfy.sh/my-topic।"
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "ऐक्सेस टोकन (केवल तभी जब टॉपिक को इसकी ज़रूरत हो)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "यह ntfy ऐक्सेस टोकन नहीं है। इसे अपने ntfy खाते से कॉपी करें; यह tk_ से शुरू होता है।"
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "ntfy सर्वर ने इस टॉपिक तक पहुँच से इनकार कर दिया। ऐक्सेस टोकन जाँचें, और यह भी कि क्या उसे टॉपिक में लिखने की अनुमति है।"
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "इस पते ने संदेश को ntfy टॉपिक के रूप में स्वीकार नहीं किया। टॉपिक URL जाँचें।"
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram बॉट"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "ऊपर के अलर्ट अपने बॉट के ज़रिए एक Telegram चैट पर भी भेजें। @BotFather से बॉट बनाएँ, फिर उसे एक संदेश भेजें या उसे ग्रुप में जोड़ें।"
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "बॉट टोकन"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "यह बॉट टोकन नहीं है। इसे @BotFather से कॉपी करें; इसमें एक संख्या, एक कोलन और एक लंबा कोड होता है।"
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "चैट ID"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "यह चैट ID नहीं है। यह एक संख्या है, जो ग्रुप के लिए माइनस चिह्न से शुरू होती है, या किसी सार्वजनिक चैनल का @name।"
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram यह बॉट टोकन स्वीकार नहीं करता। इसे @BotFather से फिर से कॉपी करें।"
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "बॉट इस चैट में नहीं लिख सकता। चैट ID जाँचें, और यह भी कि आपने बॉट को संदेश भेजा है या उसे ग्रुप में जोड़ा है।"
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON webhook"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "ऊपर के हर अलर्ट को JSON के रूप में अपने किसी पते पर भी भेजें, जैसे होम ऑटोमेशन सर्वर। उसका URL पेस्ट करें, या खाली छोड़ दें।"
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot इस पते का उपयोग नहीं कर सकता। यह http:// या https:// से शुरू होना चाहिए, और इसमें उपयोगकर्ता नाम, पासवर्ड या # नहीं होना चाहिए।"
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "सर्वर ने पहुँच से इनकार कर दिया। जाँचें कि URL पूरा है, और उसके साथ ज़रूरी कुंजी है।"
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "इस पते पर सर्वर में कुछ नहीं है। URL जाँचें।"
+  },
   "notificationChannelTestButton": {
     "message": "टेस्ट भेजें"
   },
   "notificationChannelTestSent": {
-    "message": "टेस्ट संदेश भेजा गया। चैनल देखें।"
+    "message": "टेस्ट संदेश भेजा गया। जाँचें कि वह पहुँच गया है।"
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord अब इस webhook को स्वीकार नहीं करता। हो सकता है इसे हटा दिया गया हो; नया URL पेस्ट करें।"
@@ -782,8 +878,23 @@
   "notificationChannelTestUnreachable": {
     "message": "$1 तक पहुँच नहीं हो सकी। कनेक्शन जाँचें और फिर कोशिश करें।"
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "सर्वर तक पहुँच नहीं हो सकी। पता जाँचें, और यह भी कि सर्वर चल रहा है और जहाँ Lurkloot चलता है वहाँ से पहुँचा जा सकता है।"
+  },
+  "notificationChannelTestServerError": {
+    "message": "सर्वर ने त्रुटि $1 के साथ जवाब दिया।"
+  },
+  "notificationChannelTestRedirected": {
+    "message": "यह पता किसी दूसरे पते पर रीडायरेक्ट करता है, जिसे Lurkloot फ़ॉलो नहीं करता। अंतिम पता दर्ज करें।"
+  },
   "notificationChannelTestFailed": {
     "message": "$1 ने टेस्ट संदेश स्वीकार नहीं किया।"
+  },
+  "notificationChannelNotSaved": {
+    "message": "सहेजा नहीं जा सका: $1। फिर से कोशिश करने के लिए फ़ील्ड में Enter दबाएँ।"
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "सहेजा गया ऐक्सेस टोकन पिछले सर्वर का था, इसलिए उसे हटा दिया गया। अगर इस सर्वर को उसकी ज़रूरत है तो इसके लिए वाला टोकन दर्ज करें।"
   },
   "notificationChannelEnvironmentNote": {
     "message": "यह $1 से सेट है, जहाँ Lurkloot चलता है। इसे वहीं बदलें।"
@@ -1031,6 +1142,9 @@
   "campaignRejectionRewardTypesObtained": {
     "message": "आपके फ़ार्म किए जाने वाले प्रकारों के इसके इनाम मिल चुके हैं।"
   },
+  "campaignRejectionRewardsSkipped": {
+    "message": "केवल वे इनाम बचे हैं जिन्हें आपने छोड़ा है।"
+  },
   "campaignRejectionNoRewards": {
     "message": "इस कैंपेन में फ़ार्म करने योग्य रिवॉर्ड नहीं हैं।"
   },
@@ -1075,6 +1189,12 @@
   },
   "channelPointsPushClaimDescription": {
     "message": "जैसे ही Twitch बोनस उपलब्ध कराए, उसे क्लेम करें। बंद करने पर जाँच केवल एक बार प्रति मिनट होगी।"
+  },
+  "joinRaidsTitle": {
+    "message": "रेड में शामिल हों"
+  },
+  "joinRaidsDescription": {
+    "message": "जब देखा जा रहा चैनल किसी दूसरे चैनल पर रेड करे, तो उस रेड में शामिल हों। बोनस पॉइंट मिलेंगे या नहीं, यह Twitch तय करता है। इसकी वजह से Lurkloot दूसरे चैनल पर नहीं जाता।"
   },
   "alwaysEnterChatTitle": {
     "message": "हमेशा चैनल चैट में शामिल हों"
@@ -1337,11 +1457,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 पर फ़ार्म करने योग्य drops नहीं हैं。"
   },
+  "notificationSignInNeeded": {
+    "message": "साइन इन आवश्यक"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "आपका $1 खाता साइन आउट हो गया है। फ़ार्म जारी रखने के लिए $1 पर फिर से साइन इन करें।"
+  },
+  "notificationFarmingStopped": {
+    "message": "फ़ार्म काम नहीं कर रहा"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "$1 पर फ़ार्म लगातार विफल हो रहा है। क्या गड़बड़ हुई, यह देखने के लिए Lurkloot खोलें।"
+  },
   "notificationTestTitle": {
     "message": "Lurkloot टेस्ट संदेश"
   },
   "notificationTestMessage": {
-    "message": "इनाम और कोई Drops बाकी नहीं वाले अलर्ट यहाँ पोस्ट होंगे।"
+    "message": "Lurkloot अपने अलर्ट यहाँ पोस्ट करेगा।"
   },
   "notificationCampaignEnds": {
     "message": "$1 समाप्त होगा"
@@ -1624,6 +1756,9 @@
   },
   "activityFarmingStopped": {
     "message": "$2 से $1 जुटाना रोका गया: $3।"
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 को $2 तक टाला गया: इसे देखने से कोई ड्रॉप प्रगति नहीं मिली।"
   },
   "activityRewardClaimed": {
     "message": "$2 से $1 प्राप्त किया गया।"
@@ -2399,6 +2534,21 @@
   "rewardMissed": {
     "message": "समय पर नहीं मिला"
   },
+  "rewardSkip": {
+    "message": "छोड़ें"
+  },
+  "rewardSkipNamed": {
+    "message": "$1 छोड़ें"
+  },
+  "rewardSkipped": {
+    "message": "छोड़ा गया"
+  },
+  "rewardSkippedButNeeded": {
+    "message": "फिर भी फ़ार्म हो रहा है: दूसरे इनाम को पहले इसकी ज़रूरत है"
+  },
+  "rewardSkipUndoNamed": {
+    "message": "$1 छोड़ना पूर्ववत करें"
+  },
   "rankReasonPinned": {
     "message": "$1 पर पिन किया"
   },
@@ -2518,6 +2668,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "कौन-सी फ़्लेम शुरू में चालू हों। जिस चैनल को आप खुद बदलते हैं, वह आपकी सेटिंग के मुताबिक़ ही रहेगा।"
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "दूसरे चैनल पर चैनल पॉइंट कमाएँ"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "जब Lurkloot एक चैनल देख रहा होता है, तब वह आपकी वॉचलिस्ट के अगले लाइव चैनल को भी उसके चैनल पॉइंट के लिए देखता है। वॉच स्ट्रीक को प्राथमिकता मिलती है।"
+  },
+  "watchlistAlsoWatching": {
+    "message": "इसे भी देख रहा है"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot इस चैनल को भी इसके चैनल पॉइंट के लिए देखता है, उस चैनल के साथ जिसे वह अभी देख रहा है।"
   },
   "watchStreakKeeping": {
     "message": "अभी जारी"
@@ -3034,6 +3196,12 @@
   },
   "appDismiss": {
     "message": "बंद करें"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 जारी हो गया है।"
+  },
+  "appUpdateHow": {
+    "message": "अपडेट कैसे करें"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 इंस्टॉल होने के लिए तैयार है।"

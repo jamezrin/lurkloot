@@ -25,6 +25,8 @@ export interface CliConfig {
   transport: Transport;
   storage?: StorageBackend;
   uiPreferences?: "browser" | "server";
+  // Whether run and serve look for a newer version. The default is yes.
+  updateCheck?: boolean;
   // Absolute, resolved relative to the config file's directory.
   authDir: string;
   document: CliSettingsDocument;
@@ -42,6 +44,7 @@ const CONFIG_KEYS = new Set<string>([
   "accounts",
   "storage",
   "uiPreferences",
+  "updateCheck",
 ]);
 
 function json(value: unknown): string {
@@ -67,6 +70,10 @@ export function defaultConfigJsonc(): string {
   // "storage": "sqlite",
   // The web app defaults to "browser". Share UI preferences across clients with:
   // "uiPreferences": "server",
+
+  // "run" and "serve" ask GitHub up to three times a day whether a newer version
+  // is out, and tell you. They never install it. To send no such request:
+  // "updateCheck": false,
 
   // Credentials are stored separately in this directory, relative to this file.
   "authDir": "auth",
@@ -94,13 +101,39 @@ export function defaultConfigJsonc(): string {
     "criticalFailurePromptEnabled": ${json(defaults.criticalFailurePromptEnabled)},
     "notifyRewardEarned": ${json(defaults.notifyRewardEarned)},
     "notifyNoDropsLeft": ${json(defaults.notifyNoDropsLeft)},
-    // Also post those alerts to other places. Discord: paste the channel
-    // webhook's URL (https://discord.com/api/webhooks/...), or leave it empty.
-    // It lets anyone who has it post there, so keep this file private, or set
-    // LURKLOOT_DISCORD_WEBHOOK_URL instead, which takes precedence.
+    // An account has to sign in again, or the detector above flags a platform.
+    "notifyProblems": ${json(defaults.notifyProblems)},
+    // Also post those alerts to other places. One without its address, bot
+    // token or chat is off.
+    // These addresses and tokens let whoever has them post there, so keep this
+    // file private, or set the variable named beside each one instead, which
+    // takes precedence.
     "notifications": {
+      // A channel webhook's URL, https://discord.com/api/webhooks/...
       "discord": {
+        // LURKLOOT_DISCORD_WEBHOOK_URL
         "webhookUrl": ${json(defaults.notifications.discord.webhookUrl)}
+      },
+      // A topic's URL on ntfy.sh or on your own server, and an access token if
+      // the topic needs one. Set both here or both as variables.
+      "ntfy": {
+        // LURKLOOT_NTFY_TOPIC_URL
+        "topicUrl": ${json(defaults.notifications.ntfy.topicUrl)},
+        // LURKLOOT_NTFY_ACCESS_TOKEN
+        "accessToken": ${json(defaults.notifications.ntfy.accessToken)}
+      },
+      // Your bot's token from @BotFather, and the chat it writes to: an ID, or
+      // the @name of a public channel or group.
+      "telegram": {
+        // LURKLOOT_TELEGRAM_BOT_TOKEN
+        "botToken": ${json(defaults.notifications.telegram.botToken)},
+        // LURKLOOT_TELEGRAM_CHAT_ID
+        "chatId": ${json(defaults.notifications.telegram.chatId)}
+      },
+      // An http or https address that gets each alert as JSON.
+      "webhook": {
+        // LURKLOOT_WEBHOOK_URL
+        "url": ${json(defaults.notifications.webhook.url)}
       }
     },
 
@@ -169,6 +202,9 @@ export function defaultConfigJsonc(): string {
       // enabling under "twitchExtensions" below.
       "watchSourcePriority": ${json(twitch.watchSourcePriority)},
       "watchlistChannels": ${json(twitch.watchlistChannels)},
+      // While one channel is watched, also watch the next live Watchlist channel
+      // for channel points. Watch streaks go first.
+      "watchlistSecondChannel": ${json(twitch.watchlistSecondChannel)},
       // Keeps Twitch watch streaks in the background while Drops go on.
       // "picked" keeps only "watchStreakChannels", "watchlist" every Watchlist
       // channel and "all" every streak on the account. The two lists win over
@@ -220,6 +256,10 @@ export function defaultConfigJsonc(): string {
       // Lurkloot treats their subscription as made, like the popup's
       // "Mark as subscribed".
       "subscribedRewardMarks": ${json(twitch.subscribedRewardMarks ?? [])},
+      // Rewards not to farm, as { "campaignId", "rewardId", "endsAt" }: "Skip"
+      // on a reward in the app adds them. About a month after "endsAt", once
+      // the campaign is no longer listed, serve removes the entry.
+      "skippedRewards": ${json(twitch.skippedRewards ?? [])},
       // A once-a-day reward whose window is open today goes ahead of other
       // campaigns. When true, a campaign about to end goes first instead if
       // waiting out today's window would leave it no time to finish a reward.
@@ -233,6 +273,10 @@ export function defaultConfigJsonc(): string {
       // notifications on any sign-in. The one-minute check claims bonuses
       // while the points subscription is unavailable.
       "channelPointsPushClaim": ${json(twitch.channelPointsPushClaim)},
+      // When the channel being watched raids another one, join the raid. Twitch
+      // decides whether that gives bonus points. The watch does not move because
+      // of it. Needs Twitch's live Hermes connection.
+      "joinRaids": ${json(twitch.joinRaids)},
       // Advanced: only farm a campaign on channels Twitch's AvailableDrops
       // query lists it for. Twitch often omits farmable campaigns there, so
       // enabling this can leave drops unfarmed.
@@ -296,6 +340,10 @@ export function defaultConfigJsonc(): string {
       // Lurkloot treats their subscription as made, like the popup's
       // "Mark as subscribed".
       "subscribedRewardMarks": ${json(kick.subscribedRewardMarks ?? [])},
+      // Rewards not to farm, as { "campaignId", "rewardId", "endsAt" }: "Skip"
+      // on a reward in the app adds them. About a month after "endsAt", once
+      // the campaign is no longer listed, serve removes the entry.
+      "skippedRewards": ${json(kick.skippedRewards ?? [])},
       // Join each watched channel's chat (impersonate, impit and cycletls transports).
       "alwaysEnterChat": ${json(kick.alwaysEnterChat ?? false)},
       // Claim Kick's daily gamification challenges automatically.
@@ -324,6 +372,8 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
     && data.uiPreferences !== "server"
   )
     throw new Error('uiPreferences must be "browser" or "server"');
+  if (data.updateCheck !== undefined && typeof data.updateCheck !== "boolean")
+    throw new Error("updateCheck must be true or false");
   const unknown = Object.keys(data).filter((key) => !CONFIG_KEYS.has(key));
   if (unknown.length > 0) {
     throw new Error(
@@ -370,6 +420,7 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
   return {
     transport: transport as Transport,
     ...(data.uiPreferences !== undefined ? { uiPreferences: data.uiPreferences } : {}),
+    ...(data.updateCheck !== undefined ? { updateCheck: data.updateCheck } : {}),
     ...(data.storage !== undefined ? { storage: parseStorageBackend(data.storage) } : {}),
     authDir,
     document,
