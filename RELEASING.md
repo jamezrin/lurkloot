@@ -50,7 +50,7 @@ empty entry. That intentionally permits build-only releases, but produces an emp
    generated pull request's diff is only the version bump and changelog date.
 6. Review and merge the generated `release/X.Y.Z` pull request with a **merge commit**. Squash and
    rebase are blocked on `main`; the original `develop` commit SHAs remain in `main` history.
-7. Release runs from the merged `main` commit. Approve its `production` publication job. It promotes
+7. Release automatically checks out the merged `main` commit. Approve its `production` publication job. It promotes
    the `vX.Y.Z` prerelease to the latest release, publishing the extension artifacts it already
    carries rather than rebuilding them, retags the verified `vX.Y.Z-rc` GHCR manifest by
    digest, then publishes the Chrome Web Store, Firefox Add-ons and the production site.
@@ -59,6 +59,13 @@ empty entry. That intentionally permits build-only releases, but produces an emp
    asks for a second approval. That separation is deliberate: it verifies a tree that is not the one
    being released, and a failure there must leave a completed release plus one retryable job rather
    than wedge publication.
+
+**Release** listens for closed pull requests into `main` using `pull_request_target`.
+Only a merged same-repository `release/` pull request starts automatic publication.
+[GitHub evaluates the deployment policy against the default branch](https://github.blog/changelog/2025-11-07-actions-pull_request_target-and-environment-branch-protections-changes/),
+so review the workflow on `develop` and the merge commit on `main` before approval.
+Keep `develop` and `main` allowed on `production` for automatic runs and recovery.
+Never allow `refs/pull/*/merge`. Both publication and sync use the resolved merge commit.
 
 `workflow_dispatch` remains on **Release** only for idempotent recovery. A successful release does
 not require a manual dispatch.
@@ -303,6 +310,11 @@ The `android-test` environment allows `refs/pull/*/merge`, `develop` and `main` 
 and manual builds. It has its own key and package ID. Treat its key as
 accessible to first-party PR authors. Never put Alpha credentials there or
 in repository secrets. Each environment stores a base64 PKCS#12 and password.
+
+Keep the two Alpha secret names declared and forwarded through both reusable
+workflow calls, just like `CRX_PRIVATE_KEY`. The caller has no Alpha values.
+Only the approved `android-alpha` signing job resolves them. A successful
+direct Test build does not exercise this path.
 See [Android signing](packages/android/README.md#signing-for-maintainers) for
 the certificate and backup requirements. The key must stay the same for
 in-place updates from signed Alpha builds.
