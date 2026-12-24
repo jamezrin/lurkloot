@@ -2529,7 +2529,7 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
   channels without a streak are added to it while they are live, with a count of zero. A failed read
   keeps the last entries, which are used for 15 minutes after they were fetched. Then streaks stop
   and the popup says so. Another account's list is dropped, and an answer for another account is
-  discarded.
+  discarded. The popup hides the list as it hides channel points balances (`signedInAccountOnly`).
 - **Follows.** After a read, entries carry `followed` where it is known. All of them are looked up
   again once `followsCheckedAt` is 15 minutes old, and in between only channels new to the list.
   A failed lookup is a debug diagnostic and keeps what the stored list knew. Nothing that decides
@@ -2875,7 +2875,9 @@ Balances are read only to be shown: nothing in farming, claiming or selection us
   merged as `global`: a tick keeps the stored value, and the service writes it in commits of its own.
   Channels that left the Watchlist and balances of another account are dropped (`keptBalances`);
   while nobody is known to be signed in they stay stored, but the popup hides them
-  (`signedInAccountOnly`).
+  (`signedInAccountOnly`). It hides them too while auth is `checking`, which only a changed
+  credential sets: the next probe may find another account. If that probe ends `unavailable`, it
+  names no account, and the last account's balances show until a later one does.
 - **What arrives anyway comes first.** On Twitch, the bonus chest check already asks for the
   channel's points context, and the live points events carry the balance after every gain and spend.
   Both hand it over (`ChannelPointsClaimOptions.onBalance`, `ChannelPointsPushOwners.onBalance`) to

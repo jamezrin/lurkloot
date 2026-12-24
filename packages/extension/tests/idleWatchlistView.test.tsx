@@ -1075,3 +1075,5 @@ describe("watchlist channel points balances (#1455)", () => {
     });
   });
 });
+      // A credential changed: it may be another account's by now.
+      expect(view("alpha", { auth: { status: "checking" } })).toBeUndefined();

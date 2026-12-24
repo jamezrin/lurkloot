@@ -147,6 +147,10 @@ describe("whose list it is (#1272)", () => {
     expect(signedInAccountOnly(list, { status: "healthy", accountId: "7" })).toBeUndefined();
     expect(signedInAccountOnly(list, { status: "missing_credentials" })).toBeUndefined();
   });
+
+  it("uses no list after a credential changed, until a probe says whose it is", () => {
+    expect(signedInAccountOnly(list, { status: "checking" })).toBeUndefined();
+  });
 });
 
 describe("watch-streak history card", () => {

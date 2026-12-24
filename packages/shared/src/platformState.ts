@@ -105,12 +105,17 @@ function latest(timestamps: readonly (string | undefined)[]): string | undefined
 }
 
 /** What was stored for an account, while that account is the one signed in. A
- * probe that could not tell who is signed in keeps the last one. */
+ * probe that could not tell who is signed in keeps the last one. "checking"
+ * means a credential changed since the last probe, maybe to another account's. */
 export function signedInAccountOnly<T extends { accountId: string }>(
   stored: T | undefined,
   auth: PlatformAuthHealth,
 ): T | undefined {
-  if (auth.status === "missing_credentials" || auth.status === "invalid_credentials")
+  if (
+    auth.status === "checking"
+    || auth.status === "missing_credentials"
+    || auth.status === "invalid_credentials"
+  )
     return undefined;
   return auth.accountId === undefined || auth.accountId === stored?.accountId ? stored : undefined;
 }
