@@ -1375,3 +1375,92 @@ describe("Twitch points earned", () => {
     expect(onPoints).not.toHaveBeenCalled();
   });
 });
+
+describe("Twitch balances in points events", () => {
+  const VIEWER = "78020132";
+  const balanceEvent = (type: string, balance: unknown, extra: Record<string, unknown> = {}) => ({
+    type,
+    data: { timestamp: "2026-10-30T12:05:00.000Z", balance, ...extra },
+  });
+
+  async function observing(owners: Parameters<TwitchChannelPointsPushController["start"]>[0]) {
+    const socket = new FakeSocket();
+    const controller = createPushController({
+      createWebSocket: () => socket,
+      getAuthToken: async () => "token",
+      resolveUserId: async () => VIEWER,
+    });
+    await controller.start(owners);
+    completeHandshake(socket);
+    return { socket, controller };
+  }
+
+  it("reports the balance of any points event, a streak payout and a spend included", async () => {
+    const onBalance = vi.fn();
+    const onStreak = vi.fn();
+    const { socket } = await observing({ onWatchStreakEarned: onStreak, onBalance });
+    const id = currentSubscriptionId(socket);
+
+    socket.message(
+      pubsubNotification(
+        id,
+        balanceEvent(
+          "points-earned",
+          { user_id: VIEWER, channel_id: "77", balance: 12_450 },
+          {
+            channel_id: "77",
+            point_gain: {
+              user_id: VIEWER,
+              channel_id: "77",
+              reason_code: "WATCH_STREAK",
+              total_points: 450,
+            },
+          },
+        ),
+      ),
+    );
+    socket.message(
+      pubsubNotification(
+        id,
+        balanceEvent("points-spent", { user_id: VIEWER, channel_id: "77", balance: 0 }),
+      ),
+    );
+
+    expect(onStreak).toHaveBeenCalledOnce();
+    expect(onBalance.mock.calls).toEqual([
+      [{ userId: VIEWER, channelId: "77", balance: 12_450 }],
+      [{ userId: VIEWER, channelId: "77", balance: 0 }],
+    ]);
+  });
+
+  it("reports nothing for another viewer's or an unreadable balance", async () => {
+    const onBalance = vi.fn();
+    const { socket } = await observing({ onPointsEarned: vi.fn(), onBalance });
+    const id = currentSubscriptionId(socket);
+
+    for (const balance of [
+      undefined,
+      null,
+      900,
+      { user_id: "1", channel_id: "77", balance: 5 },
+      { user_id: VIEWER, channel_id: "nope", balance: 5 },
+      { user_id: VIEWER, channel_id: "77", balance: "5" },
+      { user_id: VIEWER, channel_id: "77", balance: -5 },
+    ])
+      socket.message(pubsubNotification(id, balanceEvent("points-earned", balance)));
+
+    expect(onBalance).not.toHaveBeenCalled();
+  });
+
+  it("does not follow the points topic for balances alone", async () => {
+    const { socket } = await observing({
+      onBalance: vi.fn(),
+      playback: { channelId: "77", onNotice: vi.fn() },
+    });
+    expect(parsedSent(socket).filter((frame) => frame.type === "subscribe")).toEqual([
+      expect.objectContaining({
+        subscribe: expect.objectContaining({ pubsub: { topic: "video-playback-by-id.77" } }),
+      }),
+    ]);
+  });
+});

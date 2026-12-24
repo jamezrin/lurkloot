@@ -1,5 +1,6 @@
 import type { Platform } from "@lurkloot/shared/models";
 import { ACCOUNT_PROGRESS_JOBS } from "./accountProgress";
+import { CHANNEL_POINTS_BALANCE_JOBS } from "./channelPointsBalances";
 import { WATCHLIST_STATUS_JOBS } from "./watchlistStatus";
 import { WATCH_STREAK_JOBS } from "./watchStreakLane";
 import { KICK_ALARM_NAME, TWITCH_ALARM_NAME } from "./constants";
@@ -55,6 +56,7 @@ export interface JobRunner {
   runKickChallengeClaims(): Promise<void>;
   runAccountProgressPolls(): Promise<void>;
   runWatchlistStatusPolls(): Promise<void>;
+  runChannelPointsBalanceReads(): Promise<void>;
   runWatchStreaks(): Promise<void>;
   runTwitchIntegrityRefresh(): Promise<void>;
   runWatchPauseBoundary(): Promise<void>;
@@ -80,6 +82,7 @@ export const BACKGROUND_JOBS: Readonly<Record<string, BackgroundJob>> = {
   ...ACCOUNT_PROGRESS_JOBS,
   ...WATCH_PAUSE_JOBS,
   ...WATCHLIST_STATUS_JOBS,
+  ...CHANNEL_POINTS_BALANCE_JOBS,
   ...WATCH_STREAK_JOBS,
 };
 

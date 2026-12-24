@@ -770,6 +770,11 @@ export interface PageFetchOptions {
   // reloading it to force activity is not ours to do — so user tabs are skipped
   // and an extension-owned context is created or explicitly navigated instead.
   requireFreshPageContext?: boolean;
+  // Uses a page on the origin that is already open and usable, the user's or a
+  // managed one, and otherwise fails: it opens, closes and navigates nothing,
+  // and what it finds there is no evidence about a managed page. For reads
+  // nobody is waiting for, which are not worth a tab.
+  existingContextOnly?: boolean;
   // Without an inspector every tab on the origin counts as a usable context.
   inspectDocument?: PageDocumentInspector;
   // Maps pageFetchJson's challenge marker (a non-empty, non-JSON 401 or 403) to
@@ -1122,14 +1127,10 @@ export async function fetchJsonInPageWithBrowser<T>(
   const signal = init?.signal;
   signal?.throwIfAborted();
   const origin = new URL(originUrl).origin;
-  const pageContext = await acquirePageContextTab(
-    registry,
-    browserApi,
-    originUrl,
-    origin,
-    options,
-    signal,
-  );
+  const existingOnly = options?.existingContextOnly === true;
+  const pageContext = existingOnly
+    ? await findExistingPageContextTab(registry, browserApi, origin, options, signal ?? undefined)
+    : await acquirePageContextTab(registry, browserApi, originUrl, origin, options, signal);
 
   try {
     signal?.throwIfAborted();
@@ -1166,14 +1167,16 @@ export async function fetchJsonInPageWithBrowser<T>(
 
     throw new Error("No supported page script execution API is available");
   } finally {
-    await releasePageContextTab(
-      registry,
-      browserApi,
-      origin,
-      pageContext,
-      options?.emit,
-      signal?.aborted === true && pageContext.openedForRequest === true,
-    );
+    // An existing context was never acquired, so there is nothing to give back.
+    if (!existingOnly)
+      await releasePageContextTab(
+        registry,
+        browserApi,
+        origin,
+        pageContext,
+        options?.emit,
+        signal?.aborted === true && pageContext.openedForRequest === true,
+      );
   }
 }
 
@@ -1399,23 +1402,26 @@ async function closeOwnedPageContext(
   return closed;
 }
 
-async function findOrCreatePageContextTab(
+// The page contexts already open on an origin: the managed one, usable or not,
+// and a usable tab of the user's own. Changes nothing.
+async function openPageContexts(
   registry: TabRegistry,
   browserApi: BrowserTabApi,
-  originUrl: string,
   origin: string,
   options?: PageFetchOptions,
   signal?: AbortSignal,
-): Promise<PageContextTab> {
+): Promise<{
+  contextPlatform?: Platform;
+  retained?: ManagedPageContextTab;
+  userTabId?: number;
+}> {
   signal?.throwIfAborted();
   const retain = options?.retainPageContext;
-  const retainCreatedContext = retain !== undefined && retain.retainCreatedPageContext !== false;
   const contextPlatform = retain?.platform ?? platformForOrigin(origin);
   if (contextPlatform) {
     const preparation = registry.managedPageContexts?.prepare(contextPlatform);
     if (preparation) await withAbortSignal(preparation, signal);
   }
-  let openReason = options?.openReason ?? "background_rejected";
   const retained =
     retain?.managedContext
     ?? (contextPlatform ? registry.retainedPageContextTabs.get(contextPlatform) : undefined);
@@ -1426,16 +1432,80 @@ async function findOrCreatePageContextTab(
       .map((tab) => tab.tabId),
   );
   for (const tabId of registry.tabClosures.keys()) retainedIds.add(tabId);
-  const requireFresh = options?.requireFreshPageContext === true;
-  let tabId: number | undefined;
-  for (const tab of tabs) {
-    if (requireFresh) break;
+  for (const tab of options?.requireFreshPageContext === true ? [] : tabs) {
     if (tab.id == null || retainedIds.has(tab.id)) continue;
-    if (!(await pageContextFailure(browserApi, tab.id, options?.inspectDocument, signal))) {
-      tabId = tab.id;
-      break;
-    }
+    if (!(await pageContextFailure(browserApi, tab.id, options?.inspectDocument, signal)))
+      return { contextPlatform, retained, userTabId: tab.id };
   }
+  return { contextPlatform, retained };
+}
+
+// Whether a managed context can serve a request as it is.
+async function managedContextUsable(
+  registry: TabRegistry,
+  browserApi: BrowserTabApi,
+  retained: ManagedPageContextTab,
+  origin: string,
+  options?: PageFetchOptions,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const tab = await withAbortSignal(browserApi.tabs.get(retained.tabId), signal);
+  return (
+    !retained.cleanupPending
+    && !registry.tabClosures.has(retained.tabId)
+    && tab?.id === retained.tabId
+    && tab.url?.startsWith(origin) === true
+    && !(await pageContextFailure(browserApi, tab.id, options?.inspectDocument, signal))
+  );
+}
+
+async function findExistingPageContextTab(
+  registry: TabRegistry,
+  browserApi: BrowserTabApi,
+  origin: string,
+  options?: PageFetchOptions,
+  signal?: AbortSignal,
+): Promise<PageContextTab> {
+  const { retained, userTabId } = await openPageContexts(
+    registry,
+    browserApi,
+    origin,
+    options,
+    signal,
+  );
+  if (userTabId != null) return { tabId: userTabId, createdByExtension: false, source: "user_tab" };
+  if (retained?.origin === origin) {
+    const usable = await managedContextUsable(
+      registry,
+      browserApi,
+      retained,
+      origin,
+      options,
+      signal,
+    ).catch(() => false);
+    signal?.throwIfAborted();
+    if (usable) return { tabId: retained.tabId, createdByExtension: true, source: "managed_tab" };
+  }
+  throw new ManagedPageContextBlockedError(`No usable page is open on ${new URL(origin).host}`);
+}
+
+async function findOrCreatePageContextTab(
+  registry: TabRegistry,
+  browserApi: BrowserTabApi,
+  originUrl: string,
+  origin: string,
+  options?: PageFetchOptions,
+  signal?: AbortSignal,
+): Promise<PageContextTab> {
+  const retain = options?.retainPageContext;
+  const retainCreatedContext = retain !== undefined && retain.retainCreatedPageContext !== false;
+  const requireFresh = options?.requireFreshPageContext === true;
+  let openReason = options?.openReason ?? "background_rejected";
+  const {
+    contextPlatform,
+    retained,
+    userTabId: tabId,
+  } = await openPageContexts(registry, browserApi, origin, options, signal);
   if (tabId != null) {
     if (retained?.origin === origin) {
       if (!registry.tabClosures.has(retained.tabId)) {
@@ -1483,14 +1553,7 @@ async function findOrCreatePageContextTab(
 
   if (retained?.origin === origin) {
     try {
-      const tab = await withAbortSignal(browserApi.tabs.get(retained.tabId), signal);
-      if (
-        !retained.cleanupPending
-        && !registry.tabClosures.has(retained.tabId)
-        && tab?.id === retained.tabId
-        && tab.url?.startsWith(origin)
-        && !(await pageContextFailure(browserApi, tab.id, options?.inspectDocument, signal))
-      ) {
+      if (await managedContextUsable(registry, browserApi, retained, origin, options, signal)) {
         registry.retainedPageContextTabs.set(retained.platform, retained);
         registry.retainedPageContextRevision += 1;
         // We own this tab, so re-navigating it to boot the SPA again is safe —
@@ -1498,8 +1561,8 @@ async function findOrCreatePageContextTab(
         // authenticated request the caller is waiting on.
         if (requireFresh) {
           signal?.throwIfAborted();
-          await withAbortSignal(browserApi.tabs.update(tab.id, { url: originUrl }), signal);
-          await waitForTabReady(browserApi, tab.id, origin, signal);
+          await withAbortSignal(browserApi.tabs.update(retained.tabId, { url: originUrl }), signal);
+          await waitForTabReady(browserApi, retained.tabId, origin, signal);
           diagnostic(
             options?.emit ?? ignoreEvent,
             "debug",
@@ -1507,7 +1570,7 @@ async function findOrCreatePageContextTab(
             retained.platform,
           );
           return {
-            tabId: tab.id,
+            tabId: retained.tabId,
             createdByExtension: true,
             retainedContext: retained,
             openedForRequest: true,
@@ -1521,7 +1584,7 @@ async function findOrCreatePageContextTab(
           retained.platform,
         );
         return {
-          tabId: tab.id,
+          tabId: retained.tabId,
           createdByExtension: true,
           retainedContext: retained,
           source: "managed_tab",
@@ -1896,7 +1959,8 @@ export async function stopManagedPageContextTabsWithBrowser(
 export async function pageFetchJson(targetUrl: string, initJson?: string): Promise<unknown> {
   const parsedInit = initJson ? JSON.parse(initJson) : undefined;
   const headers = new Headers(parsedInit?.headers ?? {});
-  // Mirrors needsKickSessionBearer (KICK_BEARER_PATHS); inlined because
+  // Mirrors needsKickSessionBearer (KICK_BEARER_PATHS and
+  // KICK_CHANNEL_POINTS_PATH); inlined because
   // executeScript only serializes this function's own source, so module-scope
   // helpers are unavailable in the page. Matches on parsed host/pathname so the
   // session token is never attached to a look-alike host or to an unintended
@@ -1910,7 +1974,8 @@ export async function pageFetchJson(targetUrl: string, initJson?: string): Promi
         || parsedTarget.host === "websockets.kick.com"
         || (parsedTarget.host === "kick.com"
           && (parsedTarget.pathname === "/api/v1/user"
-            || parsedTarget.pathname === "/api/v1/user/livestreams")));
+            || parsedTarget.pathname === "/api/v1/user/livestreams"
+            || /^\/api\/v2\/channels\/[^/]+\/points$/.test(parsedTarget.pathname))));
   } catch {
     needsKickBearer = false;
   }

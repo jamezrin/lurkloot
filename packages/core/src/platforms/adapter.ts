@@ -76,7 +76,30 @@ export interface AdapterOperationOptions {
 export interface ChannelPointsClaimOptions extends AdapterOperationOptions {
   claimId?: string;
   channelId?: string;
+  // Handed the balance when the claim check's own answer carries one, so the
+  // Watchlist does not ask for it again.
+  onBalance?: (seen: ChannelPointsBalanceSeen) => void;
 }
+
+// A channel points balance the platform sent without being asked for it: in a
+// claim check's answer, or in a live event. The channel is named by login, by
+// platform id or by both.
+export interface ChannelPointsBalanceSeen {
+  points: number;
+  // Lowercase.
+  login?: string;
+  channelId?: string;
+  // The account the platform says it belongs to.
+  accountId: string;
+}
+
+// What the platform answered about the account's points on one channel.
+// "refused" means it turned the request away as such, not the channel: a
+// security block, a rejected sign-in or a rate limit.
+export type ChannelPointsBalanceRead =
+  | { outcome: "balance"; points: number; channelId?: string; accountId?: string }
+  | { outcome: "none"; channelId?: string; accountId?: string }
+  | { outcome: "refused"; reason: string };
 
 export interface ChannelCheckRequest {
   channel: ChannelCandidate;
@@ -294,6 +317,14 @@ export interface PlatformAdapter {
     logins: readonly string[],
     options?: AdapterOperationOptions,
   ): Promise<Record<string, boolean>>;
+  // Reads the signed-in account's channel points on one channel (lowercase
+  // login), for the Watchlist's rows only. One plain request that never opens a
+  // tab or asks for a new token. A channel that does not exist has no points.
+  // Rejects when the read failed without the platform refusing it.
+  fetchChannelPointsBalance?(
+    login: string,
+    options?: AdapterOperationOptions,
+  ): Promise<ChannelPointsBalanceRead>;
   // Present when the platform keeps watch streaks Lurkloot can read.
   readonly watchStreaks?: WatchStreakSource;
   // Live search of the platform's categories/games, powering the "Farm only these

@@ -311,6 +311,15 @@ describe.each(BACKENDS)("seedAccount on %s storage", (backend) => {
     ["campaigns", { campaigns: { twitch: [null] } }],
     ["campaigns", { campaigns: { twitch: [{ id: "1", name: "n" }] } }],
     ["watchlistStatus", { watchlistStatus: { twitch: { lastCheckedAt: AT } } }],
+    ["channelPointsBalances", { channelPointsBalances: { twitch: { accountId: "1" } } }],
+    [
+      "channelPointsBalances",
+      {
+        channelPointsBalances: {
+          twitch: { accountId: "1", channels: { somechannel: { checkedAt: AT, points: "5" } } },
+        },
+      },
+    ],
     ["farmingSessions", { farmingSessions: { twitch: 1 } }],
     ["deadlineInfeasibleRewardIds", { deadlineInfeasibleRewardIds: { twitch: 5 } }],
     ["obtainedRewardTimes", { obtainedRewardTimes: { twitch: 5 } }],

@@ -16,6 +16,7 @@ import {
 import type { PlatformAdapter } from "../platforms/adapter";
 import { WATCHLIST_STATUS_ALARM_NAME } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
+import { watchlistLogins } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type { BackgroundJob } from "./jobs";
 import type { ControllerCalls } from "./types";
@@ -32,16 +33,6 @@ const WATCHLIST_STATUS_JOB_PERIOD_MINUTES = 1;
 // The live answers wait for the channel points read before they are stored, so
 // one that stalls is given up.
 const WATCHLIST_POINTS_READ_TIMEOUT_MS = 20 * 1000;
-
-function watchlistLogins(settings: EngineSettings, platform: Platform): string[] {
-  return [
-    ...new Set(
-      settings.platform[platform].watchlistChannels
-        .map((username) => username.trim().toLowerCase())
-        .filter(Boolean),
-    ),
-  ];
-}
 
 function watchlistStatusDue(
   poll: WatchlistStatusPoll | undefined,

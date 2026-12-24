@@ -174,6 +174,7 @@ describe("background controller", () => {
       expect(env.twitch.claimChannelPoints).toHaveBeenCalledOnce();
       expect(env.twitch.claimChannelPoints).toHaveBeenCalledWith(manualChannel, {
         signal: expect.any(AbortSignal),
+        onBalance: expect.any(Function),
       });
       expect(env.state.sessions.twitch).toEqual(beforeSession);
       expect(allDiagnostics(env)).toContainEqual(
@@ -208,6 +209,7 @@ describe("background controller", () => {
         expect(env.twitch.claimChannelPoints).toHaveBeenCalledOnce();
         expect(env.twitch.claimChannelPoints).toHaveBeenCalledWith(managedChannel, {
           signal: expect.any(AbortSignal),
+          onBalance: expect.any(Function),
         });
         expect(
           allDiagnostics(env).some((event) => event.message.includes("Claimed channel points")),
@@ -852,6 +854,7 @@ describe("background controller", () => {
       expect(env.twitch.claimChannelPoints).toHaveBeenCalledOnce();
       expect(env.twitch.claimChannelPoints).toHaveBeenCalledWith(eligible, {
         signal: expect.any(AbortSignal),
+        onBalance: expect.any(Function),
       });
     });
 

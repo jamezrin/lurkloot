@@ -4,6 +4,7 @@ import type {
   ChannelPointsPushController,
   ChannelPointsPushOwners,
   PlaybackNotice,
+  PointsBalanceNotice,
   PointsEarnedNotice,
   WatchStreakNotice,
 } from "../../core/channelPointsPush";
@@ -11,6 +12,7 @@ import { PendingDiscoverySignalDiagnostics } from "../../core/discoverySignals";
 import type { WebSocketFactory, WebSocketLike } from "../../core/webSocket";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { isRecord } from "@lurkloot/shared/records";
+import { twitchPointsBalance } from "./channelPointsBalance";
 
 export const TWITCH_HERMES_KEEPALIVE_DEFAULT_SEC = 15;
 export const TWITCH_CHANNEL_POINTS_TOPIC_PREFIX = "community-points-user-v1.";
@@ -477,6 +479,15 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     }
     const data = inner.data;
     const userId = subscription.topic.slice(TWITCH_CHANNEL_POINTS_TOPIC_PREFIX.length);
+    // First, as every points event may carry one, whatever else it says.
+    const balance = pointsBalanceNotice(data, userId);
+    if (balance) {
+      try {
+        this.owners.onBalance?.(balance);
+      } catch (error) {
+        this.log("warn", `Twitch points balance callback failed: ${errorMessage(error)}`);
+      }
+    }
     // Before the streak branch, which returns: a streak payout is a gain too.
     const points = pointsEarnedNotice(inner.type, data, userId);
     if (points) {
@@ -743,6 +754,16 @@ function pointsEarnedNotice(
     amount,
     at: Number.isFinite(stamped) ? stamped : Date.now(),
   };
+}
+
+function pointsBalanceNotice(data: unknown, userId: string): PointsBalanceNotice | undefined {
+  const carried = isRecord(data) && isRecord(data.balance) ? data.balance : undefined;
+  if (!carried || carried.user_id !== userId) return undefined;
+  const channelId = carried.channel_id;
+  const balance = twitchPointsBalance(carried.balance);
+  if (typeof channelId !== "string" || !TWITCH_ID.test(channelId) || balance === undefined)
+    return undefined;
+  return { userId, channelId, balance };
 }
 
 function watchStreakNotice(

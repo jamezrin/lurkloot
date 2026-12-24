@@ -6276,7 +6276,7 @@ describe("scheduler tick", () => {
 
     expect(twitch.claimChannelPoints).toHaveBeenCalledWith(
       expect.objectContaining({ username: "allowed" }),
-      { signal: undefined },
+      { signal: undefined, onBalance: expect.any(Function) },
     );
     expect(
       result.events.some(

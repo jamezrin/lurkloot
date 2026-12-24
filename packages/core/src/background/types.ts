@@ -22,7 +22,7 @@ import type { SettingsPatch } from "@lurkloot/shared/settings";
 import type { EngineNotification } from "../notifications/types";
 import type { SnapshotSelectionResult } from "../core/scheduler";
 import type { IntegrityHeader } from "../core/twitchIntegrity";
-import type { PlatformAdapter } from "../platforms/adapter";
+import type { ChannelPointsBalanceSeen, PlatformAdapter } from "../platforms/adapter";
 import type { WatchStreakNotice } from "../core/channelPointsPush";
 import type { TablessWatchController } from "../core/tablessWatch";
 import type { DiscoverySignalController } from "../core/discoverySignals";
@@ -464,6 +464,14 @@ export interface ControllerCalls<S extends EngineSettings> {
   abortWatchlistStatusPolls(reason: string): void;
   ensureWatchlistStatusJob(): Promise<void>;
   runWatchlistStatusPolls(): Promise<void>;
+
+  // channelPointsBalances.ts
+  abortChannelPointsBalanceReads(reason: string): void;
+  ensureChannelPointsBalanceJob(): Promise<void>;
+  runChannelPointsBalanceReads(): Promise<void>;
+  // A balance the platform sent by itself. Returns at once; the commit is
+  // background work.
+  noteChannelPointsBalance(platform: Platform, seen: ChannelPointsBalanceSeen): void;
 
   // watchStreakLane.ts
   abortWatchStreaks(reason: string): void;

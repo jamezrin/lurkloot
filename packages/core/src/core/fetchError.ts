@@ -66,8 +66,8 @@ export class SafeFetchError extends Error {
 }
 
 export class ManagedPageContextBlockedError extends Error {
-  constructor() {
-    super("Managed tab creation is suspended after repeated reopening");
+  constructor(message = "Managed tab creation is suspended after repeated reopening") {
+    super(message);
     this.name = "ManagedPageContextBlockedError";
   }
 }

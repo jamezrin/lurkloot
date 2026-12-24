@@ -871,6 +871,9 @@ export interface SchedulerState {
   // Whether each Watchlist channel is live, read on its own job for the
   // Watchlist's badges. Display only: farming never reads it.
   watchlistStatus?: Partial<Record<Platform, WatchlistStatusPoll>>;
+  // The account's channel points on each Watchlist channel, read and written
+  // only by the channel points balance service. Display only.
+  channelPointsBalances?: Partial<Record<Platform, ChannelPointsBalances>>;
   campaignSearchBackoffs?: Partial<Record<Platform, CampaignSearchBackoff>>;
   campaigns: Record<Platform, DropCampaign[]>;
   // Campaigns the user removed from Completed for good. While one is finished
@@ -1032,6 +1035,32 @@ export interface WatchlistStatusPoll {
   lastCheckedAt: string;
   // Keyed by lowercase login; only channels still in the Watchlist.
   channels: Record<string, WatchlistChannelStatusEntry>;
+}
+
+// What is known of the account's channel points on one Watchlist channel.
+export interface ChannelPointsBalanceEntry {
+  // When the channel was last asked about, answered or not.
+  checkedAt: string;
+  // The last balance the platform gave. Zero is a balance. Unset until one was
+  // read, and once the platform says the channel has no points.
+  points?: number;
+  // When `points` or `noPoints` was read. Older than `checkedAt` when the last
+  // read failed.
+  fetchedAt?: string;
+  // The platform answered that the channel has no channel points.
+  noPoints?: true;
+  // The platform's id for the channel, when it gives one: live events name
+  // the channel by it alone.
+  channelId?: string;
+}
+
+export interface ChannelPointsBalances {
+  // The account the balances belong to. They never cross accounts.
+  accountId: string;
+  // Nothing is asked before this: set when a read failed or was refused.
+  retryAt?: string;
+  // Keyed by lowercase login; only channels still in the Watchlist.
+  channels: Record<string, ChannelPointsBalanceEntry>;
 }
 
 export interface AccountProgressPoll {

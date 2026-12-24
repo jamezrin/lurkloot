@@ -13,6 +13,7 @@ export const KICK_BEARER_POSITIVE_CASES: ReadonlyArray<readonly [string, string]
   ["web.kick.com", "https://web.kick.com/api/v1/drops/campaigns"],
   ["bare kick.com identity endpoint", "https://kick.com/api/v1/user"],
   ["bare kick.com followed-live endpoint", "https://kick.com/api/v1/user/livestreams"],
+  ["bare kick.com channel points endpoint", "https://kick.com/api/v2/channels/some_one/points"],
 ];
 
 // Near-misses for a genuinely authenticated endpoint: a look-alike host, an
@@ -28,4 +29,10 @@ export const KICK_BEARER_NEAR_MISS_CASES: ReadonlyArray<readonly [string, string
   ["plaintext downgrade of an authenticated endpoint", "http://web.kick.com/api/v1/drops/progress"],
   ["plaintext downgrade of the WebSocket endpoint", "ws://websockets.kick.com/viewer"],
   ["public kick.com channel API", "https://kick.com/api/v2/channels/someone"],
+  ["channel that is itself called points", "https://kick.com/api/v2/channels/points"],
+  ["channel points without a channel", "https://kick.com/api/v2/channels//points"],
+  ["subpath of the points endpoint", "https://kick.com/api/v2/channels/someone/points/rewards"],
+  ["points nested below a channel", "https://kick.com/api/v2/channels/someone/chat/points"],
+  ["look-alike host for channel points", "https://kick.com.example/api/v2/channels/someone/points"],
+  ["plaintext downgrade of the points endpoint", "http://kick.com/api/v2/channels/someone/points"],
 ];

@@ -1111,7 +1111,7 @@ describe("runLoop heartbeat driver", () => {
       expect(twitch.refreshCampaigns).toHaveBeenCalledOnce();
       expect(claimChannelPoints).toHaveBeenLastCalledWith(
         expect.objectContaining({ username: "heartbeat-creator" }),
-        { signal: expect.any(AbortSignal) },
+        { signal: expect.any(AbortSignal), onBalance: expect.any(Function) },
       );
     } finally {
       process.emit("SIGTERM");

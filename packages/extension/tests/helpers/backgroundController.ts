@@ -142,6 +142,8 @@ class FakeChannelPointsPushController {
   onWatchStreakEarned?: ChannelPointsPushOwners["onWatchStreakEarned"];
   // The points-earned owner from the latest start (activity summary).
   onPointsEarned?: ChannelPointsPushOwners["onPointsEarned"];
+  // The balance owner from the latest start (#1455).
+  onBalance?: ChannelPointsPushOwners["onBalance"];
   // The watched channel's playback owner from the latest start (#759).
   playback?: ChannelPointsPushOwners["playback"];
   // The watching provider's broadcast owner from the latest start (#757).
@@ -162,6 +164,7 @@ class FakeChannelPointsPushController {
     this.onClaimAvailable = next.onClaimAvailable;
     this.onWatchStreakEarned = next.onWatchStreakEarned;
     this.onPointsEarned = next.onPointsEarned;
+    this.onBalance = next.onBalance;
     this.playback = next.playback;
     this.extensionBroadcast = next.extensionBroadcast;
   }
@@ -191,6 +194,7 @@ class FakeChannelPointsPushController {
     this.onClaimAvailable = undefined;
     this.onWatchStreakEarned = undefined;
     this.onPointsEarned = undefined;
+    this.onBalance = undefined;
     this.playback = undefined;
     this.claimsSubscribed = false;
   }

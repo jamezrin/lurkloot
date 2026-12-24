@@ -24,6 +24,7 @@
     "./notificationChannels": "./src/notificationChannels.ts",
     "./notificationChannels/discord": "./src/notificationChannels/discord.ts",
     "./watchlistStatus": "./src/watchlistStatus.ts",
+    "./channelPointsBalances": "./src/channelPointsBalances.ts",
     "./settingsSchema": "./src/settingsSchema.ts",
     "./settingsExport": "./src/settingsExport.ts",
     "./settingScopes": "./src/settingScopes.ts",

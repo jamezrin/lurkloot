@@ -57,6 +57,7 @@ import {
   type CampaignChoicePatch,
   type CampaignChoiceSettings,
 } from "@lurkloot/shared/campaignPicks";
+import { signedInAccountOnly } from "@lurkloot/shared/platformState";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
 import {
   completedCampaignOwner,
@@ -159,7 +160,6 @@ import { CriticalFailurePanel } from "./criticalFailure";
 import { openHttpsLink } from "./links";
 import { RunSwitch } from "./controls";
 import { IdleWatchlistPanel } from "./idleWatchlist";
-import { signedInStreakList } from "./watchStreakHistory";
 import { AccountProgressSlot } from "./accountProgress";
 import { CombinedDropsPage } from "./combinedDrops";
 import { CompactFrame, PopupLoadingShell } from "./compactFrame";
@@ -2324,7 +2324,7 @@ export function PopupFrame({
                 choice: streakChoice,
                 rows: withWatchlistPictures(
                   watchStreakRows(
-                    signedInStreakList(
+                    signedInAccountOnly(
                       snapshot.state.watchStreakLists?.[platform],
                       snapshot.state.authHealth[platform],
                     ),

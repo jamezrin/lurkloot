@@ -17,9 +17,10 @@ import {
   type WatchStreakHistory,
 } from "@lurkloot/shared/watchStreakHistory";
 import { normalizeWatchStreakState, pruneWatchStreaks } from "@lurkloot/core/watchStreaks";
+import { signedInAccountOnly } from "@lurkloot/shared/platformState";
 import { WATCH_STREAK_HISTORY_SORT_KEY } from "@lurkloot/shared/preferences";
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
-import { WatchStreakHistoryCard, signedInStreakList } from "../../ui/src/watchStreakHistory";
+import { WatchStreakHistoryCard } from "../../ui/src/watchStreakHistory";
 import type { PopupAdapter, TFunction } from "../../ui/src/types";
 
 const NOW = new Date(2026, 10, 27, 15, 0).getTime();
@@ -129,7 +130,7 @@ describe("watch-streak day history (#897)", () => {
   });
 });
 
-describe("whose streak list it is (#1272)", () => {
+describe("whose list it is (#1272)", () => {
   const list: WatchStreakList = {
     accountId: "42",
     checkedAt: new Date(NOW).toISOString(),
@@ -137,14 +138,14 @@ describe("whose streak list it is (#1272)", () => {
   };
 
   it("uses the signed-in account's list", () => {
-    expect(signedInStreakList(list, { status: "healthy", accountId: "42" })).toBe(list);
+    expect(signedInAccountOnly(list, { status: "healthy", accountId: "42" })).toBe(list);
     // A failed probe names no account; the last list still stands.
-    expect(signedInStreakList(list, { status: "unavailable" })).toBe(list);
+    expect(signedInAccountOnly(list, { status: "unavailable" })).toBe(list);
   });
 
   it("uses no list from another account or while signed out", () => {
-    expect(signedInStreakList(list, { status: "healthy", accountId: "7" })).toBeUndefined();
-    expect(signedInStreakList(list, { status: "missing_credentials" })).toBeUndefined();
+    expect(signedInAccountOnly(list, { status: "healthy", accountId: "7" })).toBeUndefined();
+    expect(signedInAccountOnly(list, { status: "missing_credentials" })).toBeUndefined();
   });
 });
 
