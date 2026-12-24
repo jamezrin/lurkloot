@@ -151,7 +151,8 @@ ranks last in selection and never makes the current watch leave.
 
 The busiest-channel listing can miss every channel in a preferred language, so
 an adapter may offer `prepareLanguageLookup`. The collector starts one per
-refresh, only with languages set, and asks it about three categories at most:
+refresh, only with languages set, and asks it about three categories at most (a
+Twitch campaign of several games is one request and counts as one):
 the farmed campaign's, then those of the highest ranked farmable campaigns.
 Campaigns of one category share its answer. `LanguageLookupState`, on each
 platform's discovery state, holds every answer for ten minutes, "nobody live"
@@ -172,15 +173,19 @@ memory, so a restarted worker asks again.
   for an alternative, up to eight in one batch request. That is about 5 extra
   requests an hour with progress every minute, 30 with progress every two
   minutes and 40 with every three. Campaigns with an allow list need no lookup: the stream checks they
-  already make read the language. Those checks ask for it only while languages
-  are set (`readStreamLanguages`).
+  already make read the language. Only the batches that rank channels ask for
+  it, and only while languages are set (`readStreamLanguages`). The single
+  checks after a failed batch use the plain query, so a problem with that field
+  costs the preference and not the drop.
 - **Kick** filters by one language per request. It goes down the user's order
   and stops at the first language with a usable channel or at the one being
   watched, so nothing is asked while the watch is in the best language: 54
   requests an hour at most. A listing that is not full, or that already has a
   channel in the best language, needs none either. For an allow list the same
   requests tell which allowed channels to check first
-  (`allowListLanguageLookup`). They add no channel to it. A lookup never opens
+  (`allowListLanguageLookup`). They add no channel to it, and an allowed
+  channel below the 25 busiest of its language stays unread: a check per
+  allowed channel would cost more than the preference is worth. A lookup never opens
   a page-context tab. It uses one only while Kick is being read through it.
 
 A found channel is an ordinary candidate afterwards, with the same checks.
@@ -190,13 +195,13 @@ each other. `ChannelCandidate.pageLanguage` keeps what the page said, and when
 that changes, the streamer changed their language: the new one counts and the
 held answers go.
 
-Two stalls on channels in preferred languages set the preference aside for that
+Stalls on two channels in preferred languages set the preference aside for that
 reward (`languagesForReward` in `noProgressHold.ts`). The count comes from the
 entries of the no-progress hold below, so it survives a restart and ends with
 the reward. A channel that earned during its watch does not count when it
 stalls, and once a channel in the language earns, the earlier stalls in that
 language stop counting and keep only their holds: platforms report progress
-late. Earning on a channel in another language does not end it, or the next
+late. One channel that keeps stalling counts once, since its own hold grows. Earning on a channel in another language does not end it, or the next
 channel in the preferred one would take the watch at once and stall too.
 `streamLanguages.test.ts` covers the budgets and drives hours of ticks.
 

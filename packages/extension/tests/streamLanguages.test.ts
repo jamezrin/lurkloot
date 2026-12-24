@@ -643,6 +643,59 @@ describe.each(["twitch", "kick"] as const)("hours of farming by language on %s",
     expect(session.noProgressChannels?.channels).toHaveLength(2);
   });
 
+  it("counts a channel once, however often it stalls", async () => {
+    const [stalls, earns, later] = frenchStreams as [Stream, Stream, Stream];
+    let live = [...busy, stalls, earns];
+    const fake = platformWith(platform, () => live);
+    const { watched } = await farm(platform, fake, settingsFor(platform, ["fr"]), 100, {
+      earns: (login) => login !== stalls.login,
+      onMinute: (minute) => {
+        if (minute === 60) live = [...busy, stalls];
+        if (minute === 70) live = [...busy, stalls, later];
+      },
+    });
+    expect(watched[59]).toBe(earns.login);
+    expect(watched.slice(60)).toContain(stalls.login);
+    expect(watched.at(-1)).toBe(later.login);
+  });
+
+  it("loses little to a single channel that never earns", async () => {
+    const fake = platformWith(platform, () => [...busy, frenchStreams[0]!]);
+    const { earned } = await farm(platform, fake, settingsFor(platform, ["fr"]), 5 * 60, {
+      earns: (login) => !login.startsWith("french"),
+    });
+    expect(earned).toBeGreaterThanOrEqual(280);
+  });
+
+  it("does not carry a finished reward's stalls into the next one", async () => {
+    const fake = platformWith(platform, () => [...busy, ...frenchStreams]);
+    const farmed = campaign(platform);
+    const reward = farmed.rewards[0]!;
+    farmed.rewards = [
+      { ...reward, status: "claimed" },
+      { ...reward, id: "reward-2" },
+    ];
+    const until = new Date(Date.now() + 30 * MINUTE).toISOString();
+    const session = watching(
+      platform,
+      { platform, username: "busy0", url: "https://example.com/busy0", language: "en" },
+      {
+        noProgressChannels: {
+          campaignId: "campaign",
+          rewardId: "reward",
+          channels: ["french0", "french1"].map((login) => ({
+            login,
+            until,
+            stalls: 1,
+            language: "fr" as const,
+          })),
+        },
+      },
+    );
+    await refresh(platform, fake, settingsFor(platform, ["fr"]), { session, campaigns: [farmed] });
+    expect(languageRequests(fake.requests)).toHaveLength(1);
+  });
+
   it("keeps the preference when one channel stalls and the next earns", async () => {
     const fake = platformWith(platform, () => [...busy, ...frenchStreams]);
     const { watched, earned } = await farm(platform, fake, settingsFor(platform, ["fr"]), 180, {
@@ -853,15 +906,96 @@ describe("Twitch stream-down pushes", () => {
 });
 
 describe("Twitch stream checks", () => {
+  const channels = ["a", "b"].map((username) => ({
+    platform: "twitch" as const,
+    username,
+    url: `https://www.twitch.tv/${username}`,
+  }));
+  // A Twitch that refuses the language field, and how it was asked.
+  function refusing(readStreamLanguages: boolean) {
+    const asked: string[] = [];
+    const answer = ({ query }: { query: string }) => {
+      const language = query.includes("broadcastSettings");
+      asked.push(language ? "language" : "plain");
+      return language
+        ? { errors: [{ message: "Cannot query field" }] }
+        : { data: { user: { id: "1", stream: { id: "2", game: { id: "13" } } } } };
+    };
+    const adapter = twitchAdapter(
+      jsonFetcher((_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        return Array.isArray(body) ? body.map(answer) : answer(body);
+      }),
+      undefined,
+      { readStreamLanguages, strictCampaignAvailability: false },
+    );
+    return { adapter, asked };
+  }
+
   it("ask for the language only when one is preferred", async () => {
-    const queries: string[] = [];
-    const fetcher = jsonFetcher((_url, init) => {
-      queries.push(JSON.parse(String(init?.body)).query);
-      return { data: { user: { id: "1", stream: null } } };
+    const { adapter, asked } = refusing(false);
+    await adapter.selectCandidateChannel(channels, campaign("twitch"));
+    expect(asked).toEqual(["plain", "plain"]);
+  });
+
+  it("still find a channel when the language field fails", async () => {
+    const { adapter, asked } = refusing(true);
+    const { channel } = await adapter.selectCandidateChannel(channels, campaign("twitch"));
+    expect(channel?.username).toBe("a");
+    expect(asked).toEqual(["language", "language", "plain", "plain"]);
+  });
+
+  it("do not ask for it where it is not used", async () => {
+    const { adapter, asked } = refusing(true);
+    expect(Object.keys(await adapter.fetchWatchlistStatus(["a", "b"]))).toEqual(["a", "b"]);
+    await adapter.selectCandidateChannel(channels);
+    expect(new Set(asked)).toEqual(new Set(["plain"]));
+  });
+});
+
+describe("Kick allow lists with known channels", () => {
+  const streams = [...busy, { login: "french", language: "fr", viewers: 90 }];
+  const campaigns = [campaign("kick", { allowedChannels: ["busy0", "french", "busy5", "busy6"] })];
+  const check = (
+    fake: ReturnType<typeof platformWith>,
+    languages: StreamLanguage[],
+    session?: WatchSession,
+  ) => {
+    const adapter = fake.adapter;
+    fake.adapter = () => {
+      const next = adapter();
+      vi.spyOn(next, "listFollowedChannels").mockResolvedValue(["busy5"]);
+      return next;
+    };
+    return refresh("kick", fake, settingsFor("kick", languages, { preferKnownChannels: true }), {
+      campaigns,
+      ...(session ? { session } : {}),
     });
-    const channel = { platform: "twitch" as const, username: "a", url: "https://www.twitch.tv/a" };
-    await twitchAdapter(fetcher).checkChannel(channel);
-    await twitchAdapter(fetcher, undefined, { readStreamLanguages: true }).checkChannel(channel);
-    expect(queries.map((query) => query.includes("broadcastSettings"))).toEqual([false, true]);
+  };
+
+  it("take a followed channel before one in a preferred language", async () => {
+    const fake = platformWith("kick", () => streams);
+    expect((await check(fake, ["fr"])).channel?.username).toBe("busy5");
+  });
+
+  it("stay on it without checking the others", async () => {
+    const fake = platformWith("kick", () => streams);
+    const followed = {
+      platform: "kick" as const,
+      username: "busy5",
+      url: "https://kick.com/busy5",
+      language: "en" as const,
+    };
+    const decision = await check(fake, ["fr"], watching("kick", followed));
+    expect(decision.channel?.username).toBe("busy5");
+    expect(fake.requests.filter((request) => request.startsWith("check:"))).toEqual([
+      "check:busy5",
+    ]);
+  });
+
+  it("keep their own order while no language is set", async () => {
+    const fake = platformWith("kick", () => streams);
+    await check(fake, []);
+    expect(fake.requests).toEqual(["check:busy0"]);
   });
 });

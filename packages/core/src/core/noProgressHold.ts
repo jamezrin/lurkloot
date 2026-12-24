@@ -45,12 +45,13 @@ export function channelEarned(session: WatchSession, campaigns: readonly DropCam
 }
 
 // Two, because a stall can also mark a channel that earns.
-const LANGUAGE_STALL_LIMIT = 2;
+const LANGUAGE_STALLED_CHANNEL_LIMIT = 2;
 
 // "Preferred stream languages" for the reward `entries` belong to: none of them
-// once its watch stalled that often on channels in those languages. Without
+// once its watch stalled on that many channels in those languages. Without
 // this, every next channel in the language would take the watch and earn
-// nothing until its own stall. `stalling` is a stall not recorded yet. The
+// nothing until its own stall. One channel that keeps stalling counts once: its
+// growing hold already limits it. `stalling` is a stall not recorded yet. The
 // stalls in a language stop counting once a channel in it earns; earning in
 // another one changes nothing, or the watch would go back to the next such
 // channel at once.
@@ -61,8 +62,7 @@ export function languagesForReward(
 ): readonly StreamLanguage[] {
   const inPreferred = ({ language }: Pick<NoProgressEntry, "language">) =>
     streamLanguageRank(language, preferred) < preferred.length;
-  const stalls = entries
-    .filter(inPreferred)
-    .reduce((total, entry) => total + entry.stalls, stalling && inPreferred(stalling) ? 1 : 0);
-  return stalls >= LANGUAGE_STALL_LIMIT ? [] : preferred;
+  const stalled = new Set(entries.filter(inPreferred).map(({ login }) => login));
+  if (stalling && inPreferred(stalling)) stalled.add(stalling.username.toLowerCase());
+  return stalled.size >= LANGUAGE_STALLED_CHANNEL_LIMIT ? [] : preferred;
 }

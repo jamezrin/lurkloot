@@ -8,6 +8,7 @@ import type {
 } from "@lurkloot/shared/models";
 import { evaluateCampaignFarming } from "@lurkloot/shared/campaignFarming";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
+import { isRewardAvailableToEarn } from "@lurkloot/shared/rewards";
 import { campaignForWatching } from "@lurkloot/shared/categories";
 import { streamLanguageRank } from "@lurkloot/shared/streamLanguages";
 import {
@@ -24,7 +25,9 @@ import { channelEarned, heldLogins, languagesForReward, noProgressEntries } from
 // Categories "Preferred stream languages" may ask the platform about in one
 // refresh: the campaign being farmed, then the highest ranked ones. Selection
 // takes the highest ranked campaign with a live channel, so the rest only
-// matter once they move up, and a later refresh covers them then.
+// matter once they move up, and a later refresh covers them then. The limit is
+// there to bound requests, so a Twitch campaign of several games counts as one:
+// one request covers it, however many games it has.
 const LANGUAGE_LOOKUP_CATEGORIES = 3;
 
 export type ChannelEligibility = true | false | "unknown";
@@ -166,6 +169,11 @@ export async function collectDiscoverySnapshot(
       }
     }
   }
+  // The order selection gives channels the user knows: Watchlist, followed, rest.
+  const watchlisted = new Set(idleCandidates.map(({ username }) => username.toLowerCase()));
+  const followed = new Set(followedChannels.map((username) => username.trim().toLowerCase()));
+  const knownRank = (login: string) =>
+    !preferKnownChannels || watchlisted.has(login) ? 0 : followed.has(login) ? 1 : 2;
   const observations: DiscoveryCampaignObservation[] = [];
   const batchRequestsToCheck: ChannelCheckRequest[] = [];
   const batchRecorders: Array<(check: ChannelCheck) => void> = [];
@@ -231,12 +239,20 @@ export async function collectDiscoverySnapshot(
     (session?.noProgressChecks ?? 0) > 0 ? currentFor(campaign)?.username.toLowerCase() : undefined;
   const languages = settings?.preferredStreamLanguages ?? [];
   // A stall in progress counts too, so the refresh before the rotation already
-  // has the channels it would pick without the languages.
+  // has the channels it would pick without the languages. Once the inventory
+  // shows a reward as finished, its stalls say nothing about the next one.
+  const earning = (campaign: DropCampaign, rewardId: string | undefined) =>
+    campaign.rewards.some(
+      (reward) => reward.id === rewardId && isRewardAvailableToEarn(reward, eligibilityTime),
+    );
   const languagesFor = (campaign: DropCampaign) =>
     languagesForReward(
       languages,
-      stallsFor(campaign),
-      session && stallingFor(campaign) && !channelEarned(session, campaigns)
+      earning(campaign, session?.noProgressChannels?.rewardId) ? stallsFor(campaign) : [],
+      session
+        && stallingFor(campaign)
+        && earning(campaign, session.rewardId)
+        && !channelEarned(session, campaigns)
         ? currentFor(campaign)
         : undefined,
     );
@@ -361,13 +377,19 @@ export async function collectDiscoverySnapshot(
     const held = heldFor(campaign);
     // A chain also has to reach a channel in a better preferred language than
     // the current one, so those come right after it and it does not stop the
-    // chain. With no such channel listed, nothing changes.
+    // chain. Channels the user knows still go first, and none of them is left
+    // for a language, as in the selection. With no such channel listed, nothing
+    // changes.
     const ranking = languagesFor(campaign);
     if (ranking.length > 0) {
       const login = current?.username.toLowerCase();
       const rankOf = (entry: [string, ChannelCandidate]) =>
         entry[0] === login ? -1 : streamLanguageRank(entry[1].language, ranking);
-      const ordered = [...listed].sort((left, right) => rankOf(left) - rankOf(right));
+      const knownRankOf = ([key]: [string, ChannelCandidate]) =>
+        key === login ? -1 : knownRank(key);
+      const ordered = [...listed].sort(
+        (left, right) => knownRankOf(left) - knownRankOf(right) || rankOf(left) - rankOf(right),
+      );
       listed.clear();
       for (const [key, candidate] of ordered) listed.set(key, candidate);
       const currentRank = streamLanguageRank(
@@ -375,7 +397,12 @@ export async function collectDiscoverySnapshot(
         ranking,
       );
       const outranked = ordered.some(
-        (entry) => entry[0] !== login && !held.has(entry[0]) && rankOf(entry) < currentRank,
+        (entry) =>
+          login !== undefined
+          && entry[0] !== login
+          && !held.has(entry[0])
+          && knownRank(entry[0]) <= knownRank(login)
+          && rankOf(entry) < currentRank,
       );
       if (login && outranked) passedOver = login;
     }

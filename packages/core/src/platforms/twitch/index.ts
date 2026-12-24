@@ -711,6 +711,8 @@ type TwitchAvailabilityCandidate = {
 interface TwitchKnownChannelProbe {
   rateLimited: boolean;
   attemptedAvailability: Set<string>;
+  // Whether the answers rank channels, which the language takes part in.
+  ranksChannels?: true;
 }
 
 interface TwitchFollowedLiveData {
@@ -2998,7 +3000,11 @@ export class TwitchAdapter implements PlatformAdapter {
     candidates: ChannelCandidate[],
     { signal }: AdapterOperationOptions = {},
   ): Promise<KnownChannelChecks> {
-    const probe: TwitchKnownChannelProbe = { rateLimited: false, attemptedAvailability: new Set() };
+    const probe: TwitchKnownChannelProbe = {
+      rateLimited: false,
+      attemptedAvailability: new Set(),
+      ranksChannels: true,
+    };
     const streams = await this.batchStreamInfoChecks(candidates, undefined, signal, probe);
     return {
       streams: {
@@ -3567,10 +3573,6 @@ export class TwitchAdapter implements PlatformAdapter {
     };
   }
 
-  private streamInfoQuery(): string {
-    return this.options.readStreamLanguages ? STREAM_INFO_LANGUAGE_QUERY : STREAM_INFO_QUERY;
-  }
-
   private async batchStreamInfoChunk(
     candidates: readonly ChannelCandidate[],
     campaign: DropCampaign | undefined,
@@ -3580,6 +3582,13 @@ export class TwitchAdapter implements PlatformAdapter {
     const cache = this.discoveryState.streams;
     const generation = cache.generation;
     const at = Date.now();
+    // Only where the answer ranks a campaign's channels. The single checks after
+    // a failed batch never ask for it, so a problem with that one field costs
+    // the preference and not the channel.
+    const query =
+      this.options.readStreamLanguages && (campaign || probe?.ranksChannels)
+        ? STREAM_INFO_LANGUAGE_QUERY
+        : STREAM_INFO_QUERY;
     let raw: unknown;
     try {
       raw = await this.fetcher.fetchJson<unknown>(
@@ -3599,7 +3608,7 @@ export class TwitchAdapter implements PlatformAdapter {
             candidates.map((candidate) => ({
               operationName: "StreamInfo",
               variables: { channel: candidate.username },
-              query: this.streamInfoQuery(),
+              query,
             })),
           ),
         },
@@ -3684,7 +3693,7 @@ export class TwitchAdapter implements PlatformAdapter {
         "StreamInfo",
         TWITCH_QUERIES.streamInfoHash,
         { channel: channel.username },
-        this.streamInfoQuery(),
+        STREAM_INFO_QUERY,
         // Anonymous: this is public data, and logged-in GQL calls without an
         // integrity token are rejected (which would mask the channel as live).
         "omit",
@@ -3694,7 +3703,6 @@ export class TwitchAdapter implements PlatformAdapter {
       const stream = response.data?.user?.stream;
       const channelId = response.data?.user?.id;
       const actualCategoryId = stream?.game?.id;
-      const language = twitchStreamLanguage(response.data?.user?.broadcastSettings?.language);
       const categoryMatches = twitchStreamCategoryMatches(
         actualCategoryId,
         campaign,
@@ -3739,7 +3747,6 @@ export class TwitchAdapter implements PlatformAdapter {
           categoryId: actualCategoryId ?? channel.categoryId,
           categoryName: stream?.game?.name ?? channel.categoryName,
           viewerCount: stream?.viewersCount ?? channel.viewerCount,
-          ...(language ? { language } : {}),
           channelId: channelId ?? channel.channelId,
           broadcastId: broadcastId ?? channel.broadcastId,
         },
