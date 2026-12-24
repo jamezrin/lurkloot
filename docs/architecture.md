@@ -2646,10 +2646,10 @@ the scheduler does not know about it, and the farmed channel is chosen and watch
   nothing new. `channelIdentity` takes the name from `watchlistStatus` instead of asking for it. The
   Watchlist marks the channel **Also watching** while `secondChannelWatched`
   (`@lurkloot/shared/secondChannel`) says its last event is recent.
-- **Known limit.** Lurkloot sees the user's own watching only in the browser it runs in. On a phone,
-  in another browser or beside the CLI it cannot, and a third channel then competes for the two
-  places. The guide says so. Credit for ordinary points on a second channel beside a farmed drop,
-  over hours, has not been verified on a live account.
+- **Known limit.** The extension sees the user's own watching only in the browser it runs in, and the
+  hosts that run the CLI see none of it. A third channel then competes for the two places. The guide
+  says so. Credit for ordinary points on a second channel beside a farmed drop, over hours, has not
+  been verified on a live account.
 
 ## Tabless Watch
 
