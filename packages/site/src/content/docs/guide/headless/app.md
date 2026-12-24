@@ -60,7 +60,7 @@ Each Twitch or Kick account has its own settings. At the top of Settings, choose
 
 Searching looks in both, and each result says whose setting it is.
 
-**Reset settings**, at the bottom of the page, puts back the defaults of what you chose at the top: one account, or what all accounts share. Resetting an account clears its Watchlist, game lists, and pinned and excluded campaigns, but leaves its farming on or off. Resetting **All accounts** clears your Discord webhook too, but leaves each account's own settings, the language and the theme alone.
+**Reset settings**, at the bottom of the page, puts back the defaults of what you chose at the top: one account, or what all accounts share. Resetting an account clears its Watchlist, game lists, and pinned and excluded campaigns, but leaves its farming on or off. Resetting **All accounts** clears where your alerts are sent too, such as a Discord webhook, but leaves each account's own settings, the language and the theme alone.
 
 ## What is different from the popup
 

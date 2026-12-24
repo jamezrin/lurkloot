@@ -13,6 +13,7 @@ import type {
   NotificationStillWanted,
 } from "@lurkloot/core/notifications/types";
 import type { EngineSettings, ExtensionSettings } from "@lurkloot/shared/models";
+import { DEFAULT_NOTIFICATION_SETTINGS } from "@lurkloot/shared/notificationChannels";
 import { DEFAULT_SETTINGS, mergeEngineSettings } from "@lurkloot/shared/settings";
 import {
   allDiagnostics,
@@ -33,7 +34,10 @@ const TOKEN = "AbC_def-123456789012345678901234567890";
 const WEBHOOK = `https://discord.com/api/webhooks/${ID}/${TOKEN}`;
 const OTHER_WEBHOOK = `https://discord.com/api/webhooks/${ID}/other-token-1234567890`;
 
-const discord = (webhookUrl: string) => ({ discord: { webhookUrl } });
+const discord = (webhookUrl: string) => ({
+  ...DEFAULT_NOTIFICATION_SETTINGS,
+  discord: { webhookUrl },
+});
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -622,6 +626,30 @@ describe("notification delivery owner", () => {
     expect(hook.warnings().at(-1)).toContain("paused for 60s");
   });
 
+  // A redirect, or an address with nothing behind it: the user has to act, but
+  // it may also come right by itself, so it costs what an outage costs.
+  it("backs off from a setup problem that may pass, and says what it is", async () => {
+    const fake = fakeAdapter(
+      "fake",
+      outcome({ kind: "unavailable", status: 404, problem: "destination" }),
+    );
+    const hook = owner(fake.adapter);
+    const start = Date.now();
+    for (let minute = 0; minute < 24 * 60; minute += 1) {
+      vi.setSystemTime(start + minute * MINUTE);
+      await hook.send();
+    }
+    // Two requests for each alert it tries: hourly once the pause is at its cap.
+    expect(fake.notify.mock.calls.length).toBeLessThanOrEqual(60);
+    expect(hook.warnings()[0]).toBe(
+      "Fake fake delivery failed after 2 attempts (status=404, check its destination); notifications are paused for 60s",
+    );
+
+    fake.notify.mockImplementation(outcome({ kind: "unavailable", problem: "redirect" }));
+    await hook.testNotificationChannel("fake");
+    expect(hook.warnings().at(-1)).toBe("Fake fake test message failed (its address redirects)");
+  });
+
   it("keeps each channel's bounds to itself", async () => {
     const failing = fakeAdapter("failing", outcome({ kind: "unauthorized", status: 401 }));
     const working = fakeAdapter("working", delivered);
@@ -825,6 +853,18 @@ describe("notification delivery owner", () => {
     [
       { kind: "unavailable", status: 502 },
       { ok: false, reason: "unavailable", status: 502 },
+    ],
+    [
+      { kind: "unauthorized", status: 403, problem: "destination" },
+      { ok: false, reason: "unauthorized", status: 403, problem: "destination" },
+    ],
+    [
+      { kind: "rejected", status: 400, problem: "access" },
+      { ok: false, reason: "rejected", status: 400, problem: "access" },
+    ],
+    [
+      { kind: "unavailable", problem: "redirect" },
+      { ok: false, reason: "unavailable", problem: "redirect" },
     ],
     [{ kind: "network" }, { ok: false, reason: "network" }],
     [{ kind: "timeout" }, { ok: false, reason: "timeout" }],

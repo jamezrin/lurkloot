@@ -52,7 +52,9 @@ import {
   isNotificationChannelId,
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_CHANNELS,
+  type NotificationChannelSpec,
   storedNotificationSecrets,
+  withoutMovedSecrets,
   withoutNotificationSecrets,
 } from "@lurkloot/shared/notificationChannels";
 import { isRecord } from "@lurkloot/shared/records";
@@ -311,7 +313,12 @@ function sessionOf(
 function change(account: FixtureAccount, patch: Parameters<typeof applySettingsPatch>[1]): void {
   const { platform } = account;
   const { account: own, all } = splitSettingsPatch(patch);
-  shared = applySettingsPatch(shared, all);
+  shared = applySettingsPatch(shared, {
+    ...all,
+    ...(all.notifications
+      ? { notifications: withoutMovedSecrets(shared.notifications, all.notifications) }
+      : {}),
+  });
   const changed = applySettingsPatch(settingsOf(account), { ...own, platform: patch.platform });
   account.own = accountOwnSettings(changed);
   account.block = changed.platform[platform];
@@ -441,9 +448,9 @@ async function handleMessage(id: string, body: unknown): Promise<Answer> {
     case "testNotificationChannel": {
       const configured =
         isNotificationChannelId(message.channel)
-        && NOTIFICATION_CHANNELS[message.channel].isConfigured(
-          shared.notifications[message.channel],
-        );
+        && (
+          NOTIFICATION_CHANNELS[message.channel] as NotificationChannelSpec<unknown>
+        ).isConfigured(shared.notifications[message.channel]);
       return {
         status: 200,
         body: { result: configured ? { ok: true } : { ok: false, reason: "not_configured" } },

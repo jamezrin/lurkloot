@@ -1504,11 +1504,29 @@ describe("settings commands", () => {
     ]);
     expect(printed.settings).toEqual({
       ...DEFAULT_DOCUMENT.shared,
-      notifications: { discord: { webhookUrl: "[redacted]" } },
+      notifications: {
+        ...DEFAULT_DOCUMENT.shared.notifications,
+        discord: { webhookUrl: "[redacted]" },
+      },
     });
     expect(printed.accounts).toEqual({
       twitch: { ...defaultAccountSettings("twitch"), autoClaim: false },
       kick: { ...defaultAccountSettings("kick"), autoClaim: false, enabled: false },
+    });
+  });
+
+  it("warns about a notification channel that is only partly set up", () => {
+    const botToken = "123456789:AbCdEfGhIjKlMnOpQrStUvWxYz012345678";
+    write({ settings: { schemaVersion, notifications: { telegram: { botToken } } } });
+    const missing = "Nothing is sent to Telegram: notifications.telegram.chatId is not set";
+    const { stdout, stderr } = run(["validate-config"]);
+    expect(stderr).toContain(missing);
+    expect(stdout + stderr).not.toContain(botToken);
+    const complete = run(["validate-config"], { LURKLOOT_TELEGRAM_CHAT_ID: "42424242" });
+    expect(complete.stderr).not.toContain("Telegram");
+    expect(JSON.parse(complete.stdout).settings.notifications.telegram).toEqual({
+      botToken: "[redacted]",
+      chatId: "42424242",
     });
   });
 

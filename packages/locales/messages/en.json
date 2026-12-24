@@ -797,11 +797,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "That is not a Discord webhook URL. Copy it from the channel's Integrations settings; it starts with https://discord.com/api/webhooks/."
   },
+  "notificationChannelNtfyTitle": {
+    "message": "ntfy topic"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "Also send the alerts above to an ntfy topic, on ntfy.sh or on your own server. Anyone who knows the URL of an open topic can read it, so pick a topic name that is hard to guess."
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "Topic URL"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "That is not a topic URL. It is the server's address and the topic's name, such as https://ntfy.sh/my-topic."
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "Access token (only if the topic needs one)"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "That is not an ntfy access token. Copy it from your ntfy account; it starts with tk_."
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "The ntfy server refused access to this topic. Check the access token, and that it may write to the topic."
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "This address did not take the message as an ntfy topic. Check the topic URL."
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram bot"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "Also send the alerts above to a Telegram chat, from your own bot. Create the bot with @BotFather, then send it a message or add it to the group."
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "Bot token"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "That is not a bot token. Copy it from @BotFather; it is a number, a colon and a long code."
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "Chat ID"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "That is not a chat ID. It is a number, which starts with a minus sign for a group, or the @name of a public channel."
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram does not accept this bot token. Copy it from @BotFather again."
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "The bot cannot write to this chat. Check the chat ID, and that you sent the bot a message or added it to the group."
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON webhook"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "Also send each alert above as JSON to an address of your own, such as a home automation server. Paste its URL, or leave it empty."
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot cannot use this address. It must start with http:// or https://, with no user name, password or # in it."
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "The server refused access. Check that the URL is complete, with any key it needs."
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "The server has nothing at this address. Check the URL."
+  },
   "notificationChannelTestButton": {
     "message": "Send test"
   },
   "notificationChannelTestSent": {
-    "message": "Test message sent. Check the channel."
+    "message": "Test message sent. Check that it arrived."
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord no longer accepts this webhook. It may have been deleted; paste a new URL."
@@ -812,8 +875,23 @@
   "notificationChannelTestUnreachable": {
     "message": "Could not reach $1. Check the connection and try again."
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "Could not reach the server. Check the address, and that the server is running and can be reached from where Lurkloot runs."
+  },
+  "notificationChannelTestServerError": {
+    "message": "The server answered with error $1."
+  },
+  "notificationChannelTestRedirected": {
+    "message": "This address redirects to another one, which Lurkloot does not follow. Enter the final address."
+  },
   "notificationChannelTestFailed": {
     "message": "$1 did not accept the test message."
+  },
+  "notificationChannelNotSaved": {
+    "message": "Could not save: $1. Press Enter in the field to try again."
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "The saved access token was for the previous server, so it was removed. Enter the one for this server if it needs one."
   },
   "notificationChannelEnvironmentNote": {
     "message": "Set by $1 where Lurkloot runs. Change it there."

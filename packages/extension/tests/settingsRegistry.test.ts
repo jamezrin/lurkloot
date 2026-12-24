@@ -232,6 +232,7 @@ describe("notification channels in the settings registry", () => {
         spec.titleKey,
         spec.descriptionKey,
         spec.unauthorizedKey,
+        ...(spec.destinationKey ? [spec.destinationKey] : []),
         ...spec.fields.flatMap((field) => [
           field.invalidKey,
           ...(field.labelKey ? [field.labelKey] : []),

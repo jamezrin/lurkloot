@@ -797,11 +797,74 @@
   "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Discord Webhook の URL ではありません。チャンネルの連携設定からコピーしてください。URL は https://discord.com/api/webhooks/ で始まります。"
   },
+  "notificationChannelNtfyTitle": {
+    "message": "ntfy トピック"
+  },
+  "notificationChannelNtfyDescription": {
+    "message": "上のアラートを ntfy のトピックにも送信します。送信先は ntfy.sh でも自分のサーバーでも構いません。公開トピックの URL を知っている人は誰でも読めるため、推測されにくいトピック名を選んでください。"
+  },
+  "notificationChannelNtfyTopicUrl": {
+    "message": "トピックの URL"
+  },
+  "notificationChannelNtfyTopicUrlInvalid": {
+    "message": "トピックの URL ではありません。サーバーのアドレスとトピック名を含む形式で、例えば https://ntfy.sh/my-topic のようになります。"
+  },
+  "notificationChannelNtfyAccessToken": {
+    "message": "アクセストークン（トピックで必要な場合のみ）"
+  },
+  "notificationChannelNtfyAccessTokenInvalid": {
+    "message": "ntfy のアクセストークンではありません。ntfy のアカウントからコピーしてください。tk_ で始まります。"
+  },
+  "notificationChannelNtfyUnauthorized": {
+    "message": "ntfy サーバーがこのトピックへのアクセスを拒否しました。アクセストークンと、トピックへの書き込み権限があるかを確認してください。"
+  },
+  "notificationChannelNtfyTopicRefused": {
+    "message": "このアドレスはメッセージを ntfy のトピックとして受け付けませんでした。トピックの URL を確認してください。"
+  },
+  "notificationChannelTelegramTitle": {
+    "message": "Telegram ボット"
+  },
+  "notificationChannelTelegramDescription": {
+    "message": "上のアラートを、自分のボットから Telegram のチャットにも送信します。@BotFather でボットを作成し、ボットにメッセージを送るか、グループに追加してください。"
+  },
+  "notificationChannelTelegramBotToken": {
+    "message": "ボットトークン"
+  },
+  "notificationChannelTelegramBotTokenInvalid": {
+    "message": "ボットトークンではありません。@BotFather からコピーしてください。数字、コロン、長いコードの形式です。"
+  },
+  "notificationChannelTelegramChatId": {
+    "message": "チャット ID"
+  },
+  "notificationChannelTelegramChatIdInvalid": {
+    "message": "チャット ID ではありません。チャット ID は数字です（グループの場合はマイナス記号で始まります）。または公開チャンネルの @name です。"
+  },
+  "notificationChannelTelegramUnauthorized": {
+    "message": "Telegram がこのボットトークンを受け付けません。@BotFather からもう一度コピーしてください。"
+  },
+  "notificationChannelTelegramChatRefused": {
+    "message": "ボットがこのチャットに書き込めません。チャット ID を確認し、ボットにメッセージを送ったか、グループに追加したかを確認してください。"
+  },
+  "notificationChannelWebhookTitle": {
+    "message": "JSON Webhook"
+  },
+  "notificationChannelWebhookDescription": {
+    "message": "上の各アラートを、自分で用意したアドレスに JSON 形式でも送信します。例えばホームオートメーションのサーバーなどです。URL を貼り付けるか、空のままにしてください。"
+  },
+  "notificationChannelWebhookUrlInvalid": {
+    "message": "Lurkloot はこのアドレスを使用できません。http:// または https:// で始まり、ユーザー名、パスワード、# を含んではいけません。"
+  },
+  "notificationChannelWebhookUnauthorized": {
+    "message": "サーバーがアクセスを拒否しました。必要なキーを含め、URL が完全か確認してください。"
+  },
+  "notificationChannelWebhookNotFound": {
+    "message": "サーバーのこのアドレスには何もありません。URL を確認してください。"
+  },
   "notificationChannelTestButton": {
     "message": "テスト送信"
   },
   "notificationChannelTestSent": {
-    "message": "テストメッセージを送信しました。チャンネルを確認してください。"
+    "message": "テストメッセージを送信しました。届いているか確認してください。"
   },
   "notificationChannelDiscordUnauthorized": {
     "message": "Discord はこの Webhook をもう受け付けていません。削除された可能性があります。新しい URL を貼り付けてください。"
@@ -812,8 +875,23 @@
   "notificationChannelTestUnreachable": {
     "message": "$1 に接続できませんでした。接続を確認して、もう一度お試しください。"
   },
+  "notificationChannelTestAddressUnreachable": {
+    "message": "サーバーに接続できませんでした。アドレスを確認し、サーバーが起動していて、Lurkloot が動いている場所から接続できるかを確認してください。"
+  },
+  "notificationChannelTestServerError": {
+    "message": "サーバーがエラー $1 を返しました。"
+  },
+  "notificationChannelTestRedirected": {
+    "message": "このアドレスは別のアドレスにリダイレクトされますが、Lurkloot はそれをたどりません。最終的なアドレスを入力してください。"
+  },
   "notificationChannelTestFailed": {
     "message": "$1 がテストメッセージを受け付けませんでした。"
+  },
+  "notificationChannelNotSaved": {
+    "message": "保存できませんでした: $1。入力欄で Enter キーを押して、もう一度お試しください。"
+  },
+  "notificationChannelSecretRemoved": {
+    "message": "保存されていたアクセストークンは以前のサーバー用だったため、削除されました。このサーバーで必要な場合は、そのトークンを入力してください。"
   },
   "notificationChannelEnvironmentNote": {
     "message": "Lurkloot の実行環境で $1 により設定されています。変更はそちらで行ってください。"

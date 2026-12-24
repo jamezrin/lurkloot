@@ -203,9 +203,35 @@ describe("@lurkloot/core browser-free boundary", () => {
       for (const path of [
         "background/notifications.ts",
         "notifications/types.ts",
+        "notifications/content.ts",
+        "notifications/request.ts",
         "background/reporting.ts",
       ]) {
-        expect(source(path), path).not.toMatch(/discord/i);
+        expect(source(path), path).not.toMatch(/discord|ntfy|telegram/i);
+      }
+    });
+
+    it("sends every channel's request through the one that follows no redirect", () => {
+      const adapters = tsFiles(join(coreSrc, "notifications/adapters"));
+      expect(adapters.length).toBeGreaterThan(3);
+      for (const file of adapters) {
+        const text = readFileSync(file, "utf8");
+        expect(text, relative(file)).toContain("postNotification(");
+        expect(text, relative(file)).not.toMatch(/\bfetch\(|\bredirect\b/);
+      }
+      const senders = tsFiles(join(coreSrc, "notifications")).filter((file) =>
+        /\bfetch\(/.test(readFileSync(file, "utf8")),
+      );
+      expect(senders.map(relative)).toEqual(["notifications/request.ts"]);
+      expect(source("notifications/request.ts")).toContain('redirect: "manual"');
+    });
+
+    it("shows an alert by its content, never by a list of types", () => {
+      for (const file of tsFiles(join(coreSrc, "notifications"))) {
+        if (relative(file) === "notifications/types.ts") continue;
+        expect(readFileSync(file, "utf8"), relative(file)).not.toMatch(
+          /"(?:reward_earned|reward_claimed|challenge_reward|no_drops_left)"/,
+        );
       }
     });
   });

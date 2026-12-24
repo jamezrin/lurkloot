@@ -1,4 +1,4 @@
-import type { NotificationTestResult } from "@lurkloot/shared/messages";
+import type { NotificationSetupProblem, NotificationTestResult } from "@lurkloot/shared/messages";
 import type { EngineSettings } from "@lurkloot/shared/models";
 import { abortableDelay } from "../core/abort";
 import { NOTIFICATION_ADAPTERS } from "../notifications/registry";
@@ -100,14 +100,27 @@ interface ChannelState {
   testGeneration: number;
 }
 
+const PROBLEM_LABELS: Record<NotificationSetupProblem, string> = {
+  access: "check its credentials",
+  destination: "check its destination",
+  redirect: "its address redirects",
+};
+
+// Why a message was not delivered, for a diagnostic: the status, and what to
+// check where the answer said it.
 function failureLabel(outcome: NotificationDeliveryOutcome): string {
   switch (outcome.kind) {
     case "timeout":
       return "timed out";
     case "network":
       return "network error";
+    case "unauthorized":
+    case "rejected":
     case "unavailable":
-      return `status=${outcome.status}`;
+      return [
+        ...(outcome.status === undefined ? [] : [`status=${outcome.status}`]),
+        ...(outcome.problem ? [PROBLEM_LABELS[outcome.problem]] : []),
+      ].join(", ");
     default:
       return outcome.kind;
   }
@@ -394,12 +407,12 @@ export function createNotifications<S extends EngineSettings>(
           state.rejectedIdentity = item.channel.identity;
           diagnosticEvent(
             "warn",
-            `${label} rejected the notification and will not be used until its setup changes or a test message succeeds (status=${outcome.status})`,
+            `${label} rejected the notification and will not be used until its setup changes or a test message succeeds (${failureLabel(outcome)})`,
           );
           return;
         case "rejected":
           settled(state, item.notification);
-          diagnosticEvent("warn", `${label} rejected the notification (status=${outcome.status})`);
+          diagnosticEvent("warn", `${label} rejected the notification (${failureLabel(outcome)})`);
           return;
         case "rate_limited":
           if (!last && outcome.retryAfterMs <= SHORT_RETRY_AFTER_MS) {
@@ -543,21 +556,21 @@ export function createNotifications<S extends EngineSettings>(
         if (current()) state.rejectedIdentity = channel.identity;
         diagnosticEvent(
           "warn",
-          `${label} test message was rejected; it will not be used until its setup changes or a test message succeeds (status=${outcome.status})`,
+          `${label} test message was rejected; it will not be used until its setup changes or a test message succeeds (${failureLabel(outcome)})`,
         );
-        return { ok: false, reason: "unauthorized", ...statusOf(outcome) };
+        return { ok: false, reason: "unauthorized", ...answerOf(outcome) };
       case "rate_limited": {
         const retryAfterSeconds = Math.ceil(outcome.retryAfterMs / 1000);
         diagnosticEvent(
           "warn",
           `${label} test message was rate limited (retry after ${retryAfterSeconds}s)`,
         );
-        return { ok: false, reason: "rate_limited", ...statusOf(outcome), retryAfterSeconds };
+        return { ok: false, reason: "rate_limited", ...answerOf(outcome), retryAfterSeconds };
       }
       case "rejected":
       case "unavailable":
-        diagnosticEvent("warn", `${label} test message failed (status=${outcome.status})`);
-        return { ok: false, reason: outcome.kind, ...statusOf(outcome) };
+        diagnosticEvent("warn", `${label} test message failed (${failureLabel(outcome)})`);
+        return { ok: false, reason: outcome.kind, ...answerOf(outcome) };
       case "network":
       case "timeout":
         diagnosticEvent("warn", `${label} test message failed (${failureLabel(outcome)})`);
@@ -596,6 +609,13 @@ export function createNotifications<S extends EngineSettings>(
   };
 }
 
-function statusOf(outcome: { status?: number }): { status?: number } {
-  return outcome.status === undefined ? {} : { status: outcome.status };
+// What the service's answer adds to a failed test's result.
+function answerOf(outcome: {
+  status?: number;
+  problem?: NotificationSetupProblem;
+}): Pick<Extract<NotificationTestResult, { ok: false }>, "status" | "problem"> {
+  return {
+    ...(outcome.status === undefined ? {} : { status: outcome.status }),
+    ...(outcome.problem ? { problem: outcome.problem } : {}),
+  };
 }

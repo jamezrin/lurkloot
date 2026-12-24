@@ -81,6 +81,11 @@ const MUTATIONS: Record<string, unknown> = {
   },
   "notifications.discord.webhookUrl":
     "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456",
+  "notifications.ntfy.topicUrl": "https://ntfy.example/drops-4711",
+  "notifications.ntfy.accessToken": "tk_AbCdEf0123456789AbCdEf0123456",
+  "notifications.telegram.botToken": "123456789:AbCdEfGhIjKlMnOpQrStUvWxYz012345678",
+  "notifications.telegram.chatId": "-1001234567890",
+  "notifications.webhook.url": "https://hooks.example/lurkloot?key=1",
   "platform.twitch.enabled": false,
   "platform.twitch.watchSourcePriority": ["watchlist", "drops", "nopixel", "fortnite", "alienware"],
   "platform.twitch.watchlistChannels": ["alpha", "beta", "gamma"],
@@ -666,6 +671,38 @@ async function change(
   await store.save(account, settings);
   return settings;
 }
+
+// An older version refuses a config with a channel it does not know, even an
+// empty one, so a channel nobody set up must not appear in the file (#1450).
+describe.each([
+  ["old", BASE_CONFIG],
+  ["old, from an older version", '{ "settings": { "pollIntervalMinutes": 5 } }'],
+  [
+    "old, from an older version, with Discord",
+    `{ "settings": { "notifications": { "discord": { "webhookUrl": "${WEBHOOK}" } } } }`,
+  ],
+  ["accounts", ACCOUNTS_CONFIG],
+])("notification channels in a config of the %s layout", (_layout, text) => {
+  const channels = () => Object.keys(readRaw().settings.notifications ?? {});
+
+  it("are written only once they are used", async () => {
+    writeFileSync(configPath, text, "utf8");
+    const before = channels();
+    const store = createAccountsConfigStore(configPath);
+    await change(store, TWITCH, (settings) => {
+      settings.pollIntervalMinutes = 20;
+    });
+    expect(channels()).toEqual(before);
+    await change(store, TWITCH, (settings) => {
+      settings.notifications.discord.webhookUrl = WEBHOOK.replace("1234", "4321");
+    });
+    expect(channels()).toEqual(["discord"]);
+    await change(store, TWITCH, (settings) => {
+      settings.notifications.ntfy.topicUrl = "https://ntfy.example/drops-4711";
+    });
+    expect(channels()).toEqual(["discord", "ntfy"]);
+  });
+});
 
 describe.each([
   ["old", BASE_CONFIG],

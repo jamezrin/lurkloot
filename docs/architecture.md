@@ -2962,9 +2962,10 @@ engine, the popup and the CLI read the same answer.
 
 The CLI hosts (`run`, `serve` and its app, Docker, the desktop app) can send the alerts
 `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` emit to notification channels besides
-the host's own notification port. Discord (a channel webhook) is the only channel shipped. There are
-no separate toggles: reward earned, a manual claim, a Kick challenge reward, no drops left and the
-problem alerts (see "Problem alerts") reach every configured channel exactly when they reach the host's own notification port. The extensions
+the host's own notification port: Discord (a channel webhook), ntfy, Telegram (a bot) and a JSON
+webhook (#1450). There are no separate toggles: reward earned, a manual claim, a Kick challenge
+reward, no drops left and the problem alerts (see "Problem alerts") reach every configured channel
+exactly when they reach the host's own notification port. The extensions
 declare no `notificationChannels` capability and pass no `notifications` port, show no channel
 settings, and their manifests and store listings are unchanged; a configured channel stored there
 is reported once as unsupported (`notifications.<id>`).
@@ -2972,16 +2973,33 @@ is reported once as unsupported (`notifications.<id>`).
 A channel has two halves, a spec (config) and an adapter (sending), joined by its id:
 
 - **Spec.** `@lurkloot/shared/notificationChannels` registers one `NotificationChannelSpec` per
-  id in `NOTIFICATION_CHANNELS`: the defaults, the fields (each a `secret` with a max length,
-  placeholder, optional `env` variable and literal `invalidKey`), the literal locale keys for its
-  title, description and refused setup, a strict `parse` that returns the canonical config or
-  `{ field, message }` issues that never quote the value, `isConfigured`, and a `secretPattern`
-  the diagnostics redaction drops. Settings nest per channel, `EngineSettings.notifications:
-  { discord: { webhookUrl } }`; `parseNotificationSettings` rejects an unknown channel or field
-  and `normalizeNotificationSettings` keeps what parses. Every secret field is a credential:
-  `UNEXPORTED_SETTING_KEYS` keeps the whole block out of settings exports and imports,
-  `notificationSecrets` feeds the diagnostics secret list, `validate-config` masks the fields, and
-  CLI errors name the setting, never the value.
+  id in `NOTIFICATION_CHANNELS`: the defaults, the fields (each `secret`, or `plain` for a value
+  that opens nothing by itself such as a Telegram chat ID, with a max length, placeholder,
+  optional `env` variable and literal `invalidKey`; `optional` when the channel works without it),
+  the literal locale keys for its title, description, refused credentials and refused destination,
+  a strict `parse` that returns the canonical config or `{ field, message }` issues that never
+  quote the value, `isConfigured`, and a `secretPattern` the diagnostics redaction drops.
+  `ownServer` marks a channel whose server the user picks. Settings nest per channel,
+  `EngineSettings.notifications: { discord: { webhookUrl } }`; `parseNotificationSettings` rejects
+  an unknown channel or field and `normalizeNotificationSettings` keeps what parses. Every secret
+  field is a credential: `UNEXPORTED_SETTING_KEYS` keeps the whole block out of settings exports
+  and imports, `notificationSecrets` feeds the diagnostics secret list, `validate-config` masks the
+  fields, and CLI errors name the setting, never the value. The address of a user's own server has
+  no pattern to redact by, so `serveLoop` also adds the secrets of every settings load to the
+  diagnostics secret list, for one saved after the start.
+- **A secret stays with its server.** A secret that goes to an address the user enters names that
+  address's field in `sentTo` (the ntfy access token), and the spec's `destination` gives the
+  server, its origin. When a patch changes a channel's destination, or clears it, and does not set
+  that secret itself, `withoutMovedSecrets` removes it. The control plane never sends a stored
+  secret back, so this is what keeps whoever can edit the address from having the token sent to a
+  server of their own. `applyCliSettingsPatch` (`packages/cli/src/settingsStore.ts`), which every
+  settings change `serve` takes goes through, is the one place that applies it; the UI only says
+  that it happened. The settings hub writes a changed channel as a whole, so an address is never
+  saved beside a token it was not set with. The host cannot see an address whose save failed, or
+  is still queued: `NotificationChannelSettings` keeps that address in its field, says that it was
+  not saved, and sends it along with a token typed beside it, never the token alone. One limit
+  stays: settings have no revision a save could name, so when another client moves the address
+  after this one last read it, a token typed here goes to the new address.
 - **Adapter.** `packages/core/src/notifications/` holds the contract (`types.ts`), the adapters
   (`adapters/<id>.ts`) and the registry (`registry.ts`, typed so each id has exactly one
   adapter). `NotificationAdapter.configure(settings)` is synchronous and pure: it parses its own
@@ -2989,8 +3007,17 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   or a `ConfiguredChannel`, an `identity` (the setup the unauthorized latch is keyed on) and
   `notify(notification, { fetch, signal })`. `notify` gets the notification as a typed
   `EngineNotification` (a union discriminated on `type`, with the reward details on the reward
-  types) and answers a `NotificationDeliveryOutcome` classified by status and error name only;
-  it never reads an error's message. It never retries, pauses or dedupes; the owner does.
+  types) and answers a `NotificationDeliveryOutcome`. It never retries, pauses or dedupes; the
+  owner does. An outcome's kind decides what the owner does next; its optional `problem`
+  (`access`, `destination` or `redirect`) is only for the user, and says what to check.
+- **Request and content.** Every adapter sends through `postNotification` (`request.ts`): a JSON
+  POST with no credentials or referrer, an 8 s timeout, and `redirect: "manual"`, since a
+  followed redirect would take the alert, and a token in a header or in the address, to a server
+  the user did not enter. A redirect is `unavailable` with the problem `redirect`. Errors are
+  classified by name only, because a message can quote the URL, and an answer is read only when an
+  adapter asks for it, up to 64 KB. No status or body text reaches the user besides the status
+  number. `notificationContent` (`content.ts`) turns an alert into clamped parts by what it
+  carries, never by its `type`, so a new type of alert needs no change in any channel.
 - **Owner.** `packages/core/src/background/notifications.ts`, the only reader of the
   `notifications` port's `fetch`. Before the first await, `notify` reads the optional `accountName`
   from the host once for both the local alert and channel delivery. The CLI supplies the current
@@ -3018,12 +3045,19 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   control plane's allow-list, which answers 400 `invalid_message` for an unknown id) sends a
   fixed test message past the dedupe, any pause and the latch, but within the request limit (it
   answers `rate_limited` once that is spent), and answers `NotificationTestResult`: `{ ok: true }`
-  or `{ ok: false, reason }`.
+  or `{ ok: false, reason, status?, problem? }`. A channel with a server of the user's choice lets
+  whoever controls the control plane send this fixed message to any address the host can reach,
+  its own network included, and learn the status, the problem, a 429's wait (`retryAfterSeconds`),
+  and a refused connection (`network`) from one that got no answer (`timeout`), which the time the
+  answer takes would tell anyway. It never answers with what the server said.
 - **CLI environment.** A spec field with an `env` variable (Discord's
   `LURKLOOT_DISCORD_WEBHOOK_URL`) can be set from the environment (`packages/cli/src/notificationEnv.ts`).
   It is validated at startup and wins over `config.json`: `withNotificationEnvOverride` lays it
   over the settings store, so loads report it, saves keep the file's value, and a patch that would
-  change or clear it is `unrepresentable` (400). `GET /v1/accounts` lists only the field names per
+  change or clear it is `unrepresentable` (400). A `sentTo` secret and its address come from the
+  same place: the secret's variable alone is refused at startup, and the address's variable alone
+  leaves the secret blank and read-only, whatever `config.json` has. `notificationConfigWarnings`
+  names such an unused token, and a channel that is only partly set up. `GET /v1/accounts` lists only the field names per
   channel (`notificationChannels.<id>.environmentFields`), which the app passes to the popup as
   `hostManagedNotificationFields`.
 - **Control plane.** No answer of `lurkloot serve` carries a secret field, wherever it is stored
@@ -3034,11 +3068,13 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   save that leaves the field out keeps it, a new value replaces it and `""` removes it. Send test
   loads the stored setup itself and needs no value from the app.
 - **UI.** The settings registry adds `general.notifications.<id>` for each channel, guarded by
-  the `notificationChannels` capability. `NotificationChannelSettings` draws it from the spec: a
-  masked input per field (read-only when host-managed; a stored field the host did not send shows
-  `STORED_SECRET_MASK`, which is never saved), validated through `parse`, saved on blur or
-  Enter as a patch of the changed field only, and one Send test button for the saved setup with
-  the result inline (the generic copy names the channel by its `label`); the app's toast skips it.
+  the `notificationChannels` capability. `NotificationChannelSettings` draws it from the spec: an
+  input per field, masked when it is secret (read-only when host-managed; a stored field the host
+  did not send shows `STORED_SECRET_MASK`, which is never saved), validated through `parse`, saved
+  on blur or Enter as a patch of the changed field only, and one Send test button for the saved
+  setup with the result inline; the app's toast skips it. The result's `problem` picks the copy
+  that says what to fix, then its reason, with copy of its own for an `ownServer` channel. A
+  snapshot that arrives while another field is being edited leaves that field's draft alone.
 
 Discord specifically (`packages/shared/src/notificationChannels/discord.ts`,
 `packages/core/src/notifications/adapters/discord.ts`): the URL must be `https://` on
@@ -3049,24 +3085,47 @@ container in the platform's brand color, Discord's own for the test message; a h
 platform and title, the text, and a small line with the account name, game and "Ends"/"Ended" and a relative
 timestamp of the campaign's end; the drop's image as a thumbnail, else the game's box art, with
 "drop · game" as its alt text) with `allowed_mentions` empty and every Markdown character escaped,
-and posts it with `redirect: "error"`, no credentials or referrer, and an 8 s timeout. A 401 or
+and posts it to the webhook. A 401 or
 404 is `unauthorized`; a 403 is `unavailable`, because Discord's edge answers it for a temporary
 block of the host's address, which must back off and recover instead of latching the channel off.
+
+The others (#1450), each in `packages/shared/src/notificationChannels/<id>.ts` and
+`packages/core/src/notifications/adapters/<id>.ts`:
+
+- **ntfy** takes a topic URL (`<origin>/<topic>`; a server is always at the root of its host, and
+  ntfy.sh is always read as https) and an optional access token, and publishes as JSON to the origin with the token as a bearer
+  header. A 401, a 403 with an ntfy error code and a topic name it refuses latch the channel off.
+  Any other 403, and a 404, can come from a proxy in front of the server, so they back off. A 2xx
+  that is not a published message is not a delivery.
+- **Telegram** calls `sendMessage` on `api.telegram.org` with the token in the path, so no part of
+  the URL leaves the adapter. It sends no `parse_mode`, splits mentions with an invisible
+  character and turns link previews off. A 400 that names the chat, and a 403, are a refused
+  destination; a 401 or 404 is a refused token. The wait of a 429 is in the body.
+- **JSON webhook** posts `{ version: 1, type, platform?, account?, title, text }` (`WebhookBody`) to
+  any http or https address. The body and the `NotificationType` names are public and documented
+  in the user guide: a field or type may be added, and a rename or removal needs a new version. A
+  401 or 410 latches the channel off; a 403, 404 or 405 backs off, because the user's own server
+  may only be starting.
 
 To add a channel: its config type and spec in `packages/shared/src/notificationChannels/<id>.ts`,
 its id in `NotificationChannelId` and its entry in `NotificationSettings` and
 `NOTIFICATION_CHANNELS`; its adapter in `packages/core/src/notifications/adapters/<id>.ts` and its
 entry in the adapter registry; its title, description, refused-setup and invalid-field locale keys
-in all 18 catalogs. The owner, the reporting, the control plane, the CLI environment handling and
+in all 18 catalogs; the subpath exports of both packages; and its place in `defaultConfigJsonc`,
+`compose.yaml`, the CLI README and the guide's notifications page. The owner, the reporting, the control plane, the CLI environment handling and
 the settings UI need no change; `coreBoundary.test.ts` checks that the owner, the notification
-types and the reporting never name a channel.
+types, the shared request and content and the reporting never name a channel, that every adapter
+sends through `postNotification`, and that none chooses by an alert's type.
 
-`packages/extension/tests/notificationChannels.test.ts` covers the specs and the settings block;
-`discordAdapterMessage.test.ts` and `discordAdapterDelivery.test.ts` the Discord adapter;
+`packages/extension/tests/notificationChannels.test.ts` and `notificationChannelSpecs.test.ts` cover
+the specs, the settings block and `withoutMovedSecrets`; `notificationRequest.test.ts` the shared
+request; `discordAdapterMessage.test.ts`, `discordAdapterDelivery.test.ts`, `ntfyAdapter.test.ts`,
+`telegramAdapter.test.ts` and `webhookAdapter.test.ts` the adapters;
 `backgroundController/notifications.test.ts` the owner's bounds through a fake adapter and
 Discord's parity through the controller; `notificationChannelSettingsView.test.tsx` the settings
 view, with a fake two-field channel; `packages/cli/tests/notifications.test.ts` the config, the
-environment and the store.
+environment, the store, and a token that must not follow its address, from the message to the
+next request of every account.
 
 ### Problem alerts (#1449)
 

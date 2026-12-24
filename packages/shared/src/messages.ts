@@ -139,12 +139,19 @@ export type NotificationTestFailure =
   | "network"
   | "timeout";
 
+// What about a channel's setup the user should check, when the service's answer
+// says it (#1450): the credentials or what they allow, where the message goes
+// (the chat, the topic or the address), or an address that redirects, which is
+// never followed.
+export type NotificationSetupProblem = "access" | "destination" | "redirect";
+
 // The reply to `testNotificationChannel`.
 export type NotificationTestResult =
   | { ok: true }
   | {
       ok: false;
       reason: NotificationTestFailure;
+      problem?: NotificationSetupProblem;
       status?: number;
       retryAfterSeconds?: number;
     };

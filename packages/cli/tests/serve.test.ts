@@ -823,7 +823,12 @@ describe("the list of accounts", () => {
           deviceLogin: null,
         },
       ],
-      notificationChannels: { discord: { environmentFields: [] } },
+      notificationChannels: {
+        discord: { environmentFields: [] },
+        ntfy: { environmentFields: [] },
+        telegram: { environmentFields: [] },
+        webhook: { environmentFields: [] },
+      },
       deviceLogins: { twitch: null, kick: null },
     });
     // It picks safe fields only, never the platform's user id.
