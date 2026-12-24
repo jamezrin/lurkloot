@@ -2786,7 +2786,9 @@ out. It is the only writer of `SchedulerState.problemAlerts`.
 - **Start.** Two refused checks at least `SIGN_OUT_SETTLE_MS` (10 minutes) apart with no accepted one
   between them, for an account a check once found signed in. An account that never was has no
   `account` in its record and never alerts. With no record yet (an install that just updated), the
-  last check or `campaignAccounts` tells that there was a sign-in. The first refusal is taken from
+  last check or `campaignAccounts` tells that there was a sign-in. `campaignAccounts` outlives a
+  sign-out, so it counts only for `invalid_credentials`. A browser install that updates after its
+  cookie disappeared is therefore not told: the cookie does not show who ended the session. The first refusal is taken from
   auth health once the next check does not contradict it, so a platform whose checks pass while its
   other requests are rejected costs no extra saves.
 - **End.** An accepted check from another account ends the problem at once, and one from the same
@@ -2805,7 +2807,11 @@ out. It is the only writer of `SchedulerState.problemAlerts`.
 - **Failed delivery.** The alert is `standing`: a notification channel that fails to deliver it, or drops
   it, owes it until it is delivered or the service refuses it for good. While the problem stands,
   the commit hook sends it again to the channels that owe it, and to nothing else, a minute after
-  the failure and then twice as long each time, up to an hour. `undelivered` in the record mirrors
+  the failure and then twice as long each time, up to an hour. Whether it stands is asked of the
+  stored state right before the resend: a sign-in alert goes out only on a commit that brings a new
+  refusal, so never on the old answer after a restart or a switch-on, and a farming-stopped alert only
+  while its flag is set. If the user changed the channel's setup meanwhile, such as the webhook
+  address, the owed alert goes to the new one. `undelivered` in the record mirrors
   what is owed. It is written when that changes, not per try, so a restart during the outage still
   sends the alert.
 - **Restart.** The record is saved before the alert is sent. A process that stops between the two, or

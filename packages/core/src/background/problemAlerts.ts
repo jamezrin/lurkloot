@@ -6,7 +6,13 @@ import {
   type SchedulerState,
 } from "@lurkloot/shared/models";
 import type { EngineNotification } from "../notifications/types";
-import { observeProblems, type ProblemAlert, type ProblemContext } from "../core/problemAlerts";
+import {
+  isNewRefusal,
+  observeProblems,
+  problemStands,
+  type ProblemAlert,
+  type ProblemContext,
+} from "../core/problemAlerts";
 import { type ControllerSlices, lateBound } from "./context";
 import { platformLabel } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
@@ -140,7 +146,15 @@ export function bindProblemAlerts<S extends EngineSettings>(
   }
 
   // Sends what a channel still owes, and mirrors what is owed into the record.
-  async function followDeliveries(platform: Platform, state: SchedulerState): Promise<void> {
+  //
+  // An alert must not go out about a problem that is over. A sign-in is judged
+  // only by a commit that brings a new refusal: any other one (a restart, the
+  // platform switched on, a check that starts) still carries the old answer.
+  async function followDeliveries(
+    platform: Platform,
+    previous: SchedulerState,
+    state: SchedulerState,
+  ): Promise<void> {
     const record = state.problemAlerts?.[platform];
     if (!restored.has(platform)) {
       restored.add(platform);
@@ -151,12 +165,23 @@ export function bindProblemAlerts<S extends EngineSettings>(
     for (const alert of PROBLEM_ALERTS) {
       const key = keyOf(alert, platform, record);
       if (!key || !undeliveredNotification(key).due) continue;
-      // Told, and accepted again for now: wait to see which one it is.
-      if (alert === "sign_in_needed" && record.refusedSince === undefined) continue;
       const settings = await ports.storage.loadSettings();
-      if (!settings.notifyProblems) forgetUndelivered(key);
-      else if (settings.platform[platform].enabled)
-        resendNotification(settings, await notificationOf(platform, alert, key, record));
+      const context = contextOf(settings, platform);
+      if (
+        !settings.notifyProblems
+        || (alert === "farming_stopped" && !context.criticalFailurePromptEnabled)
+      ) {
+        forgetUndelivered(key);
+        continue;
+      }
+      if (alert === "sign_in_needed" && !isNewRefusal(previous, state, platform, context)) continue;
+      // `state` is from before observe() saved what this commit means, and later
+      // commits may have ended the problem since: ask the stored state.
+      const latest = await ports.storage.loadState();
+      const stored = latest.problemAlerts?.[platform];
+      if (!stored || keyOf(alert, platform, stored) !== key) continue;
+      if (problemStands(alert, stored, latest, platform, context))
+        resendNotification(settings, await notificationOf(platform, alert, key, stored));
     }
     flushNotifications();
     if (jsonEquivalent(record.undelivered, undeliveredOf(platform, record))) return;
@@ -211,7 +236,7 @@ export function bindProblemAlerts<S extends EngineSettings>(
       });
       if (!jsonEquivalent(stored, record))
         await observe(platform, previous, state, await ports.storage.loadSettings());
-      await followDeliveries(platform, state);
+      await followDeliveries(platform, previous, state);
     }
   });
 }

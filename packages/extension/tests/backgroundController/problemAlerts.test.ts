@@ -239,6 +239,25 @@ describe("sign-in alerts", () => {
     }
   });
 
+  // The stored campaigns still name an account the user left long ago.
+  it.each<PlatformAuthHealth["status"]>(["missing_credentials", "checking", "unavailable"])(
+    "does not alert after an update whose cookie is gone, last seen as %s",
+    async (status) => {
+      const test = setup(
+        {},
+        {
+          checkCredentialAvailability: async () => ({ status: "missing" }),
+          initialState: mergeSchedulerState({
+            campaignAccounts: { twitch: "1" },
+            authHealth: { ...DEFAULT_STATE.authHealth, twitch: { status } },
+          }),
+        },
+      );
+      await test.run(accepted, 60);
+      expect(test.alerts()).toEqual([]);
+    },
+  );
+
   it("neither repeats nor forgets across a restart", async () => {
     const first = setup();
     await first.run(accepted, 1);
@@ -522,6 +541,119 @@ describe("alerts a channel could not deliver", () => {
     const requests = off.requests();
     await off.run(refused, 90);
     expect(off.requests()).toBe(requests);
+  });
+
+  // Every length up to past the second retry, so that the check that ends the
+  // problem falls on the minute a retry is due as well as beside it.
+  const outages = Array.from({ length: 10 }, (_, index) => 11 + index);
+
+  it.each<[string, Answer]>([
+    ["the same account", accepted],
+    ["another account", other],
+  ])("never sends it on the check that accepts %s", async (_name, answer) => {
+    for (const minutes of outages) {
+      const test = withChannel(offline);
+      await test.run(accepted, 1);
+      await test.run(refused, minutes);
+      test.answerWith(works);
+      const before = test.requests();
+      await test.run(answer, 20);
+      expect(test.requests() - before, `${minutes} minutes`).toBe(0);
+    }
+  });
+
+  it("never sends it after a restart whose first check is accepted", async () => {
+    for (const startup of [false, true]) {
+      for (const minutes of outages.slice(2, 6)) {
+        const first = withChannel(offline);
+        await first.run(accepted, 1);
+        await first.run(refused, minutes);
+        expect(first.env.state.problemAlerts?.twitch).toHaveProperty("undelivered");
+
+        const second = withChannel(works, reloaded(first.env.state));
+        if (startup) {
+          await second.run(accepted, 0);
+          await second.env.controller.handleStartup();
+          await second.settle();
+        }
+        await second.run(accepted, 20);
+        expect(second.requests(), `${minutes} minutes`).toBe(0);
+      }
+    }
+  });
+
+  it("never sends it after the platform was off and the sign-in works again", async () => {
+    for (const minutes of outages) {
+      const test = withChannel(offline);
+      await test.run(accepted, 1);
+      await test.run(refused, minutes);
+      await test.setEnabled("twitch", false);
+      test.answerWith(works);
+      vi.setSystemTime(Date.now() + 2 * 60 * MINUTE);
+      const before = test.requests();
+      await test.run(accepted, 0);
+      await test.setEnabled("twitch", true);
+      await test.run(accepted, 20);
+      expect(test.requests() - before, `${minutes} minutes`).toBe(0);
+    }
+  });
+
+  it("does not send it when a check starts, only when one is refused", async () => {
+    const test = withChannel(offline);
+    await test.run(accepted, 1);
+    await test.run(refused, 13);
+    test.answerWith(works);
+    vi.setSystemTime(Date.now() + 2 * 60 * MINUTE);
+    const before = test.requests();
+    await test.env.controller.invalidateAuthHealth("twitch");
+    await test.settle();
+    expect(test.requests()).toBe(before);
+    await test.run(refused, 3);
+    expect(test.requests()).toBe(before + 1);
+  });
+
+  it("never sends it after the user signed the account out in the CLI", async () => {
+    for (const minutes of outages) {
+      let availability: CredentialAvailability = { status: "available" };
+      let answer = offline;
+      const test = setup(
+        { notifications: { discord: { webhookUrl: WEBHOOK } } },
+        {
+          capabilities: { browserTabs: false },
+          checkCredentialAvailability: async () => availability,
+          notificationFetch: async () => answer(),
+          wait: async () => undefined,
+        },
+      );
+      await test.run(accepted, 1);
+      await test.run(refused, minutes);
+      availability = { status: "missing" };
+      answer = works;
+      const requests = test.env.deps.notificationFetch!.mock.calls;
+      const before = requests.length;
+      await test.run(accepted, 20);
+      expect(requests.length - before, `${minutes} minutes`).toBe(0);
+    }
+  });
+
+  it("never sends a farming-stopped alert once its flag was dismissed", async () => {
+    const test = withChannel(offline);
+    vi.mocked(test.env.twitch.refreshCampaigns).mockRejectedValue(new Error("no"));
+    await test.run(accepted, 2 * 60);
+    expect(test.env.state.problemAlerts?.twitch).toHaveProperty("undelivered");
+    const flagged = reloaded(test.env.state);
+    // Dismissed as the first thing after a restart (due at once), and late.
+    for (const wait of [0, 2 * 60]) {
+      const next = withChannel(works, reloaded(flagged));
+      vi.setSystemTime(Date.now() + wait * MINUTE);
+      await next.env.controller.handleMessage({
+        type: "dismissCriticalFailure",
+        platform: "twitch",
+      });
+      await next.settle();
+      await next.run(accepted, 20);
+      expect(next.requests()).toBe(0);
+    }
   });
 
   it("sends it after a restart during the outage, without a second OS notification", async () => {

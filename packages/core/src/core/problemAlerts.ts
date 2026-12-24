@@ -84,9 +84,12 @@ export function observeProblems(
   const refused = isRefused(health, context);
   // An account that was signed in before this version kept a record counts too:
   // the last check says so, or the account its stored campaigns belong to does.
+  // The latter outlives a sign-out, so it counts only for a refused credential:
+  // one that is missing may be an account the user left long ago.
   const campaignAccount = state.campaignAccounts?.[platform];
   if (!next.account && before.status === "healthy") next.account = accountOf(before);
-  else if (!record && campaignAccount) next.account = { id: campaignAccount };
+  else if (!next.account && campaignAccount && health.status === "invalid_credentials")
+    next.account = { id: campaignAccount };
 
   let alert: ProblemAlert | undefined;
   if (!context.enabled) {
@@ -123,6 +126,38 @@ export function observeProblems(
     record: Object.keys(next).length > 0 ? next : undefined,
     ...(alert ? { alert } : {}),
   };
+}
+
+// Whether the last check in `state` refused the sign-in, and was made since `previous`.
+export function isNewRefusal(
+  previous: SchedulerState,
+  state: SchedulerState,
+  platform: Platform,
+  context: ProblemContext,
+): boolean {
+  const health = state.authHealth[platform];
+  return isRefused(health, context) && health.checkedAt !== previous.authHealth[platform].checkedAt;
+}
+
+// Whether the problem an earlier alert told about is still there in `state`.
+export function problemStands(
+  alert: ProblemAlert,
+  record: PlatformProblemAlerts,
+  state: SchedulerState,
+  platform: Platform,
+  context: ProblemContext,
+): boolean {
+  if (!context.enabled) return false;
+  if (alert === "farming_stopped") {
+    const flag = flagId(state, platform);
+    return flag !== undefined && flag === record.toldFailure;
+  }
+  // Without refusedSince it was accepted since, and may only be a relapse.
+  return (
+    record.signInToldAt !== undefined
+    && record.refusedSince !== undefined
+    && isRefused(state.authHealth[platform], context)
+  );
 }
 
 function isRefused(health: PlatformAuthHealth, context: ProblemContext): boolean {
