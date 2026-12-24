@@ -1194,8 +1194,27 @@ export class KickAdapter implements PlatformAdapter {
           categoryId: actualCategoryId ?? channel.categoryId,
         },
       };
-    } catch {
+    } catch (pageError) {
       signal?.throwIfAborted();
+      // Kick sends the same 404 body for a channel route it does not have, so
+      // only the page's own 404 confirms the channel is gone. That is an
+      // answer, not missing evidence: one mistyped or deleted Watchlist channel
+      // must not fail the whole refresh.
+      if (isNotFoundError(originalError) && isNotFoundError(pageError)) {
+        diagnostic(
+          this.emit,
+          "debug",
+          `Kick channel ${channel.username} does not exist; treating it as offline`,
+          "kick",
+        );
+        const expectedCategoryId = campaign ? campaign.categoryId : channel.categoryId;
+        return {
+          live: false,
+          categoryMatches: !expectedCategoryId,
+          reason: "Kick channel does not exist",
+          candidate: channel,
+        };
+      }
       if (requireComplete) throw new Error("Kick discovery channel evidence was incomplete");
       return {
         live: false,
@@ -1206,6 +1225,10 @@ export class KickAdapter implements PlatformAdapter {
       };
     }
   }
+}
+
+function isNotFoundError(error: unknown): boolean {
+  return isSafeFetchError(error) && error.failure.status === 404;
 }
 
 function kickInventoryRecords(input: unknown, keys: string[]): unknown[] | undefined {

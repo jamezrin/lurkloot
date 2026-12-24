@@ -13,6 +13,17 @@ on:
         description: The trusted candidate asset list excludes Android
         type: boolean
         default: false
+    # As with CRX signing, the protected job environment supplies the values.
+    secrets:
+      ANDROID_ALPHA_KEYSTORE:
+        required: false
+      ANDROID_ALPHA_PASSWORD:
+        required: false
+      # Direct Test builds resolve these in android-test only.
+      ANDROID_TEST_KEYSTORE:
+        required: false
+      ANDROID_TEST_PASSWORD:
+        required: false
     outputs:
       has_android:
         description: Whether this run requires an Android artifact
@@ -137,15 +148,25 @@ jobs:
           grep -F "package: name='com.jamezrin.lurkloot.$channel' versionCode='$code' versionName='$VERSION'" badging.txt
       - name: Sign and verify the channel certificate
         env:
-          KEYSTORE: ${{ secrets[inputs.version != '' && 'ANDROID_ALPHA_KEYSTORE' || 'ANDROID_TEST_KEYSTORE'] }}
-          KEY_PASSWORD: ${{ secrets[inputs.version != '' && 'ANDROID_ALPHA_PASSWORD' || 'ANDROID_TEST_PASSWORD'] }}
+          ALPHA_STORE: ${{ secrets.ANDROID_ALPHA_KEYSTORE }}
+          ALPHA_PASSWORD: ${{ secrets.ANDROID_ALPHA_PASSWORD }}
+          TEST_STORE: ${{ secrets.ANDROID_TEST_KEYSTORE }}
+          TEST_PASSWORD: ${{ secrets.ANDROID_TEST_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
+          case "$CHANNEL" in
+            alpha) store=$ALPHA_STORE; export KEY_PASSWORD="$ALPHA_PASSWORD" ;;
+            test) store=$TEST_STORE; export KEY_PASSWORD="$TEST_PASSWORD" ;;
+            *) exit 1 ;;
+          esac
+          unset ALPHA_STORE ALPHA_PASSWORD TEST_STORE TEST_PASSWORD
+          : "${store:?Missing signing keystore for $CHANNEL}" "${KEY_PASSWORD:?Missing signing password for $CHANNEL}"
           key="$RUNNER_TEMP/$CHANNEL.p12"
           trap 'rm -f "$key"' EXIT
-          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
-          unset KEYSTORE
+          printf '%s' "$store" | base64 --decode > "$key"
+          unset store
+          test -s "$key"
           signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$signer" sign --ks "$key" --ks-pass env:KEY_PASSWORD --ks-key-alias "$CHANNEL" \
             --out "$APK" unsigned/aligned.apk
