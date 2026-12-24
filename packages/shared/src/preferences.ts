@@ -37,6 +37,8 @@ export const SIDEBAR_STORAGE_KEY = "lurkloot.window.sidebar";
 // Whether a sidebar with the account switcher also shows the Twitch/Kick switch at
 // its top. Off by default: picking an account already picks its platform.
 export const PLATFORM_SWITCH_KEY = "popup:showPlatformSwitch";
+// The version whose "is out" notice was dismissed in the CLI's web app.
+export const DISMISSED_UPDATE_KEY = "popup:dismissedUpdate";
 
 // Resolve before mounting the frame to avoid flashing the viewport default.
 export async function readSidebar(
@@ -67,6 +69,7 @@ export interface UiPreferences {
   };
   collapsedSections?: Record<string, boolean>;
   platformSwitch?: boolean;
+  dismissedUpdate?: string;
 }
 
 export const PREFERENCE_FIELDS = {
@@ -78,4 +81,5 @@ export const PREFERENCE_FIELDS = {
   [APPEARANCE_KEY]: "appearance",
   [COLLAPSED_SETTINGS_SECTIONS_KEY]: "collapsedSections",
   [PLATFORM_SWITCH_KEY]: "platformSwitch",
+  [DISMISSED_UPDATE_KEY]: "dismissedUpdate",
 } as const satisfies Record<string, keyof UiPreferences>;

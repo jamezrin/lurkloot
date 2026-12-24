@@ -13,9 +13,9 @@ The extension uses the Twitch and Kick sessions already signed in to your browse
 - There is no Lurkloot account, no Lurkloot server and no analytics. Your settings, progress and activity stay in your browser.
 - It talks to Twitch and Kick directly. When you turn on [NoPixel](/guide/farming/nopixel) or [Alienware Arena](/guide/farming/alienware-arena), it also talks to that extension's own service, and only after your browser asks you for permission. That service gets the same viewer pass a Twitch extension normally gets. Depending on how your accounts are linked, it can tell who you are and update your rewards there. It never gets your Twitch or Kick login. For Alienware Arena, Lurkloot also reads Arena's public list of live streamers, without your Arena cookies.
 
-The desktop app also checks GitHub for updates, which you can turn off in its tray menu. See [Updates](/guide/desktop/using#updates).
+The desktop app also checks GitHub for updates, which you can turn off in its tray menu. See [Updates](/guide/desktop/using#updates). So does the CLI, and you can [turn that off](/guide/headless/config#checking-for-new-versions) too.
 
-The CLI and the desktop app can also send your reward and no-drops alerts to Discord, ntfy, Telegram or an address of your own, but only to what you set up yourself. Anyone who can read them there can see the account username when Lurkloot knows it. See [Send alerts to other apps](/guide/settings/notifications#what-stays-private).
+The CLI and the desktop app can also send your reward, no-drops and problem alerts to Discord, ntfy, Telegram or an address of your own, but only to what you set up yourself. Anyone who can read them there can see the account username when Lurkloot knows it. See [Send alerts to other apps](/guide/settings/notifications#what-stays-private).
 
 The [privacy policy](/privacy) has the full details.
 

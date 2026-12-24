@@ -39,6 +39,8 @@ LURKLOOT_DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/…
 
 If you downloaded `compose.yaml` before Lurkloot could send to ntfy, Telegram or a webhook, download it again, or add their variables under `environment` in yours. You can also set everything in the web app instead. See [Send alerts to other apps](/guide/settings/notifications).
 
+To stop Lurkloot from [checking for new versions](/guide/headless/config#checking-for-new-versions), add `LURKLOOT_UPDATE_CHECK=0` there the same way. A `compose.yaml` from before this setting does not pass it on. With one, add `LURKLOOT_UPDATE_CHECK: "0"` under `environment:` in that file instead.
+
 ## Without the web app
 
 Sign in first:
@@ -66,6 +68,8 @@ docker compose logs -f
 Without Compose, use `docker logs -f lurkloot`.
 
 ## Updating
+
+Lurkloot [tells you when a newer version is out](/guide/headless/overview#new-versions). To get it:
 
 ```bash
 docker compose pull && docker compose up -d

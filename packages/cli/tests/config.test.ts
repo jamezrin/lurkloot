@@ -53,6 +53,7 @@ function cliEnv(overrides?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     SA_TWITCH_DEVICE_ID: undefined,
     SA_TWITCH_CLIENT_ID: undefined,
     SA_KICK_SESSION_TOKEN: undefined,
+    LURKLOOT_UPDATE_CHECK: undefined,
     ...overrides,
   };
 }
@@ -1496,6 +1497,7 @@ describe("settings commands", () => {
       "transport",
       "storage",
       "uiPreferences",
+      "updateCheck",
       "authDir",
       "settings",
       "accounts",
@@ -1578,6 +1580,26 @@ describe("settings commands", () => {
       expect(warnings[0]).toContain("accounts.kick-3");
       expect(warnings[0]).toContain("lurkloot auth status");
       expect(warnings[0]).not.toContain("nightowl");
+    }
+  });
+
+  it("says whether it checks for new versions, by the setting and the variable", () => {
+    const checks = (env?: NodeJS.ProcessEnv) =>
+      JSON.parse(run(["validate-config"], env).stdout).updateCheck;
+    write({});
+    expect(checks()).toBe(true);
+    expect(checks({ LURKLOOT_UPDATE_CHECK: "0" })).toBe(false);
+    write({ updateCheck: false });
+    expect(checks()).toBe(false);
+    expect(checks({ LURKLOOT_UPDATE_CHECK: "1" })).toBe(false);
+  });
+
+  it("refuses to start with a check that is neither on nor off", () => {
+    write({});
+    for (const command of [["validate-config"], ["run"], ["serve", "--port", "0"]]) {
+      const result = runCli(configPath, command, { LURKLOOT_UPDATE_CHECK: "nope" });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toBe("LURKLOOT_UPDATE_CHECK must be 1 or 0\n");
     }
   });
 

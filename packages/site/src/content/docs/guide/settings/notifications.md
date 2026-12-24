@@ -1,6 +1,6 @@
 ---
 title: Send alerts to Discord, ntfy, Telegram or a webhook
-description: Have the desktop app or the CLI send reward and no-drops alerts to Discord, ntfy, Telegram or an address of your own.
+description: Have the desktop app or the CLI send reward, no-drops and problem alerts to Discord, ntfy, Telegram or an address of your own.
 sidebar:
   label: Alerts to other apps
   order: 6
@@ -18,8 +18,18 @@ They send the same alerts the **Notifications** settings turn on:
 | --- | --- |
 | **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. |
 | **No drops left** | Every active campaign on a platform is used up. When you farm [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick), only those count. |
+| **Problems** | An account needs to sign in again, or farming on a platform keeps failing. |
 
-Each alert names the platform and, when known, the username of the account that earned the reward or ran out of drops. Discord, ntfy and Telegram also show the game and when the campaign ends, when they are known. Discord adds the reward's picture, or the game's box art when the reward has none. So does ntfy, but only its Android app shows it, and only when it is a JPEG or PNG. Turning an alert off under **Notifications** stops it everywhere.
+Each alert names the platform and, when known, the username of the account it is about. For a reward, Discord, ntfy and Telegram also show the game and when the campaign ends, when they are known. Discord adds the reward's picture, or the game's box art when the reward has none. So does ntfy, but only its Android app shows it, and only when it is a JPEG or PNG. Turning an alert off under **Notifications** stops it everywhere.
+
+## When something needs you
+
+Problem alerts are useful where nobody has the app open, such as a server:
+
+- *Sign-in needed*: Twitch or Kick has refused the account's sign-in for about ten minutes. Sign in to that account again under **Accounts** in the app, or [from the command line](/guide/headless/sign-in). A network failure or an outage does not raise it, and neither does signing an account out yourself.
+- *Farming stopped working*: Lurkloot kept failing on that platform for a long time. Open the app, or read the log, to see what went wrong.
+
+Each problem is sent once, even if Lurkloot restarts. If a service could not take it, Lurkloot tries that service again while the problem lasts: after a minute at first, then less and less often, down to about once an hour. *Sign-in needed* also waits until Twitch or Kick has refused the sign-in once more, so it can take longer while they cannot be reached. Turning off **Problems** drops an alert that is still waiting. If the account is signed out and farming fails too, only *Sign-in needed* is sent.
 
 ## Set one up in the app
 
@@ -80,7 +90,7 @@ Each alert is one `POST` request with a body like this:
 | Field | What it holds |
 | --- | --- |
 | `version` | `1`. It only changes if a field is renamed or removed, or comes to mean something else. New fields can appear without a new version. |
-| `type` | What happened: `reward_earned` (a reward is ready), `reward_claimed`, `challenge_reward` (a Kick daily challenge), `no_drops_left`, or `test` from **Send test**. Later versions of Lurkloot can add more, so ignore the ones you do not know. |
+| `type` | What happened: `reward_earned` (a reward is ready), `reward_claimed`, `challenge_reward` (a Kick daily challenge), `no_drops_left`, `sign_in_needed` (an account needs to sign in again), `farming_stopped` (farming on a platform keeps failing), or `test` from **Send test**. Later versions of Lurkloot can add more, so ignore the ones you do not know. |
 | `platform` | `twitch` or `kick`. Left out of a test. |
 | `account` | The account's username. Left out when Lurkloot does not know it. |
 | `title` and `text` | The alert in words. Show them, but do not compare them: the wording can change. |
@@ -97,11 +107,14 @@ With `http://`, anyone on the way can read the alerts and the token. Use it only
 
 ## In the CLI
 
-The settings are under `notifications` in [`config.json`](/guide/headless/config). Fill in only the ones you use:
+The settings are under `notifications` in [`config.json`](/guide/headless/config), and the alerts are `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems`. Fill in only the services you use:
 
 ```jsonc title="config.json"
 {
   "settings": {
+    "notifyRewardEarned": true,
+    "notifyNoDropsLeft": true,
+    "notifyProblems": true,
     "notifications": {
       "discord": {
         "webhookUrl": "https://discord.com/api/webhooks/123456789012345678/your-webhook-token"
@@ -149,4 +162,4 @@ A variable takes precedence over `config.json` and is never written to it. While
 
 Each account can send up to 30 messages in 10 minutes to each service. If two accounts earn the same drop, each sends its own alert. Lurkloot skips repeat alerts for the same drop on the same account for 10 minutes. Kick daily challenge alerts are the exception: each claim is its own alert, so two matching ones can be sent within 10 minutes.
 
-If a service asks Lurkloot to slow down for five seconds or less on the first try, it waits and sends the same alert once more, unless that would go over the 30-message limit, in which case the alert is dropped. An alert is tried at most twice: a slow-down answer to the second try is not retried, and pauses sending like a longer wait does. If the service asks for a longer wait, that alert is not sent and sending pauses for at least a minute. If it cannot be reached, sending pauses and tries again later. Alerts raised during a pause are dropped rather than sent late in a burst. One service being down does not hold up the others. The CLI's log says when any of this happens.
+If a service asks Lurkloot to slow down for five seconds or less on the first try, it waits and sends the same alert once more, unless that would go over the 30-message limit, in which case the alert is dropped. An alert is tried at most twice: a slow-down answer to the second try is not retried, and pauses sending like a longer wait does. If the service asks for a longer wait, that alert is not sent and sending pauses for at least a minute. If it cannot be reached, sending pauses as well. Reward and no-drops alerts raised during a pause are dropped rather than sent late in a burst. Problem alerts are kept and [tried again](#when-something-needs-you). One service being down does not hold up the others. The CLI's log says when any of this happens.

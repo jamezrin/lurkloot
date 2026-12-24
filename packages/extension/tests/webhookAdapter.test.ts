@@ -70,6 +70,8 @@ describe("the webhook's body", () => {
       "reward_claimed",
       "challenge_reward",
       "no_drops_left",
+      "sign_in_needed",
+      "farming_stopped",
       "test",
     ] as const satisfies readonly NotificationType[];
     for (const type of published)

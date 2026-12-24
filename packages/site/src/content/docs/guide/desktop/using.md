@@ -42,7 +42,7 @@ If you turn it off in your system's own startup settings (*Task Manager → Star
 
 ## Get alerts in other apps
 
-The desktop app has no desktop notifications. It can tell you on Discord, ntfy or Telegram, or through your own webhook, when a reward is earned or there is nothing left to farm: see [Send alerts to other apps](/guide/settings/notifications).
+The desktop app has no desktop notifications. It can tell you on Discord, ntfy or Telegram, or through your own webhook, when a reward is earned, there is nothing left to farm, or an account needs to sign in again: see [Send alerts to other apps](/guide/settings/notifications).
 
 ## Your settings and sign-ins
 

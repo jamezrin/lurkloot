@@ -104,7 +104,7 @@ export async function startAccountControlPlane(
     | "readyOutput"
     | "diagnosticSecrets"
   > &
-    Pick<AccountRoutesOptions, "loadSettings" | "pauseAll"> &
+    Pick<AccountRoutesOptions, "loadSettings" | "pauseAll" | "availableUpdate"> &
     Pick<AuthFlowsOptions, "updateSettings"> &
     Partial<Pick<AuthFlowsOptions, "deleteSettings">> & {
       // What nothing deletes of an account that is removed.
@@ -185,6 +185,7 @@ export async function startAccountControlPlane(
         ...accountRoutes({
           supervisor,
           pauseAll: options.pauseAll,
+          availableUpdate: options.availableUpdate,
           loadSettings: options.loadSettings,
           describeCredentials: options.describeCredentials,
           registryAccounts: options.registryAccounts,
@@ -308,10 +309,11 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
               : stop.signal,
           }
         : {}),
-      startHost: (supervisor, preferences, pauseAll) =>
+      startHost: (supervisor, preferences, pauseAll, updates) =>
         startAccountControlPlane(supervisor, {
           binding,
           pauseAll,
+          availableUpdate: updates?.available,
           describeCredentials,
           registryAccounts,
           logger: runOptions.logger,

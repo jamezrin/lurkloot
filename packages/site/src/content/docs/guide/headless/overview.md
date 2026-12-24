@@ -38,10 +38,21 @@ Add `--help` to any command to see its options. With Docker, put the command aft
 - **It signs in with its own login.** It does not use a browser's session. See [Sign in to the CLI](/guide/headless/sign-in).
 - **It always watches in the background.** There is no video, no tab and no ads. If background watching stops counting, it keeps retrying rather than opening a tab.
 - **Campaign discovery depends on the Twitch sign-in.** Browser sign-in and imported credentials see every campaign. Code sign-in only sees campaigns you have already started, plus those it finds on live channels of the games you list.
-- **No desktop notifications.** Claims and other events go to its log, and to Activity in its app. It can send reward and no-drops alerts to Discord, ntfy, Telegram or an address of your own: see [Send alerts to other apps](/guide/settings/notifications).
+- **No desktop notifications.** Claims and other events go to its log, and to Activity in its app. It can send reward, no-drops and problem alerts to Discord, ntfy, Telegram or an address of your own: see [Send alerts to other apps](/guide/settings/notifications).
 - **Some settings do not exist.** Anything about tabs, pausing while you watch, and auto-start. See [All settings](/guide/settings/reference).
 
 The full list is in [Ways to run Lurkloot](/guide/getting-started/ways-to-run).
+
+## New versions
+
+Lurkloot tells you when a newer version is out, but never installs it for you. `lurkloot run` and `lurkloot serve` write a line in their log, once for each version. [The web app](/guide/headless/app) also shows a small notice, where **View changes** opens what is new. Close the notice, and it stays away in that browser until the next version.
+
+To update:
+
+- **Docker:** pull the new image and start the container again. See [Updating](/guide/headless/docker#updating).
+- **The program:** unpack the new version and start it from the same folder as before. See [Updating](/guide/headless/executable#updating).
+
+To find out, Lurkloot asks GitHub for the latest release, up to three times a day. If its data folder is not kept, as in a container without a volume, it asks again after each start. The request does not say who you are or which version you have, but GitHub sees your IP address, as any website does. Release candidates are never offered. To stop it, see [Checking for new versions](/guide/headless/config#checking-for-new-versions).
 
 ## What is not fully tested yet
 

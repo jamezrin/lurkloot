@@ -140,6 +140,7 @@ const BACKING: Record<string, Backing> = {
   },
   notifyRewardEarned: engine("controller notifications, logged by the CLI"),
   notifyNoDropsLeft: engine("controller notifications, logged by the CLI"),
+  notifyProblems: engine("controller notifications, logged by the CLI"),
   watchPauseSchedule: engine("scheduler watch pause and its boundary job"),
   "notifications.discord.webhookUrl": engine(
     "controller notifications, also posted to the Discord webhook",

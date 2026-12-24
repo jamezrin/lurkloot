@@ -42,7 +42,7 @@ These go under `settings`. Everything else belongs to an account:
 
 - `pollIntervalMinutes` and `offlineRetryLimit`
 - `postClaimHandoff`, `postClaimHandoffIntervalSeconds` and `postClaimHandoffMaxSeconds`
-- `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications` and `criticalFailurePromptEnabled`
+- `notifyRewardEarned`, `notifyNoDropsLeft`, `notifyProblems`, `notifications` and `criticalFailurePromptEnabled`
 - `watchPauseSchedule`
 - `compatibility`
 
@@ -99,6 +99,22 @@ The desktop app saves its theme, sidebar and other display choices with the sele
 The CLI starts with its own preferences and leaves each browser's choices untouched. Set `"uiPreferences": "browser"` to return to them.
 
 Run only one desktop app or CLI at a time against the same data folder. Two running copies can overwrite each other's changes.
+
+## Checking for new versions
+
+`lurkloot run` and `lurkloot serve` ask GitHub up to three times a day [whether a newer version is out](/guide/headless/overview#new-versions). To turn that off, add `updateCheck` alongside `settings` and restart the CLI. It then sends no such request, and tells you about no new version.
+
+```jsonc title="config.json"
+{
+  "updateCheck": false
+}
+```
+
+Or set the `LURKLOOT_UPDATE_CHECK=0` environment variable, which works whatever the file says.
+
+If the CLI can only reach the internet through a proxy, set in `HTTPS_PROXY`, the check needs `NODE_USE_ENV_PROXY=1` as well. Without it, the check goes around the proxy, fails, and you are told of no new version. If you do not want to set it, turn the check off.
+
+The desktop app does not use this setting: it has [its own updates](/guide/desktop/using#updates).
 
 ## Differences from the extension
 

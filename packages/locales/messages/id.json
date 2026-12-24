@@ -608,6 +608,12 @@
   "expired": {
     "message": "Kedaluwarsa"
   },
+  "campaignSetAside": {
+    "message": "Ditunda sampai $1, karena menontonnya tidak menghasilkan progres drop. Kampanye lain didahulukan."
+  },
+  "campaignSetAsideFarming": {
+    "message": "Menontonnya tidak menghasilkan progres drop. Tetap ditonton karena belum ada yang lain yang bisa di-farm saat ini."
+  },
   "excluded": {
     "message": "Dikecualikan"
   },
@@ -741,7 +747,7 @@
     "message": "Mulai farming segera setelah ekstensi dimuat."
   },
   "notificationsDescription": {
-    "message": "Peringatan saat hadiah siap atau kampanye selesai."
+    "message": "Peringatan tentang hadiah, kampanye yang selesai, dan masalah yang memerlukan tindakan Anda."
   },
   "settingsGroupNotifications": {
     "message": "Notifikasi"
@@ -757,6 +763,12 @@
   },
   "noDropsLeftDescription": {
     "message": "Beritahu saat semua kampanye aktif habis."
+  },
+  "notifyProblemsTitle": {
+    "message": "Masalah"
+  },
+  "notifyProblemsDescription": {
+    "message": "Beritahu saat akun perlu masuk lagi atau farming berhenti berfungsi."
   },
   "notificationChannelDiscordTitle": {
     "message": "Webhook Discord"
@@ -1139,6 +1151,12 @@
   "channelPointsPushClaimDescription": {
     "message": "Klaim bonus segera saat Twitch menyediakannya. Matikan untuk hanya memeriksa sekali per menit."
   },
+  "joinRaidsTitle": {
+    "message": "Gabung ke raid"
+  },
+  "joinRaidsDescription": {
+    "message": "Saat saluran yang ditonton melakukan raid ke saluran lain, gabung ke raid tersebut. Twitch yang menentukan apakah itu memberi bonus poin. Lurkloot tidak pindah ke saluran lain karena hal itu."
+  },
   "alwaysEnterChatTitle": {
     "message": "Selalu masuk chat saluran"
   },
@@ -1400,11 +1418,23 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 tidak punya drop yang memenuhi syarat untuk di-farm."
   },
+  "notificationSignInNeeded": {
+    "message": "Perlu masuk"
+  },
+  "notificationSignInNeededMessage": {
+    "message": "Akun $1 Anda telah keluar. Masuk lagi ke $1 untuk terus farming."
+  },
+  "notificationFarmingStopped": {
+    "message": "Farming berhenti berfungsi"
+  },
+  "notificationFarmingStoppedMessage": {
+    "message": "Farming di $1 terus gagal. Buka Lurkloot untuk melihat apa yang salah."
+  },
   "notificationTestTitle": {
     "message": "Pesan tes Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Peringatan hadiah dan drop habis akan dikirim ke sini."
+    "message": "Lurkloot akan memposting peringatannya di sini."
   },
   "notificationCampaignEnds": {
     "message": "Berakhir $1"
@@ -1687,6 +1717,9 @@
   },
   "activityFarmingStopped": {
     "message": "Berhenti farming $1 dari $2: $3."
+  },
+  "activityCampaignSetAside": {
+    "message": "$1 ditunda sampai $2: menontonnya tidak menghasilkan progres drop."
   },
   "activityRewardClaimed": {
     "message": "Mengklaim $1 dari $2."
@@ -3097,6 +3130,12 @@
   },
   "appDismiss": {
     "message": "Tutup"
+  },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 telah dirilis."
+  },
+  "appUpdateHow": {
+    "message": "Cara memperbarui"
   },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 siap dipasang."

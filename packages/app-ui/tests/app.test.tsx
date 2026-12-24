@@ -3,7 +3,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import en from "@lurkloot/locales/messages/en.json";
-import { COMBINED_DROPS_MEDIA_QUERY } from "@lurkloot/ui";
+import { CLI_UPDATE_GUIDE_URL, COMBINED_DROPS_MEDIA_QUERY } from "@lurkloot/ui";
 import { CLI_HOST_CAPABILITIES, createHttpPopupAdapter } from "../src/adapter";
 import { createAuthApi } from "../src/auth";
 import { loadViewedAccounts } from "../src/viewedAccount";
@@ -903,6 +903,142 @@ describe("desktop app updates (#1028)", () => {
       text("appDesktopUpdateFailed").replace("$1", "2.1.0"),
     );
     expect(container.querySelector("[data-desktop-update-install]")).not.toBeNull();
+  });
+});
+
+describe("a newer version of the CLI (#1452)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const release = (version: string) => vi.stubEnv("LURKLOOT_FIXTURE_UPDATE", version);
+  const noticeOf = (container: Element) => container.querySelector("[data-update-available]");
+  const dismiss = (container: Element) =>
+    click(
+      noticeOf(container)?.querySelector(`button[aria-label="${text("updateNoticeDismiss")}"]`),
+    );
+
+  it("shows nothing until serve names one, and then without a reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { container } = await mountApp();
+    expect(noticeOf(container)).toBeNull();
+    release("9.1.0");
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(noticeOf(container)?.textContent).toContain(
+      text("appUpdateAvailable").replace("$1", "9.1.0"),
+    );
+  });
+
+  it("links to what changed and to how to update, in the corner of the app's notices", async () => {
+    release("9.1.0");
+    const { container } = await mountApp();
+    const notice = noticeOf(container)!;
+    expect(notice.closest("[data-app-notices]")).not.toBeNull();
+    // Links and a button, which the keyboard reaches.
+    expect(
+      [...notice.querySelectorAll("a")].map(({ textContent, href, target, rel }) => ({
+        textContent,
+        href,
+        target,
+        rel,
+      })),
+    ).toEqual([
+      {
+        textContent: text("updateNoticeAction"),
+        href: "https://github.com/jamezrin/lurkloot/releases/tag/v9.1.0",
+        target: "_blank",
+        rel: "noreferrer noopener",
+      },
+      {
+        textContent: text("appUpdateHow"),
+        href: CLI_UPDATE_GUIDE_URL,
+        target: "_blank",
+        rel: "noreferrer noopener",
+      },
+    ]);
+  });
+
+  it("stays dismissed after a reload, until a later version is out", async () => {
+    release("9.1.0");
+    const first = await mountApp();
+    await dismiss(first.container);
+    expect(noticeOf(first.container)).toBeNull();
+    unmountApp();
+
+    const again = await mountApp();
+    expect(noticeOf(again.container)).toBeNull();
+    unmountApp();
+
+    release("9.2.0");
+    const later = await mountApp();
+    expect(noticeOf(later.container)?.textContent).toContain("9.2.0");
+  });
+
+  it("is dismissed in every browser when serve keeps the preferences", async () => {
+    release("9.1.0");
+    let saved: Record<string, unknown> = {};
+    const shared = () => {
+      const client = fixtureClient();
+      const request = client.request;
+      client.request = async <T,>(
+        method: "GET" | "POST" | "DELETE",
+        path: string,
+        body?: unknown,
+      ) => {
+        if (path === "/v1/preferences") {
+          if (method === "POST") saved = { ...saved, ...(body as object) };
+          return saved as T;
+        }
+        const result = await request<T>(method, path, body);
+        return path === "/v1/accounts" ? { ...result, serverPreferences: true } : result;
+      };
+      return client;
+    };
+    const { container } = await mountApp(shared());
+    await dismiss(container);
+    expect(saved).toEqual({ dismissedUpdate: "9.1.0" });
+    unmountApp();
+    localStorage.clear();
+    const elsewhere = await mountApp(shared());
+    expect(noticeOf(elsewhere.container)).toBeNull();
+  });
+
+  // As after any other save: the answer has what could not be read at the start.
+  it("shows the server's language once dismissing it brings that back", async () => {
+    release("9.1.0");
+    const client = fixtureClient();
+    const request = client.request;
+    client.request = async <T,>(
+      method: "GET" | "POST" | "DELETE",
+      path: string,
+      body?: unknown,
+    ) => {
+      if (path === "/v1/preferences") {
+        if (method === "GET") throw new ControlPlaneError(500, "internal_error", "unavailable");
+        return { ...(body as object), language: "ar" } as T;
+      }
+      const result = await request<T>(method, path, body);
+      return path === "/v1/accounts" ? { ...result, serverPreferences: true } : result;
+    };
+    const { container } = await mountApp(client);
+    expect(document.documentElement.lang).toBe("en");
+    await dismiss(container);
+    expect(noticeOf(container)).toBeNull();
+    await vi.waitFor(() => expect(document.documentElement.lang).toBe("ar"));
+  });
+
+  it("goes away when dismissed even if that cannot be saved", async () => {
+    release("9.1.0");
+    const { container } = await mountApp();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("storage is full");
+    });
+    try {
+      await dismiss(container);
+      expect(noticeOf(container)).toBeNull();
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
 

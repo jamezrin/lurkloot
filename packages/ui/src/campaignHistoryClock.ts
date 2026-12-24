@@ -26,8 +26,12 @@ export function nextCampaignHistoryEnd(
 export function useCampaignHistoryClock(
   history: readonly CampaignHistoryEntry[] | undefined,
 ): void {
+  useRenderAt(nextCampaignHistoryEnd(history, Date.now()));
+}
+
+// Re-renders at a time, for what ends without the snapshot changing.
+export function useRenderAt(end: number | undefined): void {
   const [ends, setEnds] = useState(0);
-  const end = nextCampaignHistoryEnd(history, Date.now());
   useEffect(() => {
     if (end === undefined) return;
     // `ends` is a dependency so a timer that fired early schedules again.
