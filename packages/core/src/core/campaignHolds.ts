@@ -14,7 +14,7 @@ import {
   type CampaignHoldScope,
 } from "@lurkloot/shared/campaignHolds";
 import { isRecord } from "@lurkloot/shared/records";
-import { isRewardObtained } from "@lurkloot/shared/rewards";
+import { isRewardObtained, isWatchReward } from "@lurkloot/shared/rewards";
 
 // What is written to SchedulerState.campaignHolds (#1448): the evidence that a
 // campaign's watch time is not credited, and the hold that follows. The
@@ -38,6 +38,9 @@ const LOWER_READING_FACTOR = 3;
 export const CAMPAIGN_HOLD_MIN_CHANNELS = 3;
 // Channels remembered per campaign. The oldest go first, and are tried again.
 const MAX_CHANNELS = 50;
+// How long the record of a campaign without an end date outlives its last watch
+// or hold while refreshes miss the campaign.
+const KEEP_WITHOUT_END_MS = 24 * 60 * 60_000;
 
 // A watch whose reward shows no credit since the last tick.
 export interface UncreditedWatch {
@@ -62,9 +65,12 @@ export function minutesRose(minutes: number, hold: CampaignHold): boolean {
 }
 
 // A repeating reward starts each window from zero. A reading that is only a
-// little lower is not a new window.
+// little lower is not a new window, and neither is a reward that lost its
+// minutes because the platform did not list them.
 function startsNewWindow(reward: DropReward, highest: number): boolean {
-  return reward.repeat !== undefined && reward.watchedMinutes * 2 < highest;
+  return (
+    reward.repeat !== undefined && isWatchReward(reward) && reward.watchedMinutes * 2 < highest
+  );
 }
 
 // The evidence with a watch added. Its minutes wait for the next good reading,
@@ -204,20 +210,18 @@ export function nextCampaignHolds(
   // after the hold starts from zero.
   const held = campaignsSetAside(current, input, now).has(watch.campaignId);
   const owner = accountId ?? prior?.accountId;
+  const until = setAside ? new Date(now + noProgressHoldMs(count)).toISOString() : prior?.until;
+  const lastUse = Math.max(now, until ? Date.parse(until) : 0);
   const record: CampaignHold = {
     campaignId: watch.campaignId,
     rewardId: watch.rewardId,
     ...(owner ? { accountId: owner } : {}),
-    ...(watched.endsAt ? { endsAt: watched.endsAt } : {}),
+    endsAt: watched.endsAt ?? new Date(lastUse + KEEP_WITHOUT_END_MS).toISOString(),
     ...evidence,
     ...(setAside || held ? { uncreditedMs: 0 } : uncheckedMs ? { uncheckedMs } : {}),
     channels: channels.slice(-MAX_CHANNELS),
     holds: count,
-    ...(setAside
-      ? { until: new Date(now + noProgressHoldMs(count)).toISOString() }
-      : prior?.until
-        ? { until: prior.until }
-        : {}),
+    ...(until ? { until } : {}),
     ...(setAside || prior?.maybeOutage ? { maybeOutage: true } : {}),
     ...(prior?.retriedEarly ? { retriedEarly: true } : {}),
     ...above(watch.campaignId),

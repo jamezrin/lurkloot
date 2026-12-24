@@ -1066,7 +1066,8 @@ export interface CampaignHold {
   // The reward that was being earned.
   rewardId: string;
   accountId?: string;
-  // When the campaign ends. Until then a refresh that misses it changes nothing.
+  // When the campaign ends, or a day after its last watch or hold when it has no
+  // end date. Until then a refresh that misses it changes nothing.
   endsAt?: string;
   // The highest reading of each of its rewards, by id. Only a higher one is
   // credit, on whichever reward: a reading can drop when it comes from the

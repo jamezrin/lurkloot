@@ -12,7 +12,11 @@ import type {
 } from "@lurkloot/shared/models";
 import { campaignsSetAside } from "@lurkloot/shared/campaignHolds";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { currentCampaignHolds, normalizeCampaignHolds } from "@lurkloot/core/campaignHolds";
+import {
+  currentCampaignHolds,
+  nextCampaignHolds,
+  normalizeCampaignHolds,
+} from "@lurkloot/core/campaignHolds";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
 import { selectWatchTargetFromSnapshot } from "@lurkloot/core/scheduler";
 import {
@@ -340,21 +344,35 @@ describe("a campaign that credits nothing, with progress that is hard to read", 
   });
 
   it.each([7, 15, 60])("keeps its record over a gap every %i minutes", async (every) => {
+    const repeat = { grantCount: 0, times: 3 };
+    // What a reward campaign's reward looks like while no drops tray lists it.
+    const unlisted = { requirement: "action", isWatchBased: false, watchedMinutes: 0 } as const;
     const gaps: Record<string, (entry: SimCampaign, gap: boolean) => void> = {
       upcoming: (entry, gap) => {
         entry.patch = gap ? { status: "upcoming" } : undefined;
       },
       "no watch reward": (entry, gap) => {
-        entry.reward = gap ? { requirement: "action", isWatchBased: false } : undefined;
+        entry.reward = gap ? unlisted : undefined;
+      },
+      "no watch reward, repeating": (entry, gap) => {
+        entry.reward = { repeat, ...(gap ? unlisted : {}) };
       },
       missing: (entry, gap) => {
+        entry.from = gap ? Number.POSITIVE_INFINITY : 0;
+      },
+      "missing, no end date": (entry, gap) => {
         entry.from = gap ? Number.POSITIVE_INFINITY : 0;
       },
     };
     for (const [name, change] of Object.entries(gaps))
       for (const count of [1, 3]) {
         vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
-        const result = await simulate([dead(count), good], {
+        const patch = name.endsWith("no end date") ? { endsAt: undefined } : undefined;
+        const sim = [
+          { ...dead(count), watched: 7, patch },
+          { ...good, patch },
+        ];
+        const result = await simulate(sim, {
           minutes: 24 * HOUR,
           before: ({ minute, campaigns }) =>
             change(campaigns.get("dead")!, minute % every === every - 1),
@@ -800,6 +818,14 @@ describe("what ends a hold early", () => {
     expect(stretches(result)).toEqual(["dead:20", "good:10", "dead:15"]);
   });
 
+  it("the user unpinning it at the top and pinning it again", async () => {
+    const result = await simulate(
+      [dead(), good],
+      withPins((minute) => (minute === 29 ? [] : ["dead"])),
+    );
+    expect(stretches(result)).toEqual(["dead:20", "good:10", "dead:15"]);
+  });
+
   it("the user moving its pin above another", async () => {
     const third: SimCampaign = { id: "third", channels: ["thirdchan"], from: 10_000 };
     const result = await simulate(
@@ -951,6 +977,25 @@ describe("campaign hold records", () => {
       currentCampaignHolds([hold({ endsAt })], { ...missing, now: now + 2 * HOUR * MINUTE }),
     ).toEqual([]);
     expect(currentCampaignHolds([hold()], missing)).toEqual([]);
+  });
+
+  it("keeps the record of a campaign without an end date for a day after its hold", () => {
+    const endless = { ...campaign("dead"), endsAt: undefined };
+    const watching = { ...input, campaigns: [endless], activeReward: () => endless.rewards[0] };
+    const watch = {
+      campaignId: "dead",
+      rewardId: endless.rewards[0]!.id,
+      watchedMs: MINUTE,
+      read: true,
+    };
+    const kept = (record: CampaignHold, minutes: number) =>
+      currentCampaignHolds([record], { ...input, campaigns: [], now: now + minutes * MINUTE })
+        .length;
+    const [evidence] = nextCampaignHolds(undefined, watching, watch, false, false);
+    expect([kept(evidence!, 24 * HOUR - 1), kept(evidence!, 24 * HOUR)]).toEqual([1, 0]);
+    const [held] = nextCampaignHolds(undefined, watching, watch, true, false);
+    expect(held!.until).toBe(new Date(now + 30 * MINUTE).toISOString());
+    expect([kept(held!, 24 * HOUR + 29), kept(held!, 24 * HOUR + 30)]).toEqual([1, 0]);
   });
 
   it("goes with its reward: claimed, expired or gone", () => {
