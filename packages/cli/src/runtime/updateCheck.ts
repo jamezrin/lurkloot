@@ -49,10 +49,13 @@ export interface UpdateCheck {
   close(): Promise<void>;
 }
 
-// What is kept between runs: when GitHub was last asked, and what it said.
+// What is kept between runs: when GitHub was last asked, what it said, and the
+// last version the log named. That one is apart from the answer, which can be
+// the version that ran then, before the user went back to an older one.
 interface CheckRecord {
   checkedAt?: string;
   latest?: string;
+  announced?: string;
 }
 
 export function startUpdateCheck({
@@ -99,23 +102,27 @@ export function startUpdateCheck({
   const check = async (): Promise<number> => {
     const record = await readRecord(document);
     latest ??= record.latest;
-    const left = timeLeft(record.checkedAt);
-    if (left > 0) return left;
-    const checkedAt = new Date().toISOString();
-    // Before the request, so one that kills the process counts too. If this
-    // cannot be saved, no request is sent: nothing would hold back the next one.
-    await document.write({ checkedAt, latest });
-    const release = await readLatestRelease(fetchImpl, stopped.signal);
-    if (release === latest) return CHECK_INTERVAL_MS;
-    latest = release;
+    let { checkedAt } = record;
+    let wait = timeLeft(checkedAt);
+    if (wait === 0) {
+      wait = CHECK_INTERVAL_MS;
+      checkedAt = new Date().toISOString();
+      // Before the request, so one that kills the process counts too. If this
+      // cannot be saved, no request is sent: nothing would hold back the next one.
+      await document.write({ ...record, checkedAt });
+      latest = await readLatestRelease(fetchImpl, stopped.signal);
+    }
     const update = available();
-    if (update)
+    const announced = update?.version ?? record.announced;
+    if (latest === record.latest && announced === record.announced) return wait;
+    // Before the line, or it would come again each time this cannot be saved.
+    await document.write({ checkedAt, latest, announced });
+    if (update && announced !== record.announced)
       logger.info(
         `Lurkloot ${update.version} is out, and this is ${version}. What changed: ${update.notesUrl}`,
         "update",
       );
-    await document.write({ checkedAt, latest });
-    return CHECK_INTERVAL_MS;
+    return wait;
   };
 
   let working = run(recall);
@@ -138,10 +145,11 @@ async function readRecord(document: DocumentStore): Promise<CheckRecord> {
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
   }
-  const { checkedAt, latest } = asRecord(stored) ?? {};
+  const { checkedAt, latest, announced } = asRecord(stored) ?? {};
   return {
     ...(typeof checkedAt === "string" ? { checkedAt } : {}),
     latest: releaseOfTag(`v${latest}`),
+    announced: releaseOfTag(`v${announced}`),
   };
 }
 

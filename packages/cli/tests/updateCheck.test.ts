@@ -221,6 +221,53 @@ describe("the update check", () => {
     expect(updated.available()).toBeUndefined();
   });
 
+  it("logs a version that ran here before, once the user is back on an older one", async () => {
+    const asked = answering(() => release("v2.0.0"));
+    const newest = start(asked, { version: "2.0.0" });
+    await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS);
+    await newest.close();
+
+    const { logger, shown } = recordingLogger();
+    for (let restart = 0; restart < 3; restart += 1) {
+      const older = start(asked, { logger });
+      await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS);
+      expect(older.available()?.version).toBe("2.0.0");
+      await older.close();
+    }
+    // What is known is enough: it does not take another request.
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual([expect.stringContaining("Lurkloot 2.0.0 is out, and this is 1.25.0")]);
+  });
+
+  it("logs a version once although it could not save that at first", async () => {
+    let failing = true;
+    const store: DocumentStore = {
+      read: () => document.read(),
+      // The time of the check is saved, and then the disk is full.
+      write: async (value) => {
+        if (failing && (value as { latest?: string }).latest) throw new Error("ENOSPC");
+        await document.write(value);
+      },
+    };
+    const asked = answering(() => release("v2.0.0"));
+    const { logger, shown } = recordingLogger();
+    for (let restart = 0; restart < 3; restart += 1) {
+      const check = start(asked, { logger, store });
+      await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS);
+      // The app says so all the same.
+      expect(check.available()?.version).toBe("2.0.0");
+      await check.close();
+    }
+    expect(shown().length).toBeLessThanOrEqual(1);
+    failing = false;
+    for (let restart = 0; restart < 3; restart += 1) {
+      const check = start(asked, { logger, store });
+      await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS);
+      await check.close();
+    }
+    expect(shown()).toEqual([expect.stringContaining("Lurkloot 2.0.0 is out")]);
+  });
+
   it.each([
     ["an answer", () => release("v2.0.0")],
     ["a failure", () => Promise.reject(new TypeError("fetch failed"))],
@@ -268,7 +315,11 @@ describe("the update check", () => {
     expect(check.available()).toBeUndefined();
     await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS);
     expect(asked).toHaveBeenCalledTimes(1);
-    expect(written.at(-1)).toEqual({ checkedAt: "2026-12-24T10:01:00.000Z", latest: "2.0.0" });
+    expect(written.at(-1)).toEqual({
+      checkedAt: "2026-12-24T10:01:00.000Z",
+      latest: "2.0.0",
+      announced: "2.0.0",
+    });
   });
 
   it.each([
