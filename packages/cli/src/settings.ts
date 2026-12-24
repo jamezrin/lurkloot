@@ -193,6 +193,7 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "watchStreakDefault",
     "watchStreakChannels",
     "watchStreakIgnoredChannels",
+    "watchlistSecondChannel",
     "alwaysEnterChat",
   ]),
   kick: new Set([
@@ -778,6 +779,10 @@ function normalizePlatform(
         DEFAULT_CLI_SETTINGS.platform.twitch.channelPointsPushClaim,
       ),
       ...normalizeWatchStreakSettings(twitch.ps),
+      watchlistSecondChannel: booleanOr(
+        twitch.ps.watchlistSecondChannel,
+        DEFAULT_CLI_SETTINGS.platform.twitch.watchlistSecondChannel,
+      ),
     },
     kick: {
       ...kick.base,

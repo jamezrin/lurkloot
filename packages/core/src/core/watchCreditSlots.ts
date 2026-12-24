@@ -2,6 +2,9 @@
 // by everything that sends them: the streak lane and the tabless heartbeat's
 // points event. A platform that credits two ignores, or drops, a third.
 //
+// A spare place (#1458) is one that nothing else needs. It never holds anything
+// back: every other channel is admitted as if the spare one were not there.
+//
 // In memory, one per platform, owned by background/watchStreakLane.ts.
 
 // A channel takes a place for this long after its last event.
@@ -11,6 +14,10 @@ export const WATCH_CREDIT_MIN_GAP_MS = 55_000;
 // A reservation that is not renewed lapses, so a lane that stops running cannot
 // hold the heartbeat's points back.
 export const WATCH_CREDIT_RESERVATION_MS = 150_000;
+// A place is only spare once whatever could have taken it has been quiet for
+// this long: just under two minutes, so the watched channel, which sends one
+// event a minute, is always among the last two channels the platform heard of.
+export const WATCH_CREDIT_SETTLE_MS = 115_000;
 
 // A stamp in the future means the clock moved back; it proves nothing.
 const within = (at: number | undefined, ms: number, now: number) =>
@@ -18,6 +25,8 @@ const within = (at: number | undefined, ms: number, now: number) =>
 
 export class WatchCreditSlots {
   private readonly sends = new Map<string, number>();
+  // The channels whose last event took a spare place.
+  private readonly spares = new Set<string>();
   private reservation: { channels: ReadonlySet<string>; capacity: number; at: number } | undefined;
 
   constructor(private readonly limit: number) {}
@@ -31,13 +40,36 @@ export class WatchCreditSlots {
       : undefined;
     const others = new Set<string>();
     for (const [other, at] of this.sends) {
-      if (!within(at, WATCH_CREDIT_WINDOW_MS, now)) this.sends.delete(other);
-      else if (other !== channelId) others.add(other);
+      if (!within(at, WATCH_CREDIT_SETTLE_MS, now)) this.forget(other);
+      else if (
+        other !== channelId
+        && !this.spares.has(other)
+        && within(at, WATCH_CREDIT_WINDOW_MS, now)
+      )
+        others.add(other);
     }
     if (reserved && !reserved.channels.has(channelId))
       for (const other of reserved.channels) others.add(other);
     if (others.size >= Math.min(this.limit, reserved?.capacity ?? this.limit)) return false;
     this.sends.set(channelId, now);
+    this.spares.delete(channelId);
+    return true;
+  }
+
+  // Records an event for a channel that may only have a place nothing else
+  // needs, and says whether it may. `taken` are the channels known to take one
+  // whether or not the ledger saw their events, such as the watched channel.
+  claimSpare(channelId: string, taken: readonly string[], now: number): boolean {
+    if (within(this.sends.get(channelId), WATCH_CREDIT_MIN_GAP_MS, now)) return false;
+    const others = new Set(taken);
+    if (within(this.reservation?.at, WATCH_CREDIT_RESERVATION_MS, now))
+      for (const other of this.reservation?.channels ?? []) others.add(other);
+    for (const [other, at] of this.sends)
+      if (within(at, WATCH_CREDIT_SETTLE_MS, now)) others.add(other);
+    others.delete(channelId);
+    if (others.size >= this.limit) return false;
+    this.sends.set(channelId, now);
+    this.spares.add(channelId);
     return true;
   }
 
@@ -58,5 +90,17 @@ export class WatchCreditSlots {
     for (const { channelId, at } of sends) {
       if (Number.isFinite(at)) this.sends.set(channelId, at);
     }
+  }
+
+  // A spare place's event from before this process started.
+  seedSpare(channelId: string, at: number): void {
+    if (!Number.isFinite(at)) return;
+    this.sends.set(channelId, at);
+    this.spares.add(channelId);
+  }
+
+  private forget(channelId: string): void {
+    this.sends.delete(channelId);
+    this.spares.delete(channelId);
   }
 }

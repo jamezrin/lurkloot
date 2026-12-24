@@ -62,6 +62,7 @@ const KNOWN_GAPS: ReadonlyArray<{
 const WARNING_SAMPLES = {
   "platform.twitch.watchStreakDefault": "all",
   "platform.twitch.watchStreakChannels": ["streamer"],
+  "platform.twitch.watchlistSecondChannel": true,
   "platform.kick.alwaysEnterChat": true,
 };
 

@@ -76,6 +76,9 @@ export interface AdapterOperationOptions {
 export interface ChannelPointsClaimOptions extends AdapterOperationOptions {
   claimId?: string;
   channelId?: string;
+  // One plain attempt with the credentials at hand. Nothing is renewed, opened
+  // or retried for it, so a refusal rejects.
+  bestEffort?: true;
 }
 
 export interface ChannelCheckRequest {
@@ -174,7 +177,7 @@ export interface WatchStreakSource {
   // One minute watched. Rejects when the platform does not accept it. An
   // accepted event proves nothing about the streak.
   sendEvent(
-    entry: WatchStreakEntry,
+    channel: Pick<WatchStreakEntry, "channelId" | "login" | "stream">,
     accountId: string,
     options?: AdapterOperationOptions,
   ): Promise<void>;

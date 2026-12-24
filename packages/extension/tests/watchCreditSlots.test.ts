@@ -75,3 +75,76 @@ describe("credited channels", () => {
     expect(slots.claim("b", 0)).toBe(true);
   });
 });
+
+// The place nothing else needs (#1458): a second Watchlist channel beside the
+// farmed one. It must never cost the farmed channel or a due streak anything.
+describe("a spare place", () => {
+  it("is given only when the watched channel leaves one", () => {
+    const slots = new WatchCreditSlots(2);
+    expect(slots.claimSpare("spare", ["watched"], 0)).toBe(true);
+    // The watched channel counts even when no event of its own was seen.
+    expect(new WatchCreditSlots(2).claimSpare("spare", ["watched", "played"], 0)).toBe(false);
+    expect(new WatchCreditSlots(1).claimSpare("spare", ["watched"], 0)).toBe(false);
+  });
+
+  it("is not given while a streak holds the other place", () => {
+    const slots = new WatchCreditSlots(2);
+    slots.reserve(["streak"], 2, 0);
+    expect(slots.claimSpare("spare", ["watched"], 0)).toBe(false);
+    slots.reserve([], 2, 1 * S);
+    expect(slots.claimSpare("spare", ["watched"], 1 * S)).toBe(true);
+  });
+
+  it("waits until any other channel has been quiet for almost two minutes", () => {
+    const slots = new WatchCreditSlots(2);
+    expect(slots.claim("streak", 0)).toBe(true);
+    expect(slots.claimSpare("spare", ["watched"], 60 * S)).toBe(false);
+    expect(slots.claimSpare("spare", ["watched"], 114 * S)).toBe(false);
+    expect(slots.claimSpare("spare", ["watched"], 115 * S)).toBe(true);
+  });
+
+  it("leaves the same gap when the spare channel itself changes", () => {
+    const slots = new WatchCreditSlots(2);
+    expect(slots.claimSpare("first", ["watched"], 0)).toBe(true);
+    expect(slots.claimSpare("second", ["watched"], 60 * S)).toBe(false);
+    expect(slots.claimSpare("second", ["watched"], 120 * S)).toBe(true);
+  });
+
+  it("sends for its channel once a minute", () => {
+    const slots = new WatchCreditSlots(2);
+    expect(slots.claimSpare("spare", ["watched"], 0)).toBe(true);
+    expect(slots.claimSpare("spare", ["watched"], 54 * S)).toBe(false);
+    expect(slots.claimSpare("spare", ["watched"], 60 * S)).toBe(true);
+  });
+
+  it("never refuses the watched channel or a streak its place", () => {
+    const slots = new WatchCreditSlots(2);
+    expect(slots.claim("watched", 0)).toBe(true);
+    expect(slots.claimSpare("spare", ["watched"], 1 * S)).toBe(true);
+    slots.reserve(["streak"], 2, 2 * S);
+    expect(slots.claim("streak", 2 * S)).toBe(true);
+    expect(slots.claim("watched", 60 * S)).toBe(true);
+    // Two real channels in one minute still leave no place for a third.
+    expect(slots.claim("next", 61 * S)).toBe(false);
+    slots.reserve([], 2, 62 * S);
+    expect(slots.claim("next", 62 * S)).toBe(true);
+  });
+
+  it("is an ordinary place again once its channel is watched for something else", () => {
+    const slots = new WatchCreditSlots(2);
+    slots.claimSpare("spare", ["watched"], 0);
+    // One event a minute, whoever sends it.
+    expect(slots.claim("spare", 30 * S)).toBe(false);
+    expect(slots.claim("spare", 60 * S)).toBe(true);
+    expect(slots.claim("a", 61 * S)).toBe(true);
+    expect(slots.claim("b", 62 * S)).toBe(false);
+  });
+
+  it("is remembered as a spare one over a restart", () => {
+    const slots = new WatchCreditSlots(2);
+    slots.seed([{ channelId: "watched", at: 0 }]);
+    slots.seedSpare("spare", 0);
+    expect(slots.claim("streak", 1 * S)).toBe(true);
+    expect(slots.claim("spare", 30 * S)).toBe(false);
+  });
+});

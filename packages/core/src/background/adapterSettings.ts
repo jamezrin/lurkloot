@@ -86,6 +86,8 @@ export const ADAPTER_BACKED_SETTINGS: readonly AdapterBackedSetting[] = [
   },
   { field: "watchStreakDefault", feature: "watchStreaks" },
   { field: "watchStreakChannels", feature: "watchStreaks", requested: isNonEmptyList },
+  // Sent the way a streak's watch events are.
+  { field: "watchlistSecondChannel", feature: "watchStreaks" },
 ];
 
 const FEATURE_GAP: Record<AdapterFeature, string> = {
@@ -94,7 +96,7 @@ const FEATURE_GAP: Record<AdapterFeature, string> = {
   claimChannelPoints: "cannot claim channel points",
   claimChallenges: "cannot claim challenges",
   postClaimHandoff: "has no post-claim handoff",
-  watchStreaks: "cannot keep watch streaks",
+  watchStreaks: "cannot send watch events for other channels",
 };
 
 export interface InertSetting {

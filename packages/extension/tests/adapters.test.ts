@@ -7542,6 +7542,51 @@ describe("TwitchAdapter integrity recovery", () => {
       ]);
     });
 
+    // The second channel's claim (#1458) must never open a page for a token.
+    it.each(["ChannelPointsContext", "ClaimCommunityPoints"])(
+      "makes one plain attempt at a best-effort claim when %s is rejected",
+      async (rejected) => {
+        const ensureIntegrity = integrityCallback();
+        const { fetcher, attempts } = rejectFirst(rejected, () => ({
+          data: {
+            community: {
+              channel: {
+                id: "channel-id",
+                self: { communityPoints: { availableClaim: { id: "claim-id" } } },
+              },
+            },
+          },
+        }));
+
+        await expect(
+          twitchAdapter(fetcher, ensureIntegrity).claimChannelPoints(
+            { platform: "twitch", username: "creator", url: "https://www.twitch.tv/creator" },
+            { bestEffort: true },
+          ),
+        ).rejects.toThrow(/integrity/i);
+
+        expect(attempts.get(rejected)).toBe(1);
+        expect(ensureIntegrity).not.toHaveBeenCalled();
+      },
+    );
+
+    it("claims an announced bonus with one best-effort request", async () => {
+      const ensureIntegrity = integrityCallback();
+      const operations: string[] = [];
+      const fetcher = jsonFetcher((_url, init) => {
+        operations.push(operation(init));
+        return { data: { claimCommunityPoints: { status: "SUCCESS" } } };
+      });
+      await expect(
+        twitchAdapter(fetcher, ensureIntegrity).claimChannelPoints(
+          { platform: "twitch", username: "creator", url: "https://www.twitch.tv/creator" },
+          { bestEffort: true, claimId: "claim-id", channelId: "channel-id" },
+        ),
+      ).resolves.toBe(true);
+      expect(operations).toEqual(["ClaimCommunityPoints"]);
+      expect(ensureIntegrity).not.toHaveBeenCalled();
+    });
+
     it("propagates a second channel-points rejection without a third attempt", async () => {
       const ensureIntegrity = integrityCallback();
       let claimAttempts = 0;

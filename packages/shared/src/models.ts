@@ -633,6 +633,10 @@ export interface TwitchPlatformSettings extends PlatformSettings {
   // Lowercase logins turned on, and off, by hand. A login is in at most one.
   watchStreakChannels: string[];
   watchStreakIgnoredChannels: string[];
+  // Also watch the next live Watchlist channel for channel points while another
+  // channel is being watched (#1458). Off by default. It only ever gets a place
+  // neither the watched channel nor a due streak needs.
+  watchlistSecondChannel: boolean;
 }
 
 export interface KickPlatformSettings extends PlatformSettings {
@@ -899,6 +903,9 @@ export interface SchedulerState {
   // The platform's own list of the account's watch streaks, read and written
   // only by the streak lane (#1272).
   watchStreakLists?: Partial<Record<Platform, WatchStreakList>>;
+  // The Watchlist channel watched beside the farmed one (#1458), or the last one
+  // that was. Read and written only by the streak lane.
+  secondChannels?: Partial<Record<Platform, SecondChannelWatch>>;
   lastTickAt?: string;
   // ISO timestamp recorded once by the background on install; drives the
   // time-based rate/review nudge. Undefined means "unknown" (pre-feature state).
@@ -967,6 +974,10 @@ export interface WatchlistChannelStatus {
   // The channel's profile picture (https), when the platform sent one. The
   // entry keeps it as its own `imageUrl` rather than in `status`.
   imageUrl?: string;
+  // The live channel's id and stream, where the platform's answer has them. A
+  // watch event needs both (#1458).
+  channelId?: string;
+  stream?: WatchStreakStream;
 }
 
 export interface WatchlistChannelStatusEntry {
@@ -1085,6 +1096,19 @@ export interface WatchStreakAttempt {
   startedAt: string;
   updatedAt: string;
   completedAt?: string;
+}
+
+// A Watchlist channel watched for channel points beside the farmed one (#1458,
+// packages/core/src/core/secondChannel.ts).
+export interface SecondChannelWatch {
+  accountId: string;
+  channelId: string;
+  // Lowercase.
+  login: string;
+  displayName?: string;
+  // Watch events since this channel was chosen.
+  sent: number;
+  lastSentAt: string;
 }
 
 export interface WatchStreakState {
