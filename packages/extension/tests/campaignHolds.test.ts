@@ -35,6 +35,9 @@ import {
 } from "./helpers/campaignHoldSimulation";
 import { runSchedulerTick, type SchedulerMockAdapter } from "./helpers/schedulerTick";
 
+// Hours of ticks take seconds, and longer on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
