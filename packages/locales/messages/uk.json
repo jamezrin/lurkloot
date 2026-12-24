@@ -3020,6 +3020,12 @@
   "appDismiss": {
     "message": "Закрити"
   },
+  "appUpdateAvailable": {
+    "message": "Вийшов Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Як оновити"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 готовий до встановлення."
   },

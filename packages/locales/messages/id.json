@@ -3020,6 +3020,12 @@
   "appDismiss": {
     "message": "Tutup"
   },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 telah dirilis."
+  },
+  "appUpdateHow": {
+    "message": "Cara memperbarui"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 siap dipasang."
   },

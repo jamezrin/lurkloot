@@ -3020,6 +3020,12 @@
   "appDismiss": {
     "message": "閉じる"
   },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 が公開されました。"
+  },
+  "appUpdateHow": {
+    "message": "更新方法"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 をインストールできます。"
   },

@@ -38,7 +38,8 @@ Farming settings stay editable in `config.json` and credentials stay in their pr
 
 - `"json"` (the default) uses the existing scheduler state, activity, diagnostics and provider
   cooldown files. The accounts **Pause all** paused are in `<state file>.paused-accounts.json`
-  (with SQLite, in the same database).
+  (with SQLite, in the same database), and the last [check for a newer
+  version](#checking-for-a-newer-version) in `<state file>.update-check.json`.
   Server preferences go in `config.json.preferences.json` beside the config.
 - `"sqlite"` stores the documents in one SQLite database. Its name appends `.sqlite`
   to the state path, so the default is `state.json.sqlite` and `--state /data/team` uses
@@ -120,7 +121,8 @@ On Windows, unzip the archive and run `.\lurkloot.exe serve` from PowerShell
 in that folder. Every command below works the same with `lurkloot` in place of
 `node dist/index.mjs` or `pnpm cli`. Config, state and credentials go where
 `--config` points (`config.json` in the current directory by default), not
-beside the executable, so an upgrade is unpacking the new archive.
+beside the executable, so an upgrade is unpacking the new archive and running
+it from the same directory.
 
 - **macOS:** the binaries are signed ad hoc, not notarized. A browser download
   is quarantined, so Gatekeeper blocks the first start; clear the flag with
@@ -326,6 +328,31 @@ Rejected (extension-only, no effect headlessly): `muteFarmingTabs`, `keepFarming
 `languageOverride`, `rateNudgeStatus`, `githubStarNudgeStatus`, `kofiNudgeDismissed`, `diagnosticLogging`.
 The retired `dropsListFilter` is no longer rejected: it is migrated away for
 every host, with a deprecation warning.
+
+### Checking for a newer version
+
+`run` and `serve` ask GitHub for the latest stable release
+(`GET https://api.github.com/repos/jamezrin/lurkloot/releases/latest`) a minute
+after they start and then every 8 hours, once per process however many accounts
+it farms. The 8 hours count across restarts as long as the state directory is
+kept; a container recreated without a volume asks again after each start. When it is newer than the version that
+runs, the log gets one line, once per version, and [the app](#the-app) shows a
+notice until it is dismissed in that browser (in all of them with
+`"uiPreferences": "server"`). Nothing is downloaded or installed. The request
+carries no version, account, setting or identifier, follows no redirect and
+gives up after 10 seconds; a failure is a `--log debug` line.
+
+The check is a plain Node request, so it uses the proxy in `HTTPS_PROXY` only
+with `NODE_USE_ENV_PROXY=1` set as well. Kick requests through impit use
+`HTTPS_PROXY` by themselves. On a network that allows only the proxy, set both or
+turn the check off; otherwise it fails each time.
+
+`"updateCheck": false` at the top level of the config, or
+`LURKLOOT_UPDATE_CHECK=0` in the environment, turns it off, and then no request
+is sent. Either is enough: the variable set to `1` does not turn on what the
+config turned off. Another value of the variable is an error. `run --once` and
+the other commands never check. A build that only repeats the number of the last
+release, such as the `develop` image, is told of the next one.
 
 ### Exporting and importing settings
 
@@ -688,7 +715,8 @@ Hermes socket to close. The socket is dropped if the peer takes more than
 ## Commands
 
 - `validate-config` — load + normalize the config; print the effective settings: `settings` for every
-  account, and `accounts` with each account and each entry of the config.
+  account, and `accounts` with each account and each entry of the config. `updateCheck` says whether
+  `run` and `serve` would [check for a newer version](#checking-for-a-newer-version).
 - `config export [--out <file>] [--account <id>]` and `config import <file> [--account <id>]` — see
   [Exporting and importing settings](#exporting-and-importing-settings).
 - `discover [--account <id>]` — one discovery pass per account that is on, or for one account.
@@ -779,7 +807,7 @@ server. On SIGINT/SIGTERM the server closes first, then the loop shuts down as
 | Endpoint | Answer |
 | --- | --- |
 | `GET /v1/health` | `{ "status": "ok" }`, for liveness checks. |
-| `GET /v1/accounts` | `{ version, accounts, deviceLogins, … }`. Each account has `id`, `platform`, `login` (when known), `enabled`, `running` (false while its engine could not start or is not there yet) and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. `farming` is what its engine is doing: the watch `session`'s `status` and `reasonCode`, `manualClosePaused` and `failing` (a critical failure) when true, and `watching: { channel, title, reward? }`, where the optional `reward` gives the active timed reward’s name, watchedMinutes and requiredMinutes, and `title` is the campaign or the id of the Twitch Extension, if it watches for one. An account without an engine has no `farming`, nor has one that does not answer within 2 seconds, whose `auth.status` is then `unavailable`. `deviceLogin` is the last device login to that account, or null, and `deviceLogins` has the one that adds an account per platform. `placeholder: true` marks the stand-in of a platform with no account, and `repeats` names the account whose user this one has too, which is why it does not farm. Never a token, cookie or platform user id. |
+| `GET /v1/accounts` | `{ version, accounts, deviceLogins, … }`. Each account has `id`, `platform`, `login` (when known), `enabled`, `running` (false while its engine could not start or is not there yet) and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. `farming` is what its engine is doing: the watch `session`'s `status` and `reasonCode`, `manualClosePaused` and `failing` (a critical failure) when true, and `watching: { channel, title, reward? }`, where the optional `reward` gives the active timed reward’s name, watchedMinutes and requiredMinutes, and `title` is the campaign or the id of the Twitch Extension, if it watches for one. An account without an engine has no `farming`, nor has one that does not answer within 2 seconds, whose `auth.status` is then `unavailable`. `deviceLogin` is the last device login to that account, or null, and `deviceLogins` has the one that adds an account per platform. `update: { version, notesUrl }` is there while a [newer version](#checking-for-a-newer-version) is known. `placeholder: true` marks the stand-in of a platform with no account, and `repeats` names the account whose user this one has too, which is why it does not farm. Never a token, cookie or platform user id. |
 | `POST /v1/accounts/pause-all` | Pauses every account that is on, and remembers which, also across a restart. Body: `{}`. Answers `{ changed, failed }`, two lists of account ids. The log says why an account failed. |
 | `POST /v1/accounts/resume-all` | Resumes the accounts `pause-all` paused, except those switched on since. If the last remembered account was switched on manually, the next call clears the selection without changing any accounts. With no selection, it resumes every signed-in account. Same body and answer. |
 | `POST /v1/accounts/:id/messages` | Body: one `RuntimeMessage` (`@lurkloot/shared/messages`), the popup's own contract, with `Content-Type: application/json`. Answers `{ "result": … }`: the CLI host or controller result (a snapshot for most messages), or `null`. |
@@ -1057,6 +1085,10 @@ such as the desktop app. Both are off by default, and `run` has neither.
 With either option, output is best effort: a launcher may stop reading stdout
 and stderr before it closes stdin, and the lines `serve` then cannot write are
 dropped instead of stopping it, so the shutdown still runs to the end.
+
+A launcher that updates Lurkloot itself sets `LURKLOOT_UPDATE_CHECK=0`, as the
+desktop and Android apps do, so that `serve` neither
+[checks for a newer version](#checking-for-a-newer-version) nor shows its notice.
 
 To keep other programs on the machine out of the API, the launcher sets a fresh
 `LURKLOOT_SERVE_TOKEN` for each launch. A token applies to a loopback bind too
