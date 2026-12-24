@@ -3020,6 +3020,12 @@
   "appDismiss": {
     "message": "Ignorer"
   },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 est disponible."
+  },
+  "appUpdateHow": {
+    "message": "Comment mettre à jour"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 est prêt à être installé."
   },

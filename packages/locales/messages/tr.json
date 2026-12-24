@@ -3020,6 +3020,12 @@
   "appDismiss": {
     "message": "Kapat"
   },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 yayınlandı."
+  },
+  "appUpdateHow": {
+    "message": "Nasıl güncellenir"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 kurulmaya hazır."
   },

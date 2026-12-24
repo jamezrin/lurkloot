@@ -3020,6 +3020,12 @@
   "appDismiss": {
     "message": "닫기"
   },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1이(가) 출시되었습니다."
+  },
+  "appUpdateHow": {
+    "message": "업데이트 방법"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 설치할 준비가 되었습니다."
   },

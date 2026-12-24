@@ -3020,6 +3020,12 @@
   "appDismiss": {
     "message": "Zavřít"
   },
+  "appUpdateAvailable": {
+    "message": "Vyšel Lurkloot $1."
+  },
+  "appUpdateHow": {
+    "message": "Jak aktualizovat"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 je připraven k instalaci."
   },

@@ -3020,6 +3020,12 @@
   "appDismiss": {
     "message": "بستن"
   },
+  "appUpdateAvailable": {
+    "message": "Lurkloot $1 منتشر شد."
+  },
+  "appUpdateHow": {
+    "message": "نحوه به‌روزرسانی"
+  },
   "appDesktopUpdateReady": {
     "message": "Lurkloot $1 آماده نصب است."
   },
