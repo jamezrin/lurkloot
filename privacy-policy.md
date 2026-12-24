@@ -1,8 +1,8 @@
 # Lurkloot Privacy Policy
 
-Last updated: December 17, 2026
+Last updated: December 24, 2026
 
-Lurkloot does not send user data to the developer or analytics services, and does not sell user data. It contacts platforms and opt-in reward providers only to perform the requested farming actions. The desktop app and Android alpha also check GitHub for updates, and the CLI, desktop app and Android alpha can post to a Discord webhook the user adds.
+Lurkloot does not send user data to the developer or analytics services, and does not sell user data. It contacts platforms and opt-in reward providers only to perform the requested farming actions. The CLI, desktop app and Android alpha also check GitHub for new versions, and the CLI, desktop app and Android alpha can post to a Discord webhook the user adds.
 
 ## Local Storage
 
@@ -40,6 +40,10 @@ Lurkloot does not operate a relay or collect provider activity remotely. Each pl
 ## Desktop App Updates
 
 The desktop app checks GitHub for a new version shortly after it starts and every few hours, and downloads an update from there only when the user chooses to install it. These requests carry no account details, settings or farming activity. As with any web request, GitHub sees the IP address they come from, and GitHub's own privacy policy applies. The user can turn the checks off in the app's tray menu. The portable Windows version does not check for updates.
+
+## CLI Updates
+
+While it farms, the command-line version asks GitHub for the latest release up to three times a day, so that its log and web app can say when a newer version is out. It never downloads or installs one. The request contains no account details, settings, farming activity, cookies or identifier of the installation, and not which version is running. As with any web request, GitHub sees the IP address it comes from, and GitHub's own privacy policy applies. The time of the last request and the latest version are kept on the user's device. The user can turn the check off with `"updateCheck": false` in `config.json` or `LURKLOOT_UPDATE_CHECK=0` in the environment, and then no request is sent. The browser extension never makes this request.
 
 ## Android App Updates
 
