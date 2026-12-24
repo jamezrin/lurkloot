@@ -5,6 +5,7 @@ import {
   type DropReward,
   type SchedulerState,
 } from "@lurkloot/shared/models";
+import { isCampaignExpired } from "@lurkloot/shared/campaignFilters";
 import {
   campaignHoldApplies,
   campaignsSetAside,
@@ -13,6 +14,7 @@ import {
   type CampaignHoldScope,
 } from "@lurkloot/shared/campaignHolds";
 import { isRecord } from "@lurkloot/shared/records";
+import { isRewardObtained } from "@lurkloot/shared/rewards";
 
 // What is written to SchedulerState.campaignHolds (#1448): the evidence that a
 // campaign's watch time is not credited, and the hold that follows. The
@@ -21,8 +23,16 @@ import { isRecord } from "@lurkloot/shared/records";
 
 // Watch time without credit that sets a campaign aside, together with
 // CAMPAIGN_HOLD_MIN_CHANNELS. Platforms report progress late, by a few minutes
-// at a time, so it is well past any such gap.
-export const CAMPAIGN_HOLD_MIN_UNCREDITED_MS = 15 * 60_000;
+// at a time, so it is well past any such gap. The watch gives up on a channel
+// every few checks, so with the default settings this comes to 20 minutes.
+export const CAMPAIGN_HOLD_MIN_UNCREDITED_MS = 18 * 60_000;
+// The longest watch time one reading answers for. A longer gap can hide a
+// computer that slept, or a platform that was down.
+const MAX_UNCREDITED_MS_PER_READING = 5 * 60_000;
+// A reading below the highest one comes from the platform's slower inventory,
+// which can stand still for a while as the campaign earns. It takes this many
+// times as long to say the same: 54 minutes.
+const LOWER_READING_FACTOR = 3;
 // How many channels have to credit nothing first, while the campaign has
 // another live one that was not tried.
 export const CAMPAIGN_HOLD_MIN_CHANNELS = 3;
@@ -33,13 +43,60 @@ const MAX_CHANNELS = 50;
 export interface UncreditedWatch {
   campaignId: string;
   rewardId: string;
-  // The highest reading of the reward so far.
-  watchedMinutes: number;
-  // The watch time that credited nothing. Zero when the reading is not good
-  // enough to say so.
-  uncreditedMs: number;
+  // The reading of the reward on this channel before, if there was one.
+  lastWatchedMinutes?: number;
+  // The time it was really watched since the last tick.
+  watchedMs: number;
+  // Whether the progress was read since then.
+  read: boolean;
   // The channel the watch gave up on this tick, lowercased.
   stalledChannel?: string;
+}
+
+// Whether a reading of the record's reward is the highest from its source: of
+// all readings, or of the lower ones, which come from the slower inventory. One
+// that only alternates between the two sources is neither.
+export function minutesRose(minutes: number, hold: CampaignHold): boolean {
+  const highest = hold.watched[hold.rewardId] ?? 0;
+  return minutes > highest || (minutes < highest && minutes > (hold.lowerMinutes ?? -1));
+}
+
+// A repeating reward starts each window from zero. A reading that is only a
+// little lower is not a new window.
+function startsNewWindow(reward: DropReward, highest: number): boolean {
+  return reward.repeat !== undefined && reward.watchedMinutes * 2 < highest;
+}
+
+// The evidence with a watch added. Its minutes wait for the next good reading,
+// on whichever channel that comes: when nothing rose they credited nothing. A
+// rise starts it over, and so does the first lower reading, because what the
+// other source said before does not add to it.
+export function withUncredited(
+  prior: CampaignHold | undefined,
+  watch: UncreditedWatch,
+  campaign: DropCampaign,
+): Pick<CampaignHold, "watched" | "lowerMinutes" | "uncreditedMs" | "uncheckedMs"> {
+  const watched = { ...prior?.watched };
+  for (const { id, watchedMinutes } of campaign.rewards)
+    if (watchedMinutes > (watched[id] ?? 0)) watched[id] = watchedMinutes;
+  const minutes = campaign.rewards.find(({ id }) => id === watch.rewardId)?.watchedMinutes ?? 0;
+  const highest = Math.max(watched[watch.rewardId] ?? 0, watch.lastWatchedMinutes ?? 0);
+  watched[watch.rewardId] = highest;
+  const lower = minutes < highest;
+  const same = prior?.rewardId === watch.rewardId ? prior : undefined;
+  const lowerMinutes = lower ? Math.max(same?.lowerMinutes ?? 0, minutes) : same?.lowerMinutes;
+  const evidence = { watched, ...(lowerMinutes === undefined ? {} : { lowerMinutes }) };
+  if (same && minutesRose(minutes, same)) return { ...evidence, uncreditedMs: 0 };
+  const uncreditedMs = prior?.uncreditedMs ?? 0;
+  const uncheckedMs = Math.min(
+    (prior?.uncheckedMs ?? 0) + watch.watchedMs,
+    MAX_UNCREDITED_MS_PER_READING,
+  );
+  if (!watch.read) return { ...evidence, uncreditedMs, uncheckedMs };
+  return {
+    ...evidence,
+    uncreditedMs: uncreditedMs + uncheckedMs / (lower ? LOWER_READING_FACTOR : 1),
+  };
 }
 
 // Whether any reward of the campaign has a higher reading than the record's.
@@ -49,10 +106,18 @@ export function campaignCredited(campaign: DropCampaign, hold: CampaignHold): bo
   );
 }
 
-// The channels to try after the others: none until the campaign was set aside,
-// so a campaign that is only credited late keeps its channel order.
+// Whether it is likely that the campaign is not credited: there is enough
+// evidence, or it was set aside before. Until then nothing about its channels
+// changes, because platforms report progress late.
+export function campaignDoubted(hold: CampaignHold | undefined): hold is CampaignHold {
+  return (
+    hold !== undefined && (hold.holds > 0 || hold.uncreditedMs >= CAMPAIGN_HOLD_MIN_UNCREDITED_MS)
+  );
+}
+
+// The channels to try after the others.
 export function triedChannels(hold: CampaignHold | undefined): readonly string[] {
-  return hold && hold.holds > 0 ? hold.channels : [];
+  return campaignDoubted(hold) ? hold.channels : [];
 }
 
 export interface CampaignHoldInput extends CampaignHoldScope {
@@ -64,22 +129,24 @@ export interface CampaignHoldInput extends CampaignHoldScope {
 }
 
 // The records that still stand. One goes once any reward of the campaign is
-// credited a minute, or once its reward is not the one being earned any more:
-// claimed, expired, or left out by the user's settings.
+// credited a minute, once its reward is claimed, expired or gone, and when that
+// starts a new window. A campaign that cannot be farmed for a while, or that
+// refreshes miss before it ends, keeps its record: that is no reason to try it
+// sooner.
 export function currentCampaignHolds(
   holds: readonly CampaignHold[] | undefined,
-  { campaigns, activeReward, now, ...scope }: CampaignHoldInput,
+  { campaigns, now, ...scope }: Omit<CampaignHoldInput, "activeReward">,
 ): CampaignHold[] {
-  const running = campaignsSetAside(holds, scope, now);
   return (holds ?? []).filter((hold) => {
     if (!campaignHoldApplies(hold, scope)) return false;
     const campaign = campaigns.find(({ id }) => id === hold.campaignId);
-    // One refresh can miss a campaign, so it does not end a running hold.
-    if (!campaign) return running.has(hold.campaignId);
-    const reward = activeReward(campaign);
-    if (reward?.id !== hold.rewardId || campaignCredited(campaign, hold)) return false;
-    // A repeating reward starts its next window from zero.
-    return !(reward.repeat && reward.watchedMinutes < (hold.watched[reward.id] ?? 0));
+    if (!campaign) return hold.endsAt !== undefined && Date.parse(hold.endsAt) > now;
+    const reward = campaign.rewards.find(({ id }) => id === hold.rewardId);
+    if (!reward || isRewardObtained(reward) || isCampaignExpired(campaign)) return false;
+    if (reward.availableUntil && Date.parse(reward.availableUntil) <= now) return false;
+    return (
+      !campaignCredited(campaign, hold) && !startsNewWindow(reward, hold.watched[reward.id] ?? 0)
+    );
   });
 }
 
@@ -132,10 +199,7 @@ export function nextCampaignHolds(
   const channels = (prior?.channels ?? []).filter((login) => login !== stalledChannel);
   if (stalledChannel) channels.push(stalledChannel);
   const count = (prior?.holds ?? 0) + (setAside ? 1 : 0);
-  const readings = { ...prior?.watched };
-  for (const { id, watchedMinutes } of watched.rewards)
-    if (watchedMinutes > (readings[id] ?? 0)) readings[id] = watchedMinutes;
-  readings[watch.rewardId] = Math.max(readings[watch.rewardId] ?? 0, watch.watchedMinutes);
+  const { uncheckedMs, ...evidence } = withUncredited(prior, watch, watched);
   // Watching it as the last resort during a hold is not a retry, so the round
   // after the hold starts from zero.
   const held = campaignsSetAside(current, input, now).has(watch.campaignId);
@@ -144,8 +208,9 @@ export function nextCampaignHolds(
     campaignId: watch.campaignId,
     rewardId: watch.rewardId,
     ...(owner ? { accountId: owner } : {}),
-    watched: readings,
-    uncreditedMs: setAside || held ? 0 : (prior?.uncreditedMs ?? 0) + watch.uncreditedMs,
+    ...(watched.endsAt ? { endsAt: watched.endsAt } : {}),
+    ...evidence,
+    ...(setAside || held ? { uncreditedMs: 0 } : uncheckedMs ? { uncheckedMs } : {}),
     channels: channels.slice(-MAX_CHANNELS),
     holds: count,
     ...(setAside
@@ -170,6 +235,8 @@ function normalizeCampaignHold(value: unknown): CampaignHold | undefined {
     || !isRecord(value.watched)
     || !Object.values(value.watched).every(Number.isFinite)
     || !Number.isFinite(value.uncreditedMs)
+    || !(value.lowerMinutes === undefined || Number.isFinite(value.lowerMinutes))
+    || !(value.uncheckedMs === undefined || Number.isFinite(value.uncheckedMs))
     || !Number.isInteger(value.holds)
     || (value.holds as number) < 0
     || !isTextList(value.channels)
@@ -179,8 +246,11 @@ function normalizeCampaignHold(value: unknown): CampaignHold | undefined {
     campaignId: value.campaignId,
     rewardId: value.rewardId,
     ...(typeof value.accountId === "string" ? { accountId: value.accountId } : {}),
+    ...(typeof value.endsAt === "string" ? { endsAt: value.endsAt } : {}),
     watched: value.watched as Record<string, number>,
+    ...(value.lowerMinutes === undefined ? {} : { lowerMinutes: value.lowerMinutes as number }),
     uncreditedMs: value.uncreditedMs as number,
+    ...(value.uncheckedMs === undefined ? {} : { uncheckedMs: value.uncheckedMs as number }),
     channels: value.channels,
     holds: value.holds as number,
     ...(typeof value.until === "string" && !Number.isNaN(Date.parse(value.until))

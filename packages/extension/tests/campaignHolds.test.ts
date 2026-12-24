@@ -111,13 +111,13 @@ function watchingState(campaignId: string, lastCheckedAt: number): SchedulerStat
 }
 
 describe("a campaign that credits no watch time", () => {
-  it.each([
-    { platform: "twitch" as const, count: 1, tabless: true },
-    { platform: "twitch" as const, count: 1, tabless: false },
-    { platform: "twitch" as const, count: 3, tabless: true },
-    { platform: "kick" as const, count: 1, tabless: true },
-    { platform: "kick" as const, count: 3, tabless: false },
-  ])(
+  it.each(
+    (["twitch", "kick"] as const).flatMap((platform) =>
+      [1, 2, 3, 25].flatMap((count) =>
+        [true, false].map((tabless) => ({ platform, count, tabless })),
+      ),
+    ),
+  )(
     "gives way to the next one ($platform, $count channels, tabless $tabless)",
     async ({ platform, count, tabless }) => {
       const result = await simulate([dead(count), good], {
@@ -149,7 +149,7 @@ describe("a campaign that credits no watch time", () => {
           campaignName: "Campaign dead",
           rewardId: "reward-dead",
           until: "2026-12-24T00:50:00.000Z",
-          minutes: 15,
+          minutes: 19,
         },
       });
       expect(Object.keys(result.channels).filter((login) => login.startsWith("dead"))).toHaveLength(
@@ -189,7 +189,7 @@ describe("a campaign that credits no watch time", () => {
       offline: (login) => login === "topchan",
     });
     // The first round stays on its channel until the evidence is there.
-    expect(stretches(result).slice(0, 4)).toEqual(["dead:32", "good:30", "dead:20", "good:60"]);
+    expect(stretches(result).slice(0, 4)).toEqual(["dead:28", "good:30", "dead:20", "good:60"]);
     for (const login of ["dead1", "dead2"]) expect(result.channels[login]).toBeGreaterThan(10);
   });
 
@@ -271,6 +271,118 @@ describe("a campaign that credits no watch time", () => {
   });
 });
 
+describe("a campaign that credits nothing, with progress that is hard to read", () => {
+  // The reading fails except on every `every`th check, in each phase, and on a
+  // random half of the checks.
+  const failures: Array<[string, (minute: number) => boolean]> = [];
+  for (const every of [2, 3, 4])
+    for (let phase = 0; phase < every; phase += 1)
+      failures.push([`${every}/${phase}`, (minute) => minute % every !== phase]);
+  for (const seed of [1, 2, 3]) {
+    let value = seed;
+    const failing = Array.from({ length: 6 * HOUR }, () => {
+      value = (value * 48_271) % 2_147_483_647;
+      return value % 1_000 < 500;
+    });
+    failures.push([`random ${seed}`, (minute) => failing[minute]!]);
+  }
+  // What a failed reading looks like: the last minutes, the slower inventory's
+  // minutes, the same without the adapter knowing, or no campaigns at all.
+  const kinds = ["last", "inventory", "unnoticed", "refresh"] as const;
+  const broken = (entry: SimCampaign, kind: string, fails: (minute: number) => boolean) => ({
+    ...entry,
+    watched: 42,
+    ...(kind === "last" || kind === "inventory" ? { unread: fails } : {}),
+    ...(kind === "inventory" || kind === "unnoticed"
+      ? { reported: (watched: number, minute: number) => (fails(minute) ? 20 : watched) }
+      : {}),
+  });
+
+  it.each(kinds)("gives way within the hour (%s)", async (kind) => {
+    for (const [name, fails] of failures)
+      for (const count of [1, 3, 25]) {
+        vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+        const result = await simulate([broken(dead(count), kind, fails), good], {
+          platform: count === 3 ? "kick" : "twitch",
+          minutes: 6 * HOUR,
+          ...(kind === "refresh" ? { failing: fails } : {}),
+        });
+        const first = result.timeline.indexOf("good");
+        expect([name, count, first >= 0 && first < HOUR]).toEqual([name, count, true]);
+        expect(minutesOn(result, "good")).toBeGreaterThan(3 * HOUR);
+      }
+  });
+
+  it.each(kinds)("is no reason to give up on one that pays (%s)", async (kind) => {
+    for (const [name, fails] of failures) {
+      vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+      const paying = { ...dead(3), pays: dead(3).channels };
+      const result = await simulate([broken(paying, kind, fails), good], {
+        minutes: 6 * HOUR,
+        ...(kind === "refresh" ? { failing: fails } : {}),
+      });
+      expect([name, setAsideEvents(result)]).toEqual([name, []]);
+      expect(minutesOn(result, "good")).toBe(0);
+    }
+  });
+
+  it.each([1, 21])("gives way when the reading settles %i minutes lower", async (lower) => {
+    for (const count of [1, 3, 25]) {
+      vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+      const result = await simulate(
+        [{ ...dead(count), reported: (_, minute) => (minute <= 41 ? minute : 41 - lower) }, good],
+        { minutes: 12 * HOUR },
+      );
+      // A lower reading takes three times as long.
+      expect(result.timeline.indexOf("good")).toBe(96);
+      expect(minutesOn(result, "good")).toBe(450);
+    }
+  });
+
+  it.each([7, 15, 60])("keeps its record over a gap every %i minutes", async (every) => {
+    const gaps: Record<string, (entry: SimCampaign, gap: boolean) => void> = {
+      upcoming: (entry, gap) => {
+        entry.patch = gap ? { status: "upcoming" } : undefined;
+      },
+      "no watch reward": (entry, gap) => {
+        entry.reward = gap ? { requirement: "action", isWatchBased: false } : undefined;
+      },
+      missing: (entry, gap) => {
+        entry.from = gap ? Number.POSITIVE_INFINITY : 0;
+      },
+    };
+    for (const [name, change] of Object.entries(gaps))
+      for (const count of [1, 3]) {
+        vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+        const result = await simulate([dead(count), good], {
+          minutes: 24 * HOUR,
+          before: ({ minute, campaigns }) =>
+            change(campaigns.get("dead")!, minute % every === every - 1),
+        });
+        // Without gaps it is watched for 160 minutes.
+        const minutes = minutesOn(result, "dead");
+        expect([name, count, minutes > 130 && minutes < 200]).toEqual([name, count, true]);
+      }
+  });
+
+  it("gives way after its repeating reward started a new window", async () => {
+    // The window ends while it is watched, so the reading starts from zero.
+    const result = await simulate(
+      [
+        {
+          ...dead(),
+          reward: { repeat: { grantCount: 0, times: 3 } },
+          reported: (_, minute) => (minute < 30 ? minute : 0),
+        },
+        good,
+      ],
+      { minutes: 2 * HOUR },
+    );
+    expect(result.timeline.indexOf("good")).toBeGreaterThan(30);
+    expect(result.timeline.indexOf("good")).toBeLessThan(60);
+  });
+});
+
 describe("after an outage in which no campaign is credited", () => {
   const paying = (id: string): SimCampaign => ({ id, channels: [`${id}0`], pays: [`${id}0`] });
 
@@ -336,26 +448,41 @@ describe("what does not set a campaign aside", () => {
     }
   });
 
-  it("a reading the platform took back, however long it stays there", async () => {
-    let now = 0;
+  it("a lower reading that recovers within 40 minutes", async () => {
+    // Progress is also late, so the reading was flat for a while before.
+    for (const late of [1, 5, 15]) {
+      vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+      const result = await simulate(
+        [
+          {
+            ...dead(),
+            pays: ["dead0"],
+            reported: (watched, minute) =>
+              minute >= 60 && minute < 100 ? 20 : Math.floor(watched / late) * late,
+          },
+          good,
+        ],
+        { minutes: 3 * HOUR },
+      );
+      expect(stretches(result)).toEqual([`dead:${3 * HOUR}`]);
+      expect(setAsideEvents(result)).toEqual([]);
+    }
+  });
+
+  it("lower readings that rise themselves, however far they are behind", async () => {
     const result = await simulate(
       [
         {
           ...dead(),
           pays: ["dead0"],
-          reported: (watched) => (now >= 60 && now < 90 ? 50 : watched),
+          reported: (watched, minute) =>
+            minute < 120 ? watched : Math.max(0, Math.floor((watched - 100) / 10) * 10),
         },
         good,
       ],
-      {
-        minutes: 3 * HOUR,
-        before: ({ minute }) => {
-          now = minute;
-        },
-      },
+      { minutes: 6 * HOUR },
     );
-    expect(stretches(result)).toEqual([`dead:${3 * HOUR}`]);
-    expect(setAsideEvents(result)).toEqual([]);
+    expect(stretches(result)).toEqual([`dead:${6 * HOUR}`]);
   });
 
   it("late progress below a campaign with no live channel, which stays on its channel", async () => {
@@ -517,7 +644,7 @@ describe("what does not set a campaign aside", () => {
       expect(setAsideEvents(result)).toEqual([]);
       expect(holdOf(result, "dead")!.uncreditedMs).toBeLessThan(15 * MINUTE);
     }
-    // One reading stands for three minutes at most, however long the gap.
+    // One reading answers for five minutes at most, however long the gap.
     vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
     const slept = await simulate([dead(), good], {
       minutes: 4,
@@ -528,7 +655,7 @@ describe("what does not set a campaign aside", () => {
       },
     });
     expect(holdOf(slept, "dead")?.uncreditedMs).toBeGreaterThan(MINUTE);
-    expect(holdOf(slept, "dead")?.uncreditedMs).toBeLessThanOrEqual(5 * MINUTE);
+    expect(holdOf(slept, "dead")?.uncreditedMs).toBeLessThanOrEqual(6 * MINUTE);
   });
 
   it("a Watchlist channel, which earns no reward", async () => {
@@ -556,7 +683,10 @@ describe("what does not set a campaign aside", () => {
       platforms: ["twitch"],
       discovery: reading(now - 2 * MINUTE),
     });
-    expect(again.state.campaignHolds?.twitch).toBeUndefined();
+    // The minute waits for a newer one.
+    expect(again.state.campaignHolds?.twitch).toMatchObject([
+      { uncreditedMs: 0, uncheckedMs: MINUTE },
+    ]);
     const fresh = await runSchedulerTick(state, settings, adapters, {
       platforms: ["twitch"],
       discovery: reading(now),
@@ -691,7 +821,17 @@ describe("what ends a hold early", () => {
     }
   });
 
-  it("the user excluding the campaign and taking that back", async () => {
+  it("not a wobble in a repeating reward's minutes", async () => {
+    const result = await simulate(
+      [{ ...dead(), reward: { repeat: { grantCount: 0, times: 3 } }, watched: 40 }, good],
+      at(30, (campaigns) => {
+        campaigns.get("dead")!.watched = 39;
+      }),
+    );
+    expect(stretches(result)).toEqual(["dead:20", "good:25"]);
+  });
+
+  it("not the user excluding the campaign for a while", async () => {
     const result = await simulate([dead(), good], {
       minutes: 45,
       settingsAt: (minute, settings) => ({
@@ -705,7 +845,7 @@ describe("what ends a hold early", () => {
         },
       }),
     });
-    expect(stretches(result)).toEqual(["dead:20", "good:10", "dead:15"]);
+    expect(stretches(result)).toEqual(["dead:20", "good:25"]);
   });
 });
 
@@ -803,11 +943,26 @@ describe("campaign hold records", () => {
     expect(campaignsSetAside(far, scope, now).size).toBe(0);
   });
 
-  it("keeps a running hold while one refresh misses the campaign", () => {
-    expect(currentCampaignHolds([hold()], { ...input, campaigns: [] })).toHaveLength(1);
-    expect(currentCampaignHolds([hold({ until: undefined })], { ...input, campaigns: [] })).toEqual(
-      [],
-    );
+  it("outlives refreshes that miss the campaign, until it ends", () => {
+    const missing = { ...input, campaigns: [] };
+    const endsAt = new Date(now + HOUR * MINUTE).toISOString();
+    expect(currentCampaignHolds([hold({ endsAt, until: undefined })], missing)).toHaveLength(1);
+    expect(
+      currentCampaignHolds([hold({ endsAt })], { ...missing, now: now + 2 * HOUR * MINUTE }),
+    ).toEqual([]);
+    expect(currentCampaignHolds([hold()], missing)).toEqual([]);
+  });
+
+  it("goes with its reward: claimed, expired or gone", () => {
+    const withReward = (patch: Partial<DropReward>) => {
+      const item = campaign("dead");
+      return { ...input, campaigns: [{ ...item, rewards: [{ ...item.rewards[0]!, ...patch }] }] };
+    };
+    const past = new Date(now - MINUTE).toISOString();
+    expect(currentCampaignHolds([hold()], withReward({}))).toHaveLength(1);
+    expect(currentCampaignHolds([hold()], withReward({ status: "claimed" }))).toEqual([]);
+    expect(currentCampaignHolds([hold()], withReward({ availableUntil: past }))).toEqual([]);
+    expect(currentCampaignHolds([hold()], withReward({ id: "other" }))).toEqual([]);
   });
 
   it("drops what it cannot read from storage, and keeps the rest", () => {
@@ -818,11 +973,23 @@ describe("campaign hold records", () => {
         "text",
         hold({ holds: -1 }),
         hold({ watched: { reward: "3" } as never }),
+        hold({ lowerMinutes: "3" as never }),
+        hold({ uncheckedMs: null as never }),
       ],
       kick: "text",
       other: [hold()],
     };
     expect(normalizeCampaignHolds(stored)).toEqual({ twitch: [hold()] });
+    const full = hold({
+      accountId: "1",
+      endsAt: new Date(now).toISOString(),
+      lowerMinutes: 2,
+      uncheckedMs: MINUTE,
+      maybeOutage: true,
+      retriedEarly: true,
+      pinsAbove: ["other"],
+    });
+    expect(normalizeCampaignHolds({ twitch: [full] })).toEqual({ twitch: [full] });
     expect(normalizeCampaignHolds({ twitch: [hold({ until: "soon" })] })?.twitch?.[0]).toEqual(
       hold({ until: undefined }),
     );

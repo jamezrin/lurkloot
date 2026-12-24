@@ -178,7 +178,8 @@ describe("the farmed campaign's progress on Twitch", () => {
     minutes: number,
     current: (minute: number, earned: number) => unknown,
     inventory: (earned: number) => number,
-    pays: boolean,
+    // How many minutes of the first campaign Twitch credits.
+    credits: number,
   ) {
     let now = 0;
     let watched: string | undefined;
@@ -194,7 +195,7 @@ describe("the farmed campaign's progress on Twitch", () => {
         now = minute;
         watched = watch?.status === "watching" ? watch.campaignId : undefined;
         if (watched === "second") earned.second += 1;
-        if (watched === "first" && pays) earned.first += 1;
+        if (watched === "first" && earned.first < credits) earned.first += 1;
         return adapter.refreshCampaigns(watch, COMPLETE);
       },
     });
@@ -209,14 +210,14 @@ describe("the farmed campaign's progress on Twitch", () => {
       4 * HOUR,
       (minute, earned) => (minute >= 60 && minute < 85 ? fail() : live(earned)),
       (earned) => Math.min(earned, 20),
-      true,
+      Number.POSITIVE_INFINITY,
     );
     expect(stretches(result)).toEqual([`first:${4 * HOUR}`]);
     expect(setAsideEvents(result)).toEqual([]);
   });
 
   it("does not set a campaign aside when no read ever succeeds", async () => {
-    const result = await run(4 * HOUR, fail, () => 0, true);
+    const result = await run(4 * HOUR, fail, () => 0, Number.POSITIVE_INFINITY);
     expect(stretches(result)).toEqual([`first:${4 * HOUR}`]);
   });
 
@@ -226,7 +227,7 @@ describe("the farmed campaign's progress on Twitch", () => {
       4 * HOUR,
       (minute, earned) => (minute >= 60 && minute < 85 ? null : live(earned)),
       (earned) => Math.min(earned, 20),
-      true,
+      Number.POSITIVE_INFINITY,
     );
     expect(stretches(result)).toEqual([`first:${4 * HOUR}`]);
   });
@@ -236,10 +237,35 @@ describe("the farmed campaign's progress on Twitch", () => {
       4 * HOUR,
       () => null,
       () => 3,
-      false,
+      0,
     );
     expect(stretches(result)[0]).toBe("first:20");
     expect(minutesOn(result, "second")).toBe(3 * HOUR);
+  });
+
+  it("sets a campaign aside whose inventory stays behind once Twitch stops crediting it", async () => {
+    const result = await run(
+      12 * HOUR,
+      (_, earned) => (earned < 41 ? live(earned) : null),
+      (earned) => Math.max(0, earned - 1),
+      41,
+    );
+    expect(result.timeline.indexOf("second")).toBeLessThan(100);
+    expect(minutesOn(result, "second")).toBeGreaterThan(7 * HOUR);
+  });
+
+  it("sets a campaign aside whose reads succeed only every fourth time", async () => {
+    for (const phase of [0, 1, 2, 3]) {
+      vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+      const result = await run(
+        3 * HOUR,
+        (minute) => (minute % 4 === phase ? live(42) : fail()),
+        () => 20,
+        0,
+      );
+      expect(result.timeline.indexOf("second")).toBeGreaterThan(0);
+      expect(result.timeline.indexOf("second")).toBeLessThan(HOUR);
+    }
   });
 });
 

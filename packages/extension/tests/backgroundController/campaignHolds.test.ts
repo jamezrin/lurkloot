@@ -134,10 +134,11 @@ describe("campaign holds in the background controller", () => {
     },
   );
 
-  it("passes over the channels it tried only once the campaign was set aside", async () => {
-    for (const [holds, first] of [
-      [0, "dead0"],
-      [1, "dead2"],
+  it("passes over the channels it tried only once the campaign is in doubt", async () => {
+    for (const [holds, minutes, first] of [
+      [0, 5, "dead0"],
+      [0, 18, "dead2"],
+      [1, 5, "dead2"],
     ] as const) {
       const { timeline } = await run("twitch", 1, undefined, {
         twitch: [
@@ -145,7 +146,7 @@ describe("campaign holds in the background controller", () => {
             campaignId: "dead",
             rewardId: "reward-dead",
             watched: {},
-            uncreditedMs: 5 * MINUTE,
+            uncreditedMs: minutes * MINUTE,
             channels: ["dead0", "dead1"],
             holds,
           },

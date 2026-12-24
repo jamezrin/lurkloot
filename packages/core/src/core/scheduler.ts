@@ -104,9 +104,12 @@ import {
   CAMPAIGN_HOLD_MIN_CHANNELS,
   CAMPAIGN_HOLD_MIN_UNCREDITED_MS,
   campaignCredited,
+  campaignDoubted,
   currentCampaignHolds,
+  minutesRose,
   nextCampaignHolds,
   triedChannels,
+  withUncredited,
   type CampaignHoldInput,
   type UncreditedWatch,
 } from "./campaignHolds";
@@ -492,9 +495,9 @@ export async function chooseCampaignDecision(
       deduplicated.length > 1
         ? await resolveFollowedChannels()
         : (followedChannels ?? new Set<string>());
-    // Once a campaign was set aside, the channels it was already watched on
-    // without credit go after the rest, the one tried longest ago first, so each
-    // new round goes on with channels it has not tried.
+    // Once it is likely that a campaign is not credited, the channels it was
+    // already watched on go after the rest, the one tried longest ago first, so
+    // each new round goes on with channels it has not tried.
     const tried = holds.triedChannels(campaign, reward);
     const rank = (list: ChannelCandidate[], tried: readonly string[] = []) =>
       list.sort((left, right) => {
@@ -1022,18 +1025,13 @@ function campaignHoldInput(
   };
 }
 
-// The longest watch time one flat reading stands for. Longer gaps between
-// checks can hide a computer that slept.
-const MAX_UNCREDITED_MS_PER_CHECK = 3 * 60_000;
-
-// The watch time since the last check that the platform credited nothing for,
-// or undefined when this check cannot tell: the first reading on a channel, a
-// reading taken before the last check, a channel that is offline or was left
-// for another reason, or a watch whose heartbeat or playback is not healthy.
+// What this check adds to the evidence that the campaign is not credited, or
+// undefined when it says nothing: the reading rose, there is none to compare
+// it with yet, or the watch left for another reason. Time in which the channel
+// was offline or the heartbeat or playback not healthy was not really watched.
 // Nothing is watched while farming is paused, signed out or backing off, so
-// none of that ever counts. A reading the adapter could not take, or one below
-// the highest so far, comes from an older source: it counts for no time, and
-// only the highest reading is kept.
+// none of that ever counts. A reading the adapter could not take, or one from
+// before the last check, leaves the time to the next good one.
 function uncreditedWatch(
   previous: WatchSession,
   campaigns: readonly DropCampaign[],
@@ -1044,31 +1042,25 @@ function uncreditedWatch(
 ): UncreditedWatch | undefined {
   const { campaignId, rewardId, lastWatchedMinutes } = previous;
   const stalled = keep.reasonCode === "no_progress";
-  if (
-    !campaignId
-    || !rewardId
-    || lastWatchedMinutes === undefined
-    || (!stalled && keep.reasonCode !== "keeping_current_watch")
-    || keep.offlineChecks > 0
-    || !isSessionHealthy(previous)
-  )
+  if (!campaignId || !rewardId || (!stalled && keep.reasonCode !== "keeping_current_watch"))
     return undefined;
+  const progress = watchProgress(campaigns, previous, hold);
+  // The record has its own readings to compare with, from any channel.
+  if (progress.watchedMinutes === undefined || !(hold || progress.observable)) return undefined;
+  if (!hold && progress.advanced) return undefined;
   const lastCheckedAt = Date.parse(previous.lastCheckedAt ?? "");
-  if (observedAt !== undefined && !(observedAt > lastCheckedAt)) return undefined;
-  const progress = watchProgress(campaigns, previous);
-  if (!progress.observable || progress.advanced) return undefined;
-  const uncreditedMs = Math.min(now - lastCheckedAt, MAX_UNCREDITED_MS_PER_CHECK);
-  if (!(uncreditedMs > 0)) return undefined;
-  const watchedMinutes = Math.max(lastWatchedMinutes, hold?.watched[rewardId] ?? 0);
-  const unread = campaigns.find(({ id }) => id === campaignId)?.progressUnread;
-  if (unread || (progress.watchedMinutes ?? 0) < watchedMinutes)
-    return { campaignId, rewardId, watchedMinutes, uncreditedMs: 0 };
+  const sinceMs = now - lastCheckedAt;
+  const watched = sinceMs > 0 && keep.offlineChecks === 0 && isSessionHealthy(previous);
+  if (!hold && !watched) return undefined;
   return {
     campaignId,
     rewardId,
-    watchedMinutes,
-    uncreditedMs,
-    ...(stalled ? { stalledChannel: previous.channel?.username.toLowerCase() } : {}),
+    ...(lastWatchedMinutes === undefined ? {} : { lastWatchedMinutes }),
+    watchedMs: watched ? sinceMs : 0,
+    read:
+      (observedAt === undefined || observedAt > lastCheckedAt)
+      && !campaigns.find(({ id }) => id === campaignId)?.progressUnread,
+    ...(stalled && watched ? { stalledChannel: previous.channel?.username.toLowerCase() } : {}),
   };
 }
 
@@ -1106,12 +1098,13 @@ async function selectWatchTarget(
     Date.now(),
   );
   const holds = currentCampaignHolds(holdContext.holds, holdInput);
-  const holdOf = (campaign: DropCampaign, reward: DropReward) =>
-    holds.find((hold) => hold.campaignId === campaign.id && hold.rewardId === reward.id);
+  const holdOf = (campaignId: string | undefined) =>
+    holds.find((hold) => hold.campaignId === campaignId);
+  const previousHold = holdOf(previous.campaignId);
   const setAside = new Set(campaignsSetAside(holds, holdInput, holdInput.now).keys());
   const holdView: CampaignHoldView = {
     setAside,
-    triedChannels: (campaign, reward) => triedChannels(holdOf(campaign, reward)),
+    triedChannels: (campaign) => triedChannels(holdOf(campaign.id)),
   };
   if (holdContext.partial) campaigns = campaigns.filter(({ id }) => !setAside.has(id));
   // A retained drop is an optimization within its source. A Watchlist ordered
@@ -1131,13 +1124,7 @@ async function selectWatchTarget(
         settings,
         adapter,
         setAside,
-        (campaign, reward) => {
-          const hold = holdOf(campaign, reward);
-          return (
-            hold !== undefined
-            && (hold.holds > 0 || hold.uncreditedMs >= CAMPAIGN_HOLD_MIN_UNCREDITED_MS)
-          );
-        },
+        previousHold,
         signal,
       );
   let decision: WatchDecision;
@@ -1146,7 +1133,15 @@ async function selectWatchTarget(
   let campaignsChecked = 0;
   if (preferredIdle) {
     decision = preferredIdle;
-    retention = await shouldKeepWatching(previous, decision, campaigns, settings, adapter, signal);
+    retention = await shouldKeepWatching(
+      previous,
+      decision,
+      campaigns,
+      settings,
+      adapter,
+      signal,
+      previousHold,
+    );
   } else if (currentWatch?.top && currentWatch.keep.keep) {
     decision = currentWatch.decision;
     retention = currentWatch.keep;
@@ -1171,17 +1166,15 @@ async function selectWatchTarget(
     // The campaign gives up its place once watching it credited nothing for
     // long enough, on a few channels or on every one that is live.
     if (currentWatch && justStalled && !setAside.has(currentWatch.decision.campaign.id)) {
-      const { campaign, reward } = currentWatch.decision;
-      const hold = holdOf(campaign, reward);
+      const { campaign } = currentWatch.decision;
       const watch = uncreditedWatch(
         previous,
         campaigns,
-        hold,
+        previousHold,
         currentWatch.keep,
         holdContext.observedAt,
       );
-      const uncreditedMs = (hold?.uncreditedMs ?? 0) + (watch?.uncreditedMs ?? 0);
-      const tried = new Set([...(hold?.channels ?? []), justStalled]);
+      const tried = new Set([...(previousHold?.channels ?? []), justStalled]);
       const untriedChannelLive = async () => {
         const { channel } = await chooseCampaignDecision(
           platform,
@@ -1198,8 +1191,9 @@ async function selectWatchTarget(
         return channel !== undefined && !tried.has(channel.username.toLowerCase());
       };
       if (
-        watch?.uncreditedMs
-        && uncreditedMs >= CAMPAIGN_HOLD_MIN_UNCREDITED_MS
+        watch
+        && withUncredited(previousHold, watch, campaign).uncreditedMs
+          >= CAMPAIGN_HOLD_MIN_UNCREDITED_MS
         && (tried.size >= CAMPAIGN_HOLD_MIN_CHANNELS || !(await untriedChannelLive()))
       ) {
         uncredited = watch;
@@ -1224,7 +1218,15 @@ async function selectWatchTarget(
     retention =
       currentWatch && (currentWatch.top || uncredited)
         ? currentWatch.keep
-        : await shouldKeepWatching(previous, decision, campaigns, settings, adapter, signal);
+        : await shouldKeepWatching(
+            previous,
+            decision,
+            campaigns,
+            settings,
+            adapter,
+            signal,
+            previousHold,
+          );
   }
   if (retention.keep && previous.channel) {
     decision = {
@@ -2442,18 +2444,20 @@ export async function* decidePlatformTick(
     if (selection.backoff) campaignSearchBackoffs[platform] = selection.backoff;
     else delete campaignSearchBackoffs[platform];
     tick.state.campaignSearchBackoffs = campaignSearchBackoffs;
-    if (!discoveryFailed) {
-      updateCampaignHolds(
-        tick,
-        platform,
-        previous,
-        campaigns,
-        settings,
-        { accountId: committedDiscovery.accountId, observedAt: committedDiscovery.observedAt },
-        shouldKeep,
-        selection.setAside,
-      );
-    }
+    updateCampaignHolds(
+      tick,
+      platform,
+      previous,
+      retentionCampaigns,
+      settings,
+      {
+        accountId: committedDiscovery.accountId,
+        // A failed refresh read nothing, but the watch went on.
+        observedAt: discoveryFailed ? 0 : committedDiscovery.observedAt,
+      },
+      shouldKeep,
+      selection.setAside,
+    );
     if (selection.fastPath) {
       emitDiagnostic(
         emit,
@@ -2801,9 +2805,9 @@ function updateCampaignHolds(
 ): void {
   const before = tick.state.campaignHolds?.[platform];
   const input = campaignHoldInput(platform, campaigns, settings, accountId, Date.now());
-  const watchedHold = before?.find(
-    (hold) => hold.campaignId === previous.campaignId && campaignHoldApplies(hold, input),
-  );
+  const ofPrevious = ({ campaignId }: CampaignHold) => campaignId === previous.campaignId;
+  const watchedHold = before?.find((hold) => ofPrevious(hold) && campaignHoldApplies(hold, input));
+  const standing = currentCampaignHolds(before, input).find(ofPrevious);
   const watchedCampaign = campaigns.find(({ id }) => id === previous.campaignId);
   // Against the record where there is one: it knows the highest reading, and
   // those of the campaign's other rewards.
@@ -2813,7 +2817,7 @@ function updateCampaignHolds(
     && (watchedHold
       ? campaignCredited(watchedCampaign, watchedHold)
       : watchProgress(campaigns, previous).advanced);
-  const watch = setAside ?? uncreditedWatch(previous, campaigns, watchedHold, keep, observedAt);
+  const watch = setAside ?? uncreditedWatch(previous, campaigns, standing, keep, observedAt);
   const holds = nextCampaignHolds(before, input, watch, setAside !== undefined, credited);
   if (!before && holds.length === 0) return;
   const { [platform]: _before, ...others } = tick.state.campaignHolds ?? {};
@@ -2835,7 +2839,7 @@ function updateCampaignHolds(
   const campaign = campaigns.find(({ id }) => id === watch.campaignId);
   const reward = campaign?.rewards.find(({ id }) => id === watch.rewardId);
   if (!until || !campaign || !reward) return;
-  const uncreditedMs = (before?.find(ofWatch)?.uncreditedMs ?? 0) + watch.uncreditedMs;
+  const { uncreditedMs } = withUncredited(standing, watch, campaign);
   tick.emit({
     category: "activity",
     code: "campaign_set_aside",
@@ -3044,8 +3048,7 @@ async function evaluateCurrentWatch(
   adapter: Pick<PlatformAdapter, "listCandidateChannels" | "checkChannel"> &
     Partial<Pick<PlatformAdapter, "listFollowedChannels">>,
   setAside: ReadonlySet<string>,
-  // Whether there is real evidence that the reward is not credited.
-  doubted: (campaign: DropCampaign, reward: DropReward) => boolean,
+  hold: CampaignHold | undefined,
   signal?: AbortSignal,
 ): Promise<
   | {
@@ -3075,9 +3078,8 @@ async function evaluateCurrentWatch(
   // and resumes when it is on top again.
   const top = ranked.find((candidate) => activeReward(candidate, settings)) === campaign;
   // Below the top, a stall only matters once it is likely that the campaign is
-  // not credited: the selection then tries that channel last. Until then the
-  // watch stays where it is, because platforms report progress late.
-  if (!top && !doubted(campaign, reward)) return undefined;
+  // not credited: the selection then tries that channel last.
+  if (!top && !campaignDoubted(hold)) return undefined;
   const decision = {
     platform: previous.platform,
     action: "watch" as const,
@@ -3087,7 +3089,15 @@ async function evaluateCurrentWatch(
     reason: "Current campaign remains highest priority",
     reasonCode: "keeping_current_watch" as const,
   };
-  const keep = await shouldKeepWatching(previous, decision, campaigns, settings, adapter, signal);
+  const keep = await shouldKeepWatching(
+    previous,
+    decision,
+    campaigns,
+    settings,
+    adapter,
+    signal,
+    hold,
+  );
   // The search this skips is also where "Prefer followed and Watchlist
   // channels" picks the channel. When a known channel outranks the current one
   // and is live for this campaign, run the search, so it is picked and
@@ -3155,6 +3165,7 @@ async function shouldKeepWatching(
   adapter: Pick<PlatformAdapter, "checkChannel"> &
     Partial<Pick<PlatformAdapter, "listFollowedChannels">>,
   signal?: AbortSignal,
+  hold?: CampaignHold,
 ): Promise<KeepWatchingResult> {
   if (!previous.channel || previous.status !== "watching") {
     return stopWatching("No existing watch session", "no_existing_session");
@@ -3268,7 +3279,7 @@ async function shouldKeepWatching(
   // (pollIntervalMinutes has a floor of 1) and watched minutes have one-minute
   // granularity, so consecutive equal readings are real stalls, not sampling
   // artefacts.
-  const progress = watchProgress(campaigns, previous);
+  const progress = watchProgress(campaigns, previous, hold);
   const noProgressChecks = progress.observable
     ? progress.advanced
       ? 0
@@ -3304,10 +3315,12 @@ async function shouldKeepWatching(
 // Whether the session's active watch reward accrued since the last check.
 // `observable` is false when there is no active watch reward or the platform
 // could not read its minutes — the only safe reading is "no evidence", never
-// "no progress".
+// "no progress". Once it is likely that the campaign is not credited, a reading
+// that only returns to a height it had before is no advance.
 function watchProgress(
   campaigns: readonly DropCampaign[],
   previous: WatchSession,
+  hold?: CampaignHold,
 ): { observable: boolean; advanced: boolean; watchedMinutes?: number } {
   const reward = activeRewardFor(campaigns, previous);
   // Through isWatchReward, so a marked subscription plus watch reward is
@@ -3316,7 +3329,12 @@ function watchProgress(
   if (watchedMinutes === undefined) return { observable: false, advanced: false };
   const previousMinutes = previous.lastWatchedMinutes;
   if (previousMinutes === undefined) return { observable: false, advanced: false, watchedMinutes };
-  return { observable: true, advanced: watchedMinutes > previousMinutes, watchedMinutes };
+  const doubted = campaignDoubted(hold) && hold.rewardId === previous.rewardId;
+  return {
+    observable: true,
+    advanced: watchedMinutes > previousMinutes && (!doubted || minutesRose(watchedMinutes, hold)),
+    watchedMinutes,
+  };
 }
 
 // Playing — muted or not — is what indicates farming is working. The browser

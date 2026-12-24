@@ -31,7 +31,9 @@ export interface SimCampaign {
   watched?: number;
   required?: number;
   // The reading the platform reports, when it is not `watched`.
-  reported?: (watched: number) => number;
+  reported?: (watched: number, minute: number) => number;
+  // Whether the adapter could not read the progress.
+  unread?: (minute: number) => boolean;
   // When it can be farmed at all, in minutes from the start.
   from?: number;
   patch?: Partial<DropCampaign>;
@@ -82,7 +84,7 @@ export async function simulate(sim: SimCampaign[], options: SimOptions): Promise
   const read = (entry: SimCampaign): DropCampaign => {
     const watched = entry.watched ?? 0;
     const required = entry.required ?? 10_000;
-    const reported = Math.min(entry.reported?.(watched) ?? watched, required);
+    const reported = Math.min(entry.reported?.(watched, minute) ?? watched, required);
     return {
       id: entry.id,
       platform,
@@ -105,6 +107,7 @@ export async function simulate(sim: SimCampaign[], options: SimOptions): Promise
         },
       ],
       ...(entry.rewards ? { rewards: entry.rewards(watched, minute) } : {}),
+      ...(entry.unread?.(minute) ? { progressUnread: true as const } : {}),
       ...entry.patch,
     };
   };

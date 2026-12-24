@@ -1063,15 +1063,22 @@ export interface CampaignSearchBackoff {
 // is the only writer.
 export interface CampaignHold {
   campaignId: string;
-  // The reward that was being earned. Another one starts over.
+  // The reward that was being earned.
   rewardId: string;
   accountId?: string;
+  // When the campaign ends. Until then a refresh that misses it changes nothing.
+  endsAt?: string;
   // The highest reading of each of its rewards, by id. Only a higher one is
   // credit, on whichever reward: a reading can drop when it comes from the
   // platform's slower inventory, as it does once the watch leaves.
   watched: Record<string, number>;
-  // Watch time that credited nothing since the last hold ended.
+  // The highest of the lower readings of the reward.
+  lowerMinutes?: number;
+  // Watch time that credited nothing since the last hold ended, as of the last
+  // good reading. Minutes behind a lower reading count for less.
   uncreditedMs: number;
+  // Watch time since the last good reading, which the next one decides about.
+  uncheckedMs?: number;
   // Channels it was watched on without credit (lowercased logins), tried after
   // the ones that were not, so each new round goes on where the last ended.
   channels: string[];
