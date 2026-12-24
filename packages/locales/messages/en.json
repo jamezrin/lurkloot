@@ -2504,6 +2504,18 @@
   "watchStreakDefaultDescription": {
     "message": "Which flames start out on. A channel you switch yourself stays as you set it."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "Earn points on a second channel"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "While Lurkloot watches one channel, it also watches the next live channel on your Watchlist for its channel points. Watch streaks go first."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Also watching"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot also watches this channel for its channel points, beside the one it is watching now."
+  },
   "watchStreakKeeping": {
     "message": "Keeping now"
   },

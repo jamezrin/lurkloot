@@ -37,6 +37,7 @@ import type {
   TwitchExtensionProviderId,
   WatchSourceId,
 } from "@lurkloot/shared/models";
+import { secondChannelWatched } from "@lurkloot/shared/secondChannel";
 import { DEFAULT_SETTINGS, mergeSettings, type SettingsPatch } from "@lurkloot/shared/settings";
 import {
   buildSettingsExportPayload,
@@ -1829,6 +1830,12 @@ export function PopupFrame({
     subscriptionChoice,
   };
   const watchlistChannels = settings.platform[platform].watchlistChannels;
+  const secondChannel = secondChannelWatched(
+    settings,
+    snapshot.state,
+    platform,
+    watchlistStatusNow,
+  )?.login;
   const idleWatchlist = watchlistChannels.map((username) =>
     streamerItemFromFallback(
       username,
@@ -1836,6 +1843,7 @@ export function PopupFrame({
       t,
       snapshot.state.watchlistStatus?.[platform],
       watchlistStatusNow,
+      secondChannel,
     ),
   );
   const screenshotWatchlist = watchlistShot

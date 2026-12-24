@@ -2504,6 +2504,18 @@
   "watchStreakDefaultDescription": {
     "message": "最初からオンになっている炎ボタンです。自分で切り替えたチャンネルは、設定したままになります。"
   },
+  "watchlistSecondChannelTitle": {
+    "message": "2つ目のチャンネルでチャンネルポイントを獲得"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Lurkloot は1つのチャンネルを視聴中、ウォッチリストにある次の配信中のチャンネルもチャンネルポイント獲得のために視聴します。視聴ストリークが優先されます。"
+  },
+  "watchlistAlsoWatching": {
+    "message": "同時に視聴中"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot は今視聴しているチャンネルと並行して、このチャンネルもチャンネルポイント獲得のために視聴します。"
+  },
   "watchStreakKeeping": {
     "message": "維持中"
   },

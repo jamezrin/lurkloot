@@ -2504,6 +2504,18 @@
   "watchStreakDefaultDescription": {
     "message": "Welche Flammen von Anfang an aktiv sind. Ein Kanal, den du selbst umschaltest, bleibt so, wie du ihn eingestellt hast."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "Punkte auf einem zweiten Kanal sammeln"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Während Lurkloot einen Kanal schaut, schaut es auch den nächsten Live-Kanal aus deiner Watchlist, um dessen Kanalpunkte zu sammeln. Watch-Streaks haben Vorrang."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Auch geschaut"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot schaut auch diesen Kanal, um dessen Kanalpunkte zu sammeln, zusätzlich zu dem, den es gerade schaut."
+  },
   "watchStreakKeeping": {
     "message": "Wird gehalten"
   },

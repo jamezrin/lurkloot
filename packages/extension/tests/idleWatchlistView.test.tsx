@@ -212,6 +212,20 @@ describe("watchlist watch-streak controls (#897)", () => {
     ).not.toBeNull();
   });
 
+  it("says quietly which channel is also being watched, unless it is blocked", () => {
+    const also = [{ ...streamer("alpha"), live: true, alsoWatched: true }, streamer("beta")];
+    const shown = (options: Parameters<typeof mountStreaks>[3]) =>
+      [
+        ...mountStreaks(streaks(), "twitch", undefined, options).querySelectorAll(
+          "[data-also-watching]",
+        ),
+      ].map((pill) => [pill.getAttribute("aria-label"), pill.textContent]);
+    expect(shown({ streamers: also })).toEqual([
+      ["watchlistAlsoWatchingHint", "watchlistAlsoWatching"],
+    ]);
+    expect(shown({ streamers: also, blockedChannels: ["alpha"] })).toEqual([]);
+  });
+
   it("marks a channel with channel points off on both tabs, flame and all", () => {
     const container = mountStreaks(
       streaks({
@@ -771,6 +785,15 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
       subtitle: "Just Chatting",
       viewers: 1200,
     });
+  });
+
+  it("marks the channel watched beside the farmed one only while it is live", () => {
+    const item = (name: string, also?: string, now = POLL_NOW) =>
+      streamerItemFromFallback(name, idle, t, poll, now, also);
+    expect(item("Dano", "dano")).toMatchObject({ live: true, alsoWatched: true });
+    expect(item("Dano", "quiet")).not.toHaveProperty("alsoWatched");
+    expect(item("Dano")).not.toHaveProperty("alsoWatched");
+    expect(item("quiet", "quiet")).not.toHaveProperty("alsoWatched");
   });
 
   it("says a channel has channel points off whatever the age of the answer", () => {

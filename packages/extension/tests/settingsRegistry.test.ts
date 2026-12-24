@@ -179,6 +179,7 @@ describe("settings registry", () => {
         "general.advanced.diagnosticLogging",
         "twitch.autoClaimChannelPoints",
         "twitch.watchStreakDefault",
+        "twitch.watchlistSecondChannel",
         "twitch.alwaysEnterChat",
         "twitch.watchSourcePriority.order",
         "twitch.rewards.campaigns",
