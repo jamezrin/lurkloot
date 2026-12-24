@@ -196,6 +196,10 @@ export interface DropCampaign {
   endsAt?: string;
   status: CampaignStatus;
   rewards: DropReward[];
+  // Set by an adapter that could not read the farmed campaign's progress this
+  // time, so the watched minutes come from an older or slower source. A flat
+  // reading then says nothing about whether watching it is credited (#1448).
+  progressUnread?: true;
   allowedChannels?: string[];
   connectionUrls?: string[];
   isGeneralDrop?: boolean;
@@ -1062,10 +1066,10 @@ export interface CampaignHold {
   // The reward that was being earned. Another one starts over.
   rewardId: string;
   accountId?: string;
-  // The highest reading seen without credit. Only a higher one is credit: the
-  // reading can drop once the watch leaves, because it then comes from the
-  // platform's slower inventory.
-  watchedMinutes: number;
+  // The highest reading of each of its rewards, by id. Only a higher one is
+  // credit, on whichever reward: a reading can drop when it comes from the
+  // platform's slower inventory, as it does once the watch leaves.
+  watched: Record<string, number>;
   // Watch time that credited nothing since the last hold ended.
   uncreditedMs: number;
   // Channels it was watched on without credit (lowercased logins), tried after
@@ -1074,6 +1078,12 @@ export interface CampaignHold {
   // How often it was set aside. Each new hold is twice as long as the last.
   holds: number;
   until?: string;
+  // No campaign on the platform was credited since its last hold began, so the
+  // platform can be the cause and not the campaign.
+  maybeOutage?: true;
+  // A hold ended early once because of that. Only once until it is credited, so
+  // campaigns that really credit nothing do not keep ending each other's holds.
+  retriedEarly?: true;
   // The pins above the campaign, absent when it is not pinned. The user moving
   // it up ends the hold.
   pinsAbove?: string[];

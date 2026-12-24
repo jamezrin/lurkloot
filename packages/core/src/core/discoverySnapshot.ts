@@ -125,8 +125,7 @@ export async function collectDiscoverySnapshot(
   settings?: EngineSettings,
   reconcileCampaigns: (campaigns: DropCampaign[]) => DropCampaign[] = (campaigns) => campaigns,
   onRankedPrefix?: (snapshot: DiscoverySnapshot) => Promise<boolean>,
-  // The logins each campaign was watched on without credit, oldest first
-  // (CampaignHold.channels).
+  // The logins to check after the others, by campaign (triedChannels).
   triedChannels?: ReadonlyMap<string, readonly string[]>,
 ): Promise<DiscoveryRefreshResult> {
   // Both operations belong to this refresh's fetch-observation lifecycle. Drain

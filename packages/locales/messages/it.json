@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "Messa da parte fino alle $1, perché guardarla non ha generato progressi sui drop. Le altre campagne vengono prima."
   },
+  "campaignSetAsideFarming": {
+    "message": "Guardarla non genera progressi sui drop. Continua a essere guardata perché al momento non c'è nient'altro da farmare."
+  },
   "excluded": {
     "message": "Escluse"
   },

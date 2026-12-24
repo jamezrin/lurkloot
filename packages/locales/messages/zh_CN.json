@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "已暂缓至 $1，因为观看未增加掉宝进度。其他活动优先。"
   },
+  "campaignSetAsideFarming": {
+    "message": "观看它不会增加掉宝进度。由于目前没有其他可挂机的内容，它仍在被观看。"
+  },
   "excluded": {
     "message": "已排除"
   },

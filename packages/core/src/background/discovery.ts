@@ -22,6 +22,7 @@ import {
   type DiscoverySnapshot,
   type DiscoverySnapshotState,
 } from "../core/discoverySnapshot";
+import { triedChannels } from "../core/campaignHolds";
 import { rememberedClaims } from "../core/removedCampaigns";
 import { type ControllerSlices, type DiscoverySlice, lateBound } from "./context";
 import type { BackgroundHostPorts } from "./hostPorts";
@@ -174,9 +175,9 @@ export function createDiscovery<S extends EngineSettings>(
                 ? (snapshot) => tickAdapter.onRankedPrefix!({ ...snapshot, accountId }, signal)
                 : undefined,
               new Map(
-                (state.campaignHolds?.[platform] ?? []).map(({ campaignId, channels }) => [
-                  campaignId,
-                  channels,
+                (state.campaignHolds?.[platform] ?? []).map((hold) => [
+                  hold.campaignId,
+                  triedChannels(hold),
                 ]),
               ),
             );

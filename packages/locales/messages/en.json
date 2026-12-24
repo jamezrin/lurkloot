@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "Set aside until $1, because watching it earned no drop progress. Other campaigns go first."
   },
+  "campaignSetAsideFarming": {
+    "message": "Watching it earns no drop progress. It is still being watched because nothing else can be farmed right now."
+  },
   "excluded": {
     "message": "Excluded"
   },

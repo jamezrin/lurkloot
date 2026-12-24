@@ -66,7 +66,12 @@ function world(platform: Platform) {
   };
 }
 
-async function run(platform: Platform, minutes: number, restartAt?: number) {
+async function run(
+  platform: Platform,
+  minutes: number,
+  restartAt?: number,
+  campaignHolds?: SchedulerState["campaignHolds"],
+) {
   const { watched, campaigns, candidates } = world(platform);
   const settings: ExtensionSettings = {
     ...DEFAULT_SETTINGS,
@@ -82,7 +87,7 @@ async function run(platform: Platform, minutes: number, restartAt?: number) {
     env[platform].listCandidateChannels = vi.fn(async ({ id }: DropCampaign) => candidates(id));
     return env;
   };
-  let env = start();
+  let env = start(campaignHolds && mergeSchedulerState({ campaignHolds }));
   const timeline: string[] = [];
   for (let minute = 0; minute < minutes; minute += 1) {
     vi.setSystemTime(START + minute * MINUTE);
@@ -128,4 +133,25 @@ describe("campaign holds in the background controller", () => {
       expect(env.state.campaignHolds?.[platform]).toBeUndefined();
     },
   );
+
+  it("passes over the channels it tried only once the campaign was set aside", async () => {
+    for (const [holds, first] of [
+      [0, "dead0"],
+      [1, "dead2"],
+    ] as const) {
+      const { timeline } = await run("twitch", 1, undefined, {
+        twitch: [
+          {
+            campaignId: "dead",
+            rewardId: "reward-dead",
+            watched: {},
+            uncreditedMs: 5 * MINUTE,
+            channels: ["dead0", "dead1"],
+            holds,
+          },
+        ],
+      });
+      expect(timeline).toEqual([first]);
+    }
+  });
 });

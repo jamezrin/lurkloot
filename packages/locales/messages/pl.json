@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "Odłożona do $1, ponieważ oglądanie nie przyniosło postępu dropu. Inne kampanie idą pierwsze."
   },
+  "campaignSetAsideFarming": {
+    "message": "Oglądanie nie przynosi postępu dropu. Nadal jest oglądana, bo nie ma teraz nic innego do farmienia."
+  },
   "excluded": {
     "message": "Wykluczone"
   },

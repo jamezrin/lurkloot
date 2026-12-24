@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "Ditunda sampai $1, karena menontonnya tidak menghasilkan progres drop. Kampanye lain didahulukan."
   },
+  "campaignSetAsideFarming": {
+    "message": "Menontonnya tidak menghasilkan progres drop. Tetap ditonton karena belum ada yang lain yang bisa di-farm saat ini."
+  },
   "excluded": {
     "message": "Dikecualikan"
   },

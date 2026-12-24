@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "Odloženo do $1, protože sledování nepřineslo žádný průběh drops. Ostatní kampaně mají přednost."
   },
+  "campaignSetAsideFarming": {
+    "message": "Sledování nepřináší žádný průběh drops. Sleduje se dál, protože teď nelze farmit nic jiného."
+  },
   "excluded": {
     "message": "Vyloučené"
   },

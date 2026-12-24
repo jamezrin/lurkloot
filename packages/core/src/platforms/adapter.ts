@@ -198,6 +198,16 @@ export interface WatchStreakSource {
   ): Promise<{ accountId: string; entries: WatchStreakEntry[] }>;
 }
 
+// The campaigns with the farmed one marked as not read (progressUnread).
+export function withUnreadProgress(
+  campaigns: DropCampaign[],
+  farmedCampaignId: string | undefined,
+): DropCampaign[] {
+  return campaigns.map((campaign) =>
+    campaign.id === farmedCampaignId ? { ...campaign, progressUnread: true } : campaign,
+  );
+}
+
 export interface PlatformAdapter {
   platform: Platform;
   // Call after a logical operation drains. Independent from consume-once

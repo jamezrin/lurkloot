@@ -346,10 +346,13 @@ export function CampaignCard({
                 key: "set-aside",
                 tone: "warning",
                 icon: <TimerOff size={12} />,
-                label: t(
-                  "campaignSetAside",
-                  formatClockTime(Date.parse(campaign.setAsideUntil), locale),
-                ),
+                // It is only farmed meanwhile when nothing else can be.
+                label: farmingNow
+                  ? t("campaignSetAsideFarming")
+                  : t(
+                      "campaignSetAside",
+                      formatClockTime(Date.parse(campaign.setAsideUntil), locale),
+                    ),
               } as const,
             ]
           : []),

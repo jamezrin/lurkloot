@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "Adiada até $1, porque assistir a ela não gerou progresso de drops. As outras campanhas vêm primeiro."
   },
+  "campaignSetAsideFarming": {
+    "message": "Assisti-la não gera progresso de drops. Ela continua sendo assistida porque não há mais nada para farmar agora."
+  },
   "excluded": {
     "message": "Excluídas"
   },

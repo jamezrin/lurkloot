@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "Aplazada hasta las $1, porque verla no generó progreso de drops. Las demás campañas van primero."
   },
+  "campaignSetAsideFarming": {
+    "message": "Verla no genera progreso de drops. Sigue viéndose porque ahora mismo no hay nada más que farmear."
+  },
   "excluded": {
     "message": "Excluidas"
   },

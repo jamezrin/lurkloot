@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "Mise de côté jusqu'à $1, car la regarder n'a généré aucune progression de drops. Les autres campagnes passent en premier."
   },
+  "campaignSetAsideFarming": {
+    "message": "La regarder ne génère aucune progression de drops. Elle reste regardée faute d'autre chose à farmer pour l'instant."
+  },
   "excluded": {
     "message": "Exclues"
   },

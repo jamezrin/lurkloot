@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "$1 saatine kadar ertelendi, çünkü izlemek drop ilerlemesi kazandırmadı. Diğer kampanyalar önce gelir."
   },
+  "campaignSetAsideFarming": {
+    "message": "İzlemek drop ilerlemesi kazandırmaz. Şu an farmlanacak başka bir şey olmadığı için izlenmeye devam ediyor."
+  },
   "excluded": {
     "message": "Gizlenenler"
   },

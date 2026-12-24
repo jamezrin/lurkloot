@@ -41,7 +41,7 @@ async function queueWith(
           {
             campaignId: "tw-starfall",
             rewardId: "reward",
-            watchedMinutes: 0,
+            watched: {},
             uncreditedMs: 0,
             channels: [],
             holds: 1,
@@ -74,6 +74,19 @@ describe("a campaign set aside in the Queue", () => {
     expect(labels[0]).toMatch(
       /^Set aside until .+, because watching it earned no drop progress\. Other campaigns go first\.$/,
     );
+  });
+
+  it("says why it is watched anyway while it is the one being farmed", async () => {
+    const labels = await queueWith({}, (snapshot) => {
+      const session = snapshot.state.sessions.twitch;
+      session.campaignId = "tw-starfall";
+      session.rewardId = "tw-starfall-crate";
+      session.channel!.campaignId = "tw-starfall";
+      return snapshot;
+    });
+    expect(labels).toEqual([
+      "Watching it earns no drop progress. It is still being watched because nothing else can be farmed right now.",
+    ]);
   });
 
   it("says nothing once the hold is over, or before there was one", async () => {

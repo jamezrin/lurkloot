@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "$1 まで保留しました。視聴してもドロップ進捗が得られなかったためです。他のキャンペーンを優先します。"
   },
+  "campaignSetAsideFarming": {
+    "message": "視聴してもドロップ進捗は得られません。ほかに今ファームできるものがないため、視聴は続けられています。"
+  },
   "excluded": {
     "message": "除外"
   },

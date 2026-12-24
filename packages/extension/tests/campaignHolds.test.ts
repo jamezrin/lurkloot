@@ -2,13 +2,11 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActivityEvent, EngineEvent } from "@lurkloot/shared/events";
 import type {
   CampaignHold,
   ChannelCandidate,
   DropCampaign,
   DropReward,
-  ExtensionSettings,
   Platform,
   SchedulerState,
 } from "@lurkloot/shared/models";
@@ -17,10 +15,21 @@ import { mergeSettings } from "@lurkloot/shared/settings";
 import { currentCampaignHolds, normalizeCampaignHolds } from "@lurkloot/core/campaignHolds";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
 import { selectWatchTargetFromSnapshot } from "@lurkloot/core/scheduler";
+import {
+  channelUrl,
+  dead,
+  good,
+  holdOf,
+  HOUR,
+  MINUTE,
+  minutesOn,
+  setAsideEvents,
+  type SimCampaign,
+  type SimOptions,
+  simulate,
+  stretches,
+} from "./helpers/campaignHoldSimulation";
 import { runSchedulerTick, type SchedulerMockAdapter } from "./helpers/schedulerTick";
-
-const MINUTE = 60_000;
-const HOUR = 60;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -29,9 +38,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-const channelUrl = (platform: Platform, username: string) =>
-  platform === "twitch" ? `https://www.twitch.tv/${username}` : `https://kick.com/${username}`;
 
 const channel = (username: string): ChannelCandidate => ({
   platform: "twitch",
@@ -103,225 +109,6 @@ function watchingState(campaignId: string, lastCheckedAt: number): SchedulerStat
     campaigns: { twitch: [], kick: [] },
   };
 }
-
-// A campaign as the platform holds it: what the account has watched of it, and
-// which of its channels are live and pay.
-interface SimCampaign {
-  id: string;
-  channels: string[];
-  // The channels a watched minute is credited on. None by default.
-  pays?: readonly string[];
-  watched?: number;
-  required?: number;
-  // The reading the platform reports, when it is not `watched`.
-  reported?: (watched: number) => number;
-  // When it can be farmed at all, in minutes from the start.
-  from?: number;
-  patch?: Partial<DropCampaign>;
-  reward?: Partial<DropReward>;
-}
-
-interface SimOptions {
-  platform?: Platform;
-  settings?: Record<string, unknown>;
-  tabless?: boolean;
-  minutes: number;
-  // Runs before each tick and may change the world or the state.
-  before?: (context: {
-    minute: number;
-    state: SchedulerState;
-    campaigns: Map<string, SimCampaign>;
-  }) => SchedulerState | void;
-  // Settings that change over the run.
-  settingsAt?: (minute: number, settings: ExtensionSettings) => ExtensionSettings;
-  offline?: (login: string, minute: number) => boolean;
-  healthy?: (minute: number) => boolean;
-  failing?: (minute: number) => boolean;
-}
-
-interface SimResult {
-  state: SchedulerState;
-  events: ActivityEvent[];
-  // Minutes spent on each channel, and the campaign watched each minute.
-  channels: Record<string, number>;
-  timeline: Array<string | undefined>;
-  tabOpens: number;
-}
-
-async function simulate(sim: SimCampaign[], options: SimOptions): Promise<SimResult> {
-  const platform = options.platform ?? "twitch";
-  const campaigns = new Map(sim.map((entry) => [entry.id, { ...entry }]));
-  let minute = 0;
-  let openTab: number | undefined;
-  let tabOpens = 0;
-
-  const read = (entry: SimCampaign): DropCampaign => {
-    const watched = entry.watched ?? 0;
-    const required = entry.required ?? 10_000;
-    const reported = Math.min(entry.reported?.(watched) ?? watched, required);
-    return {
-      id: entry.id,
-      platform,
-      name: `Campaign ${entry.id}`,
-      status: "active",
-      // In list order, so the first campaign ranks first.
-      endsAt: new Date(
-        Date.UTC(2027, 5, 1 + [...campaigns.keys()].indexOf(entry.id)),
-      ).toISOString(),
-      categoryId: `category-${entry.id}`,
-      gameName: `Game ${entry.id}`,
-      rewards: [
-        {
-          id: `reward-${entry.id}`,
-          name: `Reward ${entry.id}`,
-          requiredMinutes: required,
-          watchedMinutes: reported,
-          status: reported >= required ? "claimed" : reported > 0 ? "in_progress" : "locked",
-          ...entry.reward,
-        },
-      ],
-      ...entry.patch,
-    };
-  };
-  const adapter = (): SchedulerMockAdapter => ({
-    platform,
-    ...(options.tabless ? { supportsTabless: true } : {}),
-    checkAuthHealth: vi.fn(async () => ({ status: "healthy" as const })),
-    refreshCampaigns: vi.fn(async () => {
-      if (options.failing?.(minute)) throw new Error("The platform is down");
-      return [...campaigns.values()].filter((entry) => (entry.from ?? 0) <= minute).map(read);
-    }),
-    listCandidateChannels: vi.fn(async (campaign: DropCampaign) =>
-      (campaigns.get(campaign.id)?.channels ?? []).map(
-        (username, index): ChannelCandidate => ({
-          platform,
-          username,
-          url: channelUrl(platform, username),
-          live: true,
-          viewerCount: 1_000 - index,
-        }),
-      ),
-    ),
-    checkChannel: vi.fn(async (candidate) => ({
-      live: !options.offline?.(candidate.username, minute),
-      categoryMatches: true,
-      candidate,
-    })),
-    claimReward: vi.fn(async () => true),
-    prepareWatchTab: vi.fn(async (_channel, session) => {
-      const reused = openTab !== undefined && session?.tabId === openTab;
-      if (!reused) {
-        tabOpens += 1;
-        openTab = 100 + tabOpens;
-      }
-      return { tabId: openTab!, managedByExtension: true };
-    }),
-    stopWatchTab: vi.fn(async () => {
-      openTab = undefined;
-    }),
-  });
-  const other: Platform = platform === "twitch" ? "kick" : "twitch";
-  const idle = { ...adapter(), platform: other };
-  const adapters = { [platform]: adapter(), [other]: idle } as Record<
-    Platform,
-    SchedulerMockAdapter
-  >;
-  const baseSettings = mergeSettings({
-    tablessMode: options.tabless ?? false,
-    ...options.settings,
-    platform: {
-      [platform]: {
-        enabled: true,
-        ...(options.settings?.platform as Record<string, object> | undefined)?.[platform],
-      },
-      [other]: { enabled: false },
-    },
-  } as never) as ExtensionSettings;
-
-  let state = {
-    authHealth: { twitch: { status: "healthy" }, kick: { status: "healthy" } },
-    sessions: {
-      twitch: { platform: "twitch", status: "idle", offlineChecks: 0 },
-      kick: { platform: "kick", status: "idle", offlineChecks: 0 },
-    },
-    campaigns: { twitch: [], kick: [] },
-  } as SchedulerState;
-  const events: ActivityEvent[] = [];
-  const channels: Record<string, number> = {};
-  const timeline: Array<string | undefined> = [];
-
-  for (; minute < options.minutes; minute += 1) {
-    const watching = state.sessions[platform];
-    const healthy = options.healthy?.(minute) ?? true;
-    if (watching.status === "watching") {
-      const checkedAt = new Date().toISOString();
-      state = {
-        ...state,
-        sessions: {
-          ...state.sessions,
-          [platform]: {
-            ...watching,
-            ...(watching.watchMode === "tabless"
-              ? { lastHeartbeatAt: checkedAt, lastHeartbeatOk: healthy }
-              : {
-                  playback: {
-                    platform,
-                    checkedAt,
-                    videoCount: 1,
-                    mutedVideoCount: 1,
-                    unmutedVideoCount: 0,
-                    playingVideoCount: healthy ? 1 : 0,
-                    blockedPlaybackCount: 0,
-                    documentHidden: true,
-                  },
-                }),
-          },
-        },
-      };
-    }
-    state = options.before?.({ minute, state, campaigns }) ?? state;
-    const settings = options.settingsAt?.(minute, baseSettings) ?? baseSettings;
-    const result = await runSchedulerTick(state, settings, adapters, { platforms: [platform] });
-    state = result.state;
-    events.push(
-      ...result.events.filter(
-        (event: EngineEvent): event is ActivityEvent => event.category === "activity",
-      ),
-    );
-    const session = state.sessions[platform];
-    const login = session.status === "watching" ? session.channel?.username : undefined;
-    channels[login ?? session.status] = (channels[login ?? session.status] ?? 0) + 1;
-    timeline.push(session.status === "watching" ? session.campaignId : undefined);
-    const watched = session.campaignId ? campaigns.get(session.campaignId) : undefined;
-    if (watched && login && watched.pays?.includes(login))
-      watched.watched = (watched.watched ?? 0) + 1;
-    vi.advanceTimersByTime(MINUTE);
-  }
-  return { state, events, channels, timeline, tabOpens };
-}
-
-const setAsideEvents = (result: SimResult) =>
-  result.events.flatMap((event) => (event.code === "campaign_set_aside" ? [event] : []));
-const minutesOn = (result: SimResult, campaignId: string) =>
-  result.timeline.filter((id) => id === campaignId).length;
-const holdOf = (result: SimResult, campaignId: string, platform: Platform = "twitch") =>
-  result.state.campaignHolds?.[platform]?.find((hold) => hold.campaignId === campaignId);
-// The run as "campaign:minutes" stretches.
-const stretches = (result: SimResult) => {
-  const out: Array<[string, number]> = [];
-  for (const id of result.timeline) {
-    const last = out.at(-1);
-    if (last && last[0] === (id ?? "-")) last[1] += 1;
-    else out.push([id ?? "-", 1]);
-  }
-  return out.map(([id, minutes]) => `${id}:${minutes}`);
-};
-
-const good: SimCampaign = { id: "good", channels: ["goodchan"], pays: ["goodchan"] };
-const dead = (count = 1, id = "dead"): SimCampaign => ({
-  id,
-  channels: Array.from({ length: count }, (_, index) => `${id}${index}`),
-});
 
 describe("a campaign that credits no watch time", () => {
   it.each([
@@ -401,8 +188,31 @@ describe("a campaign that credits no watch time", () => {
       minutes: 6 * HOUR,
       offline: (login) => login === "topchan",
     });
-    expect(stretches(result).slice(0, 4)).toEqual(["dead:20", "good:30", "dead:20", "good:60"]);
-    expect(result.channels).toMatchObject({ dead1: 16, dead2: 16 });
+    // The first round stays on its channel until the evidence is there.
+    expect(stretches(result).slice(0, 4)).toEqual(["dead:32", "good:30", "dead:20", "good:60"]);
+    for (const login of ["dead1", "dead2"]) expect(result.channels[login]).toBeGreaterThan(10);
+  });
+
+  it("does not end the holds of campaigns that credit nothing over and over", async () => {
+    const result = await simulate([dead(1, "a"), dead(1, "b"), good], { minutes: 48 * HOUR });
+    // Two holds with no credit in between look like an outage, so both are tried
+    // again as soon as the third campaign is credited. Once: they still credit
+    // nothing, and the waits grow as they do without that.
+    expect(stretches(result).slice(0, 10)).toEqual([
+      "a:20",
+      "b:20",
+      "good:3",
+      "a:20",
+      "b:20",
+      "good:40",
+      "a:20",
+      "b:20",
+      "good:100",
+      "a:20",
+    ]);
+    expect(holdOf(result, "a")).toMatchObject({ retriedEarly: true });
+    expect(minutesOn(result, "good")).toBeGreaterThan(38 * HOUR);
+    expect(setAsideEvents(result).length).toBeLessThanOrEqual(26);
   });
 
   it("keeps trying when nothing else can be farmed, without reopening its tab", async () => {
@@ -461,6 +271,31 @@ describe("a campaign that credits no watch time", () => {
   });
 });
 
+describe("after an outage in which no campaign is credited", () => {
+  const paying = (id: string): SimCampaign => ({ id, channels: [`${id}0`], pays: [`${id}0`] });
+
+  it.each([60, 80, 160, 300, 560])("goes back to the user's order (%i minutes)", async (length) => {
+    const result = await simulate(["a", "b", "c", "d"].map(paying), {
+      minutes: HOUR + length + 4 * HOUR,
+      outage: (minute) => minute >= HOUR && minute < HOUR + length,
+    });
+    expect(setAsideEvents(result).length).toBeGreaterThan(1);
+    const after = result.timeline.slice(HOUR + length);
+    expect(after.indexOf("a")).toBeLessThanOrEqual(3);
+    expect(after.slice(3).every((id) => id === "a")).toBe(true);
+    // The others may go first again too, once it is done.
+    expect(result.state.campaignHolds?.twitch?.some(({ until }) => until) ?? false).toBe(false);
+  });
+
+  it("waits out a single hold, which can be the campaign's own fault", async () => {
+    const result = await simulate(["a", "b"].map(paying), {
+      minutes: 3 * HOUR,
+      outage: (minute) => minute < 21,
+    });
+    expect(stretches(result)).toEqual(["a:20", "b:30", "a:130"]);
+  });
+});
+
 describe("what does not set a campaign aside", () => {
   it.each([5, 10, 14])("progress the platform reports every %i minutes", async (step) => {
     const result = await simulate(
@@ -476,6 +311,147 @@ describe("what does not set a campaign aside", () => {
     );
     expect(stretches(result)).toEqual([`late:${8 * HOUR}`]);
     expect(setAsideEvents(result)).toEqual([]);
+  });
+
+  it("progress on another of its rewards", async () => {
+    const rewards = (watched: number): DropReward[] =>
+      ["first", "second"].map((id) => {
+        const minutes = id === "first" ? 3 + Math.max(0, watched - 60) : Math.min(watched, 60);
+        return {
+          id,
+          name: id,
+          requiredMinutes: 60,
+          watchedMinutes: Math.min(minutes, 60),
+          status: minutes >= 60 ? "claimed" : "in_progress",
+        };
+      });
+    for (const count of [1, 3]) {
+      vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+      const campaign = dead(count);
+      const result = await simulate([{ ...campaign, pays: campaign.channels, rewards }, good], {
+        minutes: 4 * HOUR,
+      });
+      expect(setAsideEvents(result)).toEqual([]);
+      expect(stretches(result)[0]).toMatch(/^dead:1[12]\d$/);
+    }
+  });
+
+  it("a reading the platform took back, however long it stays there", async () => {
+    let now = 0;
+    const result = await simulate(
+      [
+        {
+          ...dead(),
+          pays: ["dead0"],
+          reported: (watched) => (now >= 60 && now < 90 ? 50 : watched),
+        },
+        good,
+      ],
+      {
+        minutes: 3 * HOUR,
+        before: ({ minute }) => {
+          now = minute;
+        },
+      },
+    );
+    expect(stretches(result)).toEqual([`dead:${3 * HOUR}`]);
+    expect(setAsideEvents(result)).toEqual([]);
+  });
+
+  it("late progress below a campaign with no live channel, which stays on its channel", async () => {
+    for (const platform of ["twitch", "kick"] as const) {
+      vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+      const late = dead(4, "late");
+      const result = await simulate(
+        [
+          { id: "top", channels: ["topchan"] },
+          {
+            ...late,
+            pays: late.channels,
+            reported: (watched) => Math.floor(watched / 10) * 10,
+          },
+        ],
+        { platform, minutes: 6 * HOUR, offline: (login) => login === "topchan" },
+      );
+      expect(result.channels).toEqual({ late0: 6 * HOUR });
+    }
+  });
+
+  it("a Watchlist channel that takes turns with the drop", async () => {
+    const late = dead(2, "late");
+    const result = await simulate(
+      [
+        { ...late, pays: late.channels, reported: (watched) => Math.floor(watched / 10) * 10 },
+        good,
+      ],
+      {
+        minutes: 8 * HOUR,
+        settings: {
+          platform: {
+            twitch: {
+              watchlistChannels: ["friend"],
+              watchSourcePriority: ["watchlist", "drops"],
+            },
+          },
+        },
+        offline: (login, minute) => login === "friend" && minute % 10 >= 5,
+      },
+    );
+    expect(result.channels.friend).toBe(4 * HOUR);
+    expect(minutesOn(result, "late")).toBe(4 * HOUR);
+    expect(setAsideEvents(result)).toEqual([]);
+  });
+
+  it("a reward that only counts once the one before it is claimed", async () => {
+    // Progress is reported a few minutes late, and so is the claim.
+    const late = (minutes: number) => Math.floor(minutes / 4) * 4;
+    for (const autoClaim of [true, false]) {
+      vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+      let now = 0;
+      let claimedAt = Number.POSITIVE_INFINITY;
+      let secondFrom = 0;
+      const rewards = (watched: number): DropReward[] => {
+        const claimed = now >= claimedAt + 3;
+        if (!claimed) secondFrom = watched;
+        const first = Math.min(late(watched), 60);
+        const second = claimed ? Math.min(late(watched - secondFrom), 60) : 0;
+        return [
+          {
+            id: "first",
+            name: "First",
+            requiredMinutes: 60,
+            watchedMinutes: first,
+            status: claimed ? "claimed" : first >= 60 ? "claimable" : "in_progress",
+          },
+          {
+            id: "second",
+            name: "Second",
+            requiredMinutes: 60,
+            watchedMinutes: second,
+            preconditionRewardIds: ["first"],
+            preconditionsMet: claimed,
+            status: second >= 60 ? "claimed" : claimed ? "in_progress" : "locked",
+          },
+        ];
+      };
+      const chain = dead(1, "chain");
+      const result = await simulate([{ ...chain, pays: chain.channels, rewards }, good], {
+        minutes: 5 * HOUR,
+        settings: { autoClaim },
+        before: ({ minute }) => {
+          now = minute;
+        },
+        claimReward: () => {
+          claimedAt = Math.min(claimedAt, now);
+          return true;
+        },
+      });
+      expect(setAsideEvents(result)).toEqual([]);
+      // Both rewards are earned, or the queue moves on at the unclaimed first one.
+      const minutes = minutesOn(result, "chain");
+      expect(minutes).toBeGreaterThanOrEqual(autoClaim ? 120 : 60);
+      expect(minutes).toBeLessThan(autoClaim ? 135 : 70);
+    }
   });
 
   it("a watch whose playback is not healthy", async () => {
@@ -611,6 +587,24 @@ describe("what ends a hold early", () => {
     expect(holdOf(result, "dead")?.holds).toBe(0);
   });
 
+  it("a credited minute on another of its rewards", async () => {
+    let bonus = 0;
+    const reward = (id: string, watchedMinutes: number): DropReward => ({
+      id,
+      name: id,
+      requiredMinutes: 120,
+      watchedMinutes,
+      status: "in_progress",
+    });
+    const result = await simulate(
+      [{ ...dead(), rewards: () => [reward("first", 3), reward("second", bonus)] }, good],
+      at(30, () => {
+        bonus = 1;
+      }),
+    );
+    expect(stretches(result)).toEqual(["dead:20", "good:10", "dead:15"]);
+  });
+
   it("not a reading that only drops back once the watch left", async () => {
     const result = await simulate(
       [{ ...dead(), watched: 40 }, good],
@@ -619,7 +613,10 @@ describe("what ends a hold early", () => {
       }),
     );
     expect(stretches(result)).toEqual(["dead:20", "good:25"]);
-    expect(holdOf(result, "dead")).toMatchObject({ holds: 1, watchedMinutes: 40 });
+    expect(holdOf(result, "dead")).toMatchObject({
+      holds: 1,
+      watched: { "reward-dead": 40 },
+    });
   });
 
   it("a new window of a repeating reward", async () => {
@@ -717,7 +714,7 @@ describe("the startup search", () => {
   const hold: CampaignHold = {
     campaignId: "dead",
     rewardId: "reward-dead",
-    watchedMinutes: 0,
+    watched: {},
     uncreditedMs: 0,
     channels: ["dead0"],
     holds: 1,
@@ -776,7 +773,7 @@ describe("campaign hold records", () => {
   const hold = (patch: Partial<CampaignHold> = {}): CampaignHold => ({
     campaignId: "dead",
     rewardId: "reward-dead",
-    watchedMinutes: 0,
+    watched: {},
     uncreditedMs: 0,
     channels: ["dead0"],
     holds: 1,
@@ -815,7 +812,13 @@ describe("campaign hold records", () => {
 
   it("drops what it cannot read from storage, and keeps the rest", () => {
     const stored = {
-      twitch: [hold(), { campaignId: "broken" }, "text", hold({ holds: -1 })],
+      twitch: [
+        hold(),
+        { campaignId: "broken" },
+        "text",
+        hold({ holds: -1 }),
+        hold({ watched: { reward: "3" } as never }),
+      ],
       kick: "text",
       other: [hold()],
     };

@@ -611,6 +611,9 @@
   "campaignSetAside": {
     "message": "$1까지 보류했습니다. 시청해도 드롭 진행이 없었기 때문입니다. 다른 캠페인을 먼저 진행합니다."
   },
+  "campaignSetAsideFarming": {
+    "message": "시청해도 드롭 진행은 쌓이지 않습니다. 지금은 다른 파밍할 항목이 없어서 계속 시청 중입니다."
+  },
   "excluded": {
     "message": "제외됨"
   },
