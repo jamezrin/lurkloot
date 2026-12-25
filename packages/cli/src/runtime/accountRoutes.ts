@@ -289,6 +289,7 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
     {
       method: "GET",
       path: "/v1/accounts",
+      compressed: true,
       handle: async () => {
         const accounts = await Promise.all(
           supervisor.accounts().map(async (entry): Promise<AccountView> => {
@@ -334,6 +335,7 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
     {
       method: "POST",
       path: "/v1/accounts/:id/messages",
+      compressed: true,
       handle: async (body, { id }) => {
         const found = requireAccount(supervisor, id);
         const message = parseControlPlaneMessage(body, options.settingsWritable);

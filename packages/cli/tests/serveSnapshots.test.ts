@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { request as httpRequest } from "node:http";
+import { gunzipSync } from "node:zlib";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { DropCampaign, EngineSettings, Platform } from "@lurkloot/shared/models";
@@ -9,13 +10,20 @@ import { createControlPlaneClient } from "../../app-ui/src/api";
 import type { AppPreferences } from "../../app-ui/src/preferences";
 import type { ViewedAccounts } from "../../app-ui/src/viewedAccount";
 import { createLogger } from "../src/logger";
-import { type ControlPlane, SNAPSHOT_TAG_HEADER } from "../src/runtime/controlPlane";
+import {
+  type ControlPlane,
+  type ControlPlaneRoute,
+  SNAPSHOT_TAG_HEADER,
+  startControlPlane,
+} from "../src/runtime/controlPlane";
+import { createAuthRoutes } from "../src/runtime/controlPlaneAuth";
 import { startAccountControlPlane } from "../src/runtime/serve";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { fakeSupervisor, noCredentials } from "./helpers/fakeFarming";
 
 // What the app's polls cost (`getSnapshot` every five seconds, per account): an
-// answer the client holds already is not sent again.
+// answer the client holds already is not sent again, and one it does not hold
+// is compressed.
 
 const TOKEN = "serve-token-sentinel-0123456789";
 const quiet = { ...createLogger("error"), log: () => {}, error: () => {} };
@@ -241,6 +249,108 @@ describe("a snapshot the client holds already", () => {
   });
 });
 
+describe("compressed answers", () => {
+  const gzip = { "accept-encoding": "br, gzip, deflate" };
+
+  it("are gzip of the same JSON, for a client that takes it", async () => {
+    const port = await farm().serve();
+    const plain = await ask(port);
+    expect(plain.headers["content-encoding"]).toBeUndefined();
+    expect(plain.headers.vary).toBe("accept-encoding");
+    const packed = await ask(port, gzip);
+    expect(packed.status).toBe(200);
+    expect(packed.headers).toMatchObject({
+      "content-encoding": "gzip",
+      "content-length": String(packed.bytes.length),
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      vary: "accept-encoding",
+    });
+    expect(gunzipSync(packed.bytes).equals(plain.bytes)).toBe(true);
+    expect(packed.bytes.length).toBeLessThan(plain.bytes.length / 4);
+    // The tag is of the JSON, so it holds whichever way that was sent.
+    expect(known(packed)).toEqual(known(plain));
+    expect((await ask(port, known(packed))).status).toBe(204);
+  });
+
+  it.each(["identity", "gzip;q=0", "br, gzip; q=0.0", "deflate", "x-gzip2"])(
+    "are not sent to a client that says %s",
+    async (accepted) => {
+      const reply = await ask(await farm().serve(), { "accept-encoding": accepted });
+      expect(reply.headers["content-encoding"]).toBeUndefined();
+      expect(JSON.parse(reply.bytes.toString())).toHaveProperty("result");
+    },
+  );
+
+  it("are not worth it for a small answer", async () => {
+    const port = await farm().serve();
+    const reply = await ask(port, gzip, { type: "getActivity", category: "activity" });
+    expect(reply.status).toBe(200);
+    expect(reply.headers["content-encoding"]).toBeUndefined();
+    expect(JSON.parse(reply.bytes.toString())).toEqual({ result: { events: [] } });
+  });
+
+  // The size of a compressed answer can tell what is in it, so a route has to
+  // ask for it, and an error, which may repeat the request, is never compressed.
+  it("are only those of a route that asks for it, and never errors", async () => {
+    const long = "x".repeat(5000);
+    const route = (path: string, compressed?: true): ControlPlaneRoute => ({
+      method: "GET",
+      path,
+      ...(compressed ? { compressed } : {}),
+      handle: async () => ({ body: { long } }),
+    });
+    const plane = await startControlPlane({
+      host: "127.0.0.1",
+      port: 0,
+      logger: quiet,
+      routes: [route("/v1/open", true), route("/v1/closed")],
+    });
+    planes.push(plane);
+    const open = await send(plane.port, "GET", "/v1/open", gzip);
+    expect(open.headers["content-encoding"]).toBe("gzip");
+    const closed = await send(plane.port, "GET", "/v1/closed", gzip);
+    expect(closed.headers["content-encoding"]).toBeUndefined();
+    expect(closed.headers.vary).toBeUndefined();
+    expect(closed.bytes.length).toBeGreaterThan(5000);
+
+    const refused = await ask(await farm().serve(), gzip, { type: long });
+    expect(refused.status).toBe(422);
+    expect(refused.headers["content-encoding"]).toBeUndefined();
+  });
+
+  it("are never those of a sign-in route", () => {
+    const routes = createAuthRoutes({} as never, fakeSupervisor(vi.fn()));
+    expect(routes.length).toBeGreaterThan(5);
+    expect(routes.filter(({ compressed }) => compressed)).toEqual([]);
+  });
+
+  it("do no harm when the client is gone before they are ready", async () => {
+    const port = await farm().serve();
+    await Promise.all(
+      Array.from(
+        { length: 10 },
+        () =>
+          new Promise<void>((resolveGone) => {
+            const req = httpRequest({
+              host: "127.0.0.1",
+              port,
+              method: "POST",
+              path: "/v1/accounts/twitch/messages",
+              headers: { "content-type": "application/json", ...gzip },
+              agent: false,
+            });
+            req.on("error", () => resolveGone());
+            req.end('{"type":"getSnapshot"}', () => setImmediate(() => req.destroy()));
+            req.on("close", () => resolveGone());
+          }),
+      ),
+    );
+    expect((await ask(port, gzip)).status).toBe(200);
+  });
+});
+
 /** The app's own adapter, over the real control plane and Node's fetch. */
 async function openApp(port: number, options: { oldServe?: true; oldApp?: true } = {}) {
   const answers: Array<{ status: number; bytes: number }> = [];
@@ -305,8 +415,8 @@ describe("the app's polls", () => {
     expect(answers.filter(({ status }) => status === 204)).toHaveLength(21);
     const bytes = answers.reduce((sum, answer) => sum + answer.bytes, 0);
     expect(bytes).toBeGreaterThan(0);
-    // 24 whole snapshots before, now 3.
-    expect(bytes).toBeLessThan(3.1 * whole);
+    // 24 whole snapshots before, now 3 compressed ones.
+    expect(bytes).toBeLessThan((24 * whole) / 30);
   });
 
   it.each([{ oldServe: true }, { oldApp: true }] as const)(

@@ -1299,8 +1299,16 @@ would send. A request that names the same tag gets an empty 204 in their place. 
 to keep in step, so a new snapshot can never pass for the old one, and a tag outlives a restart when
 the snapshot does. Only `getSnapshot` has this. The answer to a change is always the snapshot itself. A
 client that does not know the header gets every answer whole. It is a header of ours because
-`If-None-Match` does not apply to a POST. `packages/cli/tests/serveSnapshots.test.ts` guards this, and
-the bytes that a minute of the app's polls may transfer.
+`If-None-Match` does not apply to a POST.
+
+A route says whether its answers may be compressed (`compressed` in `ControlPlaneRoute`): the account
+list and the messages do. They are gzipped on the thread pool, off the event loop, for a client that
+accepts it. The size of a compressed answer can leak a secret in it to somebody who sees the encrypted
+traffic and can choose a part of the answer, so a route that answers with a secret beside something
+the request sent must not be compressed. The sign-in routes are not, nor is any error body, which can
+quote the request. `cache-control: no-store` is on every answer, also a compressed or an empty one.
+`packages/cli/tests/serveSnapshots.test.ts` guards all of this, and the bytes that a minute of the
+app's polls may transfer.
 
 What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the accounts and
 sign-in answers, the message envelope and the error body with its codes. It holds types only. The
