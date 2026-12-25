@@ -120,6 +120,7 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
     reviewStore: null,
     // The authenticated control-plane toggle is the opt-in on this host.
     requestTwitchExtensionPermission: async () => true,
+    readsAlwaysEnd: true,
     async send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> {
       if (message.type === "saveSettings" && "languageOverride" in message.settingsPatch) {
         const { languageOverride, ...rest } = message.settingsPatch;

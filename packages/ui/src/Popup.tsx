@@ -572,7 +572,7 @@ export function PopupFrame({
   const settingsSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const snapshotRequestGenerationRef = useRef(0);
   // Follows every request for a snapshot, whatever it was sent for.
-  const [snapshotPoll] = useState(createPollGuard);
+  const [snapshotPoll] = useState(() => createPollGuard(adapter.readsAlwaysEnd === true));
   // The chosen account, for what comes back after another was chosen.
   const selectionRef = useRef(selection);
   // The account last shown of each platform. Showing another one makes a new
@@ -870,8 +870,8 @@ export function PopupFrame({
     let cancelled = false;
     const requestScope = activityRequestScopeRef.current;
     // Of this scope alone: another account or a cleared history starts anew.
-    const eventsPoll = createPollGuard();
-    const sessionsPoll = createPollGuard();
+    const eventsPoll = createPollGuard(adapter.readsAlwaysEnd === true);
+    const sessionsPoll = createPollGuard(adapter.readsAlwaysEnd === true);
     const refreshEvents = () => {
       const refreshRequest = beginActivityMutation(activityMutationSequenceRef.current);
       void eventsPoll
@@ -1002,7 +1002,7 @@ export function PopupFrame({
       return;
     let cancelled = false;
     const requestScope = activityRequestScopeRef.current;
-    const diagnosticsPoll = createPollGuard();
+    const diagnosticsPoll = createPollGuard(adapter.readsAlwaysEnd === true);
     const refresh = () => {
       if (
         activityClearInFlightRef.current

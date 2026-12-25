@@ -4128,12 +4128,13 @@ its new account, and so do `tickNow` and a save of shared
 settings alone, which no single account owns. An id is never given to another account, so a first
 sign-in, which keeps the id of the signed-out stand-in, changes nothing here.
 
-The popup asks for a snapshot every five seconds, and for the activity while that is open, in the
-extension too. A tick asks nothing while the last request of its kind is awaited (`createPollGuard`
-in `packages/ui/src/pollGuard.ts`): over a slow link the requests would pile up, each making the next
-one slower. Only the tick waits. Another account, a change or a view just opened asks at once, and the
-tick then waits for that request instead. After 30 seconds it asks again, so an answer that never
-comes does not end the polling. `packages/extension/tests/popupPollGuard.test.tsx` guards this.
+The popup asks for a snapshot every five seconds, and for the activity while that is open. Over a slow
+link the requests would pile up, each making the next one slower. So on a host whose reads always end
+(`PopupAdapter.readsAlwaysEnd`, the app alone), a tick asks nothing while the last request of its kind
+is awaited (`createPollGuard` in `packages/ui/src/pollGuard.ts`). Only the tick waits: another account,
+a change or a view just opened asks at once. The extension makes no such promise, so there every tick
+asks, and one lost answer costs one poll. `packages/extension/tests/popupPollGuard.test.tsx` guards
+both.
 
 The popup keeps its settings through a poll, but not when the keys changed (`showsSameAccounts`): then
 it takes the new account's, without the edits still waiting for the old one, and an armed reset is

@@ -4,14 +4,14 @@ import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
-import { createPollGuard, POLL_PATIENCE_MS } from "../../ui/src/pollGuard";
+import { createPollGuard } from "../../ui/src/pollGuard";
 
 const POLL_MS = 5000;
 
 let root: Root | undefined;
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date", "performance"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
 });
 
 afterEach(() => {
@@ -25,7 +25,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("createPollGuard", () => {
   it("waits for a request until it is answered or fails", async () => {
-    const guard = createPollGuard();
+    const guard = createPollGuard(true);
     expect(guard.waiting()).toBe(false);
     let answer!: () => void;
     void guard.follow(new Promise<void>((resolve) => (answer = resolve)));
@@ -41,26 +41,14 @@ describe("createPollGuard", () => {
     expect(guard.waiting()).toBe(false);
   });
 
-  it("gives up on a request that never settles", () => {
-    const guard = createPollGuard();
+  it("waits for none on a host that cannot promise an end", () => {
+    const guard = createPollGuard(false);
     void guard.follow(new Promise(() => {}));
-    vi.advanceTimersByTime(POLL_PATIENCE_MS - 1);
-    expect(guard.waiting()).toBe(true);
-    vi.advanceTimersByTime(1);
-    expect(guard.waiting()).toBe(false);
-  });
-
-  it("gives up in time though the system clock was set back", () => {
-    const guard = createPollGuard();
-    void guard.follow(new Promise(() => {}));
-    vi.setSystemTime(Date.now() - 3_600_000);
-    expect(guard.waiting()).toBe(true);
-    vi.advanceTimersByTime(POLL_PATIENCE_MS);
     expect(guard.waiting()).toBe(false);
   });
 
   it("waits for the newest request alone", async () => {
-    const guard = createPollGuard();
+    const guard = createPollGuard(true);
     let first!: () => void;
     let second!: () => void;
     void guard.follow(new Promise<void>((resolve) => (first = resolve)));
@@ -83,6 +71,7 @@ const kindOf = (message: RuntimeMessage) =>
 /** The popup over a host whose answers a test can hold back. */
 async function openPopup(
   view?: "activity",
+  host: Pick<PopupAdapter, "readsAlwaysEnd"> = {},
   initialState?: Parameters<typeof Popup>[0]["initialState"],
 ) {
   const { document, window } = parseHTML("<div id=app></div>");
@@ -106,6 +95,7 @@ async function openPopup(
   const failing = new Map<Kind, number>();
   const adapter: PopupAdapter = {
     ...demo,
+    ...host,
     getStorage: async () => ({ "popup:selectedPlatform": "twitch" }),
     send: async <T,>(message: RuntimeMessage): Promise<T> => {
       const kind = kindOf(message);
@@ -176,26 +166,43 @@ async function openPopup(
   };
 }
 
-describe("the popup's polls", () => {
-  // The extension's popup, whose background answers in no time.
-  it("ask every five seconds, as they did, while each answer comes in time", async () => {
+// The app of `lurkloot serve`, whose host sends a read again that gets no answer.
+const app = { readsAlwaysEnd: true } as const;
+
+describe("the polls of a host that cannot promise an answer, as the extension", () => {
+  // Exactly as before there was a guard: a lost answer costs one poll.
+  it("ask every five seconds, whatever became of the ones before", async () => {
     const popup = await openPopup("activity");
+    const kinds = ["getSnapshot", "activity", "getActivitySessions"] as const;
+    for (const answers of ["come", "never come"]) {
+      if (answers === "never come") for (const kind of kinds) popup.hold(kind);
+      const before = { ...popup.asked };
+      await popup.tick(12);
+      for (const kind of kinds)
+        expect([answers, kind, popup.asked[kind] - before[kind]]).toEqual([answers, kind, 12]);
+    }
+  });
+
+  // The popup shown on the site.
+  it("ask for nothing in a preview", async () => {
+    const popup = await openPopup(undefined, {}, { preview: true });
+    const before = { ...popup.asked };
+    await popup.tick(12);
+    expect(popup.asked).toEqual(before);
+  });
+});
+
+describe("the polls of the serve app", () => {
+  it("ask every five seconds while each answer comes in time", async () => {
+    const popup = await openPopup("activity", app);
     const before = { ...popup.asked };
     await popup.tick(12);
     for (const kind of ["getSnapshot", "activity", "getActivitySessions"] as const)
       expect([kind, popup.asked[kind] - before[kind]]).toEqual([kind, 12]);
   });
 
-  // The popup shown on the site.
-  it("ask for nothing in a preview, as before", async () => {
-    const popup = await openPopup(undefined, { preview: true });
-    const before = { ...popup.asked };
-    await popup.tick(12);
-    expect(popup.asked).toEqual(before);
-  });
-
   it("go on after a request that failed", async () => {
-    const popup = await openPopup();
+    const popup = await openPopup(undefined, app);
     popup.fail("getSnapshot", 1);
     const before = popup.asked.getSnapshot;
     await popup.tick(3);
@@ -203,7 +210,7 @@ describe("the popup's polls", () => {
   });
 
   it("asks for no second snapshot while the first is awaited", async () => {
-    const popup = await openPopup();
+    const popup = await openPopup(undefined, app);
     popup.hold("getSnapshot");
     const before = popup.asked.getSnapshot;
     await popup.tick(3);
@@ -217,7 +224,7 @@ describe("the popup's polls", () => {
   // The regression guard of the pile-up: at a request every 5 s, answers that
   // take 12 s each used to leave one more request open every few polls.
   it("never has two snapshot requests open over a link slower than the poll", async () => {
-    const popup = await openPopup();
+    const popup = await openPopup(undefined, app);
     popup.hold("getSnapshot");
     const before = popup.asked.getSnapshot;
     popup.most.getSnapshot = 0;
@@ -229,22 +236,8 @@ describe("the popup's polls", () => {
     expect(popup.asked.getSnapshot - before).toBe(12);
   });
 
-  it("asks again once a snapshot has not come for half a minute", async () => {
-    const popup = await openPopup();
-    popup.hold("getSnapshot");
-    const before = popup.asked.getSnapshot;
-    await popup.tick(6);
-    expect(popup.asked.getSnapshot).toBe(before + 1);
-    await popup.tick();
-    expect(popup.asked.getSnapshot).toBe(before + 2);
-    // Whichever of the two comes back, the polls go on.
-    await popup.release("getSnapshot");
-    await popup.tick();
-    expect(popup.asked.getSnapshot).toBe(before + 3);
-  });
-
   it("holds back the activity polls each on their own", async () => {
-    const popup = await openPopup("activity");
+    const popup = await openPopup("activity", app);
     const before = { ...popup.asked };
     expect(before.activity).toBeGreaterThan(0);
     popup.hold("activity");
@@ -260,7 +253,7 @@ describe("the popup's polls", () => {
   });
 
   it("holds back the diagnostics poll while they are shown", async () => {
-    const popup = await openPopup("activity");
+    const popup = await openPopup("activity", app);
     const tab = popup.container.querySelector<HTMLButtonElement>(
       '[data-activity-view-tab="diagnostics"]',
     );
