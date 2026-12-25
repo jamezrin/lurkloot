@@ -13,6 +13,7 @@ import { channelCandidateForLogin, type PlatformAdapter } from "../platforms/ada
 import {
   campaignSearchBackoffApplies,
   isPlaybackTelemetryHealthy,
+  nextRetryAfter,
   reconcileRefreshedCampaigns,
   selectWatchTargetFromSnapshot,
   type SnapshotSelectionResult,
@@ -24,6 +25,7 @@ import {
   type DiscoverySnapshotState,
 } from "../core/discoverySnapshot";
 import { currentCampaignHolds, triedChannels } from "../core/campaignHolds";
+import { authHealthFromError } from "../core/fetchError";
 import { rememberedClaims } from "../core/removedCampaigns";
 import { type ControllerSlices, type DiscoverySlice, lateBound } from "./context";
 import type { BackgroundHostPorts } from "./hostPorts";
@@ -53,6 +55,7 @@ export function createDiscovery<S extends EngineSettings>(
   ControllerCalls<S>,
   | "selectionFingerprint"
   | "refreshDiscovery"
+  | "discoveryRejectionWait"
   | "discoverySnapshot"
   | "selectionKey"
   | "selectionIsForced"
@@ -93,6 +96,38 @@ export function createDiscovery<S extends EngineSettings>(
     pendingSelections: {},
     selectionGeneration: { twitch: 0, kick: 0 },
   };
+
+  // Refreshes in a row the platform refused as signed out or blocked, and when to
+  // try again (#1482). The sign-in check passes meanwhile, or there would be no
+  // refresh, so nothing else slows them down.
+  const rejections: Partial<Record<Platform, { count: number; retryAt: string }>> = {};
+
+  function noteRefreshRejection(
+    platform: Platform,
+    attempt: NonNullable<DiscoverySnapshotState["lastAttempt"]>,
+  ): void {
+    if (attempt.discarded) return;
+    if (!authHealthFromError(attempt.error)) {
+      delete rejections[platform];
+      return;
+    }
+    const count = (rejections[platform]?.count ?? 0) + 1;
+    const retryAt = nextRetryAfter(count);
+    rejections[platform] = { count, retryAt };
+    discoverySlice.discoveryEvents[platform].push({
+      category: "diagnostic",
+      platform,
+      level: "warn",
+      message: `Campaign refresh was rejected although the sign-in check passes (rejection #${count}); next refresh after ${retryAt}`,
+    });
+  }
+
+  // Whether the platform's scheduled refreshes wait out a rejection. The failed
+  // attempt stays the lane's last one, so ticks keep reporting it.
+  function discoveryRejectionWait(platform: Platform): boolean {
+    const retryAt = rejections[platform]?.retryAt;
+    return retryAt !== undefined && Date.now() < Date.parse(retryAt);
+  }
 
   const selectionFingerprint = (value: string): string => {
     let hash = 0x811c9dc5;
@@ -218,6 +253,7 @@ export function createDiscovery<S extends EngineSettings>(
   ): void {
     const attempt = discoveryState.lastAttempt;
     if (!attempt) return;
+    noteRefreshRejection(platform, attempt);
     const snapshot = discoveryState.snapshot;
     const metrics = attempt.metrics;
     const duration = attempt.finishedAt - attempt.startedAt;
@@ -347,6 +383,7 @@ export function createDiscovery<S extends EngineSettings>(
 
   // A discovery result no longer stands (a settings change, a reset).
   function invalidateDiscoveryLane(platform: Platform): void {
+    delete rejections[platform];
     discoverySlice.discoveryLanes[platform].invalidate();
   }
 
@@ -637,6 +674,7 @@ export function createDiscovery<S extends EngineSettings>(
     selectRewardLane,
     selectionFingerprint,
     refreshDiscovery,
+    discoveryRejectionWait,
     discoverySnapshot,
     selectionKey,
     selectionIsForced,

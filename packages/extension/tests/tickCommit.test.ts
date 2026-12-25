@@ -292,6 +292,35 @@ describe("tick commit rebase", () => {
 });
 
 describe("facts of a dropped tick", () => {
+  it("counts a discarded watch open even if the tick already closed the tab", () => {
+    const at = Date.UTC(2026, 6, 1);
+    const open = (state: SchedulerState) =>
+      recordManagedTabOpen(state, "twitch", at, { source: "watch_tab" }).state;
+    const start = open(before);
+    const discarded = { ...open(start), managedWatchTabs: {} };
+    const facts = tickEffectFacts(discarded, start, start, "twitch");
+    expect(facts.openedTab).toBeUndefined();
+    expect(facts.state.criticalHealth?.twitch?.managedTabOpens).toHaveLength(2);
+    const retained = tickEffectFacts(
+      {
+        ...discarded,
+        managedWatchTabs: {
+          twitch: {
+            platform: "twitch",
+            tabId: 11,
+            channelUrl: "https://www.twitch.tv/creator",
+            ownedByExtension: true,
+          },
+        },
+      },
+      start,
+      start,
+      "twitch",
+    );
+    expect(retained.openedTab?.tabId).toBe(11);
+    expect(retained.state.criticalHealth?.twitch?.managedTabOpens).toHaveLength(1);
+  });
+
   it("records the tick's claims and closed tab, and hands back the tab it opened", () => {
     const tickResult: SchedulerState = {
       ...draft,
@@ -321,8 +350,8 @@ describe("facts of a dropped tick", () => {
     expect(facts.state.managedWatchTabs?.twitch).toBeUndefined();
     expect(facts.openedTab).toMatchObject({
       tabId: 11,
-      tabManagedByExtension: true,
-      status: "watching",
+      ownedByExtension: true,
+      channelUrl: "https://www.twitch.tv/creator",
     });
   });
 

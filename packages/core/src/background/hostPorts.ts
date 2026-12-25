@@ -81,7 +81,7 @@ export interface StoragePort<S extends EngineSettings> {
   // Hosts with a state cache can answer control queries without cloning campaigns.
   loadPlaybackSession?(
     platform: Platform,
-  ): Promise<Pick<SchedulerState["sessions"][Platform], "status" | "tabId">>;
+  ): Promise<Pick<SchedulerState["sessions"][Platform], "status" | "tabId" | "watchMode">>;
   saveState(state: SchedulerState): Promise<void>;
   // Applies a settings patch (from the popup, or the CLI control plane) to the
   // host's full settings. A host that leaves it out cannot change settings.
@@ -164,7 +164,7 @@ export interface WatchTabPort {
     emit: EventEmitter,
   ): Promise<PreparedWatchTab>;
   // Closes a managed tab when `closeManagedTabs` says to, and otherwise hands
-  // it back to the user. Reports `still_open` for a managed close that failed.
+  // it back to the user. Reports `still_open` for a failed close or handoff.
   stop(
     session: WatchSession,
     options: Partial<WatchTabOptions>,

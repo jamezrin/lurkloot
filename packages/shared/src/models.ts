@@ -418,6 +418,8 @@ export type WatchReasonCode =
   | "permission_missing";
 
 export interface ManagedWatchTab {
+  // An uncommitted or failed tab is only eligible for cleanup, never for reuse.
+  pendingClose?: true;
   platform: Platform;
   tabId: number;
   channelUrl: string;
@@ -448,11 +450,8 @@ export interface WatchTabOptions {
   closureOrigin?: Exclude<TabClosureOrigin, "user">;
 }
 
-// What stopping a watch tab left behind. `still_open` means a tab the
-// extension manages, which the stop asked the browser to close, is still open
-// after the close failed ("Tabs cannot be edited right now"). Its owner must
-// keep it, so the next stop retries the close and nothing opens a replacement
-// beside it (#1162). Releasing a user's own tab always reads as `stopped`.
+// A failed close or handoff leaves the session responsible for retrying the
+// release. Keep the original ownership flag so a user's tab is never closed.
 export type WatchTabStopOutcome = "stopped" | "still_open";
 
 export interface ManagedPageContextTab {

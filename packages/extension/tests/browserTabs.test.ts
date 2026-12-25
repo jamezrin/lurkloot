@@ -1098,6 +1098,21 @@ describe("tab manager", () => {
       expect(browser.tabs.remove).toHaveBeenCalledWith(9);
     });
 
+    it("reports a rejected new tab the browser could not close", async () => {
+      const browser = inspectedBrowser({ usable: false, failure: blockedFailure });
+      browser.tabs.remove.mockRejectedValue(new Error("Tabs cannot be edited right now"));
+      browser.tabs.get.mockResolvedValue({ ...reusedKickTab, id: 9 });
+
+      await expect(
+        openPinnedMutedTabWithBrowser(registry, browser, kickChannel, undefined, {
+          inspectDocument: inspectKickDocument,
+        }),
+      ).rejects.toMatchObject({
+        openedManagedTab: true,
+        unclosedTab: { tabId: 9, channelUrl: kickChannel.url, ownedByExtension: true },
+      });
+    });
+
     it("rejects a reused tab without closing or replacing it, leaving that to the scheduler", async () => {
       const browser = inspectedBrowser({ usable: false, failure: blockedFailure });
       browser.tabs.get.mockResolvedValue(reusedKickTab);
@@ -1196,6 +1211,33 @@ describe("tab manager", () => {
     expect(browser.tabs.remove).toHaveBeenCalledWith(9);
     expect(isOpeningWatchTab(registry, 9)).toBe(false);
   });
+
+  it.each([true, false])(
+    "reports a refused handoff while the tab exists (managed %s)",
+    async (tabManagedByExtension) => {
+      const browser = browserMock();
+      browser.tabs.update.mockRejectedValue(new Error("busy"));
+      browser.tabs.get
+        .mockResolvedValueOnce({ id: 9 })
+        .mockRejectedValueOnce(new Error("No tab with id: 9"));
+      const stop = () =>
+        stopWatchTabWithBrowser(
+          registry,
+          browser,
+          {
+            platform: "twitch",
+            status: "watching",
+            offlineChecks: 0,
+            tabId: 9,
+            tabManagedByExtension,
+          },
+          { closeManagedTabs: false },
+        );
+      expect(await stop()).toBe("still_open");
+      expect(await stop()).toBe("stopped");
+      expect(browser.tabs.remove).not.toHaveBeenCalled();
+    },
+  );
 
   it("closes a newly created managed tab whose configuration fails", async () => {
     const browser = browserMock();
@@ -1747,6 +1789,131 @@ describe("tab manager", () => {
       expect(isKickHttpChallenge(error)).toBe(true);
       expect(rejected).not.toHaveBeenCalled();
       untouched(browser);
+    });
+  });
+
+  // A page answers for whoever is signed in there (#1484).
+  describe("next to pages that may be signed in to another account", () => {
+    const originUrl = "https://kick.com/drops/inventory";
+    const url = "https://web.kick.com/api/v1/drops/progress";
+    const answer = { data: [] };
+    const privatePage = { incognito: true, cookieStoreId: "firefox-private" };
+    const otherPages: Array<[string, Record<string, unknown>]> = [
+      ["a private window", { incognito: true }],
+      ["another container", { incognito: false, cookieStoreId: "firefox-container-1" }],
+    ];
+    const read = (browser: Parameters<typeof fetchJsonInPageWithBrowser>[1]) =>
+      fetchJsonInPageWithBrowser(
+        registry,
+        browser,
+        originUrl,
+        url,
+        undefined,
+        kickPageOptions({ retainPageContext: { platform: "kick" } }),
+      );
+    // `pages` are open on the origin, `active` are the windows' front tabs.
+    const browserWith = (pages: unknown[], active: unknown[] = []) => {
+      const base = browserMock();
+      return {
+        ...base,
+        tabs: {
+          ...base.tabs,
+          query: vi.fn(
+            async (info: Record<string, unknown>) =>
+              (info.active === true ? active : pages) as Array<{ id?: number }>,
+          ),
+        },
+        scripting: {
+          executeScript: vi.fn(async (details: unknown) =>
+            (details as { func?: unknown }).func === pageFetchJson
+              ? [{ result: { __lurklootPageFetch: true, ok: true, data: answer } }]
+              : [{ result: { usable: true } }],
+          ),
+        },
+      };
+    };
+    const readThrough = (browser: ReturnType<typeof browserWith>) =>
+      browser.scripting.executeScript.mock.calls.map(
+        ([details]) => (details as { target: { tabId: number } }).target.tabId,
+      );
+
+    it.each(otherPages)("opens its own page when the only one is in %s", async (_name, store) => {
+      const browser = browserWith([{ id: 3, ...store }]);
+
+      await expect(read(browser)).resolves.toEqual(answer);
+
+      expect(browser.tabs.create).toHaveBeenCalledOnce();
+      expect(new Set(readThrough(browser))).toEqual(new Set([9]));
+    });
+
+    it.each(otherPages)("uses the normal page beside one in %s", async (_name, store) => {
+      const browser = browserWith([
+        { id: 3, ...store },
+        { id: 4, incognito: false, cookieStoreId: "firefox-default" },
+      ]);
+
+      await expect(read(browser)).resolves.toEqual(answer);
+
+      expect(browser.tabs.create).not.toHaveBeenCalled();
+      expect(new Set(readThrough(browser))).toEqual(new Set([4]));
+    });
+
+    it("replaces a managed page that is in a private window", async () => {
+      registerManagedPageContextTabs(registry, {
+        kick: {
+          platform: "kick",
+          tabId: 14,
+          originUrl,
+          origin: "https://kick.com",
+          ownedByExtension: true,
+        },
+      });
+      const browser = browserWith([]);
+      browser.tabs.get.mockResolvedValue({ id: 14, url: originUrl, ...privatePage });
+
+      await expect(read(browser)).resolves.toEqual(answer);
+
+      expect(browser.tabs.remove).toHaveBeenCalledWith(14);
+      expect(new Set(readThrough(browser))).toEqual(new Set([9]));
+    });
+
+    it("opens in a normal window while a private one is open", async () => {
+      const browser = browserWith(
+        [],
+        [
+          { id: 1, windowId: 5, incognito: true },
+          { id: 2, windowId: 6, incognito: false },
+        ],
+      );
+
+      await expect(read(browser)).resolves.toEqual(answer);
+
+      expect(browser.tabs.create).toHaveBeenCalledWith({
+        url: originUrl,
+        pinned: false,
+        active: false,
+        windowId: 6,
+      });
+    });
+
+    it("opens nothing when only private windows are open", async () => {
+      const browser = browserWith([], [{ id: 1, windowId: 5, incognito: true }]);
+
+      await expect(read(browser)).rejects.toBeInstanceOf(ManagedPageContextBlockedError);
+
+      expect(browser.tabs.create).not.toHaveBeenCalled();
+      expect(registry.pageContextTabs.size).toBe(0);
+    });
+
+    it("uses private pages where the extension itself runs in private browsing", async () => {
+      const extension = { inIncognitoContext: true };
+      const open = { ...browserWith([{ id: 3, ...privatePage }]), extension };
+      await expect(read(open)).resolves.toEqual(answer);
+      expect(open.tabs.create).not.toHaveBeenCalled();
+
+      const none = { ...browserWith([], [{ id: 1, windowId: 5, incognito: true }]), extension };
+      await expect(read(none)).resolves.toEqual(answer);
+      expect(none.tabs.create).toHaveBeenCalledOnce();
     });
   });
 

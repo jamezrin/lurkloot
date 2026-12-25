@@ -660,6 +660,7 @@ export interface ControllerCalls<S extends EngineSettings> {
 
   // discovery.ts
   selectionFingerprint(value: string): string;
+  discoveryRejectionWait(platform: Platform): boolean;
   refreshDiscovery(
     platforms?: readonly Platform[],
     bypassBackoff?: boolean,
