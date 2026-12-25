@@ -56,8 +56,9 @@ export async function delayedLocales(
 const realSetTimeout = setTimeout;
 const realNow = performance.now.bind(performance);
 
-// Below the 5 s test timeout, so a catalog that never loads still says so.
-const CATALOG_DEADLINE_MS = 4_000;
+// Leaves room in the 5 s test timeout for mounting the popup first, so a catalog
+// that never loads still says so.
+const CATALOG_DEADLINE_MS = 3_000;
 
 function yieldMacrotask(): Promise<void> {
   return new Promise((resolve) => realSetTimeout(resolve, 0));
@@ -74,19 +75,17 @@ function yieldMacrotask(): Promise<void> {
 // process to read and transform the catalog, which is slow on a busy CI runner.
 export async function waitForCatalog(): Promise<void> {
   const deadline = realNow() + CATALOG_DEADLINE_MS;
-  while (realNow() < deadline) {
-    if (loads.started > 0 && loads.settled >= loads.started) {
-      // One more flush so the state set by the last resolved load renders.
-      await act(async () => {
-        await yieldMacrotask();
-      });
-      return;
-    }
+  while (loads.started === 0 || loads.settled < loads.started) {
+    if (realNow() >= deadline)
+      throw new Error(
+        `Popup catalog never finished loading (started ${loads.started}, settled ${loads.settled})`,
+      );
     await act(async () => {
       await yieldMacrotask();
     });
   }
-  throw new Error(
-    `Popup catalog never finished loading (started ${loads.started}, settled ${loads.settled})`,
-  );
+  // One more flush so the state set by the last resolved load renders.
+  await act(async () => {
+    await yieldMacrotask();
+  });
 }
