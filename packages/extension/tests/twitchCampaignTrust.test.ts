@@ -9,7 +9,7 @@ import {
   DEFAULT_SETTINGS,
   mergeEngineSettings,
 } from "@lurkloot/shared/settings";
-import { jsonFetcher, twitchAdapter, twitchUsersAnswer } from "./helpers/adapters";
+import { jsonFetcher, twitchAdapter } from "./helpers/adapters";
 
 // Regression coverage for #400: Twitch's own discovery sources (the
 // GameDirectory DROPS_ENABLED filter and a campaign's channel ACL) are trusted
@@ -118,20 +118,17 @@ describe("twitch campaign availability trust (#400)", () => {
   });
 
   it("spreads the first offline expiry over three scans and keeps each refresh for 150 seconds", async () => {
-    const asked: string[] = [];
+    const operations: string[] = [];
     const adapter = twitchAdapter(
-      recordingFetcher([], (_, entry) =>
-        twitchUsersAnswer(entry.variables as object, (login) => {
-          asked.push(login);
-          return { id: login, stream: null };
-        }),
-      ),
+      recordingFetcher(operations, (_, entry) => ({
+        data: { user: { id: (entry.variables as { channel: string }).channel, stream: null } },
+      })),
     );
     const candidates = Array.from({ length: 120 }, (_, i) => aclCandidate("offline-" + i));
     const check = async () => {
-      asked.length = 0;
+      operations.length = 0;
       await adapter.selectCandidateChannel(candidates, CAMPAIGN);
-      return asked.length;
+      return operations.length;
     };
     vi.useFakeTimers();
     try {

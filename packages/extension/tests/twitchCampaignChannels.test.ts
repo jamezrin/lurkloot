@@ -10,7 +10,7 @@ import {
 import type { EngineEvent } from "@lurkloot/shared/events";
 import type { DropCampaign } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { jsonFetcher, twitchAdapter, twitchUsersAnswer } from "./helpers/adapters";
+import { jsonFetcher, twitchAdapter } from "./helpers/adapters";
 
 // The channel lookups of a whole refresh, counted where they leave for Twitch.
 
@@ -103,7 +103,14 @@ function twitch(options: Partial<TwitchAdapterOptions> = {}) {
           },
         };
       case "StreamInfoUsers":
-        return twitchUsersAnswer(variables, user);
+        return {
+          data: {
+            users: variables.logins.map((login) => {
+              const answered = user(login);
+              return answered && { login, ...answered };
+            }),
+          },
+        };
       case "StreamInfo":
         return { data: { user: user(variables.channel) } };
       default:
@@ -208,6 +215,12 @@ afterEach(() => {
 describe("Twitch channel lookups of one refresh", () => {
   it("asks for 150 campaigns in 16 requests and 73 operations", async () => {
     const world = twitch();
+    // The first refresh also compares one grouped answer with StreamInfo.
+    await refresh(world.adapter(), LARGE);
+    expect(world.requests).toHaveLength(17);
+    expect(world.count("StreamInfo")).toEqual({ requests: 1, operations: 20 });
+    world.requests.length = 0;
+    vi.setSystemTime(Date.now() + 10 * 60_000);
     const result = await refresh(world.adapter(), LARGE);
 
     expect(result.complete).toBe(true);
@@ -230,8 +243,6 @@ describe("Twitch channel lookups of one refresh", () => {
   it("finds the same channels in the same order as looking campaign by campaign", async () => {
     const together = twitch();
     const apart = twitch();
-    apart.respond = ({ operations }) =>
-      operations[0].operationName === "StreamInfoUsers" ? refused : undefined;
     const alone = apart.adapter();
     Object.assign(alone, { prepareCampaignChannels: undefined });
 
@@ -341,15 +352,48 @@ describe("Twitch directories read together", () => {
     expect(directories(world)).toEqual([["a", "b", "c"], ["a"], ["b"], ["c"]]);
   });
 
+  it("keeps the other games when one batch is rate limited", async () => {
+    const world = twitch();
+    const limited = () => Promise.reject(new SafeFetchError({ kind: "http_error", status: 429 }));
+    let refusals = 1;
+    world.respond = ({ batch }) => (batch && refusals-- > 0 ? limited() : undefined);
+    const games = LARGE.slice(0, 60);
+    const result = await refresh(world.adapter(), games);
+    expect(result.complete).toBe(true);
+    expect(candidateLogins(result).every((list) => list.length === 3)).toBe(true);
+    // The two batches on their way, then one request for each game of the first.
+    expect(world.count("DirectoryPage_Game")).toEqual({ requests: 42, operations: 80 });
+
+    // Not sent again while Twitch may still refuse it, so nothing is paid twice.
+    world.requests.length = 0;
+    await refresh(world.adapter(), games);
+    expect(world.requests.every(({ batch }) => !batch)).toBe(true);
+    expect(world.requests).toHaveLength(60);
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    world.requests.length = 0;
+    await refresh(world.adapter(), games);
+    expect(world.requests).toHaveLength(3);
+  });
+
   it.each([
     ["a rate limit", new SafeFetchError({ kind: "http_error", status: 429 })],
     ["a rejected sign-in", new SafeFetchError({ kind: "authentication_rejected", status: 401 })],
-  ])("stops on %s, as one directory does", async (_name, error) => {
+  ])("fails on %s of every request no later than before", async (_name, error) => {
     const world = twitch();
     world.respond = () => Promise.reject(error);
-    await expect(refresh(world.adapter(), LARGE)).rejects.toThrow();
-    // The two batches already on their way, and nothing after them.
-    expect(world.requests).toHaveLength(2);
+    const before = twitch();
+    before.respond = world.respond;
+    const alone = before.adapter();
+    Object.assign(alone, { prepareCampaignChannels: undefined });
+    const games = LARGE.slice(0, 60);
+    await expect(refresh(alone, games)).rejects.toThrow();
+    await expect(refresh(world.adapter(), games)).rejects.toThrow();
+    const sent = before.requests.length;
+    // The two batches on their way.
+    expect(world.requests).toHaveLength(sent + 2);
+    // From then on it is what it was.
+    await expect(refresh(world.adapter(), games)).rejects.toThrow();
+    expect(world.requests).toHaveLength(2 * sent + 2);
   });
 
   it("leaves a rejected integrity token to each game's own request, which renews it", async () => {
@@ -400,31 +444,52 @@ describe("Twitch stream checks for many channels at once", () => {
       "the answer has errors beside the users",
       (users: unknown) => ({ ...(users as object), errors: [{ message: "partial" }] }),
     ],
+    [
+      "it answers something else than StreamInfo",
+      (users: unknown) => {
+        const { data } = users as { data: { users: object[] } };
+        return {
+          data: {
+            users: data.users.map((user) => ({
+              ...user,
+              stream: { id: "other", viewersCount: 1, game: null },
+            })),
+          },
+        };
+      },
+    ],
     ["the answer is empty", () => null],
     ["there is no list", () => ({ data: { users: null } })],
     [
       "the users have no stream field",
       () => ({ data: { users: [{ id: "1", login: "partner-0" }] } }),
     ],
-  ])("goes back to StreamInfo batches for a while when %s", async (_name, change) => {
+  ])("goes back to StreamInfo batches for a while when %s", async (name, change) => {
     const world = twitch();
     world.respond = (request) =>
       isUsers(request) ? change(world.answer(request.operations[0])) : undefined;
     const before = twitch();
     const alone = before.adapter();
     Object.assign(alone, { prepareCampaignChannels: undefined });
-    before.discoveryState.streamUsers.failed("refused");
 
     const result = await refresh(world.adapter(), lists);
     expect(result.campaigns).toEqual((await refresh(alone, lists)).campaigns);
-    // The two requests already on their way, then exactly what it cost before.
-    expect(world.count("StreamInfoUsers").requests).toBe(2);
-    expect(world.count("StreamInfo")).toEqual(before.count("StreamInfo"));
+    // The first request, and for a wrong answer what showed it to be wrong. Then
+    // exactly what it cost before.
+    expect(world.count("StreamInfoUsers").requests).toBe(1);
+    const extra = world.count("StreamInfo").requests - before.count("StreamInfo").requests;
+    expect(extra).toBe(name.startsWith("it answers something else") ? 1 : 0);
     expect(world.count("StreamInfo").requests).toBeGreaterThan(60);
 
     // Quiet until the pause ends, then one more try, and a longer pause.
+    const paid = world.count("StreamInfo").requests;
+    minutes(1);
+    world.requests.length = 0;
+    await refresh(world.adapter(), lists);
+    expect(world.count("StreamInfoUsers").requests).toBe(0);
+    expect(world.requests.length).toBeLessThanOrEqual(paid);
     const tries: number[] = [];
-    for (let minute = 1; minute <= 45; minute += 1) {
+    for (let minute = 2; minute <= 45; minute += 1) {
       minutes(1);
       const sent = world.count("StreamInfoUsers").requests;
       expect((await refresh(world.adapter(), lists)).complete).toBe(true);
@@ -432,7 +497,7 @@ describe("Twitch stream checks for many channels at once", () => {
     }
     expect(tries).toEqual([10, 30]);
     const said = () =>
-      world.diagnostics.filter((message) => message.includes("grouped stream check"));
+      world.diagnostics.filter((message) => message.includes("several channels at once"));
     expect(said()).toHaveLength(1);
 
     // It is used again once Twitch answers it.
@@ -440,25 +505,62 @@ describe("Twitch stream checks for many channels at once", () => {
     minutes(45);
     const asked = world.count("StreamInfo").requests;
     await refresh(world.adapter(), lists);
-    expect(world.count("StreamInfo").requests).toBe(asked);
+    // One batch to compare the first answer with.
+    expect(world.count("StreamInfo").requests).toBe(asked + 1);
     expect(said()).toHaveLength(1);
   });
 
-  it("asks StreamInfo only for the channels the answer left out", async () => {
+  // Once the first answer was compared.
+  const confirmed = async () => {
     const world = twitch();
-    world.respond = (request) => {
-      if (!isUsers(request)) return undefined;
-      const { data } = world.answer(request.operations[0]) as { data: { users: object[] } };
-      return { data: { users: data.users.slice(3) } };
-    };
-    const names = logins("partner", 40);
-    const result = await refresh(world.adapter(), [campaign(0, "game-0", names)]);
-    expect(candidateLogins(result)).toEqual([names]);
-    const asked = world.requests
+    await refresh(world.adapter(), lists);
+    expect(world.discoveryState.streamReads.confirmed).toBe(true);
+    world.requests.length = 0;
+    minutes(5);
+    return world;
+  };
+  const askedAlone = (world: ReturnType<typeof twitch>) =>
+    world.requests
       .filter((request) => !isUsers(request))
       .map(({ operations }) => operations.map(({ variables }) => variables.channel));
-    expect(asked).toEqual([names.slice(0, 3)]);
-    expect(world.discoveryState.streamUsers.paused).toBe(false);
+
+  it.each<[string, (user: Record<string, unknown>) => unknown[]]>([
+    ["a channel", () => []],
+    ["the channel's id", ({ id: _id, ...user }) => [user]],
+    ["the stream", ({ stream: _stream, ...user }) => [user]],
+    [
+      "the viewer count",
+      (user) => [{ ...user, stream: { id: "1", game: { id: "id-game-0", name: "Game" } } }],
+    ],
+    ["the category", (user) => [{ ...user, stream: { id: "1", viewersCount: 1 } }]],
+  ])("asks StreamInfo only for the channels whose answer lacks %s", async (_name, change) => {
+    const world = await confirmed();
+    const names = logins("partner", 40);
+    world.respond = (request) => {
+      if (!isUsers(request)) return undefined;
+      const { data } = world.answer(request.operations[0]) as {
+        data: { users: Array<{ login: string }> };
+      };
+      const users = data.users.flatMap((user) =>
+        names.indexOf(user.login) < 3 ? change(user as never) : [user],
+      );
+      return { data: { users } };
+    };
+    const result = await refresh(world.adapter(), [campaign(0, "game-0", names)]);
+    expect(candidateLogins(result)).toEqual([names]);
+    expect(result.campaigns[0].candidates[0].live).toBe(true);
+    expect(askedAlone(world)).toEqual([names.slice(0, 3)]);
+    expect(world.discoveryState.streamReads.paused).toBe(false);
+
+    // Those three are not asked about twice while that lasts.
+    world.requests.length = 0;
+    minutes(5);
+    await refresh(world.adapter(), [campaign(0, "game-0", names)]);
+    expect(world.count("StreamInfoUsers").requests).toBe(1);
+    expect(world.requests.filter(isUsers)[0].operations[0].variables.logins).toEqual(
+      names.slice(3),
+    );
+    expect(askedAlone(world)).toEqual([names.slice(0, 3)]);
   });
 
   it.each([
@@ -466,7 +568,7 @@ describe("Twitch stream checks for many channels at once", () => {
     ["its stream", ["stream"], { login: "partner-14", id: "id-partner-14", stream: null }],
     ["the whole user", [], null],
   ])("uses the rest of an answer that failed for %s of one channel", async (_name, field, left) => {
-    const world = twitch();
+    const world = await confirmed();
     world.missing.add("partner-5");
     const failing = "partner-14";
     const error = (path: unknown[]) => ({ errors: [{ message: "service timeout", path }] });
@@ -496,8 +598,8 @@ describe("Twitch stream checks for many channels at once", () => {
       expect(checks[5].live).toBe(false);
       minutes(1);
     }
-    expect(world.discoveryState.streamUsers.paused).toBe(false);
-    expect(world.diagnostics.filter((text) => text.includes("grouped stream check"))).toEqual([]);
+    expect(world.discoveryState.streamReads.paused).toBe(false);
+    expect(world.diagnostics.filter((text) => text.includes("at once"))).toEqual([]);
     // Only the failing one is asked about on its own, and the missing one while
     // the answer does not tell them apart.
     const asked = world.requests
@@ -514,21 +616,58 @@ describe("Twitch stream checks for many channels at once", () => {
   ])(
     "keeps using it after a lost request, and stops after three in a row (%s)",
     async (_name, loss) => {
-      const world = twitch();
+      const world = await confirmed();
       let lost = 1;
       world.respond = (request) => (isUsers(request) && lost-- > 0 ? loss() : undefined);
       expect((await refresh(world.adapter(), lists)).complete).toBe(true);
-      // The campaigns with the lost channels ask for theirs together.
-      expect(world.count("StreamInfo").requests).toBe(0);
+      expect(world.discoveryState.streamReads.paused).toBe(false);
+      // Only the campaigns with the lost channels ask for theirs.
+      expect(world.count("StreamInfoUsers").requests).toBe(13);
+      expect(world.count("StreamInfo").operations).toBe(100);
 
       lost = Number.POSITIVE_INFINITY;
       minutes(5);
-      const sent = world.count("StreamInfoUsers").requests;
+      world.requests.length = 0;
       expect((await refresh(world.adapter(), lists)).complete).toBe(true);
-      expect(world.count("StreamInfoUsers").requests - sent).toBeLessThanOrEqual(4);
-      expect(world.discoveryState.streamUsers.paused).toBe(true);
+      expect(world.count("StreamInfoUsers").requests).toBeLessThanOrEqual(4);
+      expect(world.discoveryState.streamReads.paused).toBe(true);
     },
   );
+
+  it("compares again after some hours, and at once after a pause", async () => {
+    const world = await confirmed();
+    let compared = 0;
+    for (let minute = 0; minute < 24 * 60; minute += 5) {
+      world.requests.length = 0;
+      minutes(5);
+      await refresh(world.adapter(), lists);
+      compared += world.count("StreamInfo").requests;
+    }
+    expect(compared).toBeLessThanOrEqual(4);
+  });
+
+  it("does not take the word of an answer in which every channel is offline", async () => {
+    const world = twitch();
+    const names = logins("partner", 100);
+    world.respond = (request) =>
+      isUsers(request)
+        ? {
+            data: {
+              users: names.map((login) => ({ id: `id-${login}`, login, stream: null })),
+            },
+          }
+        : undefined;
+    const result = await refresh(world.adapter(), [campaign(0, "game-0", names)]);
+    const live = result.campaigns[0].candidates.filter((check) => check.live);
+    expect(live).toHaveLength(15);
+    // Asked once, and again only later.
+    for (let minute = 0; minute < 9; minute += 1) {
+      minutes(1);
+      await refresh(world.adapter(), [campaign(0, "game-0", names)]);
+    }
+    expect(world.count("StreamInfoUsers").requests).toBe(1);
+    expect(world.diagnostics.filter((text) => text.includes("at once"))).toEqual([]);
+  });
 
   it("is anonymous", async () => {
     const world = twitch({ currentIntegrity: () => ({ integrity: "token" }) as never });
@@ -552,14 +691,15 @@ describe("Twitch stream checks for many channels at once", () => {
       await expect(refresh(world.adapter(), LARGE, { signal: abort.signal })).rejects.toThrow(
         "stopped",
       );
-      expect(world.requests).toHaveLength(stage === "streams" ? 5 : 2);
-      expect(world.discoveryState.streamUsers.paused).toBe(false);
+      expect(world.requests).toHaveLength(stage === "streams" ? 4 : 2);
+      expect(world.discoveryState.streamReads.paused).toBe(false);
+      expect(world.discoveryState.directoryReads.paused).toBe(false);
     },
   );
 
   // Whether Twitch takes the grouped check or not.
   describe.each([true, false])("a login that does not exist (grouped=%s)", (grouped) => {
-    it("reads as offline, is not asked about every minute, and is noticed once it is back", async () => {
+    it("reads as offline, is asked about once a refresh, and is noticed by the next one", async () => {
       const world = twitch();
       const names = logins("partner", 40);
       const gone = "partner-0";
@@ -576,25 +716,19 @@ describe("Twitch stream checks for many channels at once", () => {
       };
       expect(await check()).toMatchObject({ candidate: { username: gone }, live: false });
 
-      const first = asked();
-      let refreshes = 0;
-      for (let minute = 0; minute < 30; minute += 1) {
+      // Several campaigns that share it ask once. In a StreamInfo batch the null
+      // is asked again on its own, as before.
+      const shared = Array.from({ length: 3 }, (_, i) => campaign(i, "game-0", names));
+      for (let minute = 0; minute < 5; minute += 1) {
         minutes(1);
-        await check();
-        refreshes += 1;
+        const first = asked();
+        await refresh(world.adapter(), shared);
+        expect(asked() - first).toBe(grouped ? 1 : 2);
       }
-      // Like an offline channel, every third refresh. In a StreamInfo batch
-      // the null is asked again on its own, as before.
-      const perRead = grouped ? 1 : 2;
-      expect(asked() - first).toBeLessThanOrEqual((refreshes / 3 + 1) * perRead + 2);
 
       world.missing.delete(gone);
-      let waited = 0;
-      while (!(await check()).live) {
-        minutes(1);
-        waited += 1;
-        expect(waited).toBeLessThanOrEqual(3);
-      }
+      minutes(1);
+      expect((await check()).live).toBe(true);
     });
   });
 });

@@ -35,13 +35,13 @@ import {
   type TwitchStreamLanguagesData,
 } from "./streamLanguages";
 import {
+  GroupedReads,
   parseTwitchStreamUsers,
   STREAM_USERS_BATCH,
   STREAM_USERS_OPERATION,
-  StreamUsersAvailability,
   streamUsersQuery,
   type TwitchStreamUser,
-} from "./streamUsers";
+} from "./groupedReads";
 import { FollowedChannelsCache, followedChannelFailureCause } from "../followedChannels";
 import type { WebSocketFactory } from "../../core/webSocket";
 import type { ChatPresenceClient } from "../../core/chatPresence";
@@ -207,8 +207,6 @@ const MULTI_CATEGORY_CANDIDATE_TARGET = 12;
 const MULTI_CATEGORY_DIRECTORY_LIMIT = 4;
 const GQL_BATCH_OPERATION_LIMIT = 20;
 const GQL_BATCH_CONCURRENCY = 2;
-// How many streams of its game's directory a campaign chooses from.
-const CAMPAIGN_DIRECTORY_LIMIT = 25;
 // How long a discovery result stays usable when Twitch stops answering. Long
 // enough to ride out an outage of many ticks, short enough that a campaign
 // Twitch quietly stopped serving does not linger for a whole session.
@@ -679,10 +677,12 @@ interface TwitchStreamInfoData {
   user?: TwitchStreamUser | null;
 }
 
+type StreamUser = NonNullable<TwitchStreamInfoData["user"]>;
+
 const STREAM_OBSERVATION_LIMIT = 8192;
 
 class StreamObservations {
-  private readonly entries = new Map<string, { user: TwitchStreamUser; at: number; ttl: number }>();
+  private readonly entries = new Map<string, { user: StreamUser; at: number; ttl: number }>();
   generation = 0;
 
   invalidate(channelId: string): void {
@@ -691,7 +691,7 @@ class StreamObservations {
       if (entry.user.id === channelId) this.entries.delete(login);
   }
 
-  get(candidate: ChannelCandidate): TwitchStreamUser | undefined {
+  get(candidate: ChannelCandidate): StreamUser | undefined {
     if (!candidate.isAclMatch || candidate.broadcastId || candidate.live !== undefined) return;
     const entry = this.entries.get(candidate.username.toLowerCase());
     if (!entry || (candidate.channelId && entry.user.id !== candidate.channelId)) return;
@@ -699,18 +699,10 @@ class StreamObservations {
     if (age >= 0 && age < entry.ttl) return entry.user;
   }
 
-  // `answer` is null for a login that does not exist. It is kept like an offline
-  // channel, so one that comes back is noticed as soon.
-  remember(
-    candidate: ChannelCandidate,
-    answer: TwitchStreamUser | null,
-    generation: number,
-    at: number,
-  ): void {
-    const user = answer ?? { id: candidate.channelId, stream: null };
+  remember(candidate: ChannelCandidate, user: StreamUser, generation: number, at: number): void {
     if (
       !candidate.isAclMatch
-      || (answer && !answer.id)
+      || !user.id
       || generation !== this.generation
       || (user.stream !== null && !user.stream?.id)
     )
@@ -720,17 +712,24 @@ class StreamObservations {
     if (previous && previous.at > at) return;
     // Phase the first offline reads across three minute-spaced scans. Reapplying
     // the short lifetimes on every refresh would synchronize the groups again.
-    const continuingOffline =
-      previous !== undefined && previous.user.id === user.id && previous.user.stream === null;
+    const continuingOffline = previous?.user.id === user.id && previous.user.stream === null;
     const ttl = user.stream
       ? 30_000
       : continuingOffline
         ? 150_000
-        : 30_000 + freshnessSpread(user.id ?? login, 3) * 60_000;
+        : 30_000 + freshnessSpread(user.id, 3) * 60_000;
     this.entries.delete(login);
-    if (this.entries.size >= STREAM_OBSERVATION_LIMIT)
-      this.entries.delete(this.entries.keys().next().value!);
+    if (this.entries.size >= 8192) this.entries.delete(this.entries.keys().next().value!);
     this.entries.set(login, { user, at, ttl });
+  }
+
+  // A login that does not exist, kept only for the refresh that read it: one that
+  // comes back is noticed by the next.
+  rememberMissing(candidate: ChannelCandidate, generation: number, at: number): void {
+    const login = candidate.username.toLowerCase();
+    if (!candidate.isAclMatch || generation !== this.generation) return;
+    if (this.entries.size >= STREAM_OBSERVATION_LIMIT && !this.entries.has(login)) return;
+    this.entries.set(login, { user: { stream: null }, at, ttl: 30_000 });
   }
 }
 
@@ -879,7 +878,8 @@ function freshnessSpread(id: string, slots: number): number {
 
 export class TwitchDiscoveryState {
   streams = new StreamObservations();
-  readonly streamUsers = new StreamUsersAvailability();
+  readonly directoryReads = new GroupedReads();
+  readonly streamReads = new GroupedReads();
   private readonly campaignDetailsByDropId = new Map<string, CachedCampaignDetails>();
   private readonly accountLinkingDiagnosticFingerprints = new Map<string, string>();
   private readonly subscriptionEvidenceFingerprints = new Map<string, string>();
@@ -2511,20 +2511,20 @@ export class TwitchAdapter implements PlatformAdapter {
 
   // The directories of several games, up to 20 a request. A game without a
   // usable answer is left out, to be asked about in its own request, which also
-  // renews a rejected integrity token. Rejects when Twitch turned the request
-  // itself away, as one directory's request does.
+  // renews a rejected integrity token. Rejects only for an abort.
   private async fetchGameDirectories(
     slugs: readonly string[],
     limit: number,
     signal?: AbortSignal,
   ): Promise<Map<string, TwitchDirectoryData>> {
     const operationName = "DirectoryPage_Game";
+    const reads = this.discoveryState.directoryReads;
     const directories = new Map<string, TwitchDirectoryData>();
     const read = async (group: readonly string[], query?: string): Promise<void> => {
       signal?.throwIfAborted();
-      let raw: unknown;
+      if (reads.paused) return;
       try {
-        raw = await this.fetcher.fetchJson<unknown>(
+        const raw = await this.fetcher.fetchJson<unknown>(
           "https://gql.twitch.tv/gql",
           {
             method: "POST",
@@ -2556,33 +2556,52 @@ export class TwitchAdapter implements PlatformAdapter {
           this.emit,
         );
         const failure = twitchPageFetchError(raw);
-        if (failure)
-          throw failure.kind === "credentials"
-            ? new SafeFetchError({
-                kind: "authentication_rejected",
-                status: 401,
-                reason: "Authenticated session rejected",
-              })
-            : new TwitchGqlFailure(
-                failure.kind,
-                `${operationName}: ${failure.message}`,
-                failure.status,
-              );
+        if (failure) throw new TwitchGqlFailure(failure.kind, failure.message, failure.status);
+        if (!Array.isArray(raw) || raw.length !== group.length)
+          throw new TwitchGqlFailure("platform", "the answer has not one entry for each game");
+        const answers = raw as Array<TwitchGqlResponse<TwitchDirectoryData> | null>;
+        if (!query && answers.some((answer) => answer && hasPersistedQueryNotFound(answer)))
+          return read(group, TWITCH_INLINE_QUERIES[operationName]);
+        const answered = new Map<string, TwitchDirectoryData>();
+        for (const [index, answer] of answers.entries()) {
+          const game = answer?.data?.game;
+          if (answer?.error || answer?.errors?.length || !answer?.data) continue;
+          if (game === null || Array.isArray(game?.streams?.edges))
+            answered.set(group[index], answer.data);
+        }
+        if (answered.size === 0)
+          throw new TwitchGqlFailure(
+            "network",
+            answers[0]?.errors?.[0]?.message ?? answers[0]?.message ?? "no game has an answer",
+          );
+        reads.answered(group, answered);
+        for (const [slug, directory] of answered) directories.set(slug, directory);
       } catch (error) {
         signal?.throwIfAborted();
-        if (refusesRequest(error) && !isIntegrityRejection(error)) throw error;
-        return;
+        this.groupedReadFailed(reads, "game directories", error);
       }
-      if (!Array.isArray(raw) || raw.length !== group.length) return;
-      const answers = raw as Array<TwitchGqlResponse<TwitchDirectoryData> | null>;
-      if (!query && answers.some((answer) => answer && hasPersistedQueryNotFound(answer)))
-        return read(group, TWITCH_INLINE_QUERIES[operationName]);
-      for (const [index, answer] of answers.entries())
-        if (answer?.data && !answer.error && !answer.errors?.length)
-          directories.set(group[index], answer.data);
     };
     await inGroups(slugs, GQL_BATCH_OPERATION_LIMIT, GQL_BATCH_CONCURRENCY, read);
     return directories;
+  }
+
+  // What failed is asked for as before, so this only decides whether the next
+  // grouped request is worth sending.
+  private groupedReadFailed(reads: GroupedReads, what: string, error: unknown): void {
+    const failure = error instanceof TwitchGqlFailure ? error : undefined;
+    const status = isSafeFetchError(error) ? error.failure.status : failure?.status;
+    // A request lost on the way (status 0, or none), a server error or an old
+    // integrity token says little about the request. Anything else refuses it.
+    const lost =
+      isIntegrityRejection(error)
+      || (status ? status >= 500 : !failure || failure.kind === "network");
+    if (reads.failed(lost ? "lost" : "refused"))
+      diagnostic(
+        this.emit,
+        lost ? "debug" : "warn",
+        `Twitch did not answer for several ${what} at once; asking as each campaign needs them for now: ${errorMessage(error)}`,
+        "twitch",
+      );
   }
 
   private async resolveGameSlugs(
@@ -2797,28 +2816,26 @@ export class TwitchAdapter implements PlatformAdapter {
     campaigns: readonly DropCampaign[],
     { signal }: AdapterOperationOptions = {},
   ): Promise<PreparedCampaignChannels> {
+    const { directoryReads, streamReads } = this.discoveryState;
     const slugs = new Set<string>();
     const channels = new Map<string, ChannelCandidate>();
     for (const campaign of campaigns) {
       const allowed = twitchCandidatesFromCampaign(campaign);
       const slug = allowed.length === 0 ? gameDirectorySlug(campaign) : undefined;
-      if (slug) slugs.add(slug);
+      if (slug && directoryReads.takes(slug)) slugs.add(slug);
       for (const candidate of allowed) {
         // More than the cache holds would push out what was just read.
         if (channels.size >= STREAM_OBSERVATION_LIMIT) break;
-        if (!this.discoveryState.streams.get(candidate))
-          channels.set(candidate.username.toLowerCase(), candidate);
+        const login = candidate.username.toLowerCase();
+        if (streamReads.takes(login) && !this.discoveryState.streams.get(candidate))
+          channels.set(login, candidate);
       }
     }
     const directories =
       slugs.size > 1
         ? await this.fetchGameDirectories([...slugs], CAMPAIGN_DIRECTORY_LIMIT, signal)
         : new Map<string, TwitchDirectoryData>();
-    const { requests } = await this.readStreamUsers(
-      [...channels.values()],
-      this.options.readStreamLanguages === true,
-      signal,
-    );
+    const batchRequests = await this.readStreamsAhead([...channels.values()], signal);
     return {
       listings: new Map(
         [...directories].map(([slug, directory]) => [
@@ -2826,7 +2843,7 @@ export class TwitchAdapter implements PlatformAdapter {
           Promise.resolve(twitchDirectoryChannels(directory)),
         ]),
       ),
-      batchRequests: requests,
+      batchRequests,
     };
   }
 
@@ -3241,7 +3258,7 @@ export class TwitchAdapter implements PlatformAdapter {
       attemptedAvailability: new Set(),
       ranksChannels: true,
     };
-    const streams = await this.streamChecks(candidates, undefined, signal, probe);
+    const streams = await this.batchStreamInfoChecks(candidates, undefined, signal, probe);
     return {
       streams: {
         checked: streams.checked,
@@ -3339,7 +3356,7 @@ export class TwitchAdapter implements PlatformAdapter {
         } else streamCandidates.push({ candidate, index });
       }
     }
-    const streamCheckResult = await this.streamChecks(
+    const streamCheckResult = await this.batchStreamInfoChecks(
       streamCandidates.map(({ candidate }) => candidate),
       campaign,
       signal,
@@ -3762,22 +3779,21 @@ export class TwitchAdapter implements PlatformAdapter {
     return { matches, singleFallbacks };
   }
 
-  // The streams of these channels by lowercase login, null for a login that does
-  // not exist. Never rejects but for an abort: what Twitch did not answer is
-  // left out, for the StreamInfo batches to ask. Allow-listed channels are
-  // remembered for the campaigns that share them.
-  private async readStreamUsers(
+  // Reads the streams of these allow-listed channels, many to a request, into
+  // the per-stream cache. Rejects only for an abort: a channel it leaves out is
+  // checked with its campaign. Returns the requests it sent.
+  private async readStreamsAhead(
     candidates: readonly ChannelCandidate[],
-    readLanguage: boolean,
     signal?: AbortSignal,
-  ): Promise<{ users: Map<string, TwitchStreamUser | null>; requests: number }> {
-    const availability = this.discoveryState.streamUsers;
+  ): Promise<number> {
+    const reads = this.discoveryState.streamReads;
     const cache = this.discoveryState.streams;
-    const users = new Map<string, TwitchStreamUser | null>();
+    const readLanguage = this.options.readStreamLanguages === true;
     let requests = 0;
-    await inGroups(candidates, STREAM_USERS_BATCH, GQL_BATCH_CONCURRENCY, async (group) => {
+    let unproven = false;
+    const read = async (group: readonly ChannelCandidate[]): Promise<void> => {
       signal?.throwIfAborted();
-      if (availability.paused) return;
+      if (reads.paused) return;
       const generation = cache.generation;
       const at = Date.now();
       const logins = group.map(({ username }) => username.toLowerCase());
@@ -3798,81 +3814,78 @@ export class TwitchAdapter implements PlatformAdapter {
           failure = error;
           return error.answer as TwitchGqlResponse<{ users?: unknown }>;
         });
-        const answers = parseTwitchStreamUsers(data?.users, logins, errors);
+        const answers = parseTwitchStreamUsers(data?.users, logins, readLanguage, errors);
         if (!answers)
           throw failure ?? new TwitchGqlFailure("platform", "the answer has no usable channels");
-        // Twitch took the query but failed on every channel: as good as lost.
-        if (failure && answers.size === 0) throw new TwitchGqlFailure("network", failure.message);
-        availability.answered();
+        if (answers.size === 0)
+          throw new TwitchGqlFailure("network", failure?.message ?? "no channel has an answer");
+        if (!reads.confirmed) {
+          // With every channel offline, right and wrong look the same.
+          unproven = ![...answers.values()].some((user) => user?.stream);
+          if (unproven) return;
+          requests += 1;
+          await this.confirmStreams(group, answers, signal);
+        }
+        reads.answered(logins, answers);
         for (const [index, login] of logins.entries()) {
           const user = answers.get(login);
-          if (user === undefined) continue;
-          users.set(login, user);
-          cache.remember(group[index], user, generation, at);
+          if (user) cache.remember(group[index], user, generation, at);
+          else if (user === null) cache.rememberMissing(group[index], generation, at);
         }
       } catch (error) {
         signal?.throwIfAborted();
-        // A request lost on the way (status 0, or none) or a server error says
-        // little about the query. Any other status or answer refuses it.
-        const status = (error instanceof TwitchGqlFailure && error.status) || 0;
-        const lost =
-          error instanceof TwitchGqlFailure
-          && error.kind === "network"
-          && (status < 400 || status >= 500);
-        if (availability.failed(lost ? "transport" : "refused"))
-          diagnostic(
-            this.emit,
-            "warn",
-            `Twitch did not take the grouped stream check; checking channels in StreamInfo batches for now: ${errorMessage(error)}`,
-            "twitch",
-          );
+        this.groupedReadFailed(reads, "channels", error);
       }
-    });
-    return { users, requests };
+    };
+    // One at a time, and not used, until one proved right.
+    let next = 0;
+    while (!reads.confirmed && !reads.paused && next < candidates.length)
+      await read(candidates.slice(next, (next += STREAM_USERS_BATCH)));
+    if (unproven && !reads.confirmed) reads.rest();
+    await inGroups(candidates.slice(next), STREAM_USERS_BATCH, GQL_BATCH_CONCURRENCY, read);
+    return requests;
   }
 
-  // Checks these channels' streams together, and in StreamInfo batches the ones
-  // that left unanswered.
-  private async streamChecks(
-    candidates: readonly ChannelCandidate[],
-    campaign: DropCampaign | undefined,
+  // Compares some of these answers, live channels first, with one StreamInfo
+  // batch. Throws when that says something else, so a grouped answer that is
+  // well-formed but wrong is not used.
+  private async confirmStreams(
+    group: readonly ChannelCandidate[],
+    answers: ReadonlyMap<string, StreamUser | null>,
     signal?: AbortSignal,
-    probe?: TwitchKnownChannelProbe,
-  ): Promise<{
-    checks: ChannelCheck[];
-    singleFallbacks: number;
-    checked: number;
-    batchRequests: number;
-  }> {
-    // One channel is one operation either way.
-    const { users, requests } =
-      candidates.length > 1
-        ? await this.readStreamUsers(
-            candidates,
-            this.options.readStreamLanguages === true
-              && (campaign !== undefined || probe?.ranksChannels === true),
-            signal,
-          )
-        : { users: new Map<string, TwitchStreamUser | null>(), requests: 0 };
-    const rest = candidates.filter(({ username }) => !users.has(username.toLowerCase()));
-    const batch = await this.batchStreamInfoChecks(rest, campaign, signal, probe);
-    // A probe leaves out channels it got no answer for, so match by login.
-    const batched = new Map(
-      batch.checks.map((check) => [check.candidate.username.toLowerCase(), check]),
+  ): Promise<void> {
+    const grouped = group.flatMap((candidate) => {
+      const user = answers.get(candidate.username.toLowerCase());
+      return user ? [this.streamCheck(candidate, user)] : [];
+    });
+    const sample = [
+      ...grouped.filter(({ live }) => live).slice(0, GQL_BATCH_OPERATION_LIMIT / 2),
+      ...grouped.filter(({ live }) => !live),
+    ].slice(0, GQL_BATCH_OPERATION_LIMIT);
+    const byLogin = new Map(sample.map((check) => [check.candidate.username, check]));
+    const { checks } = await this.batchStreamInfoChunk(
+      group.filter(({ username }) => byLogin.has(username)),
+      undefined,
+      signal,
+      { rateLimited: false, attemptedAvailability: new Set() },
     );
-    return {
-      checks: candidates.flatMap((candidate) => {
-        const login = candidate.username.toLowerCase();
-        const user = users.get(login);
-        return user === undefined
-          ? (batched.get(login) ?? [])
-          : this.streamCheck(candidate, user ?? { stream: null }, campaign);
-      }),
-      singleFallbacks: batch.singleFallbacks,
-      // Also the ones whose request failed: they were asked about.
-      checked: requests > 0 ? candidates.length : batch.checked,
-      batchRequests: requests + batch.batchRequests,
-    };
+    if (checks.length === 0)
+      throw new TwitchGqlFailure("network", "StreamInfo gave no answer to compare with");
+    const differs = checks.filter((check) => {
+      const other = byLogin.get(check.candidate.username);
+      return (
+        check.live !== other?.live
+        || check.candidate.channelId !== other.candidate.channelId
+        || check.candidate.broadcastId !== other.candidate.broadcastId
+        || check.candidate.categoryId !== other.candidate.categoryId
+      );
+    });
+    if (differs.length > 0)
+      throw new TwitchGqlFailure(
+        "platform",
+        `StreamInfo says otherwise for ${differs.length} of ${checks.length} channels`,
+      );
+    this.discoveryState.streamReads.confirm();
   }
 
   private async batchStreamInfoChecks(
@@ -4000,7 +4013,7 @@ export class TwitchAdapter implements PlatformAdapter {
 
   private streamCheck(
     candidate: ChannelCandidate,
-    user: TwitchStreamUser,
+    user: StreamUser,
     campaign?: DropCampaign,
   ): ChannelCheck {
     const stream = user.stream;
@@ -4052,8 +4065,8 @@ export class TwitchAdapter implements PlatformAdapter {
         this.emit,
         signal,
       );
-      // No such login: an answer to keep, or every refresh would ask again.
-      if (campaign && response.data?.user === null) cache.remember(channel, null, generation, at);
+      // No such login: an answer to keep, or every campaign would ask again.
+      if (campaign && response.data?.user === null) cache.rememberMissing(channel, generation, at);
       const stream = response.data?.user?.stream;
       const channelId = response.data?.user?.id;
       const actualCategoryId = stream?.game?.id;
@@ -5277,6 +5290,9 @@ class TwitchWatcher implements TablessWatchController {
     return this.viewerUserId;
   }
 }
+
+// How many streams of its game's directory a campaign chooses from.
+const CAMPAIGN_DIRECTORY_LIMIT = 25;
 
 function gameDirectoryVariables(slug: string | undefined, limit: number): Record<string, unknown> {
   return {

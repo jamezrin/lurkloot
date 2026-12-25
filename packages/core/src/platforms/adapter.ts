@@ -327,8 +327,8 @@ export interface PlatformAdapter {
   readonly candidateLookupConcurrency?: 1 | 2 | 3;
   // Reads together what these campaigns' lookups need, so campaigns that share
   // a listing or a channel do not ask for it one by one. Only an optimisation:
-  // what it could not read is left for those lookups. It rejects only when they
-  // would, for a refused account or a rate limit.
+  // what it could not read is left for those lookups. It rejects only for an
+  // abort.
   prepareCampaignChannels?(
     campaigns: readonly DropCampaign[],
     options?: AdapterOperationOptions,
