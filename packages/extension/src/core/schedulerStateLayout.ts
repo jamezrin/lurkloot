@@ -91,7 +91,11 @@ export function joinSchedulerState(parts: StateParts): StoredSchedulerState | un
   state.campaigns = Object.fromEntries(
     Object.entries(layout.campaigns ?? {}).map(([platform, slots]) => [
       platform,
-      Array.isArray(slots) ? slots.flatMap((slot) => parts[campaignKey(platform, slot)] ?? []) : [],
+      Array.isArray(slots)
+        ? slots.flatMap((slot) =>
+            typeof slot === "string" ? (parts[campaignKey(platform, slot)] ?? []) : [],
+          )
+        : [],
     ]),
   );
   return state;

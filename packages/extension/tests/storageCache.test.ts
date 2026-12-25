@@ -393,6 +393,20 @@ describe("scheduler state in parts", () => {
     expect(state.campaigns.twitch).toEqual([]);
   });
 
+  it("skips a campaign slot that cannot name a key", async () => {
+    await saveState(stateWith([campaign("a")]));
+    await flush();
+    // Making a key of the first one throws.
+    mocks.values.schedulerState = {
+      lastTickAt: "kept",
+      storedLayout: { campaigns: { twitch: [{ toString: 0 }, null, "a"] } },
+    };
+    await restart();
+    const state = await loadState();
+    expect(state.lastTickAt).toBe("kept");
+    expect(state.campaigns.twitch.map(({ id }) => id)).toEqual(["a"]);
+  });
+
   it("does not cache a save another writer changed storage under", async () => {
     await saveState(stateWith([campaign("a"), campaign("b")]));
     await flush();
