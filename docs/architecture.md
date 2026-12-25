@@ -97,7 +97,39 @@ each account's documents, and the old ones only for an account that was never se
 names to take out. `runtimeStorage.test.ts`, `accountSeed.test.ts` and the extension's
 `platformState.test.ts` guard this.
 
-State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's JSON adapter reads each account's `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
+State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The extension stores the scheduler state in parts, described in [Scheduler state in browser storage](#scheduler-state-in-browser-storage). The CLI's JSON adapter reads each account's `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
+
+### Scheduler state in browser storage
+
+A steady farm saves the scheduler state about six times a minute, and most saves change some fifty
+bytes of it: an auth check, a heartbeat, a viewer count. The campaigns make the whole state hundreds
+of kilobytes, and megabytes on a large account. So the extension stores it in parts, and a save
+writes only the parts whose value changed. `packages/extension/src/core/schedulerStateLayout.ts`
+splits and joins them and touches no storage; `storage.ts` is its only user.
+
+| `storage.local` key | Holds |
+| --- | --- |
+| `schedulerState` | The small document: everything not named below, and `storedLayout`, which lists each platform's campaigns in order and which of the last two keys the state has |
+| `schedulerState:campaign:<platform>:<id>` | One campaign. A repeated id gets a suffix |
+| `schedulerState:campaignHistory` | `campaignHistory` |
+| `schedulerState:obtainedRewardTimes` | `obtainedRewardTimes` |
+
+- **A save is one `storage.local.set`**, so it lands whole or not at all. It holds the keys that
+  differ from what storage is known to hold: the cached copy, or a fresh read when there is none.
+- **The small document is the authority.** Keys a state no longer uses are removed after the write,
+  best effort. A leftover one is never read, not even one of a campaign or a history that was dropped,
+  and the next save removes it. A campaign that is listed but missing is left out, the rest of the
+  state loads, and the next discovery brings it back.
+- **A document that holds `campaigns` is a whole state**, as every version before the split wrote. It
+  loads as before and the first save splits it, in that same single write. An older version run after
+  the split finds a valid small document without campaigns, kept finished campaigns or reward times,
+  and writes a whole one, which wins over the parts when the newer version runs again.
+- **A new `SchedulerState` field lands in the small document**, which every save writes and Chrome
+  sends to every open Twitch and Kick page, where the in-page panel reads it. Give a large field that
+  rarely changes its own key in `OWN_KEY_FIELDS`.
+- The extension has no `unlimitedStorage`, so Chrome's 10 MB quota covers all the parts together. It is
+  checked against what a write leaves, so the save that splits a whole document needs no room for
+  both. A write over it is refused whole and leaves storage as it was.
 
 ### Scheduler admission
 
@@ -1950,6 +1982,7 @@ tested too (#598).
 | No import cycles between engine modules, no Twitch/Kick branches in the facade, no browser-tab code outside the extension (#591) | `engineBoundary.test.ts` |
 | Lock order, nested commits, commit results, hooks and settings effects | `stateTransaction.test.ts`; `backgroundController/stateCommit.test.ts` ("calls after-commit hooks…") |
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
+| The extension's state saves write only the changed parts (bytes bounded on a 200-campaign state), and storage holds the last saved state through failed writes and removals, restarts, foreign changes and an older version | `storageCache.test.ts` ("scheduler state in parts"), `storageMigration.test.ts` ("whole scheduler state") |
 | Channel points balances: at most one read per channel an hour, one at a time and five a run, on both platforms and for a Watchlist past its limit; hours of refused or failed reads end in one request per hold; no tab is opened, closed or navigated for one; an older answer never replaces a newer balance; another account's balances are never kept (#1455) | `backgroundController/channelPointsBalances.test.ts`; `browserTabs.test.ts` ("existing page context only"); `backgroundEntrypoint.test.ts`; `coreBoundary.test.ts` (one writer, no platform names) |
 | Raids: one join per raid across repeats, reconnects and restarts, only for the watched channel, and a refusal that never retries, opens a page or reaches a session through hours of ticks (#1457) | `twitchRaidIntegrity.test.ts`; `backgroundController/channelPoints.test.ts` ("raids"); `twitchChannelPointsPush.test.ts` ("raid topic"); `coreBoundary.test.ts` (one writer) |
 | Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
