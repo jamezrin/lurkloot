@@ -18,6 +18,7 @@ import {
   type FoundChannelLanguages,
   type KnownChannelChecks,
   type PlatformAdapter,
+  type PreparedCampaignChannels,
 } from "../platforms/adapter";
 import { errorMessage } from "@lurkloot/shared/errors";
 import {
@@ -129,6 +130,7 @@ export async function collectDiscoverySnapshot(
     | "platform"
     | "refreshCampaigns"
     | "candidateLookupConcurrency"
+    | "prepareCampaignChannels"
     | "listCandidateChannels"
     | "checkChannel"
     | "checkChannels"
@@ -294,6 +296,22 @@ export async function collectDiscoverySnapshot(
     languageCampaigns.size > 0
       ? adapter.prepareLanguageLookup?.(languages, session?.channel)
       : undefined;
+  // Only search the allowed categories of a multi-category campaign (#904).
+  const watchCampaignFor = (campaign: DropCampaign) =>
+    settings ? campaignForWatching(campaign, settings.platform[campaign.platform]) : campaign;
+  let prepared: PreparedCampaignChannels | undefined;
+  const prepare = async (rest: DropCampaign[]) => {
+    if (prepared || !adapter.prepareCampaignChannels) return;
+    prepared = await adapter.prepareCampaignChannels(
+      rest
+        .filter(
+          (campaign) => farmable(campaign) && !retainedCampaignCandidates?.(campaign, campaigns),
+        )
+        .map(watchCampaignFor),
+      { signal },
+    );
+    batchRequests += prepared.batchRequests;
+  };
   const lookup = async (campaign: DropCampaign) => {
     signal.throwIfAborted();
     if (!farmable(campaign)) {
@@ -302,13 +320,11 @@ export async function collectDiscoverySnapshot(
     }
     const retained = retainedCampaignCandidates?.(campaign, campaigns);
     if (retained) return { campaign, retained };
-    // Only search the allowed categories of a multi-category campaign (#904).
-    const watchCampaign = settings
-      ? campaignForWatching(campaign, settings.platform[campaign.platform])
-      : campaign;
+    const watchCampaign = watchCampaignFor(campaign);
     const listedCandidates = await adapter.listCandidateChannels(watchCampaign, {
       signal,
       requireComplete: true,
+      ...(prepared ? { prepared } : {}),
     });
     if (!languageLookup || !languageCampaigns.has(campaign.id))
       return { campaign, watchCampaign, listedCandidates };
@@ -356,6 +372,9 @@ export async function collectDiscoverySnapshot(
   const width = adapter.candidateLookupConcurrency ?? 1;
   async function* channelLists() {
     for (let i = 0; i < ordered.length; ) {
+      // The campaigns the early start still looks at are read one by one, and
+      // nothing else goes before them.
+      if (!offer) await prepare(ordered.slice(i));
       const group = ordered.slice(i, i + (offer ? 1 : width));
       i += group.length;
       const results = await Promise.allSettled(group.map(lookup));

@@ -17,6 +17,23 @@ export function jsonFetcher(handler: (url: string, init?: RequestInit) => unknow
   return { fetchJson: fetchJson as PageFetcher["fetchJson"] };
 }
 
+// Twitch's answer to discovery's grouped stream check, from a test's answer for
+// one channel: null for a login that does not exist.
+export function twitchUsersAnswer(
+  variables: object,
+  userFor: (login: string) => object | null,
+): { data: { users: unknown[] } } {
+  const { logins } = variables as { logins: string[] };
+  return {
+    data: {
+      users: logins.map((login) => {
+        const user = userFor(login);
+        return user && { login, ...user };
+      }),
+    },
+  };
+}
+
 // TwitchAdapterOptions/KickAdapterOptions require a resolved compatibility (see
 // #360), so every construction site must supply one. These wrappers keep
 // fixtures' existing call shapes (positional args, `undefined` placeholders for

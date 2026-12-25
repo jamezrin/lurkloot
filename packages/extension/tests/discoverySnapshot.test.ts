@@ -20,7 +20,7 @@ import { TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
 import { createTabRegistry } from "@lurkloot/core/tabRegistry";
 import { runSchedulerTick } from "./helpers/schedulerTick";
-import { jsonFetcher, kickAdapter, twitchAdapter } from "./helpers/adapters";
+import { jsonFetcher, kickAdapter, twitchAdapter, twitchUsersAnswer } from "./helpers/adapters";
 
 const metrics: DiscoveryRefreshMetrics = {
   campaigns: 0,
@@ -340,6 +340,19 @@ describe("collectDiscoverySnapshot", () => {
                         },
                       };
                     }
+                    const user = (username: string) => {
+                      const live = stream(username);
+                      return {
+                        id: `${username}-id`,
+                        stream: live && {
+                          id: `${username}-stream`,
+                          game: { id: live.category },
+                          viewersCount: live.viewers,
+                        },
+                      };
+                    };
+                    if (request.operationName === "StreamInfoUsers")
+                      return twitchUsersAnswer(request.variables, user);
                     if (request.operationName !== "StreamInfo") {
                       directoryReads.push(request.operationName);
                       return {
@@ -360,20 +373,7 @@ describe("collectDiscoverySnapshot", () => {
                         },
                       };
                     }
-                    const username = request.variables.channel;
-                    const live = stream(username);
-                    return {
-                      data: {
-                        user: {
-                          id: `${username}-id`,
-                          stream: live && {
-                            id: `${username}-stream`,
-                            game: { id: live.category },
-                            viewersCount: live.viewers,
-                          },
-                        },
-                      },
-                    };
+                    return { data: { user: user(request.variables.channel) } };
                   };
                   return Array.isArray(body) ? body.map(respond) : respond(body);
                 }),
@@ -476,6 +476,7 @@ describe("collectDiscoverySnapshot", () => {
     categoryFor = () => "13",
     directory = () => false,
     availability = () => [] as Array<{ id: string }>,
+    usersFailure,
     streamFailure,
     availabilityFailure,
   }: {
@@ -483,20 +484,29 @@ describe("collectDiscoverySnapshot", () => {
     categoryFor?: (login: string) => string;
     directory?: (slug: string) => boolean;
     availability?: () => Array<{ id: string }>;
+    usersFailure?: () => unknown;
     streamFailure?: () => unknown;
     availabilityFailure?: () => unknown;
   } = {}) {
     type Operation = {
       operationName: string;
-      variables: { channel: string; channelID: string; slug: string };
+      variables: { channel: string; channelID: string; slug: string; logins: string[] };
     };
-    const streamRequests: Array<{ batch: boolean; logins: string[] }> = [];
+    const user = (login: string) => ({
+      id: `${login}-id`,
+      stream: { id: `${login}-stream`, game: { id: categoryFor(login) } },
+    });
+    const streamRequests: Array<{ users?: true; batch?: boolean; logins: string[] }> = [];
     const directorySlugs: string[] = [];
     const availabilityRequests: string[][] = [];
     const adapter = twitchAdapter(
       jsonFetcher((_url, init) => {
         const body = JSON.parse(String(init?.body)) as Operation | Operation[];
         const entries = Array.isArray(body) ? body : [body];
+        if (entries[0]?.operationName === "StreamInfoUsers") {
+          streamRequests.push({ users: true, logins: entries[0].variables.logins });
+          if (usersFailure) return usersFailure();
+        }
         if (entries[0]?.operationName === "StreamInfo") {
           streamRequests.push({
             batch: Array.isArray(body),
@@ -520,18 +530,10 @@ describe("collectDiscoverySnapshot", () => {
                   },
                 },
               };
+            case "StreamInfoUsers":
+              return twitchUsersAnswer(variables, user);
             case "StreamInfo":
-              return {
-                data: {
-                  user: {
-                    id: `${variables.channel}-id`,
-                    stream: {
-                      id: `${variables.channel}-stream`,
-                      game: { id: categoryFor(variables.channel) },
-                    },
-                  },
-                },
-              };
+              return { data: { user: user(variables.channel) } };
             case "DropsHighlightService_AvailableDrops":
               return {
                 data: { channel: { id: variables.channelID, viewerDropCampaigns: availability() } },
@@ -727,6 +729,7 @@ describe("collectDiscoverySnapshot", () => {
       const { adapter, streamRequests } = twitchKnownChannels({
         follows,
         directory: () => true,
+        usersFailure: () => ({ errors: [{ message: "Cannot query field" }] }),
         streamFailure: () => {
           if (rateLimited)
             return { __twitchGqlError: "Twitch GQL HTTP 429", __twitchGqlStatus: 429 };
@@ -751,11 +754,12 @@ describe("collectDiscoverySnapshot", () => {
         true,
         watchlist,
       );
+      const probed = ["watchlist", ...follows.slice(0, 99)];
+      expect(streamRequests.shift()).toEqual({ users: true, logins: probed });
       const probeRequests = rateLimited ? 1 : 5;
-      expect(streamRequests.slice(0, probeRequests).flatMap(({ logins }) => logins)).toEqual([
-        "watchlist",
-        ...follows.slice(0, rateLimited ? 19 : 99),
-      ]);
+      expect(streamRequests.slice(0, probeRequests).flatMap(({ logins }) => logins)).toEqual(
+        probed.slice(0, rateLimited ? 20 : 100),
+      );
       expect(streamRequests.slice(probeRequests)).toEqual([
         { batch: true, logins: ["watchlist"] },
         { batch: false, logins: ["watchlist"] },
@@ -767,9 +771,9 @@ describe("collectDiscoverySnapshot", () => {
         { candidate: { username: "watchlist" }, live: true },
       ]);
       expect(result.metrics).toMatchObject({
-        uniqueChannelChecks: rateLimited ? 21 : 101,
+        uniqueChannelChecks: 101,
         candidates: 2,
-        batchRequests: probeRequests + 1,
+        batchRequests: probeRequests + 2,
         singleFallbacks: 1,
       });
     },

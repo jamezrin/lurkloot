@@ -27,7 +27,7 @@ import {
 import { kickStreamLanguage } from "../../core/src/platforms/kick/streamLanguages";
 import { twitchStreamLanguage } from "../../core/src/platforms/twitch/streamLanguages";
 import { DEFAULT_STATE } from "../src/core/storage";
-import { jsonFetcher, kickAdapter, twitchAdapter } from "./helpers/adapters";
+import { jsonFetcher, kickAdapter, twitchAdapter, twitchUsersAnswer } from "./helpers/adapters";
 import { fakeTablessWatcher } from "./helpers/backgroundController";
 import { runSchedulerTick, type SchedulerTestAdapter } from "./helpers/schedulerTick";
 
@@ -1050,12 +1050,12 @@ describe("Twitch stream checks", () => {
   // A Twitch that refuses the language field, and how it was asked.
   function refusing(readStreamLanguages: boolean) {
     const asked: string[] = [];
-    const answer = ({ query }: { query: string }) => {
+    const user = { id: "1", stream: { id: "2", game: { id: "13" } } };
+    const answer = ({ query, variables }: { query: string; variables: object }) => {
       const language = query.includes("broadcastSettings");
       asked.push(language ? "language" : "plain");
-      return language
-        ? { errors: [{ message: "Cannot query field" }] }
-        : { data: { user: { id: "1", stream: { id: "2", game: { id: "13" } } } } };
+      if (language) return { errors: [{ message: "Cannot query field" }] };
+      return "logins" in variables ? twitchUsersAnswer(variables, () => user) : { data: { user } };
     };
     const adapter = twitchAdapter(
       jsonFetcher((_url, init) => {
@@ -1071,14 +1071,15 @@ describe("Twitch stream checks", () => {
   it("ask for the language only when one is preferred", async () => {
     const { adapter, asked } = refusing(false);
     await adapter.selectCandidateChannel(channels, campaign("twitch"));
-    expect(asked).toEqual(["plain", "plain"]);
+    // One operation asks about both.
+    expect(asked).toEqual(["plain"]);
   });
 
   it("still find a channel when the language field fails", async () => {
     const { adapter, asked } = refusing(true);
     const { channel } = await adapter.selectCandidateChannel(channels, campaign("twitch"));
     expect(channel?.username).toBe("a");
-    expect(asked).toEqual(["language", "language", "plain", "plain"]);
+    expect(asked).toEqual(["language", "language", "language", "plain", "plain"]);
   });
 
   it("do not ask for it where it is not used", async () => {

@@ -133,6 +133,37 @@ infeasible and statically disallowed campaigns stay in the inventory with empty
 channel observations. Claimable rewards and uncertain channel eligibility retain
 their existing behavior. This gate uses the same evaluator as selection.
 
+An adapter may offer `prepareCampaignChannels`. The collector calls it once per
+refresh, with every campaign it is about to look up, and hands the result back
+to `listCandidateChannels`, so campaigns that share a listing or a channel do
+not ask for it one by one. It goes after the early start: while the startup tick
+still looks for a first watch, the ranked campaigns are read one at a time and
+nothing is read ahead. It is only an optimisation. What it could not read is
+left for each campaign's own lookup, with that lookup's failure handling. It
+rejects only where that lookup would. Twitch implements it:
+
+- Each game directory is read once per refresh, 20 to a request (`fetchGameDirectories`).
+  A directory without a usable answer in the batch gets its own request, once
+  for all campaigns of the game, which also renews a rejected integrity token. A
+  rate limit or a rejected sign-in fails the refresh, as it does for a single
+  directory.
+- The allow-listed channels of all campaigns are read once per refresh, 100 to a
+  request, with one `users(logins:)` operation (`streamUsers.ts`). The answers
+  go to the per-stream cache described under "Twitch Integration", which is where
+  each campaign finds them, so the refresh's `cache hits` count them. The same
+  query serves a campaign's own selection and the known-channel probe.
+
+`users(logins:)` never costs a refresh. Channels it did not answer are asked for
+in `StreamInfo` batches, with their usual fallbacks. That includes a channel an
+error in the answer is about; the other channels of that answer are used. When
+Twitch refuses the query (an error that names no channel, a rate limit, any other 4xx status, or an answer that is
+not a list of users with streams), discovery uses only those batches for ten
+minutes, doubling up to an hour with each further refusal, and warns once until
+the query works again. A request lost on the way or a server error does the same
+only from the third in a row. `StreamUsersAvailability`, on
+`TwitchDiscoveryState`, keeps that; like the other discovery caches it lives in
+memory.
+
 General campaigns start with directory candidates. With `preferKnownChannels`
 enabled, discovery also considers the platform's Watchlist and live follows.
 It filters drop exclusions, deduplicates by login, and fills a per-refresh probe
@@ -227,8 +258,9 @@ the channel API and the channel page return 404, it is observed as offline. The
 API's 404 alone is not enough, because Kick sends the same body for a channel
 route it does not have.
 
-Twitch batches public stream checks for the known pool once per revision and
-reuses them for category checks and idle Watchlist selection. For a regular
+Twitch reads the streams of the known pool once per revision and reuses them for
+category checks and idle Watchlist selection. That is one `users(logins:)`
+request, or the optional `StreamInfo` batches below for what it left unanswered. For a regular
 Drops campaign, a channel outside the directory or current watch needs a
 positive AvailableDrops match (or cached progress-confirmed availability),
 even with strict availability turned off. The Drops-enabled directory remains
@@ -2711,8 +2743,8 @@ which set their headers directly:
 - Progress refresh re-reads `Inventory`; while watching, it also queries `DropCurrentSessionContext` to update the current reward's watched minutes.
 - Reward order: Twitch sends a campaign's `timeBasedDrops` in no fixed order, but the popup's reward list, its "Next reward" and the scheduler's watch target (`activeReward`) all read `campaign.rewards` in order. The Twitch parser uses `orderRewardsByRequirement` in `shared/src/rewards.ts` on parse and after merging progress into cached details. Applying or removing a subscription mark runs the same ordering when it changes a reward’s watch requirement. The order is watch tiers by the minute of watching at which each can be claimed (its own minutes after its preconditions'), then subscription and action tiers by `requiredSubs`. Ties keep Twitch's order. Circular prerequisites sort after reachable watch tiers and keep their order across refreshes. `parsers.test.ts` ("Twitch reward order") enforces it.
 - Candidate discovery prefers campaign allowed-channel data. If none exists, it queries `GameDirectory` with the DropsEnabled tag and sorts by viewer count. An allow list Twitch reports with `allow.isEnabled: false` counts as none.
-- Twitch opts into groups of three independent candidate listings per discovery lane. While the startup tick is looking for an early watch, it requests one listing at a time. Once the tick accepts a partial scan, discovery can group the remaining listings even if the watch expires before commit. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. A failed group stops the scan, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
-- Twitch keeps up to 8,192 successful StreamInfo observations per discovery state for allow-listed channels (30 seconds live, up to 150 seconds offline). The first offline observation expires after 30, 90 or 150 seconds by channel ID. Further offline readings last 150 seconds so the three groups stay apart on a one-minute cadence. Each campaign recomputes category and eligibility. Playback notices invalidate that channel and fence outstanding writes. Identity changes replace the cache. Explicit checks and active broadcast observations bypass it.
+- Twitch opts into groups of three independent candidate listings per discovery lane. While the startup tick is looking for an early watch, it requests one listing at a time. Once the tick accepts a partial scan, discovery can group the remaining listings even if the watch expires before commit. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. Most of those listings come from `prepareCampaignChannels` ("Discovery work"), which reads two batches at a time, first the directories and then the streams. A failed group stops the scan, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
+- Twitch keeps up to 8,192 successful stream observations per discovery state for allow-listed channels (30 seconds live, up to 150 seconds offline). A login Twitch answers with a null user (deleted or renamed) is kept as an offline channel, so it is not asked about again on every refresh and is noticed within 150 seconds if it comes back. The first offline observation expires after 30, 90 or 150 seconds by channel ID. Further offline readings last 150 seconds so the three groups stay apart on a one-minute cadence. Each campaign recomputes category and eligibility. Playback notices invalidate that channel and fence outstanding writes. Identity changes replace the cache. Explicit checks and active broadcast observations bypass it.
 - Followed channels come from an inline `FollowedLiveChannels` query (`currentUser.followedLiveUsers`), cached for 5 minutes in `TwitchDiscoveryState` (injected, so the cache survives the extension reconstructing `TwitchAdapter` every tick). A tick never blocks on this: a cached value, even a stale one, is returned immediately and refreshed in the background; only the very first lookup ever (nothing cached yet) awaits the request. A signed-out session or a failed lookup answers with an empty list, and selection falls back to viewer count.
 - Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If `StreamInfo` fails, validation falls back to parsing channel page HTML.
 - Special Events (`509663`) and IRL (`509672`) campaigns with an allow list skip the category match (#784): their participating channels stream their own category. The watch still reports the category the channel is actually streaming. Without an allow list, the streamed category must match as usual.
