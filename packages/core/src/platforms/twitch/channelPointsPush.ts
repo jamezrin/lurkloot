@@ -635,12 +635,12 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
 
   private scheduleNextReconnect(): void {
     if (this.stopped || this.reconnectTimer !== undefined) return;
+    if (this.confirmedAt === undefined) this.failedAttempts += 1;
     // Never negative: a clock set back must not lengthen the wait.
     const heldMs = this.confirmedAt === undefined ? 0 : Math.max(0, this.now() - this.confirmedAt);
     this.confirmedAt = undefined;
     if (heldMs >= STABLE_CONNECTION_MS) this.reconnectAttempt = 0;
     this.reconnectAttempt += 1;
-    this.failedAttempts += 1;
     const prolongedFailure =
       this.extendedReconnectBackoff && this.failedAttempts >= PUSH_FAILURE_THRESHOLD;
     if (prolongedFailure) this.pointsSuspended = true;

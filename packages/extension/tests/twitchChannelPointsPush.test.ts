@@ -950,6 +950,20 @@ describe("Twitch push reconnect pace", () => {
     expect(controller.claimsSubscribed).toBe(true);
   });
 
+  it("does not count the end of a confirmed connection towards the CLI's three refusals", async () => {
+    const holds = [HOUR_MS];
+    const { sockets, controller } = hermes(() => holds.shift(), true);
+    await controller.start(() => undefined);
+    // Refused 1 and 3 s after the drop.
+    await vi.advanceTimersByTimeAsync(HOUR_MS + 5_000);
+    expect(sockets).toHaveLength(3);
+    expect(controller.pointsAvailable).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(sockets).toHaveLength(4);
+    expect(controller.pointsAvailable).toBe(false);
+  });
+
   it("does not wait longer when the clock is set back during a connection", async () => {
     const { sockets, controller } = hermes(() => 45_000);
     await controller.start(() => undefined);
