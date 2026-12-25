@@ -220,7 +220,10 @@ function createWorld(seed: number) {
           () => undefined,
         );
         if (!readAhead) Object.assign(adapter, { prepareCampaignChannels: undefined });
-        vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue(structuredClone(campaigns));
+        vi.spyOn(
+          adapter as unknown as { discoverDropCampaigns(): Promise<DropCampaign[]> },
+          "discoverDropCampaigns",
+        ).mockResolvedValue(structuredClone(campaigns));
         const { campaigns: found, complete } = await collectDiscoverySnapshot(
           adapter,
           undefined,

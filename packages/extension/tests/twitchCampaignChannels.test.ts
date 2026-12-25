@@ -186,7 +186,10 @@ function refresh(
     settings?: Parameters<typeof collectDiscoverySnapshot>[7];
   } = {},
 ) {
-  vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue(campaigns);
+  vi.spyOn(
+    adapter as unknown as { discoverDropCampaigns(): Promise<DropCampaign[]> },
+    "discoverDropCampaigns",
+  ).mockResolvedValue(campaigns);
   return collectDiscoverySnapshot(
     adapter,
     undefined,
@@ -730,5 +733,20 @@ describe("Twitch stream checks for many channels at once", () => {
       minutes(1);
       expect((await check()).live).toBe(true);
     });
+  });
+
+  it("asks once about a login that does not exist in a refresh slower than live answers last", async () => {
+    const world = twitch();
+    const gone = "partner-0";
+    world.missing.add(gone);
+    world.respond = () => void vi.setSystemTime(Date.now() + 20_000);
+    await refresh(
+      world.adapter(),
+      Array.from({ length: 3 }, (_, i) => campaign(i, "game-0", logins("partner", 40))),
+    );
+    // The live channels ran out and were checked again, this one was not.
+    expect(world.count("StreamInfo").requests).toBeGreaterThan(1);
+    const operations = world.requests.flatMap(({ operations }) => operations);
+    expect(operations.filter(({ variables }) => variables.channel === gone)).toEqual([]);
   });
 });

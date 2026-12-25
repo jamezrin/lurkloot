@@ -683,6 +683,7 @@ const STREAM_OBSERVATION_LIMIT = 8192;
 
 class StreamObservations {
   private readonly entries = new Map<string, { user: StreamUser; at: number; ttl: number }>();
+  private readonly missing = new Map<string, number>();
   generation = 0;
 
   invalidate(channelId: string): void {
@@ -693,7 +694,11 @@ class StreamObservations {
 
   get(candidate: ChannelCandidate): StreamUser | undefined {
     if (!candidate.isAclMatch || candidate.broadcastId || candidate.live !== undefined) return;
-    const entry = this.entries.get(candidate.username.toLowerCase());
+    const login = candidate.username.toLowerCase();
+    const missingAt = this.missing.get(login);
+    if (missingAt !== undefined && !candidate.channelId && Date.now() - missingAt < 150_000)
+      return { stream: null };
+    const entry = this.entries.get(login);
     if (!entry || (candidate.channelId && entry.user.id !== candidate.channelId)) return;
     const age = Date.now() - entry.at;
     if (age >= 0 && age < entry.ttl) return entry.user;
@@ -721,15 +726,18 @@ class StreamObservations {
     this.entries.delete(login);
     if (this.entries.size >= 8192) this.entries.delete(this.entries.keys().next().value!);
     this.entries.set(login, { user, at, ttl });
+    this.missing.delete(login);
   }
 
-  // A login that does not exist, kept only for the refresh that read it: one that
-  // comes back is noticed by the next.
-  rememberMissing(candidate: ChannelCandidate, generation: number, at: number): void {
-    const login = candidate.username.toLowerCase();
-    if (!candidate.isAclMatch || generation !== this.generation) return;
-    if (this.entries.size >= STREAM_OBSERVATION_LIMIT && !this.entries.has(login)) return;
-    this.entries.set(login, { user: { stream: null }, at, ttl: 30_000 });
+  // A login that does not exist, kept only for the refresh that read it, however
+  // long that takes: the next one forgets it, so a login that comes back is
+  // noticed. Kept apart, so what was last read about the channel stays.
+  rememberMissing(candidate: ChannelCandidate, at: number): void {
+    if (candidate.isAclMatch) this.missing.set(candidate.username.toLowerCase(), at);
+  }
+
+  forgetMissing(): void {
+    this.missing.clear();
   }
 }
 
@@ -1576,6 +1584,7 @@ export class TwitchAdapter implements PlatformAdapter {
     // reward campaign's progress.
     watchedChannelId?: string,
   ): Promise<DropCampaign[]> {
+    this.discoveryState.streams.forgetMissing();
     const campaigns = await this.discoverDropCampaigns(options, farmedCampaignId);
     let rewardCampaigns: DropCampaign[];
     try {
@@ -3830,7 +3839,7 @@ export class TwitchAdapter implements PlatformAdapter {
         for (const [index, login] of logins.entries()) {
           const user = answers.get(login);
           if (user) cache.remember(group[index], user, generation, at);
-          else if (user === null) cache.rememberMissing(group[index], generation, at);
+          else if (user === null) cache.rememberMissing(group[index], at);
         }
       } catch (error) {
         signal?.throwIfAborted();
@@ -4051,7 +4060,6 @@ export class TwitchAdapter implements PlatformAdapter {
     { campaign, signal }: AdapterOperationOptions & { campaign?: DropCampaign } = {},
   ): Promise<ChannelCheck> {
     const cache = this.discoveryState.streams;
-    const generation = cache.generation;
     const at = Date.now();
     try {
       const response = await this.gql<TwitchStreamInfoData>(
@@ -4066,7 +4074,7 @@ export class TwitchAdapter implements PlatformAdapter {
         signal,
       );
       // No such login: an answer to keep, or every campaign would ask again.
-      if (campaign && response.data?.user === null) cache.rememberMissing(channel, generation, at);
+      if (campaign && response.data?.user === null) cache.rememberMissing(channel, at);
       const stream = response.data?.user?.stream;
       const channelId = response.data?.user?.id;
       const actualCategoryId = stream?.game?.id;
