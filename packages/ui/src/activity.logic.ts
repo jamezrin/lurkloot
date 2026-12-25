@@ -1,3 +1,9 @@
+import {
+  type ActivityCursor,
+  compareActivityRecords,
+  decodeActivityCursor,
+  encodeActivityCursor,
+} from "@lurkloot/shared/activityHistory";
 import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import type {
   ActivityHistoryRecord,
@@ -19,8 +25,19 @@ import type { TFunction } from "./types";
 export type ActivityStream = {
   events: ActivityHistoryRecord[];
   initialized: boolean;
+  // Every row the history has and this list lacks is older than this.
   nextCursor?: string;
+  // The most rows refreshes may leave above `heldFrom`. Unset keeps them all.
+  polledRowLimit?: number;
+  // The newest row when the user last loaded an older page. That row and
+  // everything below it are what they are reading, so they stay.
+  heldFrom?: ActivityCursor;
 };
+
+// Diagnostics gain thousands of rows an hour, so a list left open keeps only
+// its newest ones: about 40 minutes at the usual rate, and as many rows as the
+// history's own daily trim leaves. "Load more" reads older ones back.
+export const DIAGNOSTIC_POLLED_ROW_LIMIT = 2_000;
 
 export type ActivityRequestScope = {
   generation: number;
@@ -80,6 +97,34 @@ export function createActivityStream(): ActivityStream {
   return { events: [], initialized: false };
 }
 
+export function createDiagnosticStream(): ActivityStream {
+  return { ...createActivityStream(), polledRowLimit: DIAGNOSTIC_POLLED_ROW_LIMIT };
+}
+
+function atOrBelow(event: ActivityHistoryRecord, [at, id]: ActivityCursor): boolean {
+  return compareActivityRecords(event, { at, id }) <= 0;
+}
+
+// Drops the oldest rows that refreshes added past the stream's limit. The rows
+// held for the user stay below them. The cursor moves up to the last row above
+// the dropped ones, unless it already waits at a gap above that.
+function dropPolledRows(stream: ActivityStream): ActivityStream {
+  const { events, heldFrom, nextCursor, polledRowLimit } = stream;
+  if (polledRowLimit === undefined || events.length <= polledRowLimit) return stream;
+  const firstHeld = heldFrom ? events.findIndex((event) => atOrBelow(event, heldFrom)) : -1;
+  const polledRows = firstHeld === -1 ? events.length : firstHeld;
+  const last = events[polledRowLimit - 1];
+  if (!last || polledRows <= polledRowLimit) return stream;
+  return {
+    ...stream,
+    events: [...events.slice(0, polledRowLimit), ...events.slice(polledRows)],
+    nextCursor:
+      nextCursor && atOrBelow(last, decodeActivityCursor(nextCursor))
+        ? nextCursor
+        : encodeActivityCursor([last.at, last.id]),
+  };
+}
+
 export function applyActivityPage(
   current: ActivityStream,
   page: ActivityPage,
@@ -90,17 +135,28 @@ export function applyActivityPage(
   const adoptRefreshCursor =
     !current.initialized || Boolean(page.nextCursor && !refreshOverlapsCoverage);
 
+  const merged = mergeActivityPages(current.events, page.events);
+  const newest = merged[0];
+  const holdRows = kind === "page" && current.polledRowLimit !== undefined;
+  const next = dropPolledRows({
+    ...current,
+    events: merged,
+    initialized: true,
+    nextCursor: kind === "page" || adoptRefreshCursor ? page.nextCursor : current.nextCursor,
+    ...(holdRows && newest ? { heldFrom: [newest.at, newest.id] } : {}),
+  });
   // Every poll's page is a fresh object graph from message passing. Rows that
   // did not change keep their objects, so memoised rows skip them, and an
   // unchanged poll returns `current` itself, so its state update is a no-op.
-  const events = structuralShareById(
-    current.events,
-    mergeActivityPages(current.events, page.events),
-  );
-  const nextCursor = kind === "page" || adoptRefreshCursor ? page.nextCursor : current.nextCursor;
-  if (current.initialized && events === current.events && nextCursor === current.nextCursor)
+  const events = structuralShareById(current.events, next.events);
+  if (
+    current.initialized
+    && events === current.events
+    && next.nextCursor === current.nextCursor
+    && next.heldFrom === current.heldFrom
+  )
     return current;
-  return { events, initialized: true, nextCursor };
+  return { ...next, events };
 }
 
 export function createActivityRequestScope(platform: Platform, query = ""): ActivityRequestScope {
@@ -593,9 +649,8 @@ export function mergeActivityPages(
 ): ActivityHistoryRecord[] {
   const byId = new Map(current.map((event) => [event.id, event]));
   for (const event of incoming) byId.set(event.id, event);
-  return [...byId.values()].sort(
-    (left, right) => right.at.localeCompare(left.at) || right.id.localeCompare(left.id),
-  );
+  // The order the history pages in, so a cursor can be made from any row.
+  return [...byId.values()].sort((left, right) => compareActivityRecords(right, left));
 }
 
 export type TimelineBlock =

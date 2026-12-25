@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
+import { decodeActivityCursor } from "@lurkloot/shared/activityHistory";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import type {
@@ -16,6 +17,7 @@ import { ActivityLog } from "../../ui/src/activity";
 import {
   applyActivityPage,
   createActivityStream,
+  DIAGNOSTIC_POLLED_ROW_LIMIT,
   type ActivityStream,
 } from "../../ui/src/activity.logic";
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
@@ -371,4 +373,77 @@ describe("popup activity poll", () => {
     expect(commits).toBeGreaterThan(settledCommits);
     expect(container.textContent).toContain("a new diagnostic");
   });
+
+  it("bounds a Diagnostics list left open and loads on from its last row", async () => {
+    const document = stubDom();
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+      window.setTimeout(() => callback(Date.now()), 0),
+    );
+    vi.stubGlobal("cancelAnimationFrame", (handle: number) => window.clearTimeout(handle));
+    vi.stubGlobal("getComputedStyle", () => ({ direction: "ltr", columnGap: "0" }));
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+
+    const demo = createDemoPopupAdapter();
+    let written = 0;
+    const newRows = () =>
+      Array.from({ length: 400 }, () => {
+        const at = new Date(Date.parse("2026-08-01T12:00:00.000Z") + written * 1_000).toISOString();
+        const id = `${at}-${written++}`;
+        return { id, at, category: "diagnostic", level: "info", platform: "twitch", message: id };
+      }).reverse() as ActivityHistoryRecord[];
+    const cursors: Array<string | undefined> = [];
+    const adapter: PopupAdapter = {
+      ...demo,
+      getStorage: async () => ({ "popup:selectedPlatform": "twitch" }),
+      send: async <T,>(message: RuntimeMessage): Promise<T> => {
+        if (message.type === "getActivity" && message.category === "diagnostic") {
+          cursors.push(message.cursor);
+          return { events: message.cursor ? [] : newRows() } as T;
+        }
+        if (message.type === "getActivity") return { events: [] } as T;
+        if (message.type === "getActivitySessions") return { sessions: [] } as T;
+        const reply = structuredClone(await demo.send<RuntimeSnapshot>(message));
+        if (message.type === "getSnapshot") reply.settings.diagnosticLogging = true;
+        return reply as T;
+      },
+    };
+    const container = document.getElementById("app")!;
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<Popup adapter={adapter} />);
+    });
+    const settle = () =>
+      act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      });
+    const click = async (selector: string) => {
+      const button = container.querySelector<HTMLButtonElement>(selector);
+      if (!button) throw new Error(`Missing ${selector}`);
+      await act(async () => button.click());
+      await settle();
+    };
+    await settle();
+    await click('button[data-view="activity"]');
+    await click('[data-activity-view-tab="diagnostics"]');
+
+    const rows = () => [...container.querySelectorAll('[data-tour="activity-list"] li')];
+    const polls = DIAGNOSTIC_POLLED_ROW_LIMIT / 400 + 2;
+    for (let index = 0; index < polls; index += 1) {
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(rows().length).toBeLessThanOrEqual(DIAGNOSTIC_POLLED_ROW_LIMIT);
+    }
+    expect(rows()).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT);
+
+    const more = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("Load more"),
+    );
+    if (!more) throw new Error("Missing Load more");
+    await act(async () => more.click());
+    await settle();
+    const [, lastId] = decodeActivityCursor(cursors.find((cursor) => cursor)!);
+    expect(rows().at(-1)?.textContent).toContain(lastId);
+  }, 30_000);
 });
