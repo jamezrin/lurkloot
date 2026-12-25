@@ -224,6 +224,49 @@ async function withPanelPage(
   }
 }
 
+// Until the first save after an update, and for a state too large to split, only
+// the whole document names the managed tabs. A split state's kept document is not
+// worth reading on every page load.
+it.each([
+  ["whole", { schedulerState: { managedWatchTabs: { twitch: { tabId: 42 } } } }, 2],
+  [
+    "split",
+    {
+      schedulerState: { managedWatchTabs: { twitch: { tabId: 7 } } },
+      "schedulerState:live": { managedWatchTabs: { twitch: { tabId: 42 } } },
+    },
+    1,
+  ],
+])("finds its managed tab in a %s state", async (_layout, state, reads) => {
+  vi.resetModules();
+  const { browser } = await import("wxt/browser");
+  const { mountInPagePanel } = await import("../src/core/inPagePanel");
+  const get = vi.mocked(browser.storage.local.get);
+  const listeners = vi.mocked(browser.storage.onChanged.addListener);
+  const values: Record<string, unknown> = { settings: { showInPagePanel: true }, ...state };
+  try {
+    await withPanelPage(async () => {
+      get.mockImplementation((async (keys: string | string[]) =>
+        Object.fromEntries([keys].flat().map((key) => [key, values[key]]))) as never);
+      mountInPagePanel("twitch");
+      await vi.advanceTimersByTimeAsync(300);
+      const button = () => document.querySelector("#lurkloot-nav-button");
+      expect(button()).toBeNull();
+      expect(get).toHaveBeenCalledTimes(reads);
+
+      const change = listeners.mock.calls.at(-1)![0];
+      // A key that is only removed says nothing about the tabs.
+      change({ "schedulerState:live": { oldValue: {} } }, "local");
+      expect(button()).toBeNull();
+      change({ schedulerState: { newValue: {} } }, "local");
+      expect(button()).toBeTruthy();
+    });
+  } finally {
+    get.mockReset();
+    vi.resetModules();
+  }
+});
+
 it("keeps a popup size chosen while the panel opens", async () => {
   vi.resetModules();
   const { browser } = await import("wxt/browser");
@@ -239,7 +282,7 @@ it("keeps a popup size chosen while the panel opens", async () => {
             })
           : Promise.resolve({
               settings: { showInPagePanel: true },
-              schedulerState: {},
+              "schedulerState:live": {},
               inPagePanelUi: { open: true },
             })) as never);
       mountInPagePanel("twitch");
@@ -267,7 +310,7 @@ it("sizes the panel for the popup size chosen in Settings, within the window", a
     await withPanelPage(async (view) => {
       get.mockResolvedValue({
         settings: { showInPagePanel: true },
-        schedulerState: {},
+        "schedulerState:live": {},
         inPagePanelUi: { open: true },
         "popup:appearance": { popupScale: 1.25 },
       } as never);
@@ -329,10 +372,14 @@ it("avoids storage rereads and layout checks but follows tab ownership and nav r
       },
     );
     const get = vi.mocked(browser.storage.local.get);
+    get.mockResolvedValueOnce({
+      settings: { showInPagePanel: false },
+      "schedulerState:live": {},
+    } as never);
     mountInPagePanel("twitch");
     await vi.advanceTimersByTimeAsync(0);
     const change = vi.mocked(browser.storage.onChanged.addListener).mock.calls[0][0];
-    const state = (newValue: unknown) => change({ schedulerState: { newValue } }, "local");
+    const state = (newValue: unknown) => change({ "schedulerState:live": { newValue } }, "local");
     state({});
     expect(get).toHaveBeenCalledTimes(1);
     change({ settings: { newValue: { showInPagePanel: true } } }, "local");

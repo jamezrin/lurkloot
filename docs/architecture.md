@@ -102,34 +102,43 @@ State and normalized settings are loaded and saved through `packages/extension/s
 ### Scheduler state in browser storage
 
 A steady farm saves the scheduler state about six times a minute, and most saves change some fifty
-bytes of it: an auth check, a heartbeat, a viewer count. The campaigns make the whole state hundreds
-of kilobytes, and megabytes on a large account. So the extension stores it in parts, and a save
-writes only the parts whose value changed. `packages/extension/src/core/schedulerStateLayout.ts`
-splits and joins them and touches no storage; `storage.ts` is its only user.
+bytes of it: an auth check, a heartbeat, a viewer count. The campaigns and the kept finished ones make
+the whole state hundreds of kilobytes, and megabytes on a large account. So the extension stores it in
+parts, and a save writes only the parts whose value changed.
+`packages/extension/src/core/schedulerStateLayout.ts` splits and joins them and touches no storage;
+`storage.ts` is its only user.
 
-| `storage.local` key | Holds |
-| --- | --- |
-| `schedulerState` | The small document: everything not named below, and `storedLayout`, which lists each platform's campaigns in order and which of the last two keys the state has |
-| `schedulerState:campaign:<platform>:<id>` | One campaign. A repeated id gets a suffix |
-| `schedulerState:campaignHistory` | `campaignHistory` |
-| `schedulerState:obtainedRewardTimes` | `obtainedRewardTimes` |
+| `storage.local` key | Holds | Written |
+| --- | --- | --- |
+| `schedulerState` | The kept document: what is lost for good when it is missing, such as `campaignHistory`, `obtainedRewardTimes`, `removedCampaigns` and `watchStreaks`, and the managed tabs | When one of those changes, a few times a day |
+| `schedulerState:live` | What farming writes all the time and restores by itself, such as `sessions` and `authHealth`, the managed tabs again, and `campaignSlots`, each platform's campaigns in order | On nearly every save |
+| `schedulerState:campaign:<platform>:<slot>` | One campaign, by id. A repeated id gets a suffix | When that campaign changes |
 
-- **A save is one `storage.local.set`**, so it lands whole or not at all. It holds the keys that
-  differ from what storage is known to hold: the cached copy, or a fresh read when there is none.
-- **The small document is the authority.** Keys a state no longer uses are removed after the write,
-  best effort. A leftover one is never read, not even one of a campaign or a history that was dropped,
-  and the next save removes it. A campaign that is listed but missing is left out, the rest of the
-  state loads, and the next discovery brings it back.
-- **A document that holds `campaigns` is a whole state**, as every version before the split wrote. It
-  loads as before and the first save splits it, in that same single write. An older version run after
-  the split finds a valid small document without campaigns, kept finished campaigns or reward times,
-  and writes a whole one, which wins over the parts when the newer version runs again.
-- **A new `SchedulerState` field lands in the small document**, which every save writes and Chrome
-  sends to every open Twitch and Kick page, where the in-page panel reads it. Give a large field that
-  rarely changes its own key in `OWN_KEY_FIELDS`.
-- The extension has no `unlimitedStorage`, so Chrome's 10 MB quota covers all the parts together. It is
-  checked against what a write leaves, so the save that splits a whole document needs no room for
-  both. A write over it is refused whole and leaves storage as it was.
+- **A rollback publishes the version before the split, and it reads only `schedulerState`.** So
+  everything that cannot be fetched again is there, always current, and nothing that would mislead it is:
+  it finds no sessions and no campaigns, as on a new install, and fetches them. It does find the managed
+  tabs, which it closes or reuses. `FIELD_HOMES` places every `SchedulerState` key and is exhaustive, so
+  a new one fails to compile until it is placed.
+- **A campaign the account earned from can end while nothing runs**, and an older version cannot see the
+  campaign keys to keep it. So the kept document's history also has, last, the campaigns that emptying
+  the lists would add to it, as a pause does (`recordCampaignHistory`). An older version takes them out
+  again as the platform lists them, and this one leaves them out as it loads. They are as of the
+  document's last write, and never push a kept campaign over the cap.
+- **A document that holds `campaigns` is a whole state**, as every older version writes. It wins over
+  the parts, and the first save splits it, in that same single write.
+- **A save is one `storage.local.set`**, so it lands whole or not at all. It holds the keys that differ
+  from what storage is known to hold: the cached copy, or a fresh read when there is none. What cannot
+  be fetched again is all in one document, so no failure can mix it from two saves.
+- **Leftover campaign keys are harmless.** Keys a state no longer uses are removed after the write, best
+  effort. One that `campaignSlots` does not name is never read, and the next save removes it. A campaign
+  that is named but missing is left out, the rest of the state loads, and the next discovery brings it
+  back.
+- **A state over 4.5 MB stays whole** (`staysWhole`). The extension has no `unlimitedStorage`, so Chrome
+  gives it 10 MB. After a rollback the older version writes a whole state and never removes the campaign
+  keys, so both have to fit, or Chrome refuses its every save. Firefox has no such limit.
+- **The in-page panel reads `schedulerState:live`** for the managed tabs, on every Twitch and Kick page
+  load and on each change, so nothing large may go there. While there is none, it reads
+  `schedulerState`, which names them too.
 
 ### Scheduler admission
 
@@ -1983,6 +1992,7 @@ tested too (#598).
 | Lock order, nested commits, commit results, hooks and settings effects | `stateTransaction.test.ts`; `backgroundController/stateCommit.test.ts` ("calls after-commit hooks…") |
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
 | The extension's state saves write only the changed parts (bytes bounded on a 200-campaign state), and storage holds the last saved state through failed writes and removals, restarts, foreign changes and an older version | `storageCache.test.ts` ("scheduler state in parts"), `storageMigration.test.ts` ("whole scheduler state") |
+| A rollback loses nothing: an older version that starts from `schedulerState` alone ends with the same kept campaigns, reward times and removals as from a whole state, over random histories, and so does the version that comes back after it | `storageMigration.test.ts` ("after a rollback") |
 | Channel points balances: at most one read per channel an hour, one at a time and five a run, on both platforms and for a Watchlist past its limit; hours of refused or failed reads end in one request per hold; no tab is opened, closed or navigated for one; an older answer never replaces a newer balance; another account's balances are never kept (#1455) | `backgroundController/channelPointsBalances.test.ts`; `browserTabs.test.ts` ("existing page context only"); `backgroundEntrypoint.test.ts`; `coreBoundary.test.ts` (one writer, no platform names) |
 | Raids: one join per raid across repeats, reconnects and restarts, only for the watched channel, and a refusal that never retries, opens a page or reaches a session through hours of ticks (#1457) | `twitchRaidIntegrity.test.ts`; `backgroundController/channelPoints.test.ts` ("raids"); `twitchChannelPointsPush.test.ts` ("raid topic"); `coreBoundary.test.ts` (one writer) |
 | Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |

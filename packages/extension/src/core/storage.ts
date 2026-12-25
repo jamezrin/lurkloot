@@ -2,16 +2,17 @@ import { browser } from "wxt/browser";
 import type { ExtensionSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
 import type { StoredLegacyEvent } from "@lurkloot/shared/events";
 import type { TwitchIntegrity } from "@lurkloot/core/twitchIntegrity";
-import { jsonEquivalent } from "@lurkloot/core/background/platformState";
 import { DEFAULT_STATE, mergeSchedulerState } from "@lurkloot/core/defaults";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { withSchemaVersion } from "@lurkloot/shared/settingsSchema";
 import { ONBOARDING_OFFERED_KEY, PENDING_ONBOARDING_KEY } from "./onboarding";
 import { clearActivityEvents, importLegacyActivityEvents } from "./activityStorage";
 import {
+  isSamePart,
   isStateKey,
   joinSchedulerState,
   splitSchedulerState,
+  staysWhole,
   STATE_KEY,
   type StateParts,
   type StoredSchedulerState,
@@ -132,8 +133,9 @@ async function writeState(stored: StateParts, state: SchedulerState): Promise<vo
   stateCache.value = undefined;
   const parts: StateParts = {};
   const changed: StateParts = {};
-  for (const [key, value] of Object.entries(splitSchedulerState(state))) {
-    if (jsonEquivalent(stored[key], value)) parts[key] = stored[key];
+  const next = staysWhole(stored, state) ? { [STATE_KEY]: state } : splitSchedulerState(state);
+  for (const [key, value] of Object.entries(next)) {
+    if (isSamePart(key, stored[key], value)) parts[key] = stored[key];
     else parts[key] = changed[key] = structuredClone(value);
   }
   if (Object.keys(changed).length > 0)

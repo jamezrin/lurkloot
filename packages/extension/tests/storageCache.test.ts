@@ -61,6 +61,7 @@ import {
   saveSettings,
   saveState,
 } from "../src/core/storage";
+import { LIVE_STATE_KEY } from "../src/core/schedulerStateLayout";
 import type { DropCampaign, Platform, SchedulerState } from "@lurkloot/shared/models";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
@@ -229,7 +230,7 @@ describe("storage cache", () => {
   });
 });
 
-// The state is stored in parts (schedulerStateLayout.ts): a save writes the small
+// The state is stored in parts (schedulerStateLayout.ts): a save writes the live
 // document and the campaigns that changed, not the whole state.
 describe("scheduler state in parts", () => {
   const written = () => JSON.stringify(lastSet()).length;
@@ -248,7 +249,7 @@ describe("scheduler state in parts", () => {
     mocks.set.mockClear();
     await saveState(heartbeat);
     expect(mocks.set).toHaveBeenCalledOnce();
-    expect(Object.keys(lastSet())).toEqual(["schedulerState"]);
+    expect(Object.keys(lastSet())).toEqual(["schedulerState:live"]);
     expect(written()).toBeLessThan(16_000);
 
     const progress = await loadState();
@@ -258,14 +259,61 @@ describe("scheduler state in parts", () => {
     await saveState(progress);
     expect(mocks.set).toHaveBeenCalledOnce();
     expect(Object.keys(lastSet()).sort()).toEqual([
-      "schedulerState",
       `schedulerState:campaign:twitch:${twitch[7]!.id}`,
+      "schedulerState:live",
     ]);
     expect(written()).toBeLessThan(24_000);
     expect(mocks.remove).not.toHaveBeenCalled();
 
     await restart();
     expect(await loadState()).toEqual(loaded(progress));
+  });
+
+  // The kept document holds the whole history, so what changes every minute must
+  // stay out of it, the campaign being watched included.
+  it("rewrites the kept document only for what nothing can fetch again", async () => {
+    const earned = (id: string, watchedMinutes: number): DropCampaign => ({
+      ...campaign(id, "twitch", watchedMinutes),
+      rewards: [
+        ...campaign(id, "twitch", watchedMinutes).rewards,
+        { id: "first", name: "R", requiredMinutes: 1, watchedMinutes: 1, status: "claimed" },
+      ],
+    });
+    const rest = { campaignHistory: history("h"), managedWatchTabs: {} };
+    await saveState(stateWith([earned("a", 1), campaign("b")], [], rest));
+    const saved = async (change: (state: SchedulerState) => void) => {
+      const state = await loadState();
+      change(state);
+      mocks.set.mockClear();
+      await saveState(state);
+      return Object.keys(lastSet()).sort();
+    };
+    const live = "schedulerState:live";
+    const watched = "schedulerState:campaign:twitch:a";
+    expect(
+      await saved((state) => {
+        state.campaigns.twitch[0]!.rewards[0]!.watchedMinutes = 2;
+        state.sessions.twitch = { ...state.sessions.twitch, status: "watching", tabId: 3 };
+        state.lastTickAt = "later";
+      }),
+    ).toEqual([watched, live]);
+    // The list alone, whether or not the account earned from what it gains.
+    expect(await saved((state) => state.campaigns.twitch.push(campaign("c")))).toEqual([
+      "schedulerState:campaign:twitch:c",
+      live,
+    ]);
+    expect(
+      await saved((state) => {
+        state.obtainedRewardTimes = { twitch: { a: { "a-reward": "2026-12-01T00:00:00.000Z" } } };
+      }),
+    ).toEqual(["schedulerState"]);
+    expect(
+      await saved((state) => {
+        state.managedWatchTabs = {
+          twitch: { platform: "twitch", tabId: 3, channelUrl: "u", ownedByExtension: true },
+        };
+      }),
+    ).toEqual(["schedulerState", live]);
   });
 
   it("writes nothing for a save that changes nothing", async () => {
@@ -329,12 +377,10 @@ describe("scheduler state in parts", () => {
         obtainedRewardTimes: { twitch: { h: { r: "2026-12-01T00:00:00.000Z" } } },
       }),
     );
-    // Finished campaigns are no longer kept: what is left must not come back.
     const next = stateWith([campaign("a")]);
     mocks.remove.mockRejectedValueOnce(new Error("remove failed"));
     await saveState(next);
     expect(mocks.values).toHaveProperty(["schedulerState:campaign:twitch:b"]);
-    expect(mocks.values).toHaveProperty(["schedulerState:campaignHistory"]);
 
     await restart();
     const state = await loadState();
@@ -350,6 +396,7 @@ describe("scheduler state in parts", () => {
     expect(Object.keys(mocks.values).filter((key) => key.startsWith("schedulerState:"))).toEqual([
       "schedulerState:campaign:twitch:a",
       "schedulerState:campaign:twitch:b",
+      "schedulerState:live",
     ]);
   });
 
@@ -370,13 +417,12 @@ describe("scheduler state in parts", () => {
     await saveState(next);
     await restart();
     delete mocks.values["schedulerState:campaign:twitch:b"];
-    delete mocks.values["schedulerState:campaignHistory"];
 
     const state = await loadState();
     expect(state.campaigns.twitch.map(({ id }) => id)).toEqual(["a", "c"]);
     expect(state.campaigns.kick).toEqual(next.campaigns.kick);
     expect(state.lastTickAt).toBe("kept");
-    expect(state.campaignHistory).toBeUndefined();
+    expect(state.campaignHistory).toEqual(next.campaignHistory);
 
     await saveState(next);
     await restart();
@@ -384,22 +430,32 @@ describe("scheduler state in parts", () => {
   });
 
   it("loads what it can of a layout it does not know", async () => {
-    mocks.values.schedulerState = {
-      lastTickAt: "kept",
-      storedLayout: { campaigns: { twitch: 3 } },
-    };
-    const state = await loadState();
-    expect(state.lastTickAt).toBe("kept");
-    expect(state.campaigns.twitch).toEqual([]);
+    const kept = { installedAt: "kept", campaignHistory: history("h") };
+    for (const storedLayout of [undefined, 1, { listed: 2 }, { listed: { twitch: "x", kick: 4 } }])
+      for (const live of [
+        undefined,
+        1,
+        {},
+        { campaignSlots: 2 },
+        { campaignSlots: { twitch: 3 } },
+      ]) {
+        mocks.values.schedulerState = { ...kept, storedLayout };
+        mocks.values["schedulerState:live"] = live;
+        await restart();
+        const state = await loadState();
+        expect(state).toMatchObject({ ...kept, campaigns: { twitch: [], kick: [] } });
+        expect(state).not.toHaveProperty("storedLayout");
+        expect(state).not.toHaveProperty("campaignSlots");
+      }
   });
 
   it("skips a campaign slot that cannot name a key", async () => {
     await saveState(stateWith([campaign("a")]));
     await flush();
     // Making a key of the first one throws.
-    mocks.values.schedulerState = {
+    mocks.values["schedulerState:live"] = {
       lastTickAt: "kept",
-      storedLayout: { campaigns: { twitch: [{ toString: 0 }, null, "a"] } },
+      campaignSlots: { twitch: [{ toString: 0 }, null, "a"] },
     };
     await restart();
     const state = await loadState();
@@ -444,10 +500,13 @@ describe("scheduler state in parts", () => {
     };
     const chance = (percent: number) => random(100) < percent;
     const ids = ["a", "b", "c", "a#2", "d:e", "__proto__", "ü", "f"];
+    // Some earned from, so that the kept document's history has them too.
     const list = (platform: Platform) =>
-      Array.from({ length: random(7) }, () =>
-        campaign(ids[random(ids.length)]!, platform, random(3)),
-      );
+      Array.from({ length: random(7) }, () => {
+        const next = campaign(ids[random(ids.length)]!, platform, random(3));
+        if (chance(40)) next.rewards[0]!.status = "claimed";
+        return next;
+      });
     const generate = (base: SchedulerState): SchedulerState => ({
       ...base,
       campaigns: {
@@ -459,6 +518,7 @@ describe("scheduler state in parts", () => {
       ...(chance(20)
         ? { removedCampaigns: { twitch: [{ id: ids[random(8)]!, claimed: [] }] } }
         : {}),
+      ...(chance(10) ? { campaignAccounts: { twitch: String(random(3)) } } : {}),
       ...(chance(20)
         ? {
             obtainedRewardTimes: chance(50)
@@ -524,8 +584,7 @@ describe("storage ownership", () => {
       )
       .map((file) => relative(root, file))
       .sort();
-    // The in-page panel only reads the small document, to mirror the popup in
-    // the page. The layout module names the keys and touches no storage.
+    // The in-page panel only reads them, for the managed tabs. The layout module names the keys and touches no storage.
     expect(writers).toEqual(["src/core/inPagePanel.ts", "src/core/schedulerStateLayout.ts"]);
     const importers = files
       .filter((file) => /schedulerStateLayout"/.test(readFileSync(file, "utf8")))
@@ -535,7 +594,8 @@ describe("storage ownership", () => {
       /\bbrowser\b/,
     );
     const panel = readFileSync(join(root, "src/core/inPagePanel.ts"), "utf8");
-    expect(panel).not.toMatch(/\[(SETTINGS_KEY|STATE_KEY)\]\s*:/);
+    expect(panel).toContain(`const LIVE_STATE_KEY = "${LIVE_STATE_KEY}";`);
+    expect(panel).not.toMatch(/\[(SETTINGS_KEY|STATE_KEY|LIVE_STATE_KEY)\]\s*:/);
     expect(panel).not.toMatch(/storage\.local\.(remove|clear)\(/);
   });
 });
