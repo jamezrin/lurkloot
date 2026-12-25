@@ -35,6 +35,10 @@ import {
 // one request covers it, however many games it has.
 const LANGUAGE_LOOKUP_CATEGORIES = 3;
 
+// Watchlist channels to check one by one, with nothing being watched, when the
+// platform will not answer for many channels at once.
+const REQUIRED_IDLE_CHANNELS = 3;
+
 export type ChannelEligibility = true | false | "unknown";
 
 export interface DiscoveryCandidateObservation {
@@ -50,6 +54,9 @@ export interface DiscoveryCandidateObservation {
 export interface DiscoveryCampaignObservation {
   campaign: DropCampaign;
   candidates: DiscoveryCandidateObservation[];
+  // The platform would not answer for some of its channels, so the candidates
+  // cannot show that none of them is live.
+  unread?: true;
 }
 
 export interface DiscoveryRefreshMetrics {
@@ -457,6 +464,7 @@ export async function collectDiscoverySnapshot(
       ? [...knownChannels].filter(([login]) => !listed.has(login))
       : [];
     const observed: DiscoveryCandidateObservation[] = [];
+    let unread = 0;
     if (adapter.checkChannels) {
       for (const [login, candidate] of listed) {
         batchRequestsToCheck.push({
@@ -502,7 +510,10 @@ export async function collectDiscoverySnapshot(
       const selection = await adapter.selectCandidateChannel([...listed.values()], watchCampaign, {
         signal,
         precheckedStreams,
+        ...(watched ? { required: [watched.username.toLowerCase()] } : {}),
       });
+      unread = selection.unread ?? 0;
+      if (campaign.id === session?.channelSwitch?.campaignId) uncheckedAlternatives += unread;
       for (const check of recordChecks(selection)) observed.push(observe(check, watchCampaign));
     } else {
       for (const [login, candidate] of listed) {
@@ -520,7 +531,11 @@ export async function collectDiscoverySnapshot(
           break;
       }
     }
-    observations.push({ campaign, candidates: observed });
+    observations.push({
+      campaign,
+      candidates: observed,
+      ...(unread > 0 ? { unread: true } : {}),
+    });
     if (
       offer
       && observations.length < campaigns.length
@@ -608,9 +623,17 @@ export async function collectDiscoverySnapshot(
       batchRecorders[index]!(check);
     }
   } else if (adapter.selectCandidateChannel) {
+    const watching = session?.status === "watching" ? session : undefined;
+    // A campaign's watch needs no Watchlist channel to go on.
+    const required = watching?.channel
+      ? watching.campaignId
+        ? []
+        : [watching.channel]
+      : idleCandidates.slice(0, REQUIRED_IDLE_CHANNELS);
     const selection = await adapter.selectCandidateChannel(idleCandidates, undefined, {
       signal,
       precheckedStreams,
+      required: required.map(({ username }) => username.toLowerCase()),
     });
     observedIdleCandidates.push(...recordChecks(selection).map((check) => observe(check)));
   } else {

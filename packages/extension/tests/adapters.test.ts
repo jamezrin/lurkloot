@@ -6087,7 +6087,7 @@ describe("TwitchAdapter", () => {
     expect(availabilityBatchSizes).toEqual([20, 5]);
   });
 
-  it("bounds single StreamInfo fallbacks when Twitch rejects channel batches", async () => {
+  it("bounds single StreamInfo fallbacks when Twitch fails the entries of channel batches", async () => {
     const candidates = Array.from({ length: 25 }, (_, index) => ({
       platform: "twitch" as const,
       username: `fallback-${index}`,
@@ -6102,7 +6102,7 @@ describe("TwitchAdapter", () => {
       const body = JSON.parse(String(init?.body)) as
         | Record<string, unknown>
         | Array<Record<string, unknown>>;
-      if (Array.isArray(body)) throw new Error("batch unavailable");
+      if (Array.isArray(body)) return body.map(() => ({ errors: [{ message: "service error" }] }));
       if (body.operationName === "StreamInfo") {
         singleCalls += 1;
         activeSingles += 1;
@@ -6130,11 +6130,13 @@ describe("TwitchAdapter", () => {
       categoryId: "game",
     } as DropCampaign);
 
-    expect(singleCalls).toBe(25);
+    expect(singleCalls).toBe(20);
     expect(maxActiveSingles).toBeLessThanOrEqual(2);
-    expect(diagnostics.some((message) => message.includes("25 StreamInfo single fallbacks"))).toBe(
-      true,
-    );
+    expect(
+      diagnostics.some((message) =>
+        message.includes("20 StreamInfo single fallbacks, 5 channels Twitch did not answer for"),
+      ),
+    ).toBe(true);
   });
 
   it("checks the next batched candidate after Twitch rejects campaign availability", async () => {

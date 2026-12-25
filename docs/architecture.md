@@ -236,10 +236,29 @@ the ordinary source. For a sitewide campaign, a stream in an allowed campaign
 category is sufficient because those campaigns are absent from AvailableDrops.
 Optional Twitch batches run sequentially, skip unusable results and single
 retries, and stop admitting optional requests after a 429. Idle entries without
-usable probe evidence still run through ordinary idle selection, including its
-single-channel and page fallbacks. An uncached
+usable probe evidence still run through ordinary idle selection. An uncached
 AvailableDrops probe runs at most once per channel per revision. Snapshots
 keep candidates scoped to their campaign, even when campaigns share a category.
+
+A stream batch Twitch refuses says nothing about its 20 channels, so it is never
+turned into 20 single checks and 20 page reads. HTTP 429 ends the refresh's
+stream batches at once. A 5xx, a lost connection, an answer that is not a batch,
+or a batch whose every entry failed is repeated once, without the language field;
+two batches in a row left unanswered end them as well. The state is
+`StreamBatchHealth` in the Twitch adapter, new for each refresh, so the next one
+asks again. Single checks (StreamInfo, then the channel page) remain for an entry
+that failed inside an answered batch, 20 a refresh at most, and for the channels
+the collector names as `required`: the watched channel, or the first three
+Watchlist entries when nothing is watched. Any other channel, and a `required`
+one whose check and page both fail (`unanswered`), keeps the last answer Twitch
+gave for it, however old. The watched channel must not count as gone while its
+rivals keep theirs, or the watch jumps between them every tick. A channel with
+no earlier answer is left out. The refresh still
+completes, because its inventory and progress were read: failing it would freeze
+the watched minutes, which rotates a healthy watch, and count as a failing tick.
+The campaign's observation is marked `unread` instead, and an unread campaign is
+never backed off as having no live channel. `twitchStreamRefusal.test.ts` bounds
+the requests and drives three hours of refusals.
 
 Missing Kick inventory or progress, malformed directories, missing required
 channel evidence and cancellation leave the last coherent snapshot in place.
@@ -2714,7 +2733,7 @@ which set their headers directly:
 - Twitch opts into groups of three independent candidate listings per discovery lane. While the startup tick is looking for an early watch, it requests one listing at a time. Once the tick accepts a partial scan, discovery can group the remaining listings even if the watch expires before commit. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. A failed group stops the scan, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
 - Twitch keeps up to 8,192 successful StreamInfo observations per discovery state for allow-listed channels (30 seconds live, up to 150 seconds offline). The first offline observation expires after 30, 90 or 150 seconds by channel ID. Further offline readings last 150 seconds so the three groups stay apart on a one-minute cadence. Each campaign recomputes category and eligibility. Playback notices invalidate that channel and fence outstanding writes. Identity changes replace the cache. Explicit checks and active broadcast observations bypass it.
 - Followed channels come from an inline `FollowedLiveChannels` query (`currentUser.followedLiveUsers`), cached for 5 minutes in `TwitchDiscoveryState` (injected, so the cache survives the extension reconstructing `TwitchAdapter` every tick). A tick never blocks on this: a cached value, even a stale one, is returned immediately and refreshed in the background; only the very first lookup ever (nothing cached yet) awaits the request. A signed-out session or a failed lookup answers with an empty list, and selection falls back to viewer count.
-- Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If `StreamInfo` fails, validation falls back to parsing channel page HTML.
+- Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If a single `StreamInfo` check fails, validation falls back to parsing channel page HTML; a refused batch does not (see [Discovery work](#discovery-work)).
 - Special Events (`509663`) and IRL (`509672`) campaigns with an allow list skip the category match (#784): their participating channels stream their own category. The watch still reports the category the channel is actually streaming. Without an allow list, the streamed category must match as usual.
 - Reward claiming calls `DropsPage_ClaimDropRewards`.
 - The codes of finished reward campaigns are read apart from everything here: see [Reward codes](#reward-codes-1454).

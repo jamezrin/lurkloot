@@ -284,6 +284,9 @@ export interface ChannelCheck {
   // the platform pushing that the stream ended. One such check ends the watch
   // instead of waiting for offlineRetryLimit consecutive ones.
   offlineConfirmed?: boolean;
+  // Set when the platform gave no answer at all, so `live: false` is not a
+  // reading of the channel.
+  unanswered?: true;
   reason?: string;
   candidate: ChannelCandidate;
 }

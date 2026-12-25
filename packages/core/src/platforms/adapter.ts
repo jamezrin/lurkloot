@@ -129,12 +129,18 @@ export interface CandidateSelectionOptions extends AdapterOperationOptions {
   // Stream checks from the same discovery refresh, collected without a
   // campaign. Apply the current campaign's validation before selecting.
   precheckedStreams?: ReadonlyMap<string, ChannelCheck>;
+  // Lowercase logins the watch depends on. They are checked one by one when the
+  // platform will not answer for many channels at once; the others are not.
+  required?: readonly string[];
 }
 
 export interface CandidateChannelSelection {
   channel?: ChannelCandidate;
   checked: number;
   observations?: ChannelCheck[];
+  // How many candidates the platform would not answer for. Their observation is
+  // the last one it gave, or missing.
+  unread?: number;
   metrics?: {
     cacheHits: number;
     cacheMisses: number;
