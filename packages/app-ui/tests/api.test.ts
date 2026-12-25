@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  type AnswerSlot,
   ControlPlaneError,
   createControlPlaneClient,
   sessionTokenStore,
   SNAPSHOT_TAG_HEADER,
   TOKEN_STORAGE_KEY,
+  type RepeatedRead,
   type TokenPrompt,
 } from "../src/api";
 import { describeMessageError, isConnectionFailure } from "../src/errors";
@@ -359,17 +359,29 @@ describe("message errors", () => {
   });
 });
 
+const snapshotRead = <T>(): RepeatedRead<T> => ({ patience: {}, single: true });
+
 // A serve that tags its answers. A request can be held until a test lets it go;
 // what it answers is decided before that, as serve's is.
 function taggingServe() {
-  const serve = { content: "a", sent: [] as Array<string | null>, down: false };
+  const serve = { content: "a", sent: [] as Array<string | null>, down: false, open: 0, most: 0 };
   const holds: Array<Promise<void>> = [];
   const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
     const tag = new Headers(init?.headers).get(SNAPSHOT_TAG_HEADER);
     serve.sent.push(tag);
     const { content, down } = serve;
     const hold = holds.shift();
-    if (hold) await hold;
+    serve.open += 1;
+    serve.most = Math.max(serve.most, serve.open);
+    if (hold)
+      await new Promise<void>((resolve, reject) => {
+        void hold.then(resolve);
+        init?.signal?.addEventListener("abort", () => {
+          serve.open -= 1;
+          reject(init.signal!.reason);
+        });
+      });
+    serve.open -= 1;
     if (down) throw new TypeError("Failed to fetch");
     const headers = { [SNAPSHOT_TAG_HEADER]: `tag-${content}` };
     if (tag === `tag-${content}`) return new Response(null, { status: 204, headers });
@@ -380,12 +392,11 @@ function taggingServe() {
     promptToken: async () => null,
     fetchImpl,
   });
-  const slot: AnswerSlot<{ result: string }> = {};
+  const read = snapshotRead<{ result: string }>();
   return {
     serve,
-    slot,
     fetchImpl,
-    ask: (into: AnswerSlot<{ result: string }> | undefined = slot) =>
+    ask: (into = read) =>
       client.request("POST", "/v1/accounts/twitch/messages", { type: "getSnapshot" }, into),
     hold() {
       let release!: () => void;
@@ -408,32 +419,34 @@ describe("an answer the client holds", () => {
     expect(serve.sent).toEqual([null, "tag-a", "tag-a", "tag-b"]);
   });
 
-  // "Unchanged" is about the tag that was sent. By the time it comes, a later
-  // request can have brought a newer answer.
-  it("is the one held when the request was sent, not when the answer comes", async () => {
+  // The rule that keeps requests from piling up on a slow link.
+  it("is asked for by one request at a time, the newest, and both callers get its answer", async () => {
     const { serve, ask, hold } = taggingServe();
-    const first = await ask();
-    const release = hold();
-    const late = ask();
+    hold();
+    hold();
+    const asked = [ask(), ask()];
+    // Asked for after this, so it has to be in the answer.
     serve.content = "b";
-    const second = await ask();
-    expect(second).toEqual({ result: "b" });
-    release();
-    expect(await late).toBe(first);
-    // And that leaves the newer one held.
-    expect(await ask()).toBe(second);
+    asked.push(ask());
+    const answers = await Promise.all(asked);
+    expect(answers[2]).toEqual({ result: "b" });
+    expect(new Set(answers).size).toBe(1);
+    expect(serve.most).toBe(1);
+    expect(serve.open).toBe(0);
+    expect(await ask()).toBe(answers[0]);
+    expect(serve.sent).toEqual([null, null, null, "tag-b"]);
   });
 
-  it("can be replaced by an older answer that comes late, which costs one transfer", async () => {
+  it("fails for both callers when the one that took its place fails", async () => {
     const { serve, ask, hold } = taggingServe();
-    const release = hold();
-    const late = ask();
-    serve.content = "b";
-    await ask();
-    release();
-    expect(await late).toEqual({ result: "a" });
-    expect(await ask()).toEqual({ result: "b" });
-    expect(serve.sent).toEqual([null, null, "tag-a"]);
+    hold();
+    const before = ask();
+    serve.down = true;
+    const after = ask();
+    await expect(after).rejects.toMatchObject({ code: "network_error" });
+    await expect(before).rejects.toMatchObject({ code: "network_error" });
+    serve.down = false;
+    expect(await ask()).toEqual({ result: "a" });
   });
 
   it("is kept through a lost connection", async () => {
@@ -445,10 +458,10 @@ describe("an answer the client holds", () => {
     expect(await ask()).toBe(first);
   });
 
-  it("is one slot's own, and a request without a slot has none", async () => {
+  it("is one read's own, and a request without one has none", async () => {
     const { serve, ask, fetchImpl } = taggingServe();
     await ask();
-    await ask({});
+    await ask(snapshotRead());
     expect(serve.sent).toEqual([null, null]);
     await createControlPlaneClient({
       tokenStore: sessionTokenStore(sessionStorage),
@@ -465,12 +478,15 @@ describe("an answer the client holds", () => {
       promptToken: async () => null,
       fetchImpl,
     });
-    const slot: AnswerSlot<unknown> = { held: { tag: "from-a-newer-serve", answer: "old" } };
+    const read: RepeatedRead<unknown> = {
+      ...snapshotRead(),
+      held: { tag: "from-a-newer-serve", answer: "old" },
+    };
     const path = "/v1/accounts/twitch/messages";
-    expect(await client.request("POST", path, { type: "getSnapshot" }, slot)).toEqual({
+    expect(await client.request("POST", path, { type: "getSnapshot" }, read)).toEqual({
       result: "a",
     });
-    expect(slot.held).toBeUndefined();
+    expect(read.held).toBeUndefined();
   });
 
   it("is asked about again with the same tag after a sign-in", async () => {
@@ -493,9 +509,9 @@ describe("an answer the client holds", () => {
       promptToken: async () => ({}),
       fetchImpl,
     });
-    const slot: AnswerSlot<unknown> = {};
+    const read = snapshotRead();
     const ask = () =>
-      client.request("POST", "/v1/accounts/twitch/messages", { type: "getSnapshot" }, slot);
+      client.request("POST", "/v1/accounts/twitch/messages", { type: "getSnapshot" }, read);
     const first = await ask();
     refuse = true;
     expect(await ask()).toBe(first);

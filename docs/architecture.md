@@ -4149,9 +4149,17 @@ returns the snapshot's `settings` itself, and no message changes (`accountSettin
 `popupAccountSettings.test.tsx` in `packages/extension/tests/`).
 
 The app keeps the last snapshot of each account with its tag (`createAccountPost` in
-`src/adapter.ts`, `AnswerSlot` in `src/api.ts`), and sends the tag along with every `getSnapshot`. On a
+`src/adapter.ts`, `RepeatedRead` in `src/api.ts`), and sends the tag along with every `getSnapshot`. On a
 204 the client returns the snapshot it held when it sent that request, not the one it holds by the
 time the answer comes. To the router that is an answer like any other, so what follows applies to it.
+
+The app's reads end because `fetchPatiently` (`src/patientFetch.ts`) sends the list of accounts, a
+snapshot and the activity again when no byte came for 5 seconds. It cancels the silent request first,
+which closes its connection: a browser opens only six to a server, and silent ones would take them all.
+Only silence counts, so a slow download is never cut. The limit doubles up to a minute while the
+silence lasts, and an answer that takes long to begin raises it for the next ones. A change is never
+cancelled or sent twice. An account has one `getSnapshot` open at most: a new one cancels the one
+before, whose caller is given the newer answer.
 
 Requests overlap, and a snapshot that may predate a change answered meanwhile, by any account,
 never replaces what that change answered: a late poll is dropped, and any other late answer is

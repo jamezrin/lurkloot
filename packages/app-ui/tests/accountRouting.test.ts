@@ -48,7 +48,9 @@ function account(platform: Platform, id: string = platform, enabled = true): Acc
 // What one account's engine answers: its own platform's data, with the other
 // platform off and at its defaults, and empty. The accounts share one settings
 // document, in which each has its own `platform` block and values of some keys.
-async function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
+async function fakeServe(
+  options: { enabled?: Record<Platform, boolean>; overClient?: boolean } = {},
+) {
   const enabled = options.enabled ?? { twitch: true, kick: true };
   // Nothing reads the per-account values in it.
   let stored = mergeSettings(DEFAULT_SETTINGS);
@@ -183,8 +185,7 @@ async function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) 
     Object.fromEntries(
       Object.entries(viewed.current(read)).map(([platform, { id }]) => [platform, id]),
     );
-  // Over the app's own client and the tags serve gives snapshots, so every race
-  // below can also be one between answers that say "unchanged".
+  // With `overClient`, over the app's own client and the tags serve gives snapshots.
   let unchanged = 0;
   const client = createControlPlaneClient({
     tokenStore: { get: () => undefined, set: () => {}, clear: () => {} },
@@ -212,7 +213,10 @@ async function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) 
   const router = createAccountRouter({
     accounts,
     // The same object can be the answer again, so nothing may write to it.
-    post: async <T>(id: string, message: RuntimeMessage) => deepFreeze(await ask<T>(id, message)),
+    post: async <T>(id: string, message: RuntimeMessage) =>
+      deepFreeze(
+        await (options.overClient ? ask<T>(id, message) : (post(id, message) as Promise<T>)),
+      ),
     viewed,
   });
   return {
@@ -1820,7 +1824,7 @@ describe("an account that says its snapshot did not change", () => {
     state.campaigns[platform].map(({ id }) => id);
 
   it("shows what it last answered", async () => {
-    const { router, unchanged } = await fakeServe();
+    const { router, unchanged } = await fakeServe({ overClient: true });
     const first = await router.send<RuntimeSnapshot>(getSnapshot);
     expect(unchanged()).toBe(0);
     expect(await router.send(getSnapshot)).toEqual(first);
@@ -1828,7 +1832,7 @@ describe("an account that says its snapshot did not change", () => {
   });
 
   it("does not take back a change that was answered before it came", async () => {
-    const { router, hold, unchanged } = await fakeServe();
+    const { router, hold, unchanged } = await fakeServe({ overClient: true });
     await router.send(getSnapshot);
     const release = hold("kick", "getSnapshot", "after");
     const poll = router.send<RuntimeSnapshot>(getSnapshot);
@@ -1843,7 +1847,7 @@ describe("an account that says its snapshot did not change", () => {
   });
 
   it("does not show under the account chosen before it came", async () => {
-    const serve = await fakeServe();
+    const serve = await fakeServe({ overClient: true });
     serve.addTwitch("twitch-2");
     const { router, choose, hold, unchanged } = serve;
     await router.send(getSnapshot);
@@ -1866,26 +1870,8 @@ describe("an account that says its snapshot did not change", () => {
     expect(campaignOf(back, "twitch")).toEqual(["twitch-campaign"]);
   });
 
-  it("is the snapshot of when it was asked, though a newer one came meanwhile", async () => {
-    const { router, hold, elsewhere, unchanged } = await fakeServe();
-    await router.send(getSnapshot);
-    const release = hold("twitch", "getSnapshot", "after");
-    const late = router.send<RuntimeSnapshot>(getSnapshot);
-    await vi.waitFor(() => expect(unchanged()).toBe(1));
-    await elsewhere("twitch", {
-      type: "removeCompletedCampaigns",
-      platform: "twitch",
-      campaignIds: ["twitch-campaign"],
-    });
-    const newer = await router.send<RuntimeSnapshot>(getSnapshot);
-    expect(campaignOf(newer, "twitch")).toEqual([]);
-    release();
-    expect(campaignOf(await late, "twitch")).toEqual([]);
-    expect(campaignOf(router.known(), "twitch")).toEqual([]);
-  });
-
   it("answers for itself after a time without an engine", async () => {
-    const { router, fail, recover, unchanged } = await fakeServe();
+    const { router, fail, recover, unchanged } = await fakeServe({ overClient: true });
     await router.send(getSnapshot);
     fail("kick");
     const silent = await router.send<RuntimeSnapshot>(getSnapshot);
