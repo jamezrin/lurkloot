@@ -10,7 +10,11 @@ import type {
   WatchStreakNotice,
 } from "../../core/channelPointsPush";
 import { PendingDiscoverySignalDiagnostics } from "../../core/discoverySignals";
-import type { WebSocketFactory, WebSocketLike } from "../../core/webSocket";
+import {
+  STABLE_CONNECTION_MS,
+  type WebSocketFactory,
+  type WebSocketLike,
+} from "../../core/webSocket";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { isRecord } from "@lurkloot/shared/records";
 import { twitchPointsBalance } from "./channelPointsBalance";
@@ -47,6 +51,7 @@ export interface TwitchChannelPointsPushDeps {
   cancelReconnect?: (timer: ReturnType<typeof setTimeout>) => void;
   scheduleKeepAlive?: (callback: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
   cancelKeepAlive?: (timer: ReturnType<typeof setTimeout>) => void;
+  now?: () => number;
   // Sees every playback notice first, so its record outlives the owner.
   observePlayback?: (notice: PlaybackNotice) => void;
 }
@@ -76,6 +81,11 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
   private readonly refusedTopics = new Set<string>();
   private raidRefusalReported = false;
   private reconnectAttempt = 0;
+  // Connections in a row that ended without a confirmed subscription. Only
+  // these suspend push; a connection that keeps dropping still delivers.
+  private failedAttempts = 0;
+  // When this socket's subscription was confirmed.
+  private confirmedAt?: number;
   private pointsSuspended = false;
   private readonly extendedReconnectBackoff: boolean;
   private reconnectTimer?: ReturnType<typeof setTimeout>;
@@ -91,6 +101,7 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
   private readonly cancelReconnect: NonNullable<TwitchChannelPointsPushDeps["cancelReconnect"]>;
   private readonly scheduleKeepAlive: NonNullable<TwitchChannelPointsPushDeps["scheduleKeepAlive"]>;
   private readonly cancelKeepAlive: NonNullable<TwitchChannelPointsPushDeps["cancelKeepAlive"]>;
+  private readonly now: () => number;
   private readonly diagnostics = new PendingDiscoverySignalDiagnostics();
 
   constructor(deps: TwitchChannelPointsPushDeps) {
@@ -106,6 +117,7 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     this.scheduleKeepAlive =
       deps.scheduleKeepAlive ?? ((callback, delayMs) => setTimeout(callback, delayMs));
     this.cancelKeepAlive = deps.cancelKeepAlive ?? ((timer) => clearTimeout(timer));
+    this.now = deps.now ?? (() => Date.now());
   }
 
   // Whether claim notices are being delivered: the channel-points topic is
@@ -156,6 +168,8 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     this.clearReconnect();
     this.closeCurrentSocket();
     this.reconnectAttempt = 0;
+    this.failedAttempts = 0;
+    this.confirmedAt = undefined;
     this.authToken = undefined;
     this.userId = undefined;
     this.owners = {};
@@ -431,8 +445,10 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     subscription.confirmed = true;
     const pointsConfirmed = subscription.topic === this.pointsTopic();
     if (pointsConfirmed) this.pointsSuspended = false;
-    if (pointsConfirmed || !this.extendedReconnectBackoff || !this.wantsPointsTopic())
-      this.reconnectAttempt = 0;
+    if (pointsConfirmed || !this.extendedReconnectBackoff || !this.wantsPointsTopic()) {
+      this.failedAttempts = 0;
+      this.confirmedAt ??= this.now();
+    }
     const label = watchedChannelTopicLabel(subscription.topic) ?? "Twitch channel-points push";
     this.log("debug", `${label} subscribed to ${subscription.topic}`);
   }
@@ -619,16 +635,26 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
 
   private scheduleNextReconnect(): void {
     if (this.stopped || this.reconnectTimer !== undefined) return;
+    // Never negative: a clock set back must not lengthen the wait.
+    const heldMs = this.confirmedAt === undefined ? 0 : Math.max(0, this.now() - this.confirmedAt);
+    this.confirmedAt = undefined;
+    if (heldMs >= STABLE_CONNECTION_MS) this.reconnectAttempt = 0;
     this.reconnectAttempt += 1;
+    this.failedAttempts += 1;
     const prolongedFailure =
-      this.extendedReconnectBackoff && this.reconnectAttempt >= PUSH_FAILURE_THRESHOLD;
+      this.extendedReconnectBackoff && this.failedAttempts >= PUSH_FAILURE_THRESHOLD;
     if (prolongedFailure) this.pointsSuspended = true;
     const delayMs = prolongedFailure
       ? Math.min(
-          PUSH_REPROBE_BASE_MS * 2 ** (this.reconnectAttempt - PUSH_FAILURE_THRESHOLD),
+          PUSH_REPROBE_BASE_MS * 2 ** (this.failedAttempts - PUSH_FAILURE_THRESHOLD),
           PUSH_REPROBE_MAX_MS,
         )
-      : Math.min(RECONNECT_BASE_MS * 2 ** (this.reconnectAttempt - 1), RECONNECT_MAX_MS);
+      : // The time the connection held counts towards the wait, so one that
+        // keeps dropping after 45 s is not kept down for another 30.
+        Math.max(
+          RECONNECT_BASE_MS,
+          Math.min(RECONNECT_BASE_MS * 2 ** (this.reconnectAttempt - 1), RECONNECT_MAX_MS) - heldMs,
+        );
     let timer: ReturnType<typeof setTimeout>;
     timer = this.scheduleReconnect(() => {
       if (this.reconnectTimer !== timer) return;
