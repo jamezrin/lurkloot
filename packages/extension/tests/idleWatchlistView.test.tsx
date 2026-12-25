@@ -841,6 +841,21 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
     }
   });
 
+  it("says a channel nobody has asked about yet is being checked, not offline", () => {
+    const subtitle = (name: string, answers: WatchlistStatusPoll | undefined, platformOn = true) =>
+      streamerItemFromFallback(name, idle, t, answers, POLL_NOW, undefined, undefined, platformOn)
+        .subtitle;
+    expect(subtitle("never-read", poll)).toBe("automationChecking");
+    // The first channel of a Watchlist nothing has read yet.
+    expect(subtitle("never-read", undefined)).toBe("automationChecking");
+    // Asked about: offline, answered or not.
+    expect(subtitle("quiet", poll)).toBe("watchlistChannel");
+    expect(subtitle("unknown", poll)).toBe("watchlistChannel");
+    // Nobody asks while the platform is off, so nothing is being checked.
+    expect(subtitle("never-read", poll, false)).toBeUndefined();
+    expect(subtitle("quiet", poll, false)).toBe("watchlistChannel");
+  });
+
   it("shows no badge for an answer too old to trust, such as one left by a platform turned off", () => {
     const now = Date.parse("2026-12-05T12:00:00.000Z");
     expect(streamerItemFromFallback("dano", idle, t, poll, now + 9 * 60_000)).toMatchObject({
