@@ -10,7 +10,11 @@ import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import { InvalidActivityCursorError } from "@lurkloot/shared/activityHistory";
 import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
-import type { ControlPlaneErrorBody, ControlPlaneErrorCode } from "@lurkloot/shared/controlPlane";
+import type {
+  ControlPlaneErrorBody,
+  ControlPlaneErrorCode,
+  SnapshotTagHeader,
+} from "@lurkloot/shared/controlPlane";
 import { errorMessage } from "@lurkloot/shared/errors";
 import {
   isNotificationChannelId,
@@ -41,6 +45,8 @@ export const DEFAULT_SERVE_PORT = 8420;
 // A token guarding a non-loopback bind must not be guessable.
 const MIN_SERVE_TOKEN_LENGTH = 16;
 const MAX_REQUEST_BODY_BYTES = 64 * 1024;
+
+export const SNAPSHOT_TAG_HEADER: SnapshotTagHeader = "x-lurkloot-snapshot-tag";
 
 interface MessageTraits {
   // Names a platform, which must be twitch or kick.
@@ -201,10 +207,15 @@ export function resolveServeBinding(input: {
 export interface ControlPlaneRoute {
   method: "GET" | "POST" | "DELETE";
   path: string;
-  handle(
-    body: unknown,
-    params: Readonly<Record<string, string>>,
-  ): Promise<{ status?: number; body: unknown }>;
+  handle(body: unknown, params: Readonly<Record<string, string>>): Promise<ControlPlaneAnswer>;
+}
+
+interface ControlPlaneAnswer {
+  status?: number;
+  body: unknown;
+  // The client may hold this very answer already: it gets a tag, and an empty
+  // 204 for the client that sends that tag (SNAPSHOT_TAG_HEADER).
+  tagged?: true;
 }
 
 export interface ControlPlaneOptions extends ServeBinding {
@@ -281,8 +292,8 @@ function settingsStoreRequestError(error: CliSettingsStoreError): RequestError {
   }
 }
 
-function digest(value: string): Buffer {
-  return createHash("sha256").update(value, "utf8").digest();
+function digest(value: string | Buffer): Buffer {
+  return createHash("sha256").update(value).digest();
 }
 
 // Constant-time: both sides are hashed to equal-length digests first.
@@ -338,15 +349,48 @@ function sendJson(
   body: unknown,
   headers: Record<string, string> = {},
 ): void {
-  const text = JSON.stringify(body);
+  sendBytes(response, status, Buffer.from(JSON.stringify(body)), headers);
+}
+
+function sendBytes(
+  response: ServerResponse,
+  status: number,
+  bytes: Buffer,
+  headers: Record<string, string>,
+): void {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    "content-length": String(Buffer.byteLength(text)),
+    "content-length": String(bytes.length),
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
     ...headers,
   });
-  response.end(text);
+  response.end(bytes);
+}
+
+// A route's answer. The tag is a hash of the very bytes that would be sent, so a
+// client is told that nothing changed only when it holds those bytes.
+function sendAnswer(
+  request: IncomingMessage,
+  response: ServerResponse,
+  { status = 200, body, tagged }: ControlPlaneAnswer,
+): void {
+  const bytes = Buffer.from(JSON.stringify(body));
+  const headers: Record<string, string> = {};
+  if (tagged) {
+    const tag = digest(bytes).toString("base64url");
+    headers[SNAPSHOT_TAG_HEADER] = tag;
+    if (request.headers[SNAPSHOT_TAG_HEADER] === tag) {
+      response.writeHead(204, {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        ...headers,
+      });
+      response.end();
+      return;
+    }
+  }
+  sendBytes(response, status, bytes, headers);
 }
 
 function sendError(response: ServerResponse, error: RequestError): void {
@@ -791,8 +835,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
     const { candidate, params } = match;
     const body =
       candidate.method === "POST" ? await readJsonBody(request, maxBodyBytes) : undefined;
-    const result = await candidate.handle(body, params);
-    sendJson(response, result.status ?? 200, result.body);
+    sendAnswer(request, response, await candidate.handle(body, params));
   };
 
   const server = createServer((request, response) => {

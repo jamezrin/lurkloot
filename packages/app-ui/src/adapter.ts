@@ -4,7 +4,7 @@ import type { AccountKeys, RuntimeMessage } from "@lurkloot/shared/messages";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import { createAccountRouter, isSnapshot } from "./accountRouting";
 import type { AppPreferences } from "./preferences";
-import type { ControlPlaneClient } from "./api";
+import type { AnswerSlot, ControlPlaneClient } from "./api";
 import type { AuthApi } from "./auth";
 import type { ViewedAccounts } from "./viewedAccount";
 
@@ -43,6 +43,23 @@ export interface HttpPopupAdapterOptions {
   onLanguageChange?(language: LanguageOverride): void;
 }
 
+/** Posts a message to one account's engine. It keeps the last snapshot of each
+ * account: the app asks for one every few seconds, and most answers repeat it, so
+ * serve sends only those that do not (api.ts). */
+export function createAccountPost(client: ControlPlaneClient) {
+  const snapshots = new Map<string, AnswerSlot<MessageAnswer<unknown>>>();
+  return async <T>(accountId: string, message: RuntimeMessage): Promise<T> => {
+    let slot: AnswerSlot<MessageAnswer<unknown>> | undefined;
+    if (message.type === "getSnapshot") {
+      slot = snapshots.get(accountId) ?? {};
+      snapshots.set(accountId, slot);
+    }
+    const path = `/v1/accounts/${encodeURIComponent(accountId)}/messages`;
+    const answer = await client.request<MessageAnswer<unknown>>("POST", path, message, slot);
+    return answer.result as T;
+  };
+}
+
 /** The popup's adapter over `lurkloot serve`'s control plane.
  *
  * `send` posts the popup's own RuntimeMessage to the accounts it is about
@@ -75,10 +92,7 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
   const router = createAccountRouter({
     accounts: options.accounts.knownAccounts,
     viewed: options.viewed,
-    post: async <T>(accountId: string, message: RuntimeMessage) => {
-      const path = `/v1/accounts/${encodeURIComponent(accountId)}/messages`;
-      return (await client.request<MessageAnswer<T>>("POST", path, message)).result;
-    },
+    post: createAccountPost(client),
   });
 
   const post = async <T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> => {

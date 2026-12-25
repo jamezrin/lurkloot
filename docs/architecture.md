@@ -1292,6 +1292,16 @@ settings patch to the controller through the same config store as other settings
 Channels"). Snapshot replies attach the lane's transient provider summaries. Core stays free of
 HTTP.
 
+The app asks each account it shows for a snapshot every five seconds, and nearly all of those answers
+repeat the one before. So `getSnapshot` answers are tagged (`SnapshotTagHeader`,
+`x-lurkloot-snapshot-tag`): serve builds the answer as always, and the tag is a hash of the bytes it
+would send. A request that names the same tag gets an empty 204 in their place. There is no revision
+to keep in step, so a new snapshot can never pass for the old one, and a tag outlives a restart when
+the snapshot does. Only `getSnapshot` has this. The answer to a change is always the snapshot itself. A
+client that does not know the header gets every answer whole. It is a header of ours because
+`If-None-Match` does not apply to a POST. `packages/cli/tests/serveSnapshots.test.ts` guards this, and
+the bytes that a minute of the app's polls may transfer.
+
 What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the accounts and
 sign-in answers, the message envelope and the error body with its codes. It holds types only. The
 CLI's serializers, the app UI's client and the app UI's fixture are all checked against it, so a
@@ -4129,6 +4139,11 @@ failed save never shows on the other account. Twitch Extensions are Twitch's on 
 router and the views share that rule (`accountSettingOwner`). Without `accountSettings` `settingsOf`
 returns the snapshot's `settings` itself, and no message changes (`accountSettings.test.ts` and
 `popupAccountSettings.test.tsx` in `packages/extension/tests/`).
+
+The app keeps the last snapshot of each account with its tag (`createAccountPost` in
+`src/adapter.ts`, `AnswerSlot` in `src/api.ts`), and sends the tag along with every `getSnapshot`. On a
+204 the client returns the snapshot it held when it sent that request, not the one it holds by the
+time the answer comes. To the router that is an answer like any other, so what follows applies to it.
 
 Requests overlap, and a snapshot that may predate a change answered meanwhile, by any account,
 never replaces what that change answered: a late poll is dropped, and any other late answer is

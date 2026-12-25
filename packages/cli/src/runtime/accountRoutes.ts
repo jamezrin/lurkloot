@@ -339,7 +339,10 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
         const message = parseControlPlaneMessage(body, options.settingsWritable);
         refuseOtherPlatform(message, found.account);
         const result = await answer(found, message);
-        return { body: { result: result ?? null } satisfies MessageAnswer<unknown> };
+        return {
+          body: { result: result ?? null } satisfies MessageAnswer<unknown>,
+          ...(message.type === "getSnapshot" ? { tagged: true } : {}),
+        };
       },
     },
   ];

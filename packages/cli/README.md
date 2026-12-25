@@ -838,6 +838,11 @@ message that names the other platform is a 400 `invalid_message`. An unknown id 
 `unknown_account`; an account whose engine failed or has not started yet is a 503
 `account_unavailable`.
 
+Polling `getSnapshot` need not transfer the same snapshot again. Each answer to it has an
+`X-Lurkloot-Snapshot-Tag` header, a hash of its JSON. Send that value back in the same header with
+the next `getSnapshot` to that account: while the snapshot is still the same, the answer is an empty
+204. The header is optional, and other messages ignore it.
+
 The `/v1/session` routes of earlier versions are gone, and `/v1/accounts` replaces them. A
 client that used one now asks `GET /v1/accounts` for the account ids, then posts to
 `/v1/accounts/<id>/messages`.

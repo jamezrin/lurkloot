@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  type AnswerSlot,
   ControlPlaneError,
   createControlPlaneClient,
   sessionTokenStore,
+  SNAPSHOT_TAG_HEADER,
   TOKEN_STORAGE_KEY,
   type TokenPrompt,
 } from "../src/api";
@@ -354,5 +356,149 @@ describe("message errors", () => {
     expect(isConnectionFailure(new ControlPlaneError(503, "settings_unavailable", "x"))).toBe(
       false,
     );
+  });
+});
+
+// A serve that tags its answers. A request can be held until a test lets it go;
+// what it answers is decided before that, as serve's is.
+function taggingServe() {
+  const serve = { content: "a", sent: [] as Array<string | null>, down: false };
+  const holds: Array<Promise<void>> = [];
+  const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const tag = new Headers(init?.headers).get(SNAPSHOT_TAG_HEADER);
+    serve.sent.push(tag);
+    const { content, down } = serve;
+    const hold = holds.shift();
+    if (hold) await hold;
+    if (down) throw new TypeError("Failed to fetch");
+    const headers = { [SNAPSHOT_TAG_HEADER]: `tag-${content}` };
+    if (tag === `tag-${content}`) return new Response(null, { status: 204, headers });
+    return new Response(JSON.stringify({ result: content }), { status: 200, headers });
+  });
+  const client = createControlPlaneClient({
+    tokenStore: sessionTokenStore(sessionStorage),
+    promptToken: async () => null,
+    fetchImpl,
+  });
+  const slot: AnswerSlot<{ result: string }> = {};
+  return {
+    serve,
+    slot,
+    fetchImpl,
+    ask: (into: AnswerSlot<{ result: string }> | undefined = slot) =>
+      client.request("POST", "/v1/accounts/twitch/messages", { type: "getSnapshot" }, into),
+    hold() {
+      let release!: () => void;
+      holds.push(new Promise<void>((resolve) => (release = resolve)));
+      return release;
+    },
+  };
+}
+
+describe("an answer the client holds", () => {
+  it("is returned itself when serve says it did not change", async () => {
+    const { serve, ask } = taggingServe();
+    const first = await ask();
+    expect(first).toEqual({ result: "a" });
+    expect(await ask()).toBe(first);
+    serve.content = "b";
+    const second = await ask();
+    expect(second).toEqual({ result: "b" });
+    expect(await ask()).toBe(second);
+    expect(serve.sent).toEqual([null, "tag-a", "tag-a", "tag-b"]);
+  });
+
+  // "Unchanged" is about the tag that was sent. By the time it comes, a later
+  // request can have brought a newer answer.
+  it("is the one held when the request was sent, not when the answer comes", async () => {
+    const { serve, ask, hold } = taggingServe();
+    const first = await ask();
+    const release = hold();
+    const late = ask();
+    serve.content = "b";
+    const second = await ask();
+    expect(second).toEqual({ result: "b" });
+    release();
+    expect(await late).toBe(first);
+    // And that leaves the newer one held.
+    expect(await ask()).toBe(second);
+  });
+
+  it("can be replaced by an older answer that comes late, which costs one transfer", async () => {
+    const { serve, ask, hold } = taggingServe();
+    const release = hold();
+    const late = ask();
+    serve.content = "b";
+    await ask();
+    release();
+    expect(await late).toEqual({ result: "a" });
+    expect(await ask()).toEqual({ result: "b" });
+    expect(serve.sent).toEqual([null, null, "tag-a"]);
+  });
+
+  it("is kept through a lost connection", async () => {
+    const { serve, ask } = taggingServe();
+    const first = await ask();
+    serve.down = true;
+    await expect(ask()).rejects.toMatchObject({ code: "network_error" });
+    serve.down = false;
+    expect(await ask()).toBe(first);
+  });
+
+  it("is one slot's own, and a request without a slot has none", async () => {
+    const { serve, ask, fetchImpl } = taggingServe();
+    await ask();
+    await ask({});
+    expect(serve.sent).toEqual([null, null]);
+    await createControlPlaneClient({
+      tokenStore: sessionTokenStore(sessionStorage),
+      promptToken: async () => null,
+      fetchImpl,
+    }).request("POST", "/v1/accounts/twitch/messages", { type: "tickNow" });
+    expect(serve.sent).toEqual([null, null, null]);
+  });
+
+  it("is not held when serve is too old to tag it", async () => {
+    const fetchImpl = vi.fn(async () => json(200, { result: "a" }));
+    const client = createControlPlaneClient({
+      tokenStore: sessionTokenStore(sessionStorage),
+      promptToken: async () => null,
+      fetchImpl,
+    });
+    const slot: AnswerSlot<unknown> = { held: { tag: "from-a-newer-serve", answer: "old" } };
+    const path = "/v1/accounts/twitch/messages";
+    expect(await client.request("POST", path, { type: "getSnapshot" }, slot)).toEqual({
+      result: "a",
+    });
+    expect(slot.held).toBeUndefined();
+  });
+
+  it("is asked about again with the same tag after a sign-in", async () => {
+    const tags: Array<string | null> = [];
+    let refuse = false;
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const tag = new Headers(init?.headers).get(SNAPSHOT_TAG_HEADER);
+      tags.push(tag);
+      if (refuse) {
+        refuse = false;
+        return json(401, { error: { code: "unauthorized", message: "sign in" } });
+      }
+      const headers = { [SNAPSHOT_TAG_HEADER]: "t" };
+      return tag === "t"
+        ? new Response(null, { status: 204, headers })
+        : new Response('{"result":1}', { headers });
+    });
+    const client = createControlPlaneClient({
+      tokenStore: sessionTokenStore(sessionStorage),
+      promptToken: async () => ({}),
+      fetchImpl,
+    });
+    const slot: AnswerSlot<unknown> = {};
+    const ask = () =>
+      client.request("POST", "/v1/accounts/twitch/messages", { type: "getSnapshot" }, slot);
+    const first = await ask();
+    refuse = true;
+    expect(await ask()).toBe(first);
+    expect(tags).toEqual([null, "t", "t"]);
   });
 });

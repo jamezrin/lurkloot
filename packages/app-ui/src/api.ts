@@ -6,6 +6,8 @@
 // the control plane (by `serve` itself in #980, by the Vite dev proxy before
 // that), which is what serve's Host and Origin checks expect.
 
+import type { SnapshotTagHeader } from "@lurkloot/shared/controlPlane";
+
 // A failure the UI can describe: serve's typed error body, or a request that
 // never got an answer (`network_error`, status 0).
 export class ControlPlaneError extends Error {
@@ -88,8 +90,23 @@ export function sessionTokenStore(storage: Storage = sessionStorage): TokenStore
 // sign-in), or null when the user gives up.
 export type TokenPrompt = (reason: "required" | "rejected") => Promise<{ token?: string } | null>;
 
+export const SNAPSHOT_TAG_HEADER: SnapshotTagHeader = "x-lurkloot-snapshot-tag";
+
+/** Where a caller that asks the same thing again and again keeps the last answer
+ * and the tag serve gave it. */
+export interface AnswerSlot<T> {
+  held?: { tag: string; answer: T };
+}
+
 export interface ControlPlaneClient {
-  request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T>;
+  // With a `slot`, serve is told which answer it holds. When that is still the
+  // answer, serve sends nothing and the one held then is returned, the same object.
+  request<T>(
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    body?: unknown,
+    slot?: AnswerSlot<T>,
+  ): Promise<T>;
 }
 
 export function createControlPlaneClient(options: {
@@ -127,10 +144,12 @@ export function createControlPlaneClient(options: {
     path: string,
     body: unknown,
     token: string | undefined,
+    tag: string | undefined,
   ): Promise<Response> => {
     const headers: Record<string, string> = { accept: "application/json" };
     if (body !== undefined) headers["content-type"] = "application/json";
     if (token) headers.authorization = `Bearer ${token}`;
+    if (tag) headers[SNAPSHOT_TAG_HEADER] = tag;
     try {
       return await fetchImpl(`${baseUrl}${path}`, {
         method,
@@ -151,11 +170,19 @@ export function createControlPlaneClient(options: {
   };
 
   return {
-    async request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown) {
+    async request<T>(
+      method: "GET" | "POST" | "DELETE",
+      path: string,
+      body?: unknown,
+      slot?: AnswerSlot<T>,
+    ) {
       for (;;) {
         const revision = signInRevision;
         const token = tokenStore.get();
-        const response = await send(method, path, body, token);
+        // Another answer can fill the slot before this one comes. "Unchanged" is
+        // about what was held when this request was sent.
+        const held = slot?.held;
+        const response = await send(method, path, body, token, held?.tag);
         // Only "not let in" asks: a wrong password is the caller's to show.
         const error = response.status === 401 ? await errorFrom(response) : undefined;
         if (error && error.code === "unauthorized") {
@@ -173,7 +200,12 @@ export function createControlPlaneClient(options: {
         }
         if (error) throw error;
         if (!response.ok) throw await errorFrom(response);
-        return (await response.json()) as T;
+        if (held && response.status === 204) return held.answer;
+        const answer = (await response.json()) as T;
+        const tag = response.headers.get(SNAPSHOT_TAG_HEADER);
+        // An older serve sends none, and then always the whole answer.
+        if (slot) slot.held = tag ? { tag, answer } : undefined;
+        return answer;
       }
     },
   };

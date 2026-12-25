@@ -15,8 +15,15 @@ import {
   type SettingsPatch,
 } from "@lurkloot/shared/settings";
 import { createAccountRouter } from "../src/accountRouting";
-import { ControlPlaneError } from "../src/api";
+import { createAccountPost } from "../src/adapter";
+import {
+  ControlPlaneError,
+  createControlPlaneClient,
+  isControlPlaneError,
+  SNAPSHOT_TAG_HEADER,
+} from "../src/api";
 import { loadViewedAccounts } from "../src/viewedAccount";
+import { deepFreeze } from "./helpers";
 
 const OTHER: Record<Platform, Platform> = { twitch: "kick", kick: "twitch" };
 
@@ -176,9 +183,36 @@ async function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) 
     Object.fromEntries(
       Object.entries(viewed.current(read)).map(([platform, { id }]) => [platform, id]),
     );
+  // Over the app's own client and the tags serve gives snapshots, so every race
+  // below can also be one between answers that say "unchanged".
+  let unchanged = 0;
+  const client = createControlPlaneClient({
+    tokenStore: { get: () => undefined, set: () => {}, clear: () => {} },
+    promptToken: async () => null,
+    fetchImpl: async (input, init) => {
+      const id = /^\/v1\/accounts\/([^/]+)\/messages$/.exec(String(input))![1]!;
+      try {
+        const text = JSON.stringify({
+          result: (await post(id, JSON.parse(String(init!.body)) as RuntimeMessage)) ?? null,
+        });
+        // The text itself is as good a tag as its hash.
+        const headers = { [SNAPSHOT_TAG_HEADER]: encodeURIComponent(text) };
+        const known = new Headers(init!.headers).get(SNAPSHOT_TAG_HEADER);
+        if (known !== headers[SNAPSHOT_TAG_HEADER]) return new Response(text, { headers });
+        unchanged += 1;
+        return new Response(null, { status: 204, headers });
+      } catch (error) {
+        if (!isControlPlaneError(error) || error.status === 0) throw error;
+        const { status, code, message } = error;
+        return new Response(JSON.stringify({ error: { code, message } }), { status });
+      }
+    },
+  });
+  const ask = createAccountPost(client);
   const router = createAccountRouter({
     accounts,
-    post: post as <T>(id: string, message: RuntimeMessage) => Promise<T>,
+    // The same object can be the answer again, so nothing may write to it.
+    post: async <T>(id: string, message: RuntimeMessage) => deepFreeze(await ask<T>(id, message)),
     viewed,
   });
   return {
@@ -191,6 +225,7 @@ async function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) 
     viewed,
     choose: (id: string) => viewed.choose(read.find((entry) => entry.id === id)!),
     accounts,
+    unchanged: () => unchanged,
     sent,
     ids: () => sent.map(([id]) => id),
     fail: (id: string, failure: () => Error = unavailable) => failures.set(id, failure),
@@ -1775,6 +1810,91 @@ describe("what an account last answered", () => {
     expect(serve.ids()).toEqual(["kick", "twitch"]);
     await serve.router.send(kickOff);
     expect(serve.ids()).toEqual(["kick", "twitch", "kick"]);
+  });
+});
+
+// serve answers a poll with nothing but "unchanged" when the app holds the
+// snapshot already. It then counts as that snapshot, asked for when the poll was.
+describe("an account that says its snapshot did not change", () => {
+  const campaignOf = ({ state }: RuntimeSnapshot, platform: Platform) =>
+    state.campaigns[platform].map(({ id }) => id);
+
+  it("shows what it last answered", async () => {
+    const { router, unchanged } = await fakeServe();
+    const first = await router.send<RuntimeSnapshot>(getSnapshot);
+    expect(unchanged()).toBe(0);
+    expect(await router.send(getSnapshot)).toEqual(first);
+    expect(unchanged()).toBe(2);
+  });
+
+  it("does not take back a change that was answered before it came", async () => {
+    const { router, hold, unchanged } = await fakeServe();
+    await router.send(getSnapshot);
+    const release = hold("kick", "getSnapshot", "after");
+    const poll = router.send<RuntimeSnapshot>(getSnapshot);
+    await vi.waitFor(() => expect(unchanged()).toBe(1));
+    await router.send(kickOff);
+    release();
+    expect((await poll).settings.platform.kick.enabled).toBe(false);
+    expect(unchanged()).toBe(2);
+    expect(router.known().settings.platform.kick.enabled).toBe(false);
+    const next = await router.send<RuntimeSnapshot>(getSnapshot);
+    expect(next.settings.platform.kick.enabled).toBe(false);
+  });
+
+  it("does not show under the account chosen before it came", async () => {
+    const serve = await fakeServe();
+    serve.addTwitch("twitch-2");
+    const { router, choose, hold, unchanged } = serve;
+    await router.send(getSnapshot);
+    const release = hold("twitch", "getSnapshot", "after");
+    const poll = router.send<RuntimeSnapshot>(getSnapshot);
+    // The first one is asked before the other is chosen.
+    await vi.waitFor(() => expect(unchanged()).toBe(1));
+    choose("twitch-2");
+    const chosen = await router.send<RuntimeSnapshot>(getSnapshot);
+    expect(campaignOf(chosen, "twitch")).toEqual(["twitch-2-campaign"]);
+    const before = unchanged();
+    release();
+    expect(campaignOf(await poll, "twitch")).toEqual(["twitch-2-campaign"]);
+    expect(unchanged()).toBe(before + 1);
+    expect(campaignOf(router.known(), "twitch")).toEqual(["twitch-2-campaign"]);
+
+    // Back on the first one, which kept its own.
+    choose("twitch");
+    const back = await router.send<RuntimeSnapshot>(getSnapshot);
+    expect(campaignOf(back, "twitch")).toEqual(["twitch-campaign"]);
+  });
+
+  it("is the snapshot of when it was asked, though a newer one came meanwhile", async () => {
+    const { router, hold, elsewhere, unchanged } = await fakeServe();
+    await router.send(getSnapshot);
+    const release = hold("twitch", "getSnapshot", "after");
+    const late = router.send<RuntimeSnapshot>(getSnapshot);
+    await vi.waitFor(() => expect(unchanged()).toBe(1));
+    await elsewhere("twitch", {
+      type: "removeCompletedCampaigns",
+      platform: "twitch",
+      campaignIds: ["twitch-campaign"],
+    });
+    const newer = await router.send<RuntimeSnapshot>(getSnapshot);
+    expect(campaignOf(newer, "twitch")).toEqual([]);
+    release();
+    expect(campaignOf(await late, "twitch")).toEqual([]);
+    expect(campaignOf(router.known(), "twitch")).toEqual([]);
+  });
+
+  it("answers for itself after a time without an engine", async () => {
+    const { router, fail, recover, unchanged } = await fakeServe();
+    await router.send(getSnapshot);
+    fail("kick");
+    const silent = await router.send<RuntimeSnapshot>(getSnapshot);
+    expect(silent.state.authHealth.kick.status).toBe("unavailable");
+    recover("kick");
+    const before = unchanged();
+    const again = await router.send<RuntimeSnapshot>(getSnapshot);
+    expect(unchanged()).toBe(before + 2);
+    expect(again.state.authHealth.kick.status).toBe("healthy");
   });
 });
 
