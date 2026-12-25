@@ -679,6 +679,12 @@ export interface ControllerCalls<S extends EngineSettings> {
   invalidateSelection(platform: Platform): void;
   prepareSelection(input: SelectionInput<S>): Promise<CommittedSelection>;
   reselectUnderLock(input: SelectionInput<S>): Promise<CommittedSelection>;
+  selectionAlreadyCommitted(
+    prepared: CommittedSelection,
+    snapshot: DiscoverySnapshot,
+    state: SchedulerState,
+    platform: Platform,
+  ): SnapshotSelectionResult | undefined;
 
   // tickAdmission.ts
   tickTriggerSummary(reasons: TickRequest["reasons"]): string;

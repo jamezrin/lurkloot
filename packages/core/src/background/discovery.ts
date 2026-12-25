@@ -16,6 +16,7 @@ import {
   nextRetryAfter,
   reconcileRefreshedCampaigns,
   selectWatchTargetFromSnapshot,
+  type SnapshotSelectionResult,
 } from "../core/scheduler";
 import {
   collectDiscoverySnapshot,
@@ -63,6 +64,7 @@ export function createDiscovery<S extends EngineSettings>(
   | "invalidateSelection"
   | "prepareSelection"
   | "reselectUnderLock"
+  | "selectionAlreadyCommitted"
   | "invalidateDiscoveryLane"
   | "stopDiscoveryLane"
   | "recordDiscoveryEvent"
@@ -547,9 +549,6 @@ export function createDiscovery<S extends EngineSettings>(
   // discovery snapshot: it never joins or replaces another tick's selection run,
   // and never goes through the testing selection hook, so no work started
   // elsewhere can hold this platform's lock and no port is called under it.
-  // Also run when the prepared selection chose the target already watched: its
-  // offline, playback and progress counts belong to a session that has changed.
-  // Ticks of one platform never overlap (#519), so nothing is counted twice.
   async function reselectUnderLock(input: SelectionInput<S>): Promise<CommittedSelection> {
     const reused = reuseCachedSelection(input);
     if (reused) return reused;
@@ -558,6 +557,60 @@ export function createDiscovery<S extends EngineSettings>(
       discoverySlice.selectionCache[input.platform] = evaluated;
     }
     return evaluated;
+  }
+
+  function selectionAlreadyCommitted(
+    prepared: CommittedSelection,
+    snapshot: DiscoverySnapshot,
+    state: SchedulerState,
+    platform: Platform,
+  ): SnapshotSelectionResult | undefined {
+    if (prepared.snapshotRevision !== snapshot.revision) return undefined;
+    if (prepared.generation !== discoverySlice.selectionGeneration[platform]) return undefined;
+    const session = state.sessions[platform];
+    // The session keeps its counts here, so a new reading would go unchecked,
+    // and a heartbeat that fails in every refresh would hold a dead channel
+    // forever. Where tabs exist, those failures end in the tab fallback, which
+    // moving to another channel first would only put off. Without tabs only the
+    // checks end the watch, so select again and count this one.
+    if (
+      !ports.capabilities.browserTabs
+      && snapshot.observedAt > Date.parse(session.lastCheckedAt ?? "")
+    )
+      return undefined;
+    const decision = prepared.result.decision;
+    const action =
+      session.status === "watching" ? (session.campaignId ? "watch" : "fallback") : "idle";
+    if (
+      action !== decision.action
+      || session.campaignId !== decision.campaign?.id
+      || session.rewardId !== decision.reward?.id
+      || session.channel?.url !== decision.channel?.url
+    )
+      return undefined;
+    return {
+      ...prepared.result,
+      // It answered nothing about a request that is on the session now (#1456).
+      channelSwitch: undefined,
+      decision: {
+        ...decision,
+        reason: "Keeping already committed snapshot selection",
+        reasonCode: "keeping_current_watch",
+      },
+      retention: {
+        keep: true,
+        offlineChecks: session.offlineChecks,
+        playbackChecks: session.playbackChecks ?? 0,
+        noProgressChecks: session.noProgressChecks,
+        lastWatchedMinutes: session.lastWatchedMinutes,
+        channel: session.channel,
+        reason: "Keeping already committed snapshot selection",
+        reasonCode: "keeping_current_watch",
+      },
+      campaignsChecked: 0,
+      candidatesChecked: 0,
+      fastPath: true,
+    };
   }
 
   // The popup's category search (#591: moved here from messages.ts).
@@ -640,6 +693,7 @@ export function createDiscovery<S extends EngineSettings>(
     invalidateSelection,
     prepareSelection,
     reselectUnderLock,
+    selectionAlreadyCommitted,
     invalidateDiscoveryLane,
     stopDiscoveryLane,
     recordDiscoveryEvent,

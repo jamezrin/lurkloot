@@ -86,6 +86,7 @@ export function createTickRun<S extends EngineSettings>(
     | "readState"
     | "reportBestEffort"
     | "reportUnsupportedSettings"
+    | "selectionAlreadyCommitted"
     | "runningSwitchId"
     | "selectionBackoffDue"
     | "selectionBypassesBackoff"
@@ -135,6 +136,7 @@ export function createTickRun<S extends EngineSettings>(
     readState,
     reportBestEffort,
     reportUnsupportedSettings,
+    selectionAlreadyCommitted,
     runningSwitchId,
     selectionBackoffDue,
     selectionBypassesBackoff,
@@ -557,6 +559,13 @@ export function createTickRun<S extends EngineSettings>(
               || prepared.key !== key
               || prepared.snapshotRevision !== snapshot.revision
             ) {
+              const committed = prepared
+                ? selectionAlreadyCommitted(prepared, snapshot, state, selectionPlatform)
+                : undefined;
+              if (committed) {
+                selections[selectionPlatform] = committed;
+                continue;
+              }
               if (prepared) {
                 recordDiscoveryEvent(selectionPlatform, {
                   category: "diagnostic",
