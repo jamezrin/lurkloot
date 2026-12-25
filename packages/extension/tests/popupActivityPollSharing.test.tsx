@@ -488,32 +488,35 @@ describe("popup activity poll", () => {
     expect(rows().at(-1)?.textContent).toBe(lastRow);
   }, 30_000);
 
-  it("keeps Diagnostics rows that are near the screen or selected", async () => {
+  it("drops Diagnostics rows that are far from the screen", async () => {
     const { rows, poll, reader } = await openFullDiagnostics();
-    const last = () => rows().at(-1)?.textContent;
-
-    // At the top of the list the last rows are far away and leave.
-    let before = last();
+    // 400 rows leave, and the first of them is just over a screen below the visible part.
+    reader.listTop = 1_230 - (DIAGNOSTIC_POLLED_ROW_LIMIT - 400) * 30;
+    const before = rows().at(-1)?.textContent;
     await poll();
     expect(rows()).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT);
-    expect(last()).not.toBe(before);
-
-    // A selection that ends at the last row keeps it.
-    before = last();
-    reader.selected = rows().at(-1)?.getAttribute("data-diagnostic-row") ?? undefined;
-    await poll();
-    expect(rows()).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT + 400);
-    expect(last()).toBe(before);
-
-    // So does a reader one screen above it, and the list then stops growing.
-    reader.selected = undefined;
-    for (let index = 0; index < 8; index += 1) {
-      reader.listTop = 1_100 - rows().length * 30;
-      await poll();
-    }
-    expect(last()).toBe(before);
-    expect(rows().length).toBeLessThanOrEqual(2 * DIAGNOSTIC_POLLED_ROW_LIMIT + 401);
-    const gap = rows().filter((row) => row.textContent?.includes("Entries are missing here"));
-    expect(gap).toHaveLength(1);
+    expect(rows().at(-1)?.textContent).not.toBe(before);
   }, 30_000);
+
+  it.each(["within a screen of the visible part", "in a text selection"])(
+    "keeps Diagnostics rows that are %s, and stays bounded",
+    async (where) => {
+      const { rows, poll, reader } = await openFullDiagnostics();
+      const last = () => rows().at(-1)?.textContent;
+      const before = last();
+      for (let index = 0; index < 8; index += 1) {
+        if (where === "in a text selection")
+          reader.selected = rows().at(-1)?.getAttribute("data-diagnostic-row") ?? undefined;
+        else reader.listTop = 1_100 - rows().length * 30;
+        await poll();
+        expect(last()).toBe(before);
+      }
+      // What was there, one more limit of polled rows, and the line at the gap.
+      expect(rows()).toHaveLength(2 * DIAGNOSTIC_POLLED_ROW_LIMIT + 400 + 1);
+      expect(
+        rows().filter((row) => row.textContent?.includes("Entries are missing here")),
+      ).toHaveLength(1);
+    },
+    30_000,
+  );
 });
