@@ -260,6 +260,16 @@ The campaign's observation is marked `unread` instead, and an unread campaign is
 never backed off as having no live channel. `twitchStreamRefusal.test.ts` bounds
 the requests and drives three hours of refusals.
 
+The tabless watcher asks for the channel's stream itself every minute, and that
+request is refused too. When it gets no answer (429, 5xx or no connection), the
+watcher starts or goes on with the broadcast the channel was last read live with,
+from a directory, a stream batch or its own check. `StreamObservations` keeps it
+for two hours (`KNOWN_BROADCAST_MAX_AGE_MS`). A stream-down push or an answer that
+says offline drops it. A sign-in or integrity rejection, any other 4xx and an
+error Twitch answered with still fail the heartbeat (`leftUnanswered`). The
+heartbeat itself still has to succeed, and a channel that stopped earning is left
+by the no-progress limit.
+
 Missing Kick inventory or progress, malformed directories, missing required
 channel evidence and cancellation leave the last coherent snapshot in place.
 On failure, workers stop taking new work and drain active requests.

@@ -526,6 +526,15 @@ function refusesRequest(error: unknown): boolean {
   return status === 401 || status === 403 || status === 429;
 }
 
+// Whether a request came back without an answer: too many requests, a server
+// error or no connection. Not a sign-in or integrity rejection, and not an error
+// Twitch answered with: those are answers.
+function leftUnanswered(error: unknown): boolean {
+  if (!(error instanceof TwitchGqlFailure) || isIntegrityRejection(error)) return false;
+  const { kind, status } = error;
+  return status === undefined ? kind === "network" : status === 429 || status >= 500;
+}
+
 // The token a failed request carried, when the failure knows. Undefined means
 // unknown, which makes a forced refresh mint unconditionally.
 function sentIntegrityToken(error: unknown): string | undefined {
@@ -658,14 +667,35 @@ interface TwitchStreamInfoData {
 
 type StreamUser = NonNullable<TwitchStreamInfoData["user"]>;
 
+// How long the watcher may go on with a broadcast last seen live while Twitch
+// leaves its own stream check unanswered. Most broadcasts outlast it, and a
+// channel that stopped earning is left by the no-progress limit long before.
+const KNOWN_BROADCAST_MAX_AGE_MS = 2 * 60 * 60_000;
+
 class StreamObservations {
   private readonly entries = new Map<string, { user: StreamUser; at: number; ttl: number }>();
+  // The broadcast each channel was last read live with, a directory's included.
+  private readonly broadcasts = new Map<string, { user: StreamUser; at: number }>();
   generation = 0;
 
   invalidate(channelId: string): void {
     this.generation++;
-    for (const [login, entry] of this.entries)
-      if (entry.user.id === channelId) this.entries.delete(login);
+    for (const known of [this.entries, this.broadcasts])
+      for (const [login, entry] of known) if (entry.user.id === channelId) known.delete(login);
+  }
+
+  // An answer that says the channel is offline, or gone, forgets its broadcast.
+  saw(username: string, user: StreamUser | null): void {
+    const login = username.toLowerCase();
+    this.broadcasts.delete(login);
+    if (!user?.id || !user.stream?.id) return;
+    if (this.broadcasts.size >= 8192) this.broadcasts.delete(this.broadcasts.keys().next().value!);
+    this.broadcasts.set(login, { user, at: Date.now() });
+  }
+
+  lastBroadcast(username: string): StreamUser | undefined {
+    const known = this.broadcasts.get(username.toLowerCase());
+    if (known && Date.now() - known.at < KNOWN_BROADCAST_MAX_AGE_MS) return known.user;
   }
 
   // `last` takes the last answer however old it is, for a channel Twitch would
@@ -3254,6 +3284,13 @@ export class TwitchAdapter implements PlatformAdapter {
         && !this.streamEndReported(candidate.channelId)
       ) {
         trustedDirectoryCandidates += 1;
+        this.discoveryState.streams.saw(candidate.username, {
+          id: candidate.channelId,
+          stream: {
+            id: candidate.broadcastId,
+            game: { id: candidate.categoryId, name: candidate.categoryName },
+          },
+        });
         checks[index] = {
           live: true,
           categoryMatches: twitchStreamCategoryMatches(candidate.categoryId, campaign),
@@ -3874,6 +3911,7 @@ export class TwitchAdapter implements PlatformAdapter {
       const user = response.data.user;
       if (probe && user.stream === undefined) continue;
       if (!probe && campaign && !signal?.aborted) cache.remember(candidate, user, generation, at);
+      if (generation === cache.generation) cache.saw(candidate.username, user);
       checks.push(this.streamCheck(candidate, user, campaign));
     }
     return { checks, unread, singleFallbacks, requests: 1 };
@@ -4581,6 +4619,7 @@ export class TwitchAdapter implements PlatformAdapter {
     return new TwitchWatcher(
       this.gqlTransport,
       this.options,
+      this.discoveryState,
       this.ensureIntegrity,
       mayCreditPoints,
     );
@@ -4896,6 +4935,7 @@ class TwitchWatcher implements TablessWatchController {
   constructor(
     private readonly gql: TwitchGqlTransport,
     private readonly options: TwitchAdapterOptions,
+    private readonly discoveryState: TwitchDiscoveryState,
     // CurrentUser and the HLS playback token retry integrity once. The anonymous
     // stream lookup stays on the raw transport and must not open a page context.
     private readonly ensureIntegrity: (
@@ -5071,17 +5111,10 @@ class TwitchWatcher implements TablessWatchController {
 
     // Public stream info (anonymous, like checkChannel) for a fresh broadcast id
     // and liveness; logged-in GQL without an integrity token would be rejected.
-    const info = await this.gql<TwitchStreamInfoData>(
-      "StreamInfo",
-      TWITCH_QUERIES.streamInfoHash,
-      { channel: channel.username },
-      STREAM_INFO_QUERY,
-      "omit",
-      this.diagnostics.emit,
-    );
+    const user = await this.readStream(channel);
     if (!current()) return { ok: false, live: true, message: "Twitch watch stopped" };
-    const stream = info.data?.user?.stream;
-    const channelId = info.data?.user?.id ?? channel.channelId;
+    const stream = user?.stream;
+    const channelId = user?.id ?? channel.channelId;
     const broadcastId = stream?.id ?? channel.broadcastId;
     if (!stream || !channelId || !broadcastId) {
       this.sustainContext = undefined;
@@ -5117,6 +5150,34 @@ class TwitchWatcher implements TablessWatchController {
     };
     if (this.sustain) this.sustainContext = heartbeatContext;
     return await this.heartbeatStrategy.tick(heartbeatContext);
+  }
+
+  // The channel's stream now. When Twitch leaves the question unanswered, it is
+  // the broadcast last read, so a refused lookup does not stop a watch that needs
+  // nothing else from it.
+  private async readStream(channel: ChannelCandidate): Promise<StreamUser | null | undefined> {
+    // Read each time: an account switch replaces it.
+    const { streams } = this.discoveryState;
+    try {
+      const { data } = await this.gql<TwitchStreamInfoData>(
+        "StreamInfo",
+        TWITCH_QUERIES.streamInfoHash,
+        { channel: channel.username },
+        STREAM_INFO_QUERY,
+        "omit",
+        this.diagnostics.emit,
+      );
+      if (data?.user !== undefined) streams.saw(channel.username, data.user);
+      return data?.user;
+    } catch (error) {
+      const known = leftUnanswered(error) && streams.lastBroadcast(channel.username);
+      if (!known) throw error;
+      this.log(
+        "debug",
+        `Twitch did not answer the stream check for ${channel.username}; going on with the broadcast last read: ${errorMessage(error)}`,
+      );
+      return known;
+    }
   }
 
   private async resolveUserId(): Promise<string | undefined> {

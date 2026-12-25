@@ -11,6 +11,7 @@ import {
 } from "@lurkloot/core/scheduler";
 import { createTabRegistry } from "@lurkloot/core/tabRegistry";
 import { TwitchDiscoveryState, type TwitchAdapterOptions } from "@lurkloot/core/twitch";
+import type { TwitchHeartbeatContext } from "@lurkloot/core/twitch/heartbeat";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import type { ChannelCandidate, DropCampaign, SchedulerState } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
@@ -36,6 +37,7 @@ function fakeTwitch() {
     failBatch: undefined as BatchFailure | undefined,
     refuseSingles: false,
     refusePages: false,
+    answerSingle: undefined as (() => unknown) | undefined,
     events: [] as EngineEvent[],
     state: new TwitchDiscoveryState(),
     requests: () => fake.batches.length + fake.singles.length + fake.pages.length,
@@ -80,6 +82,7 @@ function fakeTwitch() {
     expect(body.operationName).toBe("StreamInfo");
     fake.singles.push(body.variables.channel);
     if (fake.refuseSingles) return REFUSED();
+    if (fake.answerSingle) return fake.answerSingle();
     return user(body.variables.channel);
   }
   return fake;
@@ -370,13 +373,149 @@ describe("a refresh while Twitch refuses stream batches", () => {
   });
 });
 
+describe("the watcher while Twitch leaves its stream check unanswered", () => {
+  const listed = (login: string): ChannelCandidate => ({
+    ...candidates([login])[0]!,
+    isAclMatch: false,
+    live: true,
+    channelId: `${login}-id`,
+    broadcastId: `${login}-listed`,
+    categoryId: "13",
+    categoryName: "Game",
+  });
+  const setup = () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const twitch = fakeTwitch();
+    const beats: TwitchHeartbeatContext[] = [];
+    const adapter = twitch.adapter({
+      heartbeatStrategy: {
+        id: "hls",
+        tick: async (context) => {
+          beats.push(context);
+          return { ok: true, live: true };
+        },
+      },
+    });
+    return { twitch, beats, adapter, watcher: adapter.createTablessWatcher!() };
+  };
+  const context = { userId: "viewer" };
+
+  it("earns on a channel switched to meanwhile, and follows the answers again afterwards", async () => {
+    const { twitch, beats, adapter, watcher } = setup();
+    twitch.live.add("acl-1");
+    await adapter.selectCandidateChannel(candidates(["acl-1", "acl-2"]), campaign("a", []));
+    await watcher.start(candidates(["old"])[0]!, context);
+
+    twitch.failBatch = REFUSED;
+    twitch.refuseSingles = true;
+    // One the directory listed, then one a stream batch had answered for.
+    await adapter.selectCandidateChannel([listed("dir-1")], campaign("b", []));
+    await watcher.start(listed("dir-1"), context);
+    await expect(watcher.tick(context)).resolves.toMatchObject({ ok: true });
+    await watcher.start(candidates(["acl-1"])[0]!, context);
+    await expect(watcher.tick(context)).resolves.toMatchObject({ ok: true });
+    expect(beats).toMatchObject([
+      { channelId: "dir-1-id", broadcastId: "dir-1-listed", gameId: "13", gameName: "Game" },
+      { channelId: "acl-1-id", broadcastId: "acl-1-stream", gameId: "13" },
+    ]);
+
+    await watcher.start(listed("dir-1"), context);
+    twitch.refuseSingles = false;
+    twitch.live.add("dir-1");
+    await watcher.tick(context);
+    expect(beats.at(-1)).toMatchObject({ broadcastId: "dir-1-stream" });
+    // An answer that says offline ends it, for the refusals after it as well.
+    twitch.live.delete("dir-1");
+    await expect(watcher.tick(context)).resolves.toMatchObject({ ok: false, live: false });
+    twitch.refuseSingles = true;
+    await expect(watcher.tick(context)).rejects.toThrow("429");
+    expect(beats).toHaveLength(3);
+  });
+
+  it.each<[string, () => unknown, boolean]>([
+    ["HTTP 429", REFUSED, true],
+    [
+      "HTTP 503",
+      () => {
+        throw new SafeFetchError({ kind: "http_error", status: 503 });
+      },
+      true,
+    ],
+    [
+      "a lost connection",
+      () => {
+        throw new TypeError("fetch failed");
+      },
+      true,
+    ],
+    [
+      "HTTP 403",
+      () => {
+        throw new SafeFetchError({ kind: "http_error", status: 403 });
+      },
+      false,
+    ],
+    [
+      "a sign-in rejection",
+      () => {
+        throw new SafeFetchError({ kind: "authentication_rejected", status: 401 });
+      },
+      false,
+    ],
+    [
+      "an integrity rejection",
+      () => {
+        throw new Error("failed integrity check");
+      },
+      false,
+    ],
+    ["an error Twitch answered with", () => ({ errors: [{ message: "bad field" }] }), false],
+  ])("after %s", async (_name, answer, goesOn) => {
+    const { twitch, beats, adapter, watcher } = setup();
+    await adapter.selectCandidateChannel([listed("dir-1")], campaign("b", []));
+    await watcher.start(listed("dir-1"), context);
+    twitch.answerSingle = answer;
+    const tick = watcher.tick(context);
+    if (goesOn) await expect(tick).resolves.toMatchObject({ ok: true });
+    else await expect(tick).rejects.toThrow();
+    expect(beats).toHaveLength(goesOn ? 1 : 0);
+  });
+
+  it("does not go on with a broadcast read over two hours ago, or one Twitch said ended", async () => {
+    const { twitch, watcher, adapter } = setup();
+    const start = Date.now();
+    twitch.refuseSingles = true;
+    await adapter.selectCandidateChannel([listed("dir-1")], campaign("b", []));
+    await watcher.start(listed("dir-1"), context);
+    vi.setSystemTime(start + 2 * 3_600_000 - 1);
+    await expect(watcher.tick(context)).resolves.toMatchObject({ ok: true });
+    vi.setSystemTime(start + 2 * 3_600_000);
+    await expect(watcher.tick(context)).rejects.toThrow("429");
+
+    // An answer that the channel is gone ends it too.
+    await adapter.selectCandidateChannel([listed("dir-1")], campaign("b", []));
+    twitch.refuseSingles = false;
+    twitch.answerSingle = () => ({ data: { user: null } });
+    await expect(watcher.tick(context)).resolves.toMatchObject({ ok: false, live: false });
+    twitch.refuseSingles = true;
+    await expect(watcher.tick(context)).rejects.toThrow("429");
+
+    await adapter.selectCandidateChannel([listed("dir-1")], campaign("b", []));
+    await expect(watcher.tick(context)).resolves.toMatchObject({ ok: true });
+    twitch.state.recordPlaybackNotice({ type: "stream-down", channelId: "dir-1-id" } as never);
+    await expect(watcher.tick(context)).rejects.toThrow("429");
+  });
+});
+
 describe("hours of ticks with every StreamInfo batch refused", () => {
   it.each([
-    ["channel pages answer", false],
-    ["channel pages fail too", true],
+    ["channel pages answer", false, false],
+    ["channel pages fail too", true, false],
+    // Its campaign first, where a channel that stopped earning is left at once.
+    ["the watched stream ends unseen", true, true],
   ])(
-    "keeps the watch, stays quiet and recovers on the first tick after: %s",
-    async (_name, refusePages) => {
+    "stays on a channel that earns, stays quiet and recovers on the first tick after: %s",
+    async (_name, refusePages, ends) => {
       vi.useFakeTimers({ toFake: ["Date"] });
       const started = new Date("2026-01-01T12:00:00Z").getTime();
       const [from, to, end] = [15, 15 + 180, 15 + 180 + 5];
@@ -386,7 +525,7 @@ describe("hours of ticks with every StreamInfo batch refused", () => {
       const settings = mergeSettings(undefined);
       settings.platform.twitch.enabled = true;
       settings.tablessMode = false;
-      settings.platform.twitch.campaignPins = ["top"];
+      settings.platform.twitch.campaignPins = [ends ? "own" : "top"];
       const health = { status: "healthy", checkedAt: new Date(started).toISOString() } as const;
       let state: SchedulerState = {
         authHealth: { twitch: health, kick: health },
@@ -424,6 +563,7 @@ describe("hours of ticks with every StreamInfo batch refused", () => {
           twitch.refusePages = refusePages;
           twitch.forget();
         }
+        if (ends && minute === from + 10) twitch.live.delete("own-3");
         // A better campaign's channel goes live in the last minutes of it.
         if (minute === to - 3) twitch.live.add("top-30");
         if (minute === to) {
@@ -437,7 +577,7 @@ describe("hours of ticks with every StreamInfo batch refused", () => {
         }
         const session = state.sessions.twitch;
         if (session.channel) {
-          minutes += 1;
+          if (twitch.live.has(session.channel.username)) minutes += 1;
           session.playback = {
             platform: "twitch",
             checkedAt: new Date().toISOString(),
@@ -511,8 +651,11 @@ describe("hours of ticks with every StreamInfo batch refused", () => {
       }
 
       expect(mostInATick).toBe(4);
-      expect(new Set(watched.slice(0, to))).toEqual(new Set(["own-3"]));
-      expect(watched[to]).toBe("top-30");
+      const left = from + 10 + settings.offlineRetryLimit - 1;
+      const expected = Array.from({ length: end }, (_, minute) =>
+        ends ? (minute < left ? "own-3" : "own-7") : minute < to ? "own-3" : "top-30",
+      );
+      expect(watched).toEqual(expected);
       expect(state.criticalHealth?.twitch?.status ?? "ok").toBe("ok");
     },
   );
