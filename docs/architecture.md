@@ -4167,8 +4167,19 @@ listed: an extensionless path that names no file gets `index.html` (the SPA fall
 file is a 404. The app's files need no bearer token, because the page has to load before it can
 ask for one, but they keep the loopback Host check against DNS rebinding. `/v1` stays the API's,
 so an unknown endpoint is still a JSON 404. A CLI built without the bundle serves the control plane
-alone. `packages/cli/tests/serveApp.test.ts` covers the fallback, the traversal refusals and the
-token split.
+alone. `packages/cli/tests/serveApp.test.ts` covers the fallback, the traversal refusals, the
+token split and the compressed copies below.
+
+Its text files (scripts, styles, SVG) are compressed by the build, never per request.
+`scripts/copyAppUi.mjs`, which fills `dist/app`, writes a `.br` (brotli) and a `.gz` beside each one
+of 1 KB or more. The Docker image, the standalone executable's `app/` and the desktop sidecar all
+come from that folder, so all of them carry the copies, about 2 MB in total. `acceptedCodings` reads `Accept-Encoding`, and serve streams the copy the client
+prefers from disk with the original's type, caching and security headers, `Content-Encoding` and
+that copy's `Content-Length`. The original goes out when the client takes neither, or a copy is
+missing. Every text answer carries `Vary: Accept-Encoding`. A request for a `.br` or `.gz` path is a
+404: the copies are a way to send a file, not files of their own. Both formats earn their place.
+Chromium and Firefox offer brotli over https (a reverse proxy, Tailscale Serve) and on localhost,
+but only gzip over plain http on a LAN.
 
 ### Onboarding tour
 

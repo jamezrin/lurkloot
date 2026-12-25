@@ -106,7 +106,8 @@ pnpm build:app                # packages/app-ui/dist
 
 The bundle uses relative asset paths. `pnpm build:cli` builds it and copies it
 to `packages/cli/dist/app`, where `lurkloot serve` serves it at `/` (see the
-[CLI README](../cli/README.md#the-app)). The Docker image ships it the same way.
+[CLI README](../cli/README.md#the-app)). The Docker image ships it the same way. That copy step
+also compresses each text file, and serve sends the compressed copy.
 
 ## Tests
 
