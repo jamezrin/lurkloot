@@ -29,10 +29,13 @@ export type ActivityStream = {
   nextCursor?: string;
   // The most rows refreshes may leave above `heldFrom`. Unset keeps them all.
   polledRowLimit?: number;
-  // The newest row when the user last asked for an older page. That row and
-  // everything below it are what they are reading, so they stay.
+  // The newest row when the list was last held for its reader. That row and
+  // everything below it stay.
   heldFrom?: ActivityCursor;
 };
+
+// Whether the reader is at any of these rows, which are about to leave the list.
+export type ActivityRowsInUse = (rows: readonly ActivityHistoryRecord[]) => boolean;
 
 // Diagnostics gain thousands of rows an hour, so a list left open keeps only
 // its newest ones: about 40 minutes at the usual rate, and as many rows as the
@@ -114,19 +117,38 @@ export function holdActivityRows(stream: ActivityStream): ActivityStream {
   return { ...stream, heldFrom: [newest.at, newest.id] };
 }
 
+const gapRowId = (below: ActivityHistoryRecord) => `${below.id}~gap`;
+
+// Stands above held rows where rows were dropped, on the list and in what
+// "Copy loaded" copies. Its id sorts it there. English, as every diagnostic is.
+function gapRow(below: ActivityHistoryRecord): ActivityHistoryRecord {
+  return {
+    id: gapRowId(below),
+    at: below.at,
+    category: "diagnostic",
+    level: "info",
+    message: `[list] Entries are missing here: this list was open too long to keep them all. "Load more" and "Export all" read them from the history.`,
+  };
+}
+
 // Drops the oldest rows that refreshes added past the stream's limit. The rows
 // held for the user stay below them. The cursor moves up to the last row above
-// the dropped ones, unless it already waits at a gap above that.
-function dropPolledRows(stream: ActivityStream): ActivityStream {
+// the dropped ones, unless it already waits at a gap above that. If the reader
+// is at the rows to drop, the whole list is held instead.
+function dropPolledRows(stream: ActivityStream, rowsInUse?: ActivityRowsInUse): ActivityStream {
   const { events, heldFrom, nextCursor, polledRowLimit } = stream;
   if (polledRowLimit === undefined || events.length <= polledRowLimit) return stream;
   const firstHeld = heldFrom ? events.findIndex((event) => atOrBelow(event, heldFrom)) : -1;
   const polledRows = firstHeld === -1 ? events.length : firstHeld;
   const last = events[polledRowLimit - 1];
-  if (!last || polledRows <= polledRowLimit) return stream;
+  const held = events.slice(polledRows);
+  const gap = held[0] && gapRow(held[0]);
+  const leaving = events.slice(polledRowLimit, polledRows).filter((row) => row.id !== gap?.id);
+  if (!last || leaving.length === 0) return stream;
+  if (rowsInUse?.(leaving)) return holdActivityRows(stream);
   return {
     ...stream,
-    events: [...events.slice(0, polledRowLimit), ...events.slice(polledRows)],
+    events: [...events.slice(0, polledRowLimit), ...(gap ? [gap] : []), ...held],
     nextCursor:
       nextCursor && atOrBelow(last, decodeActivityCursor(nextCursor))
         ? nextCursor
@@ -138,18 +160,26 @@ export function applyActivityPage(
   current: ActivityStream,
   page: ActivityPage,
   kind: "refresh" | "page",
+  rowsInUse?: ActivityRowsInUse,
 ): ActivityStream {
   const currentIds = new Set(current.events.map((event) => event.id));
   const refreshOverlapsCoverage = page.events.some((event) => currentIds.has(event.id));
   const adoptRefreshCursor =
     !current.initialized || Boolean(page.nextCursor && !refreshOverlapsCoverage);
 
-  const next = dropPolledRows({
-    ...current,
-    events: mergeActivityPages(current.events, page.events),
-    initialized: true,
-    nextCursor: kind === "page" || adoptRefreshCursor ? page.nextCursor : current.nextCursor,
-  });
+  // A page has no gaps, so one that reaches the row below a gap fills it.
+  const filledGaps = new Set(page.events.map(gapRowId));
+  const next = dropPolledRows(
+    {
+      ...current,
+      events: mergeActivityPages(current.events, page.events).filter(
+        (event) => !filledGaps.has(event.id),
+      ),
+      initialized: true,
+      nextCursor: kind === "page" || adoptRefreshCursor ? page.nextCursor : current.nextCursor,
+    },
+    rowsInUse,
+  );
   // Every poll's page is a fresh object graph from message passing. Rows that
   // did not change keep their objects, so memoised rows skip them, and an
   // unchanged poll returns `current` itself, so its state update is a no-op.
@@ -206,9 +236,10 @@ export function applyActivityPageForRequest(
   kind: "refresh" | "page",
   request: ActivityRequestScope,
   active: ActivityRequestScope,
+  rowsInUse?: ActivityRowsInUse,
 ): ActivityStream {
   return isActivityRequestCurrent(request, active)
-    ? applyActivityPage(current, page, kind)
+    ? applyActivityPage(current, page, kind, rowsInUse)
     : current;
 }
 
@@ -220,9 +251,10 @@ export function applyActivityMutationForRequest(
   active: ActivityRequestScope,
   sequence: ActivityMutationSequence,
   mutationRequest: number,
+  rowsInUse?: ActivityRowsInUse,
 ): ActivityStream {
   return isLatestActivityMutation(sequence, mutationRequest)
-    ? applyActivityPageForRequest(current, page, kind, request, active)
+    ? applyActivityPageForRequest(current, page, kind, request, active, rowsInUse)
     : current;
 }
 
@@ -595,7 +627,7 @@ export interface ActivityExportInput {
   userAgent: string;
   locale: string;
   at: string;
-  coverage?: "full";
+  coverage?: "full" | "recent";
 }
 
 // Plain text, not markup: this is pasted into email, Discord and issue bodies,

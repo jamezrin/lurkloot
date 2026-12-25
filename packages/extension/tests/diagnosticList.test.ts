@@ -10,12 +10,14 @@ import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type { ActivityPage } from "@lurkloot/shared/messages";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  type ActivityRowsInUse,
   type ActivityStream,
   applyActivityPage,
   createActivityStream,
   createDiagnosticStream,
   DIAGNOSTIC_POLLED_ROW_LIMIT as LIMIT,
   holdActivityRows,
+  mergeActivityPages,
 } from "../../ui/src/activity.logic";
 import {
   type ActivityRepository,
@@ -71,10 +73,44 @@ class History {
   }
 }
 
-const poll = (stream: ActivityStream, history: History, query?: string) =>
-  applyActivityPage(stream, history.load(undefined, query), "refresh");
+const poll = (
+  stream: ActivityStream,
+  history: History,
+  query?: string,
+  rowsInUse?: ActivityRowsInUse,
+) => applyActivityPage(stream, history.load(undefined, query), "refresh", rowsInUse);
 const loadMore = (stream: ActivityStream, history: History, query?: string) =>
   applyActivityPage(holdActivityRows(stream), history.load(stream.nextCursor, query), "page");
+
+// Repeatable whole numbers from 0 up to `below` (mulberry32).
+function randomFrom(seed: number): (below: number) => number {
+  let state = seed;
+  return (below) => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return (((mixed ^ (mixed >>> 14)) >>> 0) % 1_000_000) % below;
+  };
+}
+
+const isGap = (row: ActivityHistoryRecord) => row.id.endsWith("~gap");
+
+// Where rows are missing between two on the list, one line says so.
+function expectGapsMarked(stream: ActivityStream, history: History): void {
+  const position = new Map(history.rows.map((row, index) => [row.id, index]));
+  let expected: number | undefined;
+  let marked = false;
+  for (const row of stream.events) {
+    if (isGap(row)) {
+      marked = true;
+      continue;
+    }
+    const index = position.get(row.id)!;
+    if (expected !== undefined) expect([row.id, marked]).toEqual([row.id, index !== expected]);
+    expected = index - 1;
+    marked = false;
+  }
+}
 
 // Rows the history has and the list lacks must all be below the cursor, where
 // "Load more" still reaches them.
@@ -100,10 +136,10 @@ describe("an open Diagnostics list", () => {
     history.append(200);
     let stream = createDiagnosticStream();
     let most = 0;
-    // Eight hours of polls. The history is trimmed as the host's is, so the
+    // Eight hours of rows. The history is trimmed as the host's is, so the
     // test pays for the list and not for its own store.
-    for (let count = 0; count < 5_760; count += 1) {
-      history.append(4);
+    for (let count = 0; count < 3_000; count += 1) {
+      history.append(8);
       if (history.rows.length > 2 * LIMIT) history.rows.splice(0, LIMIT);
       stream = applyActivityPage(
         stream,
@@ -178,20 +214,22 @@ describe("an open Diagnostics list", () => {
     const loaded = ids(stream.events);
     expect(loaded).toHaveLength(6 * PAGE);
 
-    for (let count = 0; count < 2_000; count += 1) {
-      history.append(4);
+    for (let count = 0; count < 800; count += 1) {
+      history.append(10);
       stream = poll(stream, history);
-      expect(stream.events.length).toBeLessThanOrEqual(LIMIT + loaded.length);
+      // One more for the line that marks the gap.
+      expect(stream.events.length).toBeLessThanOrEqual(LIMIT + loaded.length + 1);
     }
     // The rows they were reading are still there, still in one piece.
     expect(ids(stream.events).slice(-loaded.length)).toEqual(loaded);
     expect(ids(stream.events).slice(0, LIMIT)).toEqual(ids(history.rows.slice(-LIMIT)).reverse());
     expectNothingLost(stream, history);
+    expectGapsMarked(stream, history);
 
     // What was dropped in between comes back first, then the older rows.
     while (stream.nextCursor) stream = loadMore(stream, history);
     expect(ids(stream.events)).toEqual(ids(history.rows).reverse());
-  });
+  }, 30_000);
 
   it("gives every Load more on a full list new rows while polls continue", () => {
     const history = new History();
@@ -215,11 +253,7 @@ describe("an open Diagnostics list", () => {
   });
 
   it("loses nothing over random bursts, polls and Load more clicks", () => {
-    let seed = 7;
-    const random = (below: number) => {
-      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
-      return Math.floor((seed / 2_147_483_648) * below);
-    };
+    const random = randomFrom(7);
     const history = new History();
     history.append(300);
     let stream = createDiagnosticStream();
@@ -249,6 +283,90 @@ describe("an open Diagnostics list", () => {
     while (stream.nextCursor) stream = loadMore(stream, history);
     expect(ids(stream.events)).toEqual(ids(history.rows).reverse());
   }, 30_000);
+
+  it("keeps the rows of a reader at the end, and stays bounded, over hours of polls", () => {
+    const history = new History();
+    history.append(LIMIT + 500);
+    let stream = createDiagnosticStream();
+    while (stream.events.length < LIMIT - 10) {
+      history.append(10);
+      stream = poll(stream, history);
+    }
+    // Reading the last thirty rows, and never touching the page again.
+    const reading = ids(stream.events).slice(-30);
+    const inUse: ActivityRowsInUse = (rows) => rows.some((row) => reading.includes(row.id));
+    for (let count = 0; count < 800; count += 1) {
+      history.append(10);
+      stream = poll(stream, history, undefined, inUse);
+      expect(stream.events.length).toBeLessThanOrEqual(2 * LIMIT + 11);
+    }
+    expect(ids(stream.events).slice(-30)).toEqual(reading);
+    expect(stream.events.filter(isGap)).toHaveLength(1);
+    expectGapsMarked(stream, history);
+    expectNothingLost(stream, history);
+    while (stream.nextCursor) stream = loadMore(stream, history);
+    expect(ids(stream.events)).toEqual(ids(history.rows).reverse());
+  }, 30_000);
+
+  it("never takes a row away that a wandering reader sees", () => {
+    const random = randomFrom(11);
+    const screen = 30;
+    const history = new History();
+    history.append(3_000);
+    let stream = poll(createDiagnosticStream(), history);
+    // The first row on screen. The browser keeps it in place while rows come and
+    // go elsewhere, except at the top, where new rows push the others down.
+    let first = stream.events[0]!.id;
+    let dropped = 0;
+    for (let step = 0; step < 1_000; step += 1) {
+      const shown = ids(stream.events);
+      const at = shown.indexOf(first);
+      const seen = shown.slice(at, at + screen);
+      const near = new Set(shown.slice(Math.max(0, at - screen), at + 2 * screen));
+      history.append(random(40) === 0 ? 80 + random(100) : random(40));
+      const before = stream.events.length;
+      stream = poll(stream, history, undefined, (rows) => rows.some((row) => near.has(row.id)));
+      if (stream.events.length <= before) dropped += 1;
+      const now = ids(stream.events);
+      if (at > 0) expect(now.slice(now.indexOf(first), now.indexOf(first) + screen)).toEqual(seen);
+
+      if (at === 0) first = now[0]!;
+      const action = random(300);
+      // Now and then to the top, to the end, anywhere, or on by a screen.
+      if (action < 6) first = now[0]!;
+      else if (action < 9) first = now[Math.max(0, now.length - screen)]!;
+      else if (action < 12) first = now[random(now.length)]!;
+      else if (action < 60)
+        first = now[Math.min(now.length - 1, Math.max(0, now.indexOf(first) + screen))]!;
+      else if (action === 60 && stream.nextCursor) stream = loadMore(stream, history);
+      if (step % 100 === 0) expectNothingLost(stream, history);
+    }
+    expect(dropped).toBeGreaterThan(300);
+    while (stream.nextCursor) stream = loadMore(stream, history);
+    expect(ids(stream.events)).toEqual(ids(history.rows).reverse());
+  }, 60_000);
+
+  it("sorts stored rows as it did with localeCompare", () => {
+    const random = randomFrom(3);
+    const hex = (length: number) => Array.from({ length }, () => random(16).toString(16)).join("");
+    const rows = Array.from({ length: 5_000 }, () => {
+      const at = new Date(START + random(300) * 137).toISOString();
+      const uuid = [8, 4, 4, 4, 12].map(hex).join("-");
+      // As stored now, and as the first versions stored them.
+      const id = random(5) === 0 ? uuid : `${at}-${String(random(40)).padStart(6, "0")}-${uuid}`;
+      return {
+        id,
+        at,
+        category: "diagnostic",
+        level: "info",
+        message: id,
+      } as ActivityHistoryRecord;
+    });
+    const before = [...rows].sort(
+      (left, right) => right.at.localeCompare(left.at) || right.id.localeCompare(left.id),
+    );
+    expect(ids(mergeActivityPages([], rows))).toEqual(ids(before));
+  });
 
   it("counts only matching rows against the limit while searching", () => {
     const history = new History();

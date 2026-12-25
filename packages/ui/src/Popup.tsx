@@ -146,7 +146,7 @@ import {
   withWatchlistPictures,
 } from "./viewModels";
 import { IconButton, cn, scrollIntoPanel } from "./primitives";
-import { ActivityLog } from "./activity";
+import { ActivityLog, diagnosticRowsInUse } from "./activity";
 import { ActivityHostSummary } from "./activitySummary";
 import {
   advanceActivityRequestScope,
@@ -1011,6 +1011,7 @@ export function PopupFrame({
                 activityRequestScopeRef.current,
                 diagnosticMutationSequenceRef.current,
                 refreshRequest,
+                diagnosticRowsInUse,
               ),
             );
           }
