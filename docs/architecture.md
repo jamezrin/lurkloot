@@ -4426,6 +4426,11 @@ actual size; the others crop it with scoped camera styles or use editorial artwo
 Localized headings fit after bundled fonts load; the screenshot generator waits for that fit,
 and rejects overflowing copy, clipped subjects or an out-of-canvas focus region.
 
+`storeArtwork.tsx` imports that stylesheet itself, so it loads with the lazy artwork chunk and
+before the artwork is drawn. Keep it out of the shared `styles.css`: its `:has()` rules match
+nothing in an ordinary popup, but while they shipped there Chromium restyled the whole popup each
+time a node was added or removed. `popupStoreArtworkSplit.test.ts` guards that.
+
 ## Firefox Add-ons sources
 
 Firefox Add-ons reviewers rebuild the add-on from `lurkloot-X.Y.Z-firefox-sources.zip` and reject
