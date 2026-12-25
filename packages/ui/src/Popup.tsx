@@ -159,6 +159,7 @@ import {
   createActivityStream,
   createDiagnosticStream,
   createDiagnosticsExportRequest,
+  holdActivityRows,
   isActivityRequestCurrent,
   isDiagnosticsExportCurrent,
   type ActivityRequestScope,
@@ -1067,6 +1068,7 @@ export function PopupFrame({
     if (showDiagnostics && diagnosticLogging && diagnosticStream.nextCursor) {
       const cursor = diagnosticStream.nextCursor;
       const pageRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
+      setDiagnosticStream(holdActivityRows);
       requests.push(
         sendRead<ActivityPage>({
           type: "getActivity",

@@ -29,7 +29,7 @@ export type ActivityStream = {
   nextCursor?: string;
   // The most rows refreshes may leave above `heldFrom`. Unset keeps them all.
   polledRowLimit?: number;
-  // The newest row when the user last loaded an older page. That row and
+  // The newest row when the user last asked for an older page. That row and
   // everything below it are what they are reading, so they stay.
   heldFrom?: ActivityCursor;
 };
@@ -105,6 +105,15 @@ function atOrBelow(event: ActivityHistoryRecord, [at, id]: ActivityCursor): bool
   return compareActivityRecords(event, { at, id }) <= 0;
 }
 
+// Holds every row now on the list. Call it when "Load more" is clicked, not when
+// its page arrives: a refresh in between would drop rows, and that page is then
+// ignored.
+export function holdActivityRows(stream: ActivityStream): ActivityStream {
+  const newest = stream.events[0];
+  if (stream.polledRowLimit === undefined || !newest) return stream;
+  return { ...stream, heldFrom: [newest.at, newest.id] };
+}
+
 // Drops the oldest rows that refreshes added past the stream's limit. The rows
 // held for the user stay below them. The cursor moves up to the last row above
 // the dropped ones, unless it already waits at a gap above that.
@@ -135,26 +144,17 @@ export function applyActivityPage(
   const adoptRefreshCursor =
     !current.initialized || Boolean(page.nextCursor && !refreshOverlapsCoverage);
 
-  const merged = mergeActivityPages(current.events, page.events);
-  const newest = merged[0];
-  const holdRows = kind === "page" && current.polledRowLimit !== undefined;
   const next = dropPolledRows({
     ...current,
-    events: merged,
+    events: mergeActivityPages(current.events, page.events),
     initialized: true,
     nextCursor: kind === "page" || adoptRefreshCursor ? page.nextCursor : current.nextCursor,
-    ...(holdRows && newest ? { heldFrom: [newest.at, newest.id] } : {}),
   });
   // Every poll's page is a fresh object graph from message passing. Rows that
   // did not change keep their objects, so memoised rows skip them, and an
   // unchanged poll returns `current` itself, so its state update is a no-op.
   const events = structuralShareById(current.events, next.events);
-  if (
-    current.initialized
-    && events === current.events
-    && next.nextCursor === current.nextCursor
-    && next.heldFrom === current.heldFrom
-  )
+  if (current.initialized && events === current.events && next.nextCursor === current.nextCursor)
     return current;
   return { ...next, events };
 }

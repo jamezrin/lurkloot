@@ -15,6 +15,7 @@ import {
   createActivityStream,
   createDiagnosticStream,
   DIAGNOSTIC_POLLED_ROW_LIMIT as LIMIT,
+  holdActivityRows,
 } from "../../ui/src/activity.logic";
 import {
   type ActivityRepository,
@@ -73,7 +74,7 @@ class History {
 const poll = (stream: ActivityStream, history: History, query?: string) =>
   applyActivityPage(stream, history.load(undefined, query), "refresh");
 const loadMore = (stream: ActivityStream, history: History, query?: string) =>
-  applyActivityPage(stream, history.load(stream.nextCursor, query), "page");
+  applyActivityPage(holdActivityRows(stream), history.load(stream.nextCursor, query), "page");
 
 // Rows the history has and the list lacks must all be below the cursor, where
 // "Load more" still reaches them.
@@ -163,7 +164,7 @@ describe("an open Diagnostics list", () => {
     expect(stream.events).toHaveLength(LIMIT);
 
     while (stream.nextCursor)
-      stream = applyActivityPage(stream, await load(stream.nextCursor), "page");
+      stream = applyActivityPage(holdActivityRows(stream), await load(stream.nextCursor), "page");
     expect(stream.events.map((row) => row.message)).toEqual(
       Array.from({ length: total }, (_, index) => `row ${total - 1 - index}`),
     );
@@ -235,7 +236,7 @@ describe("an open Diagnostics list", () => {
       if (random(200) === 0 && stream.nextCursor) {
         const page = history.load(stream.nextCursor);
         for (const row of page.events) loaded.add(row.id);
-        stream = applyActivityPage(stream, page, "page");
+        stream = applyActivityPage(holdActivityRows(stream), page, "page");
       }
       if (step % 10 !== 0) continue;
       const shown = new Set(ids(stream.events));

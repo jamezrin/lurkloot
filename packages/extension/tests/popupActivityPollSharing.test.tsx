@@ -392,12 +392,18 @@ describe("popup activity poll", () => {
         return { id, at, category: "diagnostic", level: "info", platform: "twitch", message: id };
       }).reverse() as ActivityHistoryRecord[];
     const cursors: Array<string | undefined> = [];
+    let answerPage: (() => void) | undefined;
+    let holdPages = false;
     const adapter: PopupAdapter = {
       ...demo,
       getStorage: async () => ({ "popup:selectedPlatform": "twitch" }),
       send: async <T,>(message: RuntimeMessage): Promise<T> => {
         if (message.type === "getActivity" && message.category === "diagnostic") {
           cursors.push(message.cursor);
+          if (message.cursor && holdPages)
+            await new Promise<void>((resolve) => {
+              answerPage = resolve;
+            });
           return { events: message.cursor ? [] : newRows() } as T;
         }
         if (message.type === "getActivity") return { events: [] } as T;
@@ -427,12 +433,14 @@ describe("popup activity poll", () => {
     await click('[data-activity-view-tab="diagnostics"]');
 
     const rows = () => [...container.querySelectorAll('[data-tour="activity-list"] li')];
-    const polls = DIAGNOSTIC_POLLED_ROW_LIMIT / 400 + 2;
-    for (let index = 0; index < polls; index += 1) {
-      await act(async () => {
+    const poll = () =>
+      act(async () => {
         vi.advanceTimersByTime(5000);
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
+    const polls = DIAGNOSTIC_POLLED_ROW_LIMIT / 400 + 2;
+    for (let index = 0; index < polls; index += 1) {
+      await poll();
       expect(rows().length).toBeLessThanOrEqual(DIAGNOSTIC_POLLED_ROW_LIMIT);
     }
     expect(rows()).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT);
@@ -441,9 +449,22 @@ describe("popup activity poll", () => {
       button.textContent?.includes("Load more"),
     );
     if (!more) throw new Error("Missing Load more");
+    // A poll that answers before the older page does leaves the rows that were
+    // there at the click, although that page then comes too late to be used.
+    const lastRow = rows().at(-1)?.textContent;
+    holdPages = true;
+    await act(async () => more.click());
+    await poll();
+    expect(rows()).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT + 400);
+    expect(rows().at(-1)?.textContent).toBe(lastRow);
+    holdPages = false;
+    await act(async () => answerPage?.());
+    await settle();
+
     await act(async () => more.click());
     await settle();
-    const [, lastId] = decodeActivityCursor(cursors.find((cursor) => cursor)!);
-    expect(rows().at(-1)?.textContent).toContain(lastId);
+    const [, lastId] = decodeActivityCursor(cursors.filter(Boolean).at(-1)!);
+    expect(lastRow).toContain(lastId);
+    expect(rows().at(-1)?.textContent).toBe(lastRow);
   }, 30_000);
 });
