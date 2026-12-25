@@ -4153,6 +4153,9 @@ The app keeps the last snapshot of each account with its tag (`createAccountPost
 `src/adapter.ts`, `RepeatedRead` in `src/api.ts`), and sends the tag along with every `getSnapshot`. On a
 204 the client returns the snapshot it held when it sent that request, not the one it holds by the
 time the answer comes. To the router that is an answer like any other, so what follows applies to it.
+`packages/cli/tests/serveSnapshotsDifferential.test.ts` drives two tabs through random changes, account
+switches, restarts, sign-ins and lost or late answers, and compares what they show with a whole answer
+after every step.
 
 The app's reads end because `fetchPatiently` (`src/patientFetch.ts`) sends the list of accounts, a
 snapshot and the activity again when no byte came for 5 seconds. It cancels the silent request first,
