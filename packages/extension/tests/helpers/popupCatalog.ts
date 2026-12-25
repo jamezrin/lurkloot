@@ -54,6 +54,10 @@ export async function delayedLocales(
 // wrapper while the wait loop drives it too leaves the load pending forever.
 // Yielding on the real event loop keeps this independent of the clock under test.
 const realSetTimeout = setTimeout;
+const realNow = performance.now.bind(performance);
+
+// Below the 5 s test timeout, so a catalog that never loads still says so.
+const CATALOG_DEADLINE_MS = 4_000;
 
 function yieldMacrotask(): Promise<void> {
   return new Promise((resolve) => realSetTimeout(resolve, 0));
@@ -64,8 +68,13 @@ function yieldMacrotask(): Promise<void> {
 // rendered copy keeps this independent of which strings a given test asserts —
 // and avoids the trap that "Running · Twitch" is a substring of the
 // untranslated "automationRunning · Twitch".
+//
+// The limit is real time, not a number of turns. The worker's turns take about a
+// millisecond each, while the first import in a file waits for the main Vitest
+// process to read and transform the catalog, which is slow on a busy CI runner.
 export async function waitForCatalog(): Promise<void> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  const deadline = realNow() + CATALOG_DEADLINE_MS;
+  while (realNow() < deadline) {
     if (loads.started > 0 && loads.settled >= loads.started) {
       // One more flush so the state set by the last resolved load renders.
       await act(async () => {
