@@ -4448,3 +4448,22 @@ it when the result differs from the uploaded add-on. The rules that keep the reb
   it after the release zips are normalized.
 - **No markup injection.** Bundled code builds DOM nodes rather than assigning markup strings, which
   review flags. `noMarkupInjection.test.ts` covers every bundled package.
+
+## Release credential boundaries
+
+Only the trusted checkout selects the package manager and dependencies for the CRX signer.
+The trusted base must pin pnpm in `package.json` before candidate signing is enabled.
+The signing job reads the key from `preview`. Web Store publication reads its service
+account from `production`. Nested reusable workflows declare and pass the CRX and Android Alpha
+secret names, because a called job sees an environment secret only then (#1466). The callers run
+without an environment and hold no values; only the approved signing job resolves them.
+
+After publication, `verify-sync` merges the two branch tips locally and runs `pnpm verify`
+without the synchronization App token. A fresh, production-approved runner reconstructs
+the merge using the workflow commit's tooling. It compares both tips and the Git tree ID
+with the verified values before pushing. A no-op sync also checks both branch tips.
+If `develop` already contains `main`, `verify-sync` records the tips and returns without merging or
+running `pnpm verify`, so a successful job there does not mean the tree was verified.
+Merge timestamps may differ. The push runner
+never installs dependencies or runs scripts from the merged tree. See
+[release recovery](../RELEASING.md#recovery) if either branch advances.
