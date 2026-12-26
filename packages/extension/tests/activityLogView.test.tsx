@@ -58,6 +58,7 @@ function mount(options: {
   searchQuery?: string;
   searchingDiagnostics?: boolean;
   sessions?: FarmingSessionSummary[];
+  hasMore?: boolean;
 }) {
   const { document, window } = parseHTML("<div id=app></div>");
   vi.stubGlobal("window", window);
@@ -107,7 +108,7 @@ function mount(options: {
             platform="kick"
             diagnosticLogging={options.diagnosticLogging ?? true}
             showDiagnostics={options.showDiagnostics}
-            hasMore={false}
+            hasMore={options.hasMore ?? false}
             clearArmed={false}
             clearFailed={false}
             loadingMore={false}
@@ -289,6 +290,17 @@ describe("activity log view", () => {
     );
     expect(text).not.toContain("<");
     expect(copyButton(container)?.textContent).toContain("Copied 1 events");
+  });
+
+  it("says in copied diagnostics when the history has more than the list", async () => {
+    for (const hasMore of [true, false]) {
+      const { container, writeClipboard } = mount({ showDiagnostics: true, hasMore });
+      await act(async () => copyButton(container)?.click());
+      const text = (writeClipboard as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+      expect(text.includes("coverage: recent")).toBe(hasMore);
+      act(() => root?.unmount());
+      root = undefined;
+    }
   });
 
   it("copies the activity view with localized event text when that view is shown", async () => {

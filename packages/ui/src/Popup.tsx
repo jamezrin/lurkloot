@@ -148,7 +148,7 @@ import {
   withWatchlistPictures,
 } from "./viewModels";
 import { IconButton, cn, scrollIntoPanel } from "./primitives";
-import { ActivityLog } from "./activity";
+import { ActivityLog, diagnosticRowsInUse } from "./activity";
 import { ActivityHostSummary } from "./activitySummary";
 import {
   advanceActivityRequestScope,
@@ -159,7 +159,9 @@ import {
   createActivityMutationSequence,
   createActivityRequestScope,
   createActivityStream,
+  createDiagnosticStream,
   createDiagnosticsExportRequest,
+  holdActivityRows,
   isActivityRequestCurrent,
   isDiagnosticsExportCurrent,
   type ActivityRequestScope,
@@ -530,7 +532,7 @@ export function PopupFrame({
     hostCapabilities.extensionPreferences && Boolean(snapshot?.settings.diagnosticLogging);
   const [activityStream, setActivityStream] = useState<ActivityStream>(createActivityStream);
   const [activitySessions, setActivitySessions] = useState<FarmingSessionSummary[]>([]);
-  const [diagnosticStream, setDiagnosticStream] = useState<ActivityStream>(createActivityStream);
+  const [diagnosticStream, setDiagnosticStream] = useState<ActivityStream>(createDiagnosticStream);
   const [reportEvents, setReportEvents] = useState<ActivityHistoryRecord[]>([]);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [diagnosticSearchQuery, setDiagnosticSearchQuery] = useState("");
@@ -851,7 +853,7 @@ export function PopupFrame({
     settingsOutdatedRef.current = true;
     setActivityStream(createActivityStream());
     setActivitySessions([]);
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
     setShowDiagnostics(false);
     setSettingsFocus(undefined);
     const known = adapter.knownSnapshot?.();
@@ -976,7 +978,7 @@ export function PopupFrame({
     }
     setActivityStream(createActivityStream());
     setActivitySessions([]);
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
     setDiagnosticSearchQuery("");
     setShowDiagnostics(false);
     setClearActivityArmed(false);
@@ -986,7 +988,7 @@ export function PopupFrame({
   useEffect(() => {
     if (activityRequestScopeRef.current.query === trimmedDiagnosticSearchQuery) return;
     invalidateActivityRequests(platform, trimmedDiagnosticSearchQuery);
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
   }, [platform, trimmedDiagnosticSearchQuery]);
 
   useEffect(() => {
@@ -1059,6 +1061,7 @@ export function PopupFrame({
                 activityRequestScopeRef.current,
                 diagnosticMutationSequenceRef.current,
                 refreshRequest,
+                diagnosticRowsInUse,
               ),
             );
           }
@@ -1116,6 +1119,7 @@ export function PopupFrame({
     if (showDiagnostics && diagnosticLogging && diagnosticStream.nextCursor) {
       const cursor = diagnosticStream.nextCursor;
       const pageRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
+      setDiagnosticStream(holdActivityRows);
       requests.push(
         sendRead<ActivityPage>({
           type: "getActivity",
@@ -1174,7 +1178,7 @@ export function PopupFrame({
         invalidateActivityRequests();
         setActivityStream(createActivityStream());
         setActivitySessions([]);
-        setDiagnosticStream(createActivityStream());
+        setDiagnosticStream(createDiagnosticStream());
         setDiagnosticSearchQuery("");
         invalidateActivityRequests(platform, "");
         setClearActivityArmed(false);
@@ -1306,7 +1310,7 @@ export function PopupFrame({
     setClearActivityArmed(false);
     setClearActivityFailed(false);
     setDiagnosticSearchQuery("");
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
   }
 
   function handleShowDiagnosticsChange(nextShowDiagnostics: boolean): void {
@@ -1317,7 +1321,7 @@ export function PopupFrame({
         platform,
       );
       setDiagnosticSearchQuery("");
-      setDiagnosticStream(createActivityStream());
+      setDiagnosticStream(createDiagnosticStream());
     }
     setShowDiagnostics(nextShowDiagnostics);
   }
@@ -1646,7 +1650,7 @@ export function PopupFrame({
         invalidateActivityRequests("twitch");
         setActivityStream(createActivityStream());
         setActivitySessions([]);
-        setDiagnosticStream(createActivityStream());
+        setDiagnosticStream(createDiagnosticStream());
         setShowDiagnostics(false);
         setPlatform("twitch");
         setPendingChangelogVersion(undefined);
