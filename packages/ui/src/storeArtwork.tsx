@@ -5,6 +5,9 @@ import { LurklootMark } from "./mark";
 import { isRtlLocale } from "@lurkloot/shared/i18n";
 import { PLATFORMS, type SupportedLocale } from "@lurkloot/shared/models";
 import { STORE_ARTWORK_COPY, type StoreArtworkCopy } from "./storeArtworkCopy";
+// Loaded with this chunk, never through styles.css: with its :has() rules in the
+// popup's stylesheet, every card opened or closed restyled the whole popup.
+import "./storeArtwork.css";
 
 export type StoreStory = keyof StoreArtworkCopy["stories"];
 
