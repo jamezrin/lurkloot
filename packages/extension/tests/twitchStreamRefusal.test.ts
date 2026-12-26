@@ -347,10 +347,10 @@ describe("a campaign whose channels are checked for it, while Twitch refuses bat
     vi.useFakeTimers({ toFake: ["Date"] });
     const twitch = fakeTwitch();
     for (const login of live) twitch.live.add(login);
-    const select = async () => {
+    const select = async (options?: CandidateSelectionOptions) => {
       const { channel } = await twitch
         .adapter({ strictCampaignAvailability: true })
-        .selectCandidateChannel(candidates(logins("a", 20)), campaign("a", []));
+        .selectCandidateChannel(candidates(logins("a", 20)), campaign("a", []), options);
       vi.setSystemTime(Date.now() + 60_000);
       return channel?.username;
     };
@@ -383,6 +383,33 @@ describe("a campaign whose channels are checked for it, while Twitch refuses bat
     twitch.forget();
     expect(await select()).toBe("a-2");
     expect(twitch.pages).toEqual(logins("a", 4));
+  });
+
+  // A flat reading or two still count as earning, which says nothing about the campaign.
+  it.each([
+    ["the single checks answer", false],
+    ["only the pages answer", true],
+  ])("goes on past a watched channel that does not offer it when %s", async (_name, pagesOnly) => {
+    const { twitch, select } = strict(["a-0", "a-2"]);
+    await select();
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    twitch.failBatch = REFUSED;
+    twitch.refuseSingles = pagesOnly;
+    twitch.offers = (login) => (login === "a-2" ? ["a"] : []);
+    expect(await select({ watched: { username: "a-0", earning: true } })).toBe("a-2");
+  });
+
+  it("asks about no other channel while the watched one's minutes confirm it", async () => {
+    const { twitch, select } = strict(["a-0", "a-2"]);
+    await select();
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    twitch.failBatch = REFUSED;
+    twitch.refuseSingles = true;
+    const { state } = twitch;
+    state.rememberProgressConfirmedAvailability("a-0-id", "a", state.availabilityRequestIdentity());
+    twitch.forget();
+    expect(await select({ watched: { username: "a-0", earning: true } })).toBe("a-0");
+    expect([twitch.singles, twitch.pages]).toEqual([["a-0"], ["a-0"]]);
   });
 });
 

@@ -3970,7 +3970,14 @@ export class TwitchAdapter implements PlatformAdapter {
       const last = () =>
         earning ? lastStreams.get(candidate.username, Number.POSITIVE_INFINITY) : recent(candidate);
       const settles = (check: ChannelCheck) => {
-        const willDo = watching ? earning : !strict || check.campaignMatches === true;
+        // A page does not say what a channel offers, but minutes that rose on it do.
+        const offers = () =>
+          check.campaignMatches
+          ?? this.discoveryState.hasProgressConfirmedAvailability(
+            check.candidate.channelId ?? "",
+            campaign?.id ?? "",
+          );
+        const willDo = (!watching || earning) && (!strict || offers());
         found ||= check.live && check.categoryMatches && willDo;
         checks.push(check);
       };

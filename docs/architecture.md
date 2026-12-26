@@ -260,7 +260,8 @@ are read as follows (`checkUnanswered`):
   seen live go first, and it stops at the first live one. The channels that said
   no wait 10 minutes, so the next refresh goes on further down the list. Where
   each channel is also checked for the campaign (`strictAvailabilityFor`), it
-  stops only at one known to offer it, and live channels wait 10 minutes too.
+  stops only at one known to offer it, the watched channel included, and live
+  channels wait 10 minutes too.
 - The rest keep their last answer for 10 minutes (`LAST_ANSWER_MAX_AGE_MS`), then
   they are left out. A channel that ended within that time costs the few checks
   it costs when a channel goes offline just after it was picked.
