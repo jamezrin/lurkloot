@@ -77,7 +77,7 @@ import {
 import type { ResolvedCompatibility, TwitchIdentity } from "../../compatibility/types";
 import { createTwitchHeartbeat } from "./heartbeat/factory";
 import { buildSpadeInput, SEND_SPADE_EVENTS_MUTATION } from "./heartbeat/gql-v1";
-import { HLS_POLL_INTERVAL_MS, safeHlsFailure } from "./heartbeat/hls";
+import { HLS_POLL_BUDGET_MS, HLS_POLL_INTERVAL_MS, safeHlsFailure } from "./heartbeat/hls";
 import type {
   TwitchHeartbeatContext,
   TwitchHeartbeatExchange,
@@ -4753,19 +4753,26 @@ export class TwitchAdapter implements PlatformAdapter {
 // strategy. The minute health tick resolves the live broadcast and viewer and
 // hands them to the strategy. A strategy that also works between ticks (HLS)
 // gets a 10-second poll with the context the last tick resolved, so the poll
-// adds no channel lookups. Stateless across channels except for the cached
+// adds no channel lookups. Such a watch also starts with one early poll, which
+// looks the broadcast up itself because the first tick is a minute away. Stateless across channels except for the cached
 // viewer id, so the controller can keep a single instance alive.
 class TwitchWatcher implements TablessWatchController {
   readonly platform = "twitch" as const;
   // Present only when the strategy polls between health ticks. The heartbeat
   // coordinator reads its presence to pick the watch job's period.
   readonly sustain?: () => Promise<void>;
+  readonly prime?: () => Promise<void>;
   private channel?: ChannelCandidate;
   private viewerUserId?: string;
   // What the last health tick resolved for the current channel and broadcast.
   // The poll between ticks reuses it; cleared when the channel goes offline,
   // changes or stops.
   private sustainContext?: TwitchHeartbeatContext;
+  // Set while that context comes from the early poll of a new watch and no
+  // health tick has replaced it yet.
+  private primedContext?: TwitchHeartbeatContext;
+  // The early poll's lookup. A health tick, a switch or a stop aborts it.
+  private priming?: AbortController;
   private pollTimer?: ReturnType<typeof setInterval>;
   // One strategy call at a time: they share the playlist and segment cache.
   // A health tick waits for a poll in progress; a poll skips while either runs.
@@ -4799,7 +4806,10 @@ class TwitchWatcher implements TablessWatchController {
         exchange: options.heartbeatExchange,
       });
     this.pollIntervalMs = options.heartbeatPollIntervalMs ?? HLS_POLL_INTERVAL_MS;
-    if (this.heartbeatStrategy.sustain) this.sustain = () => this.runSustain();
+    if (this.heartbeatStrategy.sustain) {
+      this.sustain = () => this.runSustain();
+      this.prime = () => this.runPrime();
+    }
   }
 
   // PlaybackAccessToken is an authenticated read, recovered like the watcher's
@@ -4828,8 +4838,9 @@ class TwitchWatcher implements TablessWatchController {
           override ?? integrityOverride,
         );
       // Watch mutations such as SendEvents must not be replayed after a
-      // partial send, so only the token read recovers.
-      if (operationName !== "PlaybackAccessToken") return send();
+      // partial send, so only the token read recovers. An early poll leaves the
+      // recovery to the health tick, so it never forces a refresh of its own.
+      if (operationName !== "PlaybackAccessToken" || this.primedContext) return send();
       return readWithIntegrityRetry(send, {
         ensureIntegrity: this.ensureIntegrity,
         credentials,
@@ -4875,12 +4886,25 @@ class TwitchWatcher implements TablessWatchController {
     this.generation += 1;
     this.healthFlight = undefined;
     this.sustainFlight = undefined;
+    this.cancelPriming();
+    this.dropPolledState();
+  }
+
+  private cancelPriming(): void {
+    this.priming?.abort();
+    this.priming = undefined;
+  }
+
+  private dropPolledState(): void {
     this.sustainContext = undefined;
+    this.primedContext = undefined;
     this.heartbeatStrategy.reset?.();
   }
 
   async tick(context: WatchContext): Promise<HeartbeatResult> {
     if (this.healthFlight) return this.healthFlight;
+    // This tick looks the same things up, so it does not wait for that.
+    this.cancelPriming();
     const generation = this.generation;
     const flight = (async () => {
       // A poll already running finishes first; this tick then does its own.
@@ -4906,14 +4930,21 @@ class TwitchWatcher implements TablessWatchController {
     if (!strategy.sustain || !context || this.healthFlight || this.sustainFlight) return;
     if (this.channel?.url !== context.channel.url) return;
     const flight = (async () => {
+      let failed = false;
       try {
         const result = await strategy.sustain?.(context);
+        failed = result?.ok === false;
         if (result && !result.ok && result.message && !result.message.endsWith("watch stopped")) {
           this.log("debug", result.message);
         }
       } catch (error) {
+        failed = true;
         this.log("debug", safeHlsFailure(error));
       }
+      // Before the first health tick a failure is not kept: a pending token
+      // retry or a stale playlist would fail that tick, which is one step
+      // towards the tab fallback. It starts from nothing instead.
+      if (failed && this.primedContext === context) this.dropPolledState();
     })();
     this.sustainFlight = flight;
     try {
@@ -4921,6 +4952,38 @@ class TwitchWatcher implements TablessWatchController {
     } finally {
       if (this.sustainFlight === flight) this.sustainFlight = undefined;
     }
+  }
+
+  // The early poll of a new watch. The minute event stays with the health
+  // ticks: it says a minute was watched, and asking for its credit takes one of
+  // the platform's two channels (#1272).
+  private async runPrime(): Promise<void> {
+    const channel = this.channel;
+    if (!channel || this.sustainContext || this.healthFlight || this.priming) return;
+    const lookup = new AbortController();
+    this.priming = lookup;
+    const timer = setTimeout(() => lookup.abort(), HLS_POLL_BUDGET_MS);
+    try {
+      const resolved = await this.resolveHeartbeat(
+        channel,
+        () => !lookup.signal.aborted,
+        lookup.signal,
+      );
+      if (lookup.signal.aborted || !("context" in resolved)) return;
+      this.primedContext = { ...resolved.context, mayCreditPoints: () => false };
+      this.sustainContext = this.primedContext;
+    } catch (error) {
+      if (!lookup.signal.aborted)
+        this.log(
+          "debug",
+          `Early poll of ${channel.username} left to the heartbeat: ${safeHlsFailure(error)}`,
+        );
+      return;
+    } finally {
+      clearTimeout(timer);
+      if (this.priming === lookup) this.priming = undefined;
+    }
+    await this.runSustain();
   }
 
   private armSegmentPoll(): void {
@@ -4952,7 +5015,27 @@ class TwitchWatcher implements TablessWatchController {
     if (!channel) return { ok: false, message: "Twitch tabless watcher has no channel" };
     if (context.userId) this.viewerUserId = context.userId;
     const current = () => this.generation === generation && this.channel?.url === channel.url;
+    const resolved = await this.resolveHeartbeat(channel, current);
+    if (!("context" in resolved)) {
+      if (resolved.live === false) {
+        this.sustainContext = undefined;
+        this.primedContext = undefined;
+      }
+      return resolved;
+    }
+    if (this.sustain) this.sustainContext = resolved.context;
+    this.primedContext = undefined;
+    return await this.heartbeatStrategy.tick(resolved.context);
+  }
 
+  // The live broadcast and the viewer, as the strategy needs them, or the
+  // heartbeat result when there is nothing to watch. A signal marks the early
+  // poll of a new watch, which leaves integrity recovery to the health tick.
+  private async resolveHeartbeat(
+    channel: ChannelCandidate,
+    current: () => boolean,
+    earlySignal?: AbortSignal,
+  ): Promise<{ context: TwitchHeartbeatContext } | HeartbeatResult> {
     // Public stream info (anonymous, like checkChannel) for a fresh broadcast id
     // and liveness; logged-in GQL without an integrity token would be rejected.
     const info = await this.gql<TwitchStreamInfoData>(
@@ -4962,13 +5045,13 @@ class TwitchWatcher implements TablessWatchController {
       STREAM_INFO_QUERY,
       "omit",
       this.diagnostics.emit,
+      earlySignal,
     );
     if (!current()) return { ok: false, live: true, message: "Twitch watch stopped" };
     const stream = info.data?.user?.stream;
     const channelId = info.data?.user?.id ?? channel.channelId;
     const broadcastId = stream?.id ?? channel.broadcastId;
     if (!stream || !channelId || !broadcastId) {
-      this.sustainContext = undefined;
       this.log(
         "debug",
         `Heartbeat skipped for ${channel.username}: channel offline or missing a broadcast id`,
@@ -4980,7 +5063,7 @@ class TwitchWatcher implements TablessWatchController {
       };
     }
 
-    const userId = await this.resolveUserId();
+    const userId = await this.resolveUserId(earlySignal);
     if (!current()) return { ok: false, live: true, message: "Twitch watch stopped" };
     if (!userId)
       return { ok: false, live: true, message: "Twitch did not return a logged-in user id" };
@@ -4990,47 +5073,49 @@ class TwitchWatcher implements TablessWatchController {
     );
 
     const { mayCreditPoints } = this;
-    const heartbeatContext: TwitchHeartbeatContext = {
-      channel,
-      broadcastId,
-      channelId,
-      userId,
-      gameId: stream.game?.id,
-      gameName: stream.game?.name,
-      ...(mayCreditPoints ? { mayCreditPoints: () => mayCreditPoints(channelId) } : {}),
+    return {
+      context: {
+        channel,
+        broadcastId,
+        channelId,
+        userId,
+        gameId: stream.game?.id,
+        gameName: stream.game?.name,
+        ...(mayCreditPoints ? { mayCreditPoints: () => mayCreditPoints(channelId) } : {}),
+      },
     };
-    if (this.sustain) this.sustainContext = heartbeatContext;
-    return await this.heartbeatStrategy.tick(heartbeatContext);
   }
 
-  private async resolveUserId(): Promise<string | undefined> {
+  private async resolveUserId(earlySignal?: AbortSignal): Promise<string | undefined> {
     if (this.viewerUserId) return this.viewerUserId;
+    const send = (integrityOverride?: TwitchIntegrity) =>
+      this.gql<{ currentUser?: { id?: string } }>(
+        "CurrentUser",
+        "",
+        {},
+        CURRENT_USER_QUERY,
+        undefined,
+        this.diagnostics.emit,
+        earlySignal,
+        integrityOverride,
+      );
     try {
       // Bounded to one forced refresh and one identical replay, like the
       // adapter's safe authenticated reads.
-      const response = await readWithIntegrityRetry(
-        (integrityOverride) =>
-          this.gql<{ currentUser?: { id?: string } }>(
-            "CurrentUser",
-            "",
-            {},
-            CURRENT_USER_QUERY,
-            undefined,
-            this.diagnostics.emit,
-            undefined,
-            integrityOverride,
-          ),
-        {
-          ensureIntegrity: this.ensureIntegrity,
-          onRetry: () =>
-            this.log(
-              "debug",
-              "Twitch viewer id lookup was rejected for integrity; refreshing the token and retrying once",
-            ),
-        },
-      );
+      const response = earlySignal
+        ? await send()
+        : await readWithIntegrityRetry(send, {
+            ensureIntegrity: this.ensureIntegrity,
+            onRetry: () =>
+              this.log(
+                "debug",
+                "Twitch viewer id lookup was rejected for integrity; refreshing the token and retrying once",
+              ),
+          });
       this.viewerUserId = response.data?.currentUser?.id;
     } catch (error) {
+      // The first health tick asks again and reports what it finds.
+      if (earlySignal) return undefined;
       // Leave unresolved; tick() reports the missing-user case to the scheduler.
       const message = errorMessage(error);
       this.log("warn", `Could not resolve the Twitch viewer id for tabless watching: ${message}`);
