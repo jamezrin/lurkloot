@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBackgroundController } from "@lurkloot/core/controller";
-import { PLATFORMS, type DropCampaign, type Platform } from "@lurkloot/shared/models";
+import {
+  createTabRegistry,
+  forgetOpeningWatchTab,
+  noteOpeningWatchTab,
+} from "@lurkloot/core/tabRegistry";
+import {
+  PLATFORMS,
+  type DropCampaign,
+  type Platform,
+  type WatchSession,
+} from "@lurkloot/shared/models";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import { DEFAULT_SETTINGS, isFarmingActive } from "@lurkloot/shared/settings";
 import {
@@ -1124,14 +1134,59 @@ describe("background controller", () => {
         { type: "getPlaybackControl", platform: "twitch" },
         { tab: { id: 10 } },
       ),
-    ).resolves.toEqual({ managed: true, keepVideosUnmuted: true });
+    ).resolves.toMatchObject({ managed: true, keepVideosUnmuted: true });
 
     await expect(
       env.controller.handleMessage(
         { type: "getPlaybackControl", platform: "twitch" },
         { tab: { id: 999 } },
       ),
-    ).resolves.toEqual({ managed: false, keepVideosUnmuted: true });
+    ).resolves.toMatchObject({ managed: false, keepVideosUnmuted: true });
+  });
+
+  // The farming tab's quality follows this, so a wrong yes changes a tab of the user's.
+  it("tells a tab whether Lurkloot opened it, also before a session holds it", async () => {
+    const env = harness(farming(DEFAULT_SETTINGS));
+    const registry = createTabRegistry();
+    const ports = hostPortsFromMocks(env.deps);
+    ports.tabRegistry = registry;
+    let session: WatchSession = { platform: "kick", status: "idle", offlineChecks: 0 };
+    ports.storage.loadPlaybackSession = vi.fn(async () => session);
+    const controller = createBackgroundController(ports);
+    const ask = (id?: number, platform: Platform = "kick") =>
+      controller.handleMessage(
+        { type: "getPlaybackControl", platform },
+        id == null ? {} : { tab: { id } },
+      );
+
+    // The first load of a new tab: the tick that opened it has not committed.
+    noteOpeningWatchTab(registry, {
+      platform: "kick",
+      tabId: 42,
+      channelUrl: "https://kick.com/creator",
+      ownedByExtension: true,
+    });
+    await expect(ask(42)).resolves.toMatchObject({ managed: false, ownTab: true });
+    await expect(ask(43)).resolves.toMatchObject({ managed: false, ownTab: false });
+    await expect(ask()).resolves.toMatchObject({ managed: false, ownTab: false });
+    await expect(ask(42, "twitch")).resolves.toMatchObject({ ownTab: false });
+
+    forgetOpeningWatchTab(registry, 42);
+    session = { ...session, status: "watching", tabId: 42, tabManagedByExtension: true };
+    await expect(ask(42)).resolves.toMatchObject({ managed: true, ownTab: true });
+    // Farming borrowed a tab of the user's.
+    session = { ...session, tabManagedByExtension: false };
+    await expect(ask(42)).resolves.toMatchObject({ managed: true, ownTab: false });
+    // Farming went on tablessly, or stopped, and left the tab open.
+    session = { ...session, tabManagedByExtension: true, watchMode: "tabless" };
+    await expect(ask(42)).resolves.toMatchObject({ managed: false, ownTab: false });
+    session = { ...session, watchMode: undefined, status: "idle" };
+    await expect(ask(42)).resolves.toMatchObject({ managed: false, ownTab: false });
+
+    registry.frontedWatchTabs.set("kick", 42);
+    await expect(ask(42)).resolves.toMatchObject({ broughtToFront: true });
+    await expect(ask(43)).resolves.toMatchObject({ broughtToFront: false });
+    await expect(ask()).resolves.toMatchObject({ broughtToFront: false });
   });
 
   it("passes the playback control setting to managed watch tabs", async () => {
@@ -1147,7 +1202,7 @@ describe("background controller", () => {
         { type: "getPlaybackControl", platform: "twitch" },
         { tab: { id: 10 } },
       ),
-    ).resolves.toEqual({ managed: true, keepVideosUnmuted: false });
+    ).resolves.toMatchObject({ managed: true, keepVideosUnmuted: false });
   });
 
   it("defaults playback control on when stored settings are missing the advanced flag", async () => {
@@ -1171,7 +1226,7 @@ describe("background controller", () => {
         { type: "getPlaybackControl", platform: "twitch" },
         { tab: { id: 10 } },
       ),
-    ).resolves.toEqual({ managed: true, keepVideosUnmuted: true });
+    ).resolves.toMatchObject({ managed: true, keepVideosUnmuted: true });
   });
 
   it("pauses the platform when the user closes the active managed farming tab", async () => {

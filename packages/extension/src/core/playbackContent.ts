@@ -78,9 +78,14 @@ async function controlPlaybackAndReport(platform: Platform): Promise<void> {
       type: "getPlaybackControl",
       platform,
     })
-    .catch((): PlaybackControl => ({ managed: false, keepVideosUnmuted: false }))) as
-    | PlaybackControl
-    | undefined;
+    .catch(
+      (): PlaybackControl => ({
+        managed: false,
+        keepVideosUnmuted: false,
+        ownTab: false,
+        broughtToFront: false,
+      }),
+    )) as PlaybackControl | undefined;
 
   // Signal the MAIN-world keep-alive script (see keepAliveContent.ts) whether
   // this is the managed watch tab, so it only spoofs visibility while farming.

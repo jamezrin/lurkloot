@@ -2233,6 +2233,8 @@ The extension's dispatcher checks the sender before any handler runs. `src/core/
 
 `getPlaybackControl` is intentionally gated in the background controller. A content script may only control page video elements when its sender tab is the current watch tab for that platform. This prevents normal user-opened Twitch/Kick tabs from being modified.
 
+Its answer also says whether Lurkloot opened the asking tab itself (`ownTab`) and whether Lurkloot is what has it in front right now (`broughtToFront`). `ownTab` is true from the opening registry on, so it already holds on a new tab's first load, before the tick commits the session and `managed` turns true. It is never true for a tab of the user's that farming borrowed. `broughtToFront` comes from `frontedWatchTabs` in the tab registry, which playback priming and ad focus set only when the tab was not in front already. `isUnattended` (`src/core/unattendedTab.ts`) combines the two with the page's own visibility: a farming page that plays for nobody. A background that does not answer counts as attended. So does a page the user clicked or typed in, until its next load, and one whose video plays in picture-in-picture, which Firefox does not report to pages.
+
 ## Settings Model
 
 `mergeSettings` in `@lurkloot/shared/settings` is the source of truth for defaults and persisted-setting normalization. It fills missing keys from `DEFAULT_SETTINGS`, clamps numeric values, normalizes channel/category/campaign lists, and removes duplicate list entries. Legacy shapes are handled beforehand by the migration registry (see [Settings Migrations](#settings-migrations)); the legacy inputs it still reads are `idleWatchlistFallbackOnly`, which decides `watchSourcePriority` for a platform block without one, and the pre-schema-10 watchlist keys it falls back to.
@@ -3918,6 +3920,12 @@ Every five seconds, and after visibility/focus/player mutations, the content scr
 The scheduler treats playback as healthy when recent telemetry shows at least one video and at least one playing video — muted or not, since the browser may keep a background video muted. The browser tab can still be muted; the platform-visible page video state is intentionally separate from browser tab audio output.
 
 Repeated offline, category mismatch, unhealthy playback checks, or unhealthy tabless heartbeats cause the scheduler to switch channels or fall back according to `offlineRetryLimit`. An offline check that a Twitch `stream-down` push agrees with switches at once (`ChannelCheck.offlineConfirmed`), as does the second in a row on a watched channel the game directory does not name ([Discovery work](#discovery-work)).
+
+### Farming tab quality
+
+A farming tab plays a stream for nobody, so it asks for the lowest quality while it is unattended (`isUnattended`, see [Runtime Messages](#runtime-messages)). Each platform does this in its own module, and a tab that Lurkloot does not own is never changed.
+
+The platforms' localStorage keys are shared with the user's own tabs and are never written.
 
 ## Toolbar Status
 

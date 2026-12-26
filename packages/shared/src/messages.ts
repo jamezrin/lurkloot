@@ -212,6 +212,13 @@ export interface CategorySearchResult {
 export interface PlaybackControl {
   managed: boolean;
   keepVideosUnmuted: boolean;
+  // Lurkloot opened this tab itself to farm in it, from the moment it exists:
+  // before a session is committed for it, unlike `managed`, and never for a tab
+  // of the user's that farming only borrowed.
+  ownTab: boolean;
+  // Lurkloot itself has this tab in front right now (playback priming, an ad),
+  // so a visible page does not mean the user is looking at it.
+  broughtToFront: boolean;
 }
 
 export interface ActivityQuery {

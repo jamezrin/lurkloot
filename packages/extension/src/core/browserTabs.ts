@@ -316,7 +316,7 @@ export async function openPinnedMutedTabWithBrowser(
           // Playback is healthy, so the budget has served its purpose.
           resetPlaybackPriming(registry, channel.platform);
         } else if (tabOptions.keepVideosUnmuted) {
-          await maybePrimeTabPlayback(registry, browserApi, tab.id, channel, emit);
+          await maybePrimeTabPlayback(registry, browserApi, tab.id, tab.active, channel, emit);
         }
         diagnostic(
           emit,
@@ -366,7 +366,7 @@ export async function openPinnedMutedTabWithBrowser(
           // Playback is healthy, so the budget has served its purpose.
           resetPlaybackPriming(registry, channel.platform);
         } else if (tabOptions.keepVideosUnmuted) {
-          await maybePrimeTabPlayback(registry, browserApi, tab.id, channel, emit);
+          await maybePrimeTabPlayback(registry, browserApi, tab.id, tab.active, channel, emit);
         }
         diagnostic(
           emit,
@@ -444,7 +444,7 @@ export async function openPinnedMutedTabWithBrowser(
     if (tabOptions.keepVideosUnmuted) {
       // Deliberately no reset here: a replacement tab for the same failing channel
       // keeps spending the same budget, or the cap never engages under tab churn.
-      await maybePrimeTabPlayback(registry, browserApi, tab.id, channel, emit);
+      await maybePrimeTabPlayback(registry, browserApi, tab.id, false, channel, emit);
     }
     tabOptions.signal?.throwIfAborted();
   } catch (error) {
@@ -553,6 +553,7 @@ async function maybePrimeTabPlayback(
   registry: TabRegistry,
   browserApi: BrowserTabApi,
   tabId: number,
+  alreadyInFront: boolean | undefined,
   channel: ChannelCandidate,
   emit: EventEmitter,
   now: number = Date.now(),
@@ -591,24 +592,32 @@ async function maybePrimeTabPlayback(
     attempts: state.attempts + 1,
     lastAttemptAt: now,
   });
-  await primeTabPlayback(browserApi, tabId, platform, emit);
+  await primeTabPlayback(registry, browserApi, tabId, alreadyInFront, platform, emit);
 }
 
 async function primeTabPlayback(
+  registry: TabRegistry,
   browserApi: BrowserTabApi,
   tabId: number,
-  platform: Platform | undefined,
+  alreadyInFront: boolean | undefined,
+  platform: Platform,
   emit: EventEmitter,
 ): Promise<void> {
   const [previousActive] = await browserApi.tabs.query({ active: true, currentWindow: true });
   const previousActiveId = previousActive?.id;
 
   diagnostic(emit, "debug", `Priming playback on watch tab ${tabId}`, platform);
-  await browserApi.tabs.update(tabId, { active: true });
-  await wait(playbackPrimeRestoreDelayMs());
+  // The user can have it in front already, also in another window.
+  if (!alreadyInFront && previousActiveId !== tabId) registry.frontedWatchTabs.set(platform, tabId);
+  try {
+    await browserApi.tabs.update(tabId, { active: true });
+    await wait(playbackPrimeRestoreDelayMs());
 
-  if (previousActiveId != null && previousActiveId !== tabId) {
-    await browserApi.tabs.update(previousActiveId, { active: true });
+    if (previousActiveId != null && previousActiveId !== tabId) {
+      await browserApi.tabs.update(previousActiveId, { active: true });
+    }
+  } finally {
+    registry.frontedWatchTabs.delete(platform);
   }
 }
 
@@ -776,6 +785,7 @@ export async function applyAdFocusWithBrowser(
   if (tab?.active === true && !needsWindowFocus) return;
 
   if (tab?.active !== true) {
+    registry.frontedWatchTabs.set(platform, tabId);
     await browserApi.tabs.update(tabId, { active: true });
   }
   if (needsWindowFocus && tab?.windowId != null) {
@@ -802,7 +812,9 @@ async function releaseAdFocus(
   watchTabId: number | undefined,
   emit: EventEmitter,
 ): Promise<void> {
-  if (!registry.adFocusHolds.delete(platform) || registry.adFocusHolds.size > 0) return;
+  if (!registry.adFocusHolds.delete(platform)) return;
+  registry.frontedWatchTabs.delete(platform);
+  if (registry.adFocusHolds.size > 0) return;
 
   const restore = registry.previousFocus;
   registry.previousFocus = undefined;

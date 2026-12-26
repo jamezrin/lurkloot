@@ -138,10 +138,15 @@ describe("storage cache", () => {
     });
     const next = await loadState();
     next.sessions.twitch = { ...next.sessions.twitch, status: "watching", tabId: 42 };
+    next.sessions.twitch.tabManagedByExtension = true;
     const saving = saveState(next);
     const reading = loadPlaybackSession("twitch");
     await saving;
-    expect(await reading).toEqual({ status: "watching", tabId: 42 });
+    expect(await reading).toEqual({
+      status: "watching",
+      tabId: 42,
+      tabManagedByExtension: true,
+    });
     const clone = vi.spyOn(globalThis, "structuredClone");
     try {
       const session = await loadPlaybackSession("twitch");
