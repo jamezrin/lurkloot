@@ -218,12 +218,15 @@ const poll: RuntimeMessage = { type: "getSnapshot" };
 
 async function live(seed: number, tags: boolean) {
   const random = randomFrom(seed);
+  // How often these are drawn depends on timing, so they are kept out of `random`,
+  // which plans the steps.
+  const network = randomFrom(seed + 1_000);
   const world = createWorld();
   await world.restart();
   let badness = 0;
   const bad = () => {
-    if (random.next() >= badness) return undefined;
-    return random.pick(["late", "late", "late", "unsent", "unanswered", "cut"] as const);
+    if (network.next() >= badness) return undefined;
+    return network.pick(["late", "late", "late", "unsent", "unanswered", "cut"] as const);
   };
   const tabs = [openTab(world, { tags, bad }), openTab(world, { tags, bad })];
 
@@ -307,8 +310,8 @@ async function live(seed: number, tags: boolean) {
     void Promise.all(running).then(() => (open = false));
     while (open) {
       await new Promise((resolve) => setTimeout(resolve, 1));
-      const { late } = random.pick(tabs);
-      late.splice(Math.floor(random.next() * late.length), 1)[0]?.();
+      const { late } = network.pick(tabs);
+      late.splice(Math.floor(network.next() * late.length), 1)[0]?.();
     }
     startEngine?.();
     badness = 0;
