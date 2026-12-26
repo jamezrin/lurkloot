@@ -38,7 +38,14 @@ const SESSION_PLATFORM_INDEX = "platform_startedAt";
 const CATEGORY_INDEX = "category_at_id";
 const PLATFORM_CATEGORY_INDEX = "platform_category_at_id";
 const LAST_PRUNED_AT = "lastPrunedAt";
+const PRUNE_ATTEMPTED_AT = "pruneAttemptedAt";
 const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1_000;
+// How long a prune that failed, or that the browser cut off by stopping the
+// worker, waits for its next try. Without it every append would start another.
+const PRUNE_RETRY_MS = 60 * 60 * 1_000;
+// The categories retention applies to, in index order. Rows of any other
+// category, such as one a newer version stored, are never pruned.
+const PRUNED_CATEGORIES = ["activity", "diagnostic"] as const satisfies readonly EventCategory[];
 
 type MetaRecord = { key: string; value: string };
 
@@ -61,6 +68,86 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
 
 function categoryRange(category: EventCategory): IDBKeyRange {
   return IDBKeyRange.bound([category], [category, []]);
+}
+
+// Whether a recorded time is at least `ageMs` ago, or missing.
+function isOlderThan(record: MetaRecord | undefined, ageMs: number, now: number): boolean {
+  const at = record ? Date.parse(record.value) : Number.NaN;
+  return !Number.isFinite(at) || now - at >= ageMs;
+}
+
+// The newest rows of an index range, up to the record budget: their ids, and
+// the index key of the oldest one.
+function newestRows(
+  index: IDBIndex,
+  range: IDBKeyRange,
+): Promise<{ ids: IDBValidKey[]; oldest: IDBValidKey | undefined }> {
+  return new Promise((resolve, reject) => {
+    const ids: IDBValidKey[] = [];
+    let oldest: IDBValidKey | undefined;
+    const request = index.openKeyCursor(range, "prev");
+    request.onerror = () => reject(request.error ?? new Error("Could not read activity keys"));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor || ids.length === MAX_ACTIVITY_RECORDS_PER_CATEGORY) {
+        resolve({ ids, oldest });
+        return;
+      }
+      ids.push(cursor.primaryKey);
+      oldest = cursor.key;
+      cursor.continue();
+    };
+  });
+}
+
+// Deletes the rows retention drops: in each pruned category, those past its
+// cutoff and those beyond its newest records. Farming waits for the prune and a
+// day of diagnostics is tens of thousands of rows, so this reads only the ids of
+// the rows that stay and deletes the gaps between them as ranges. When no more
+// rows go than stay, it deletes those by id instead, so it never takes more
+// deletes than there are rows to drop.
+//
+// The index lists the rows that stay, so ids may sort in any order. A row it
+// does not list would go with its gap, but every row is stored with a category
+// and a time. No row can appear in a gap meanwhile: the reads and the deletes
+// share one readwrite transaction.
+async function deleteDroppedEvents(store: IDBObjectStore, now: number): Promise<void> {
+  const index = store.index(CATEGORY_INDEX);
+  const idsIn = (range: IDBKeyRange, limit?: number) =>
+    requestResult(index.getAllKeys(range, limit));
+  const keptIds: IDBValidKey[][] = [];
+  const droppedRanges: IDBKeyRange[] = [];
+  // Where the index has not been read yet. An empty array sorts before every key.
+  let unread: IDBValidKey = [];
+  for (const category of PRUNED_CATEGORIES) {
+    const start = [category];
+    const end = [category, []];
+    const cutoff = [category, activityRetentionCutoff(category, now), ""];
+    const newest = await newestRows(index, IDBKeyRange.bound(cutoff, end));
+    keptIds.push(await idsIn(IDBKeyRange.bound(unread, start, true, true)), newest.ids);
+    droppedRanges.push(
+      IDBKeyRange.bound(start, newest.oldest ?? end, false, newest.oldest !== undefined),
+    );
+    unread = end;
+  }
+  keptIds.push(await idsIn(IDBKeyRange.lowerBound(unread, true)));
+  const kept = keptIds.flat();
+
+  const dropped = (
+    await Promise.all(droppedRanges.map((range) => idsIn(range, kept.length + 1)))
+  ).flat();
+  if (dropped.length <= kept.length) {
+    for (const id of dropped) store.delete(id);
+    return;
+  }
+  kept.sort((left, right) => indexedDB.cmp(left, right));
+  // -Infinity sorts before every id.
+  let previous: IDBValidKey = Number.NEGATIVE_INFINITY;
+  for (const id of kept) {
+    store.delete(IDBKeyRange.bound(previous, id, true, true));
+    previous = id;
+  }
+  store.delete(IDBKeyRange.lowerBound(previous, true));
 }
 
 export interface ActivityRepository {
@@ -373,28 +460,37 @@ class IndexedDbActivityRepository implements ActivityRepository {
     if (this.prunePromise) return this.prunePromise;
     const database = await this.open();
     const transaction = database.transaction(META_STORE, "readonly");
-    const record = (await requestResult(transaction.objectStore(META_STORE).get(LAST_PRUNED_AT))) as
-      | MetaRecord
-      | undefined;
+    const store = transaction.objectStore(META_STORE);
+    const [pruned, attempted] = await Promise.all([
+      requestResult<MetaRecord | undefined>(store.get(LAST_PRUNED_AT)),
+      requestResult<MetaRecord | undefined>(store.get(PRUNE_ATTEMPTED_AT)),
+    ]);
     await transactionDone(transaction);
-    const lastPrunedAt = record ? Date.parse(record.value) : Number.NaN;
-    if (!Number.isFinite(lastPrunedAt) || Date.now() - lastPrunedAt >= PRUNE_INTERVAL_MS) {
+    const now = Date.now();
+    if (isOlderThan(pruned, PRUNE_INTERVAL_MS, now) && isOlderThan(attempted, PRUNE_RETRY_MS, now))
       await this.prune();
-    }
   }
 
   private async pruneNow(): Promise<void> {
-    for (const category of ["activity", "diagnostic"] as const) {
-      const cutoff = activityRetentionCutoff(category, Date.now());
-      await this.deleteExpired(category, cutoff);
-      await this.deleteExcess(category);
-    }
+    // With storage full this write fails while deletes still work, and the prune
+    // is what frees space.
+    await this.recordTime(PRUNE_ATTEMPTED_AT).catch(() => undefined);
+    const database = await this.open();
+    const transaction = database.transaction(EVENT_STORE, "readwrite");
+    await Promise.all([
+      transactionDone(transaction),
+      deleteDroppedEvents(transaction.objectStore(EVENT_STORE), Date.now()),
+    ]);
     await this.deleteEndedSessions(activityRetentionCutoff("activity", Date.now()));
+    await this.recordTime(LAST_PRUNED_AT);
+  }
+
+  private async recordTime(key: string): Promise<void> {
     const database = await this.open();
     const transaction = database.transaction(META_STORE, "readwrite");
     transaction
       .objectStore(META_STORE)
-      .put({ key: LAST_PRUNED_AT, value: new Date().toISOString() } satisfies MetaRecord);
+      .put({ key, value: new Date().toISOString() } satisfies MetaRecord);
     await transactionDone(transaction);
   }
 
@@ -412,47 +508,6 @@ class IndexedDbActivityRepository implements ActivityRepository {
       cursor.continue();
     };
     await transactionDone(transaction);
-  }
-
-  private async deleteExpired(category: EventCategory, cutoff: string): Promise<void> {
-    const database = await this.open();
-    const transaction = database.transaction(EVENT_STORE, "readwrite");
-    const store = transaction.objectStore(EVENT_STORE);
-    const range = IDBKeyRange.bound([category], [category, cutoff, ""], false, true);
-    const request = store.index(CATEGORY_INDEX).openKeyCursor(range);
-    request.onsuccess = () => {
-      const cursor = request.result;
-      if (!cursor) return;
-      store.delete(cursor.primaryKey);
-      cursor.continue();
-    };
-    await transactionDone(transaction);
-  }
-
-  private async deleteExcess(category: EventCategory): Promise<void> {
-    const database = await this.open();
-    const countTransaction = database.transaction(EVENT_STORE, "readonly");
-    const count = await requestResult(
-      countTransaction
-        .objectStore(EVENT_STORE)
-        .index(CATEGORY_INDEX)
-        .count(categoryRange(category)),
-    );
-    await transactionDone(countTransaction);
-    let excess = count - MAX_ACTIVITY_RECORDS_PER_CATEGORY;
-    if (excess <= 0) return;
-
-    const deleteTransaction = database.transaction(EVENT_STORE, "readwrite");
-    const store = deleteTransaction.objectStore(EVENT_STORE);
-    const request = store.index(CATEGORY_INDEX).openKeyCursor(categoryRange(category), "next");
-    request.onsuccess = () => {
-      const cursor = request.result;
-      if (!cursor || excess <= 0) return;
-      store.delete(cursor.primaryKey);
-      excess -= 1;
-      cursor.continue();
-    };
-    await transactionDone(deleteTransaction);
   }
 
   close(): void {

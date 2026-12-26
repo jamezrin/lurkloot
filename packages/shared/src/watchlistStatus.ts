@@ -57,16 +57,18 @@ export function freshWatchlistStatus(
   return now - fetchedAt < WATCHLIST_STATUS_MAX_AGE_MS ? entry.status : undefined;
 }
 
-// When the earliest live answer in the poll stops being fresh, or undefined
-// when none is live and fresh. Lets a view that may not re-render on its own
-// (an unchanged snapshot keeps its identity) take a live badge down on time.
+// When the earliest answer in the poll that shows a badge (live, or no such
+// channel) stops being fresh, or undefined when there is none. Lets a view that
+// may not re-render on its own (an unchanged snapshot keeps its identity) take
+// the badge down on time.
 export function nextWatchlistStatusExpiry(
   poll: WatchlistStatusPoll | undefined,
   now: number,
 ): number | undefined {
   let next: number | undefined;
   for (const entry of Object.values(poll?.channels ?? {})) {
-    if (!freshWatchlistStatus(entry, now)?.live) continue;
+    const status = freshWatchlistStatus(entry, now);
+    if (!status?.live && !status?.notFound) continue;
     const expiry = Date.parse(entry.fetchedAt ?? "") + WATCHLIST_STATUS_MAX_AGE_MS;
     if (next === undefined || expiry < next) next = expiry;
   }

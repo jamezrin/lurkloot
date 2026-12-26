@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1 já está na lista."
   },
+  "watchlistNotFound": {
+    "message": "Não encontrado"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Não há nenhum canal com este nome. Confira a grafia ou remova-o da lista."
+  },
   "watchlistOrderTitle": {
     "message": "Ordem de exibição"
   },

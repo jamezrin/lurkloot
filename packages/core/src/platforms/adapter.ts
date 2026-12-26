@@ -37,6 +37,7 @@ export function watchlistStatusFromCheck(check: ChannelCheck): WatchlistChannelS
   if (!check.live)
     return {
       live: false,
+      ...(check.notFound ? { notFound: true as const } : {}),
       ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
       ...(imageUrl ? { imageUrl } : {}),
     };

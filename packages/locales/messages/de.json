@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1 ist bereits auf der Liste."
   },
+  "watchlistNotFound": {
+    "message": "Nicht gefunden"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Es gibt keinen Kanal mit diesem Namen. Prüfe die Schreibweise oder entferne ihn von der Liste."
+  },
   "watchlistOrderTitle": {
     "message": "Reihenfolge"
   },

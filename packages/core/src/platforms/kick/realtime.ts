@@ -1,7 +1,11 @@
 import type { DiagnosticEvent } from "@lurkloot/shared/events";
 import { PendingDiscoverySignalDiagnostics } from "../../core/discoverySignals";
 import { SafeFetchError } from "../../core/fetchError";
-import type { WebSocketFactory, WebSocketLike } from "../../core/webSocket";
+import {
+  STABLE_CONNECTION_MS,
+  type WebSocketFactory,
+  type WebSocketLike,
+} from "../../core/webSocket";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { asRecord } from "@lurkloot/shared/records";
 
@@ -19,8 +23,6 @@ export const KICK_PUSHER_SOCKET_URL =
 
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 60_000;
-// A connection that stays up this long resets the backoff.
-const STABLE_CONNECTION_MS = 60_000;
 // Consecutive failed attempts before the connection warns that it is down.
 const FAILURES_BEFORE_WARNING = 4;
 // Centrifugo pings every `ping` seconds; its own clients allow 10 s of delay.

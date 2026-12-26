@@ -63,11 +63,20 @@ export interface TablessWatchController {
   tick(context: WatchContext): Promise<HeartbeatResult>;
   // One watch poll that does not commit minute health. The watch alarm calls
   // this when it wakes before the heartbeat is due, so a suspended runtime
-  // still requests new segments. It reuses what the last heartbeat resolved
-  // and does no channel lookup of its own. Watchers with nothing to do between
-  // health commits omit it; while a published watcher has it, the watch job
-  // runs every 30 seconds instead of every minute.
+  // still requests new segments. It reuses what the last heartbeat (or
+  // `prime`) resolved and does no channel lookup of its own. Watchers with
+  // nothing to do between health commits omit it; while a published watcher has
+  // it, the watch job runs every 30 seconds instead of every minute.
   sustain?(): Promise<void>;
+  // One watch poll for a watch that just started, whose first heartbeat is a
+  // minute away. The coordinator asks for it once, after it published a new
+  // context, and does not wait for it. It commits no health and credits no
+  // channel points, and a poll that fails leaves the watcher as `start` did, so
+  // the first heartbeat finds nothing of it. A heartbeat, a switch and a stop
+  // supersede it. Only watchers with `sustain` have it: Kick's `start` already
+  // connects, and a strategy that sends one event per minute has nothing to
+  // send before the first minute has passed.
+  prime?(): Promise<void>;
   // Transfer diagnostics emitted by persistent callbacks/timers since the last
   // controller operation. Draining is destructive and preserves causal order.
   drainEvents(): DiagnosticEvent[];
