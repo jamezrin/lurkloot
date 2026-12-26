@@ -299,6 +299,10 @@ export interface PopupAdapter extends PreferenceStore {
   // chooses the account (PopupWindowFrame.selection) also gets that one with the
   // messages that read its history.
   send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T>;
+  // Optional: every snapshot and activity read ends by itself, since the host sends
+  // one again that gets no answer. Only then does a poll wait for the last one: on
+  // a host that cannot promise it, one lost answer would end the polling.
+  readsAlwaysEnd?: true;
   // For a host that chooses the account: what it last heard of the accounts shown
   // now, without asking. `accountKeys` leaves out one it heard nothing of yet.
   knownSnapshot?(): RuntimeSnapshot;

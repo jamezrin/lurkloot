@@ -99,9 +99,10 @@ export function createAuthApi(client: ControlPlaneClient) {
   let switching: Promise<void> | undefined;
   let leftovers = NO_ACCOUNTS;
 
+  const listRead = { patience: {} };
   const accounts = async (): Promise<AccountsAnswer> => {
     const request = ++requested;
-    let answer = await client.request<AccountsAnswer>("GET", "/v1/accounts");
+    let answer = await client.request<AccountsAnswer>("GET", "/v1/accounts", undefined, listRead);
     for (const [key, { login, asOf }] of deviceLogins)
       if (request <= asOf) answer = withDeviceLogin(answer, key, login);
     if (request > newest) {

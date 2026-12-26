@@ -4,7 +4,7 @@ import type { AccountKeys, RuntimeMessage } from "@lurkloot/shared/messages";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import { createAccountRouter, isSnapshot } from "./accountRouting";
 import type { AppPreferences } from "./preferences";
-import type { ControlPlaneClient } from "./api";
+import type { ControlPlaneClient, RepeatedRead } from "./api";
 import type { AuthApi } from "./auth";
 import type { ViewedAccounts } from "./viewedAccount";
 
@@ -43,6 +43,30 @@ export interface HttpPopupAdapterOptions {
   onLanguageChange?(language: LanguageOverride): void;
 }
 
+/** Posts a message to one account's engine. What the app asks every few seconds is
+ * a repeated read (api.ts): one that gets no answer is sent again, and of a snapshot,
+ * which mostly repeats the last one, serve sends only what the app does not hold. */
+export function createAccountPost(client: ControlPlaneClient) {
+  const snapshots = new Map<string, RepeatedRead<MessageAnswer<unknown>>>();
+  const activity = { getActivity: { patience: {} }, getActivitySessions: { patience: {} } };
+  const readFor = (
+    accountId: string,
+    { type }: RuntimeMessage,
+  ): RepeatedRead<MessageAnswer<unknown>> | undefined => {
+    if (type === "getActivity" || type === "getActivitySessions") return activity[type];
+    if (type !== "getSnapshot") return undefined;
+    const read = snapshots.get(accountId) ?? { patience: {}, single: true };
+    snapshots.set(accountId, read);
+    return read;
+  };
+  return async <T>(accountId: string, message: RuntimeMessage): Promise<T> => {
+    const path = `/v1/accounts/${encodeURIComponent(accountId)}/messages`;
+    const read = readFor(accountId, message);
+    const answer = await client.request<MessageAnswer<unknown>>("POST", path, message, read);
+    return answer.result as T;
+  };
+}
+
 /** The popup's adapter over `lurkloot serve`'s control plane.
  *
  * `send` posts the popup's own RuntimeMessage to the accounts it is about
@@ -75,10 +99,7 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
   const router = createAccountRouter({
     accounts: options.accounts.knownAccounts,
     viewed: options.viewed,
-    post: async <T>(accountId: string, message: RuntimeMessage) => {
-      const path = `/v1/accounts/${encodeURIComponent(accountId)}/messages`;
-      return (await client.request<MessageAnswer<T>>("POST", path, message)).result;
-    },
+    post: createAccountPost(client),
   });
 
   const post = async <T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> => {
@@ -99,6 +120,7 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
     reviewStore: null,
     // The authenticated control-plane toggle is the opt-in on this host.
     requestTwitchExtensionPermission: async () => true,
+    readsAlwaysEnd: true,
     async send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> {
       if (message.type === "saveSettings" && "languageOverride" in message.settingsPatch) {
         const { languageOverride, ...rest } = message.settingsPatch;
