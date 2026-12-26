@@ -890,6 +890,19 @@ describe("the broadcast a watcher goes on with while Twitch refuses its check", 
     await expect(tick()).rejects.toThrow("429");
   });
 
+  it("is dropped by such a push when the account changes before the answer arrives", async () => {
+    const { twitch, later, select, tick } = await setup();
+    later(1);
+    twitch.failBatch = REFUSED;
+    twitch.meanwhile = () => {
+      streamDown(twitch)();
+      twitch.state.setAuthenticatedUser("another-viewer");
+    };
+    await select();
+    twitch.refuseSingles = true;
+    await expect(tick()).rejects.toThrow("429");
+  });
+
   it("is dropped by a stream-down push while the watcher's own check is on its way", async () => {
     const { twitch, tick } = await setup();
     twitch.meanwhile = streamDown(twitch);

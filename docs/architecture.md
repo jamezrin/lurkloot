@@ -272,10 +272,13 @@ are read as follows (`checkUnanswered`):
   while any campaign has a channel that can start, in the ranked prefix the first
   tick may start from as well.
 
-`LastStreams` holds these answers. Every answer is written to it, offline and
-missing channels included, through `TwitchDiscoveryState.rememberStream`, which
-drops one that a stream-up or stream-down push overtook. It is read only when a
-check fails, so a refresh without failures sends and picks the same.
+`LastStreams` holds these answers. Every answer about a channel is written to it,
+offline and missing channels included, through
+`TwitchDiscoveryState.rememberStream`, which drops one that a stream-up or
+stream-down push overtook. The one exception is a directory listing, which is
+written directly, and only when no stream-down push says that the stream has
+ended since. It is read only when a check fails, so a refresh without failures
+sends and picks the same.
 
 The refresh still completes, because its inventory and progress were read:
 failing it would freeze the watched minutes, which rotates a healthy watch, and

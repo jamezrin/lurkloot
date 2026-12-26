@@ -1039,7 +1039,11 @@ export class TwitchDiscoveryState {
     // that would otherwise never have "changed" the identity (going from
     // unknown to known) still gets invalidated.
     if (previousUserId !== userId) {
+      // Goes on counting the pushes: LastStreams outlives the switch, and must not
+      // take an answer that one overtook (see rememberStream).
+      const { generation } = this.streams;
       this.streams = new StreamObservations();
+      this.streams.generation = generation;
       this.availabilityGeneration += 1;
       this.availableCampaignsByChannel.clear();
       this.progressConfirmedAvailabilityByPair.clear();
