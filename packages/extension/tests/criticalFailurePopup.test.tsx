@@ -104,7 +104,7 @@ describe("critical failure prompt in the popup", () => {
   // assertions ran against raw message keys whenever the catalog import needed
   // more than the microtask flushes the mount helper used to perform.
   it("renders translated copy even when the catalog import resolves late", async () => {
-    catalogDelay.ticks = 5;
+    catalogDelay.ticks = 300;
 
     const { container } = await mountPopup({ flagged: "twitch" });
 
