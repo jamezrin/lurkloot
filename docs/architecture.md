@@ -142,6 +142,40 @@ observed channels. Campaigns with a channel allow list use that list. Disabling
 the preference skips follow lookup and expansion. Watchlist checks remain
 available.
 
+A game's directory names its busiest channels only, 25 on Twitch, so a smaller
+channel can be live, earning and missing from it on every refresh. The watched
+channel therefore stays a candidate of its campaign whether the directory names
+it or not. Twitch takes directory entries as live without checking them, and the
+session's own copy of the channel looks like one. Taken at its word it would hide
+a stream that ended or changed game with no push about it until the no-progress
+rotation, about five minutes. So a watched channel the directory does not name
+has its stream read once per refresh (`readStreams` in
+`collectDiscoverySnapshot`). It needs no request when the known-channel pool has
+already read it.
+
+- **Another game** ends the watch at once, as in any stream check.
+- **No stream** ends it at the second refresh in a row (`offlineConfirmed`),
+  because the directory agrees. One such answer can be wrong, and for a small
+  live channel nothing else would contradict it. The row is counted by the
+  session's own `offlineChecks`, so it survives a restart. A lower
+  `offlineRetryLimit`, or a `stream-down` push, still ends the watch sooner. A
+  Watchlist channel or a live follow keeps `offlineRetryLimit`: it is preferred
+  again as soon as it reads live, so leaving it wrongly costs two moves.
+- **No answer** changes nothing. The read is best effort, like the pool's: no
+  single retry, no page read, and none at all after the pool met a 429. The
+  session counts as live, also right after a refresh that found no stream, so a
+  refusal never adds to the row. It ends the row instead: two wrong answers with
+  an outage between them could be hours apart. The no-progress rotation remains.
+
+On a host with browser tabs, a heartbeat that lands during the refresh leaves the
+counts as they were (`selectionAlreadyCommitted`), so there a stream that ended
+can still reach the tab fallback before the second reading counts.
+
+A campaign with an allow list, or with an answer from the language lookup below,
+already checks the watched channel by its own rules. So does Kick, which reads
+the current channel on every refresh. `unlistedWatch.test.ts` covers all of this
+and drives four hours of refreshes on a small channel.
+
 `preferredStreamLanguages` (empty by default, at most three) ranks a campaign's
 channels by language after `preferKnownChannels` and before viewer count. The
 one list of languages is `@lurkloot/shared/streamLanguages`. Each adapter maps
@@ -3599,7 +3633,7 @@ Every five seconds, and after visibility/focus/player mutations, the content scr
 
 The scheduler treats playback as healthy when recent telemetry shows at least one video and at least one playing video — muted or not, since the browser may keep a background video muted. The browser tab can still be muted; the platform-visible page video state is intentionally separate from browser tab audio output.
 
-Repeated offline, category mismatch, unhealthy playback checks, or unhealthy tabless heartbeats cause the scheduler to switch channels or fall back according to `offlineRetryLimit`. An offline check that a Twitch `stream-down` push agrees with (`ChannelCheck.offlineConfirmed`) switches at once.
+Repeated offline, category mismatch, unhealthy playback checks, or unhealthy tabless heartbeats cause the scheduler to switch channels or fall back according to `offlineRetryLimit`. An offline check that a Twitch `stream-down` push agrees with switches at once (`ChannelCheck.offlineConfirmed`), as does the second in a row on a watched channel the game directory does not name ([Discovery work](#discovery-work)).
 
 ## Toolbar Status
 
