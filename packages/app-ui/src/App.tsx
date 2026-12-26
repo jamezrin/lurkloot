@@ -5,6 +5,7 @@ import {
   accountEntry,
   CLI_UPDATE_GUIDE_URL,
   openHttpsLink,
+  pollWhileVisible,
   Popup,
   type PopupAccountSelection,
   type PopupAdapter,
@@ -49,9 +50,6 @@ type Phase =
       initialSidebar?: PopupWindowFrame["initialSidebar"];
       hostManagedNotificationFields: Partial<Record<NotificationChannelId, readonly string[]>>;
     };
-
-// How often the list of accounts is read, as often as the popup reads a snapshot.
-const ACCOUNTS_POLL_MS = 5000;
 
 // The messages that change what an account is doing, after which the list is read
 // at once, so that the switcher does not lag behind the status strip.
@@ -177,8 +175,8 @@ export function App({
     };
   }, [ready, inDesktop, webLogin]);
 
-  // What every account is doing, for the switcher. The snapshots are only of the
-  // accounts shown.
+  // What every account is doing, for the switcher, read as often as a snapshot. The
+  // snapshots are only of the accounts shown.
   const readAccounts = useCallback(async () => {
     // The snapshots, read as often, say when the connection is lost.
     await api.accounts().catch(() => {});
@@ -187,14 +185,13 @@ export function App({
     if (!ready) return;
     // A serve that hangs gets one request, not one more every few seconds.
     let waiting = false;
-    const interval = setInterval(() => {
+    return pollWhileVisible(() => {
       if (waiting) return;
       waiting = true;
       void readAccounts().finally(() => {
         waiting = false;
       });
-    }, ACCOUNTS_POLL_MS);
-    return () => clearInterval(interval);
+    });
   }, [ready, readAccounts]);
 
   useEffect(() => {

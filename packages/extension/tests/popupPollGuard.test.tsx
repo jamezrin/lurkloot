@@ -113,8 +113,12 @@ async function openPopup(
       if (message.type === "getActivity") return { events: [] } as T;
       if (message.type === "getActivitySessions") return { sessions: [] } as T;
       const reply = await demo.send<T>(message);
-      if (message.type === "getSnapshot")
-        (reply as RuntimeSnapshot).settings.diagnosticLogging = true;
+      if (message.type === "getSnapshot") {
+        const { settings } = reply as RuntimeSnapshot;
+        settings.diagnosticLogging = true;
+        // The tips change on a timer of their own.
+        settings.showTips = false;
+      }
       return reply;
     },
   };
@@ -133,8 +137,6 @@ async function openPopup(
     );
     await rest();
   }
-  // The tips banner rotates on its own timer while visible; hide it.
-  Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
   return {
     container,
     asked,
