@@ -452,6 +452,11 @@ appears inside a lock, and the runtime lock tracker fails any guarded port calle
   no longer matches, the tick re-selects inside the lock with `reselectUnderLock`, which evaluates
   straight over the discovery snapshot: it never joins another tick's selection run or goes
   through the testing selection hook, so it is not locked I/O (#587).
+  When the prepared selection chose the target already watched, the tick keeps that watch and its
+  counts instead (`selectionAlreadyCommitted`). On a host without browser tabs it does so only when
+  the snapshot is no newer than the session's last check: a heartbeat that fails in every refresh
+  changes the session each time, so a new reading would never be checked and a dead channel never
+  left. With browser tabs the same failures end in the tab fallback, which comes first.
 - **Heartbeat lane:** none. Restart recovery reserves the lane, starts its watcher with no lane
   held, and publishes it only if the reservation is still the lane's (#586).
 - **Claims outside the tick:** none. `claimRewardNow` and the drop-claim job (`runDropClaims`, which
@@ -1954,6 +1959,7 @@ tested too (#598).
 | `ranking_changed` re-selects without rediscovery and loses to any trigger that needs fresh discovery | `controllerContract.test.ts`; `backgroundController/settingsTransitions.test.ts` ("reordering what is farmed") |
 | Cancelled work publishes no state or activity | `controllerContract.test.ts` (shutdown); `backgroundController/lifecycle.test.ts` ("aborts in-flight scheduler work…"); `backgroundController/reporting.test.ts` ("route evidence independent of state publication") |
 | Stale discovery, selection and heartbeat work cannot overwrite newer state | `backgroundController/heartbeat.test.ts` ("rejects a stale heartbeat…", "persists discovery after a due heartbeat invalidates a blocked snapshot selection", "does not let a stale … removal …") |
+| Without browser tabs, a heartbeat that lands during the discovery refresh decides nothing that one landing before it would not; with them, failing heartbeats still reach the tab fallback | `backgroundController/stalledWatch.test.ts` |
 | Heartbeat due time is independent of ticks | `backgroundController/heartbeat.test.ts` ("tabless heartbeat cadence", "lets Kick heartbeat and persist while Twitch heartbeat is still pending") |
 | Tabless watchers start, beat and stop with no lock held; a tick commits before its watcher starts, and a reservation that does not commit, or a restart recovery that lost to one, starts nothing it keeps (#586) | `controllerContract.test.ts` ("starts, beats and stops tabless watchers with no lock held", both hosts); `backgroundController/heartbeat.test.ts` ("commits a tick while a restart recovery's watcher start is blocked…", "releases its reservation when the tick does not commit…", "starts nothing when shutdown lands…") |
 | Manual managed-tab closure | `backgroundController/manualWatch.test.ts` ("manual-watch event transitions", "clears manual watch activity when the source tab is closed") |
