@@ -53,6 +53,7 @@ Add a channel to **Blocked channels**, in each platform's settings, and Lurkloot
 
 - If Lurkloot is watching a channel when you block it, it moves to another channel at its next check.
 - A blocked channel in your Watchlist stays in the list with a **Blocked** label, and Lurkloot skips it.
+- Some Kick channels have an underscore in their name and a hyphen in their link. You can block them by either one.
 - A stream you open yourself still plays. The list only stops Lurkloot from choosing the channel.
 
 ## Strict campaign availability (Twitch)

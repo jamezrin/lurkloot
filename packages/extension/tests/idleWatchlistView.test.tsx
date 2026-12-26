@@ -228,6 +228,18 @@ describe("watchlist watch-streak controls (#897)", () => {
     ).not.toBeNull();
   });
 
+  it("marks a channel that is blocked under its other name", () => {
+    const streamers = [
+      { ...streamer("better_voice"), aliases: ["better-voice"] },
+      streamer("beta"),
+    ];
+    const container = mountStreaks(streaks(), "kick", undefined, {
+      streamers,
+      blockedChannels: ["better-voice"],
+    });
+    expect(container.querySelectorAll("[data-channel-blocked]")).toHaveLength(1);
+  });
+
   it("says quietly which channel is also being watched, unless it is blocked", () => {
     const also = [{ ...streamer("alpha"), live: true, alsoWatched: true }, streamer("beta")];
     const shown = (options: Parameters<typeof mountStreaks>[3]) =>
@@ -845,6 +857,28 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
       "https://kick.com/better-voice",
       "https://www.twitch.tv/quiet",
     ]);
+  });
+
+  it("knows the channel's other names from its last answer, and from the watch", () => {
+    const aliases = ["better-voice"];
+    const answers: WatchlistStatusPoll = {
+      ...poll,
+      channels: { better_voice: { ...poll.channels.quiet!, status: { live: false, aliases } } },
+    };
+    const channel = {
+      platform: "kick" as const,
+      username: "better_voice",
+      aliases,
+      url: "https://kick.com/better-voice",
+    };
+    const watching = { ...idle, status: "watching" as const, channel };
+    for (const [session, status] of [
+      [idle, answers],
+      [watching, undefined],
+    ] as const)
+      expect(streamerItemFromFallback("better_voice", session, t, status, POLL_NOW)).toMatchObject({
+        aliases,
+      });
   });
 
   it("links to the page the platform named, and only an https one", () => {

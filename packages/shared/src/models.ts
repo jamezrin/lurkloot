@@ -250,6 +250,9 @@ export interface ChannelIdentity {
 export interface ChannelCandidate {
   platform: Platform;
   username: string;
+  // The channel's other names, lowercase. On Kick an account's name and its
+  // channel's address can differ, and either one can be the `username`.
+  aliases?: string[];
   displayName?: string;
   url: string;
   campaignId?: string;
@@ -1110,6 +1113,8 @@ export interface WatchlistChannelStatus {
   notFound?: true;
   // The channel's page (https), when it is not the one its name gives.
   url?: string;
+  // The channel's other names (`ChannelCandidate.aliases`).
+  aliases?: string[];
   displayName?: string;
   categoryName?: string;
   viewerCount?: number;

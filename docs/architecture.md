@@ -316,6 +316,17 @@ the scheduler, the Watchlist and its stored answers still match it, and gets the
 address as its `url`, which `channelFromCheck` carries into the watch. The
 settings are never rewritten: the engine does not write settings on its own.
 
+Its other names go into the candidate's `aliases` (`kickChannelAliases`): the
+address for a name the user typed, the account's name for a channel known by its
+address. The directory and every channel check say them, so nothing is guessed
+from the spelling. They exist for the blocked list, where the user can have
+either name (#1527). `isChannelBlocked` takes the whole candidate and matches any
+of its names, with no Kick rule in shared code. Campaign allow lists and followed
+channels come with addresses only, so there the check is the first to say the
+account's name. That is why a check is compared with the blocked list too:
+`firstValidCandidate` passes over such a channel, and `ruledOut` keeps
+`checkChannels` from ending a campaign's checks at it.
+
 Twitch batches public stream checks for the known pool once per revision and
 reuses them for category checks and idle Watchlist selection. For a regular
 Drops campaign, a channel outside the directory or current watch needs a
@@ -2549,7 +2560,8 @@ other channels. `preferredStreamLanguages` breaks ties, then viewer count. Per-p
 provider and idle Watchlist candidates, stop a watch already on one, and keep
 watch streaks off them. The streak job reloads settings after fetching the list
 so a channel blocked during discovery receives no watch event. `isChannelBlocked` in `@lurkloot/shared/blockedChannels`
-is the one check; only a watch the user starts ignores it. The per-platform
+is the one check, by any name the channel has (`ChannelCandidate.aliases`), so a
+caller that has the channel passes it whole; only a watch the user starts ignores it. The per-platform
 `unlinkedCampaigns` (`skip` only), `rewardFilter`, and `blockedCategories`
 narrow eligibility before ranking.
 
@@ -3584,7 +3596,8 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   watch-streak avatars, and Kick's channel response names its owner's `user.profile_pic`. Only an
   https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`. Kick also says `notFound` when it
   confirmed that no channel has the name, and gives the channel's page (`url`) when its address is not
-  the name in the Watchlist (`KickChannelAddresses`). Twitch says neither.
+  the name in the Watchlist (`KickChannelAddresses`). Its `aliases` let the row show **Blocked** when
+  the blocked list has the channel under another name. Twitch says none of these.
 - **Job, never the tick** (`background/watchlistStatus.ts`): `lurkloot.watchlist-status` wakes every
   minute on every host. A platform is read when it is enabled, has Watchlist channels, and either its
   5-minute stamp is due or a Watchlist channel has no entry yet. A due read asks about every channel;
