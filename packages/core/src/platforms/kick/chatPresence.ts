@@ -33,6 +33,8 @@ export interface KickChatPresenceDeps {
   postJson: (url: string, body: unknown) => Promise<unknown>;
   // GETs JSON through the Kick fetcher.
   getJson: (url: string) => Promise<unknown>;
+  // The address of the channel with this name (./channelAddress.ts).
+  slugOf?: (login: string) => string;
   setTimer?: (callback: () => void, delayMs: number) => Timer;
   clearTimer?: (timer: Timer) => void;
 }
@@ -173,7 +175,9 @@ export class KickChatPresenceClient implements ChatPresenceClient {
   ): Promise<KickChatRoom> {
     if (this.room?.slug === slug) return this.room;
     const body = asRecord(
-      await this.deps.getJson(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}`),
+      await this.deps.getJson(
+        `https://kick.com/api/v2/channels/${encodeURIComponent(this.deps.slugOf?.(slug) ?? slug)}`,
+      ),
     );
     const channelId = idString(body?.id) ?? knownChannelId;
     const chatroomId = idString(asRecord(body?.chatroom)?.id);

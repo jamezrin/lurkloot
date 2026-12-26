@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1 už je na seznamu."
   },
+  "watchlistNotFound": {
+    "message": "Nenalezen"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Kanál s tímto názvem neexistuje. Zkontrolujte pravopis, nebo ho odeberte ze seznamu."
+  },
   "watchlistOrderTitle": {
     "message": "Pořadí sledování"
   },

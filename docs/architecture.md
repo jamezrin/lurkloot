@@ -302,6 +302,31 @@ the channel API and the channel page return 404, it is observed as offline. The
 API's 404 alone is not enough, because Kick sends the same body for a channel
 route it does not have.
 
+A Kick account name can also differ from its channel's address: `better_voice`
+is at `kick.com/better-voice`, while `liquid_esports` keeps its underscore, and
+nothing in the name says which (#1509). So when a name with underscores has no
+channel, the adapter asks once more with hyphens, and takes that channel only if
+its `user.username` is the name asked for: another account can own the hyphenated
+name. Any failure of that extra request leaves the channel offline and never
+fails the refresh. `KickChannelAddresses` (`platforms/kick/channelAddress.ts`, on
+the shared `KickDiscoveryState`) remembers a confirmed address, so later checks
+go straight there; a 404 there forgets it. The address is used only for requests
+and links. The candidate keeps the name it was asked by as its `username`, so
+the scheduler, the Watchlist and its stored answers still match it, and gets the
+address as its `url`, which `channelFromCheck` carries into the watch. The
+settings are never rewritten: the engine does not write settings on its own.
+
+Its other names go into the candidate's `aliases` (`kickChannelAliases`): the
+address for a name the user typed, the account's name for a channel known by its
+address. The directory and every channel check say them, so nothing is guessed
+from the spelling. They exist for the blocked list, where the user can have
+either name (#1527). `isChannelBlocked` takes the whole candidate and matches any
+of its names, with no Kick rule in shared code. Campaign allow lists and followed
+channels come with addresses only, so there the check is the first to say the
+account's name. That is why a check is compared with the blocked list too:
+`firstValidCandidate` passes over such a channel, and `ruledOut` keeps
+`checkChannels` from ending a campaign's checks at it.
+
 Twitch batches public stream checks for the known pool once per revision and
 reuses them for category checks and idle Watchlist selection. For a regular
 Drops campaign, a channel outside the directory or current watch needs a
@@ -1428,6 +1453,15 @@ tick still reading state cannot start a save after the drain. It disposes the tr
 teardown finally block gives disposal reports up to five seconds to settle, then closes the
 activity history followed by the diagnostics history even if disposal fails. `--once` and host
 startup failure use the same farming teardown.
+Once the loop has returned, `run` and `serve` call `endProcessWhenDone`
+(`packages/cli/src/endProcess.ts`). Node would otherwise wait in an outage for connections that are
+still being opened, which nothing can cancel. It ends the process only when connections, name
+lookups, timers and idle standard streams are all that is left. Unwritten output is still waited
+for. Anything else that has to outlive the loop must be awaited before it returns, because Node does
+not list all of it: not a password being hashed, nor since version 26 a whole file being written.
+That is why the loop waits up to five seconds for the requests the closed control plane was still
+answering (`settled`), after the engines have stopped and before the storage closes. Short commands
+end by themselves, and so does `serve` in the Android app, whose process has to report the stop first.
 The host's `ready` hook runs once the loop has taken the host and yielded to I/O for two
 event-loop turns, provided shutdown has yet to begin. `serve --exit-with-stdin` (#1023) aborts the
 stop signal when stdin ends, closes or fails. A launcher can stop `serve` by closing the pipe,
@@ -2545,7 +2579,8 @@ other channels. `preferredStreamLanguages` breaks ties, then viewer count. Per-p
 provider and idle Watchlist candidates, stop a watch already on one, and keep
 watch streaks off them. The streak job reloads settings after fetching the list
 so a channel blocked during discovery receives no watch event. `isChannelBlocked` in `@lurkloot/shared/blockedChannels`
-is the one check; only a watch the user starts ignores it. The per-platform
+is the one check, by any name the channel has (`ChannelCandidate.aliases`), so a
+caller that has the channel passes it whole; only a watch the user starts ignores it. The per-platform
 `unlinkedCampaigns` (`skip` only), `rewardFilter`, and `blockedCategories`
 narrow eligibility before ranking.
 
@@ -3578,7 +3613,10 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   each, three at a time, stopped by a 429. Both answers carry the channel's profile picture at no
   extra cost: Twitch's `StreamInfo` asks for `profileImageURL(width: 70)`, the same size as the
   watch-streak avatars, and Kick's channel response names its owner's `user.profile_pic`. Only an
-  https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`.
+  https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`. Kick also says `notFound` when it
+  confirmed that no channel has the name, and gives the channel's page (`url`) when its address is not
+  the name in the Watchlist (`KickChannelAddresses`). Its `aliases` let the row show **Blocked** when
+  the blocked list has the channel under another name. Twitch says none of these.
 - **Job, never the tick** (`background/watchlistStatus.ts`): `lurkloot.watchlist-status` wakes every
   minute on every host. A platform is read when it is enabled, has Watchlist channels, and either its
   5-minute stamp is due or a Watchlist channel has no entry yet. A due read asks about every channel;
@@ -3609,8 +3647,10 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   up as live. A channel without an entry, which nobody has asked about, reads **Checking** rather
   than **Offline**, or nothing while its platform is off. An unchanged snapshot keeps its identity
   and does not re-render the popup, so `useWatchlistStatusNow`
-  (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest live answer expires
-  (`nextWatchlistStatusExpiry`). The row's avatar is the entry's picture whatever
+  (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest answer with a badge expires
+  (`nextWatchlistStatusExpiry`). A fresh `notFound` answer shows **Not found**, expires the same way,
+  and leaves the row's name without a link; otherwise the name links to the answer's `url`, or to the
+  page its name gives. The row's avatar is the entry's picture whatever
   the answer's age, then the watched channel's own `profileImageUrl`, then the initials; the popup
   checks it is https again. A Streaks row the platform's streak list sent no picture for, such as a
   Watchlist channel without a streak, takes the entry's picture too (`withWatchlistPictures`).

@@ -238,6 +238,32 @@ describe("kick viewer watcher", () => {
     await watcher.stop();
   });
 
+  it("reads the channel by its address when that is not its name", async () => {
+    const urls: string[] = [];
+    const fetchJson = vi.fn(async (url: string) => {
+      urls.push(url);
+      if (url.includes("/api/v2/channels/"))
+        return { id: 123, livestream: { id: 456, is_live: true } } as unknown;
+      if (url.includes("/viewer/v1/token")) return { data: { token: "tok" } } as unknown;
+      throw new Error(`unexpected url ${url}`);
+    });
+    const watcher = new KickWatcher({
+      fetcher: { fetchJson: fetchJson as never },
+      createWebSocket: () => new FakeSocket(),
+      now: () => 1000,
+    });
+
+    await watcher.start(
+      { platform: "kick", username: "better_voice", url: "https://kick.com/better-voice" },
+      {},
+    );
+    await watcher.stop();
+
+    expect(urls.filter((url) => url.includes("/api/v2/channels/"))).toEqual([
+      "https://kick.com/api/v2/channels/better-voice/info",
+    ]);
+  });
+
   it("tracks on Kick's interval with the VOD id, and keeps handshake and ping on their own timers", async () => {
     vi.useFakeTimers();
     try {

@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1 موجودة في القائمة بالفعل."
   },
+  "watchlistNotFound": {
+    "message": "غير موجودة"
+  },
+  "watchlistNotFoundHint": {
+    "message": "لا توجد قناة بهذا الاسم. تحقّق من الإملاء، أو أزلها من القائمة."
+  },
   "watchlistOrderTitle": {
     "message": "ترتيب المشاهدة"
   },

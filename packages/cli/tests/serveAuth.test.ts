@@ -623,7 +623,8 @@ describe("serve: device logins", () => {
     });
     await new Promise((resolveLater) => setTimeout(resolveLater, 100));
     expect((await send(port, "GET", "/v1/accounts")).status).toBe(200);
-    await rm(lock, { recursive: true });
+    // Not the folder: the waiting change may take the lock before that is gone.
+    await rm(join(lock, "someone.json"));
     expect((await login).status).toBe(200);
     expect(await storedFile()).toContain(TWITCH_TOKEN);
   });
@@ -890,7 +891,7 @@ describe("serve: importing the extension's credentials file", () => {
     await new Promise((resolveWait) => setTimeout(resolveWait, 50));
     const logout = send(port, "POST", "/v1/accounts/kick/logout");
     await new Promise((resolveWait) => setTimeout(resolveWait, 50));
-    await rm(lock, { recursive: true });
+    await rm(join(lock, "someone.json"));
     expect(errorCode(await importing)).toBe("login_cancelled");
     expect((await logout).json).toMatchObject({ forgotten: true });
     expect(storedCredentials(dir, {}).kick?.sessionToken).toBeUndefined();

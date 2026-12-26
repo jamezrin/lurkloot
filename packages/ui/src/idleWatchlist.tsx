@@ -3,7 +3,7 @@ import { useContext, useRef, useState } from "react";
 import { arrayMove } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { Coins, Eye, Plus } from "lucide-react";
+import { CircleHelp, Coins, Eye, Plus } from "lucide-react";
 import { Segmented } from "./controls";
 import type { Platform, WatchSourceId } from "@lurkloot/shared/models";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
@@ -201,7 +201,10 @@ export function IdleWatchlistPanel({
             index={index}
             count={streamers.length}
             platform={platform}
-            blocked={isChannelBlocked(blockedChannels, streamer.id)}
+            blocked={isChannelBlocked(blockedChannels, {
+              username: streamer.id,
+              aliases: streamer.aliases,
+            })}
             streak={
               streaks
                 ? {
@@ -388,7 +391,10 @@ function SortableIdleWatchlist({
         avatarImageUrl={streamer.imageUrl}
         avatarStyle={{ backgroundColor: "var(--accent-soft)", color: "var(--accent-text)" }}
         title={streamer.name}
-        titleHref={channelUrl(platform, streamer.id)}
+        // A name without a channel has no page to open.
+        titleHref={
+          streamer.notFound ? undefined : (streamer.url ?? channelUrl(platform, streamer.id))
+        }
         subtitle={
           streamer.points ? (
             <>
@@ -488,8 +494,26 @@ function AlsoWatchingPill(): React.ReactElement {
   );
 }
 
+// The platform has no channel with this name: a typo, a rename or a deleted
+// account, which would otherwise look like a channel that is never live.
+function ChannelNotFoundPill(): React.ReactElement {
+  const t = useT();
+  const hint = t("watchlistNotFoundHint");
+  return (
+    <Tip label={hint}>
+      <span role="img" aria-label={hint} data-channel-not-found="" className="flex">
+        <Pill tone="warning">
+          <CircleHelp size={9} aria-hidden />
+          {t("watchlistNotFound")}
+        </Pill>
+      </span>
+    </Tip>
+  );
+}
+
 function IdleWatchlistStatus({ streamer }: { streamer: StreamerItem }): React.ReactElement {
   const t = useT();
+  if (streamer.notFound) return <ChannelNotFoundPill />;
   if (streamer.live) {
     // Same eye-plus-count grammar (and same accessible label) the status line
     // uses, so a bare number means viewers wherever it appears.
