@@ -1,5 +1,5 @@
 import { gunzipSync } from "node:zlib";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   TwitchHeartbeatContext,
   TwitchHeartbeatExchange,
@@ -15,6 +15,7 @@ import {
   playlistUrls,
 } from "@lurkloot/core/twitch/heartbeat";
 import type { ChannelCandidate } from "@lurkloot/shared/models";
+import type { TablessWatchController } from "@lurkloot/core/tablessWatch";
 import { twitchAdapter } from "./helpers/adapters";
 
 const MASTER_URL = "https://usher.ttvnw.net/api/channel/hls/creator.m3u8";
@@ -912,7 +913,8 @@ describe("Twitch HLS watcher cadence", () => {
     }).createTablessWatcher();
 
     await watcher.start(channel, { userId: "viewer-id" });
-    // Nothing to poll before a health tick has resolved the broadcast.
+    // Starting alone looks nothing up. The coordinator asks a new watch for its
+    // early poll (see "the early poll of a new watch").
     await vi.advanceTimersByTimeAsync(HLS_POLL_INTERVAL_MS);
     expect(strategy.sustain).not.toHaveBeenCalled();
 
@@ -1053,5 +1055,311 @@ describe("Twitch HLS watcher cadence", () => {
     });
     expect(heads).toEqual([SEGMENT_ONE, SEGMENT_TWO]);
     await watcher.stop();
+  });
+
+  describe("the early poll of a new watch", () => {
+    const other: ChannelCandidate = {
+      ...channel,
+      username: "other",
+      url: "https://www.twitch.tv/other",
+    };
+
+    // The real strategy over a fake platform with one new segment every two
+    // seconds. `respond` answers a GQL operation in place of the platform.
+    function liveWatcher(
+      options: {
+        respond?: (operationName: string, init?: RequestInit) => unknown;
+        ensureIntegrity?: () => Promise<boolean>;
+        mayCreditPoints?: (channelId: string) => boolean;
+        pollIntervalMs?: number;
+      } = {},
+    ) {
+      const requests: { at: number; name: string }[] = [];
+      const note = (name: string) => requests.push({ at: Date.now(), name });
+      const fetchJson = vi.fn(async (_url: string, init?: RequestInit) => {
+        const { operationName } = JSON.parse(String(init?.body));
+        note(operationName);
+        const answer = await options.respond?.(operationName, init);
+        if (answer !== undefined) return answer;
+        if (operationName === "StreamInfo")
+          return { data: { user: { id: "channel-id", stream: { id: "broadcast-id" } } } };
+        if (operationName === "CurrentUser") return { data: { currentUser: { id: "viewer-id" } } };
+        if (operationName === "PlaybackAccessToken") return playbackToken();
+        if (operationName === "SendEvents")
+          return { data: { sendSpadeEvents: { statusCode: 204 } } };
+        throw new Error(operationName);
+      });
+      const exchange: TwitchHeartbeatExchange = async (url, init) => {
+        if (init.method === "HEAD") {
+          note("segment");
+          return { status: 200, body: "", url };
+        }
+        if (url.includes("usher.ttvnw.net")) return { status: 200, body: MASTER, url };
+        const newest = Math.floor(Date.now() / 2_000);
+        const segments = Array.from(
+          { length: 5 },
+          (_, index) => `https://video-weaver.fra05.hls.ttvnw.net/seg-${newest - index}.ts`,
+        );
+        return { status: 200, body: media(...segments.reverse()), url };
+      };
+      const watcher = twitchAdapter({ fetchJson: fetchJson as never }, options.ensureIntegrity, {
+        heartbeatExchange: exchange,
+        heartbeatFetchText: async () => {
+          throw new Error("no page");
+        },
+        heartbeatPost: async () => ({ status: 204 }),
+        heartbeatPollIntervalMs: options.pollIntervalMs ?? HLS_POLL_INTERVAL_MS,
+      }).createTablessWatcher(
+        options.mayCreditPoints ? { mayCreditPoints: options.mayCreditPoints } : {},
+      );
+      const times = (name: string) =>
+        requests.filter((request) => request.name === name).map(({ at }) => at);
+      return { watcher, times, requests };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    it("requests segments within one poll interval of the start and keeps polling", async () => {
+      const { watcher, times } = liveWatcher();
+      const startedAt = Date.now();
+
+      await watcher.start(channel, {});
+      void watcher.prime?.();
+      await vi.advanceTimersByTimeAsync(HLS_POLL_INTERVAL_MS);
+      expect(times("segment").length).toBeGreaterThan(0);
+      expect(times("segment")[0]! - startedAt).toBeLessThan(HLS_POLL_INTERVAL_MS);
+
+      // The poll every 10 seconds takes over, with nothing looked up again.
+      const early = times("segment").length;
+      await vi.advanceTimersByTimeAsync(HLS_POLL_INTERVAL_MS * 3);
+      expect(times("segment").length).toBeGreaterThan(early + 6);
+      expect(times("StreamInfo")).toHaveLength(1);
+      expect(times("PlaybackAccessToken")).toHaveLength(1);
+      await watcher.stop();
+    });
+
+    it("leaves the minute event and the points gate to the health ticks", async () => {
+      const mayCreditPoints = vi.fn(() => true);
+      const { watcher, times } = liveWatcher({ mayCreditPoints });
+      const startedAt = Date.now();
+
+      await watcher.start(channel, {});
+      void watcher.prime?.();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(times("segment").length).toBeGreaterThan(0);
+      expect(times("SendEvents")).toEqual([]);
+      expect(mayCreditPoints).not.toHaveBeenCalled();
+
+      for (let minute = 0; minute < 5; minute += 1) {
+        await expect(watcher.tick({})).resolves.toMatchObject({ ok: true });
+        await vi.advanceTimersByTimeAsync(60_000);
+      }
+      const events = times("SendEvents");
+      expect(events[0]! - startedAt).toBe(60_000);
+      const gaps = events.slice(1).map((at, index) => at - events[index]!);
+      expect(gaps.length).toBeGreaterThanOrEqual(4);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(59_000);
+      await watcher.stop();
+    });
+
+    it.each([
+      ["a switch", (watcher: TablessWatchController) => watcher.start(other, {})],
+      ["a stop", (watcher: TablessWatchController) => watcher.stop()],
+    ])("%s aborts its lookup and nothing of it survives", async (_name, interrupt) => {
+      let answer: (value: unknown) => void = () => {};
+      let signal: AbortSignal | null | undefined;
+      const { watcher, times } = liveWatcher({
+        respond: (operationName, init) => {
+          if (operationName !== "StreamInfo") return undefined;
+          signal = init?.signal;
+          return new Promise((resolve) => {
+            answer = resolve;
+          });
+        },
+      });
+
+      await watcher.start(channel, {});
+      const early = watcher.prime?.();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(signal?.aborted).toBe(false);
+      await interrupt(watcher);
+      expect(signal?.aborted).toBe(true);
+
+      // A platform that answers anyway changes nothing.
+      answer({ data: { user: { id: "channel-id", stream: { id: "broadcast-id" } } } });
+      await early;
+      await vi.advanceTimersByTimeAsync(HLS_POLL_INTERVAL_MS * 3);
+      expect(times("PlaybackAccessToken")).toEqual([]);
+      expect(times("segment")).toEqual([]);
+      await watcher.stop();
+    });
+
+    it("stops with the watch while it requests segments", async () => {
+      let answerToken: (value: unknown) => void = () => {};
+      const { watcher, times } = liveWatcher({
+        respond: (operationName) =>
+          operationName === "PlaybackAccessToken"
+            ? new Promise((resolve) => {
+                answerToken = resolve;
+              })
+            : undefined,
+      });
+
+      await watcher.start(channel, {});
+      const early = watcher.prime?.();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(times("PlaybackAccessToken")).toHaveLength(1);
+      await watcher.stop();
+      answerToken(playbackToken());
+      await early;
+      await vi.advanceTimersByTimeAsync(HLS_POLL_INTERVAL_MS * 3);
+      expect(times("segment")).toEqual([]);
+    });
+
+    it("gives way to a health tick that arrives during its lookup", async () => {
+      let lookups = 0;
+      let answerEarly: (value: unknown) => void = () => {};
+      const { watcher, times } = liveWatcher({
+        respond: (operationName) => {
+          if (operationName !== "StreamInfo") return undefined;
+          lookups += 1;
+          // The heartbeat must not wait for the early lookup.
+          return lookups === 1
+            ? new Promise((resolve) => {
+                answerEarly = resolve;
+              })
+            : undefined;
+        },
+      });
+
+      await watcher.start(channel, {});
+      const early = watcher.prime?.();
+      await vi.advanceTimersByTimeAsync(100);
+      await expect(watcher.tick({})).resolves.toMatchObject({ ok: true });
+      expect(times("SendEvents")).toHaveLength(1);
+
+      // Its late answer must not replace what the heartbeat resolved: the polls
+      // go on sending the minute event.
+      answerEarly({ data: { user: { id: "channel-id", stream: { id: "broadcast-id" } } } });
+      await early;
+      await vi.advanceTimersByTimeAsync(60_000);
+      // The event is compressed on a real thread, outside the fake timers.
+      await vi.waitFor(() => expect(times("SendEvents")).toHaveLength(2));
+      await watcher.stop();
+    });
+
+    it("leaves the first health tick a clean start when it fails", async () => {
+      let tokens = 0;
+      const { watcher, times } = liveWatcher({
+        respond: (operationName) => {
+          if (operationName !== "PlaybackAccessToken") return undefined;
+          tokens += 1;
+          return tokens === 1 ? { data: { streamPlaybackAccessToken: null } } : undefined;
+        },
+      });
+
+      await watcher.start(channel, {});
+      await watcher.prime?.();
+      expect(times("PlaybackAccessToken")).toHaveLength(1);
+      // Tried once. Nothing asks again before the heartbeat.
+      await vi.advanceTimersByTimeAsync(HLS_POLL_INTERVAL_MS * 4);
+      expect(times("PlaybackAccessToken")).toHaveLength(1);
+      expect(times("StreamInfo")).toHaveLength(1);
+
+      // Without the clean start this tick would still be waiting out the token
+      // retry, and count as a failed heartbeat.
+      await expect(watcher.tick({})).resolves.toMatchObject({ ok: true });
+      await watcher.stop();
+    });
+
+    it("does not force an integrity refresh and leaves that to the health tick", async () => {
+      let rejected = true;
+      const ensureIntegrity = vi.fn(async () => {
+        rejected = false;
+        return true;
+      });
+      const { watcher } = liveWatcher({
+        ensureIntegrity,
+        respond: (operationName) =>
+          operationName === "PlaybackAccessToken" && rejected
+            ? { errors: [{ message: "failed integrity check" }] }
+            : undefined,
+      });
+
+      await watcher.start(channel, {});
+      await watcher.prime?.();
+      expect(ensureIntegrity).not.toHaveBeenCalled();
+      await expect(watcher.tick({})).resolves.toMatchObject({ ok: true });
+      expect(ensureIntegrity).toHaveBeenCalledOnce();
+      await watcher.stop();
+    });
+
+    it("looks an offline channel up once and leaves the verdict to the health tick", async () => {
+      const { watcher, times } = liveWatcher({
+        respond: (operationName) =>
+          operationName === "StreamInfo"
+            ? { data: { user: { id: "channel-id", stream: null } } }
+            : undefined,
+      });
+
+      await watcher.start(channel, {});
+      await watcher.prime?.();
+      await vi.advanceTimersByTimeAsync(HLS_POLL_INTERVAL_MS * 5);
+      expect(times("StreamInfo")).toHaveLength(1);
+      expect(times("PlaybackAccessToken")).toEqual([]);
+      await expect(watcher.tick({})).resolves.toMatchObject({ ok: false, live: false });
+      await watcher.stop();
+    });
+
+    it("changes no request once the first health tick has run", async () => {
+      const steady = async (early: boolean) => {
+        vi.setSystemTime(new Date("2026-09-02T12:00:00.000Z"));
+        const { watcher, requests } = liveWatcher();
+        await watcher.start(channel, {});
+        if (early) void watcher.prime?.();
+        for (let minute = 1; minute <= 5; minute += 1) {
+          await vi.advanceTimersByTimeAsync(60_000);
+          await expect(watcher.tick({})).resolves.toMatchObject({ ok: true });
+        }
+        await watcher.stop();
+        // From the poll after the first health tick on.
+        const from = Date.parse("2026-09-02T12:01:10.000Z");
+        return requests.filter(({ at }) => at >= from);
+      };
+
+      const without = await steady(false);
+      expect(without.length).toBeGreaterThan(0);
+      expect(await steady(true)).toEqual(without);
+    });
+
+    it("costs three requests per new watch while every one of them fails", async () => {
+      for (let watch = 0; watch < 10; watch += 1) {
+        const { watcher, requests } = liveWatcher({
+          respond: (operationName) =>
+            operationName === "PlaybackAccessToken"
+              ? { data: { streamPlaybackAccessToken: null } }
+              : undefined,
+        });
+        await watcher.start(channel, {});
+        void watcher.prime?.();
+        await vi.advanceTimersByTimeAsync(HLS_POLL_INTERVAL_MS * 5);
+        expect(requests.map(({ name }) => name)).toEqual([
+          "StreamInfo",
+          "CurrentUser",
+          "PlaybackAccessToken",
+        ]);
+        await watcher.stop();
+      }
+    });
+
+    it("exists only for a strategy that polls between health ticks", () => {
+      const { sustain: _sustain, ...beacon } = hlsStrategy();
+      const watcher = twitchAdapter({ fetchJson: streamInfo() as never }, undefined, {
+        heartbeatStrategy: beacon,
+      }).createTablessWatcher();
+      expect(watcher.prime).toBeUndefined();
+    });
   });
 });
