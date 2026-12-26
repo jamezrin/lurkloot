@@ -20,6 +20,7 @@ import type { EngineEvent } from "@lurkloot/shared/events";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import { normalizeWatchSourcePriority } from "@lurkloot/shared/watchSources";
 import { createProviderPermissions, type ProviderPermissionPort } from "./permissions";
+import { createProviderRests, outageDelayMs } from "./providerRest";
 import {
   createTwitchExtensionRuntime,
   type TwitchExtensionDriverFactory,
@@ -191,6 +192,11 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
       ? Math.max(nextUtcMidnight(now), now + 30 * 60_000)
       : completionDeadline(id, now, 30 * 60_000);
   let lastCompletedNoPixelChannel: string | undefined;
+  // Providers whose service fails on every live channel (providerRest.ts).
+  const rests = createProviderRests({
+    now: options.source.now,
+    diagnostic: options.diagnostic,
+  });
   const summaries: Partial<Record<TwitchExtensionProviderId, TwitchExtensionSummary>> = {};
   let channel: { username: string; displayName?: string } | undefined;
 
@@ -356,6 +362,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
           options.source.now() + 5 * 60_000,
         );
       }
+      rests.record(id, report, channel?.username);
       summaries[id] = {
         ...report,
         ...(channel ? { channel: { ...channel } } : {}),
@@ -423,6 +430,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
       activeReprobes.delete(id);
       discovery.delete(id);
       identityRequiredUntil.delete(id);
+      rests.clear(id);
       for (const key of unavailableUntil.keys())
         if (key.startsWith(`${id}:`)) unavailableUntil.delete(key);
       if (id === "nopixel") lastCompletedNoPixelChannel = undefined;
@@ -441,7 +449,15 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
   }
   const discovery = new Map<
     TwitchExtensionProviderId,
-    { channels: ChannelCandidate[]; expiresAt: number; pending?: SharedDiscovery }
+    {
+      channels: ChannelCandidate[];
+      expiresAt: number;
+      pending?: SharedDiscovery;
+      // How often in a row the provider's own channel page failed, and until
+      // when it is left alone.
+      directoryFailures?: number;
+      directoryRetryAt?: number;
+    }
   >();
   async function awaitSharedDiscovery(
     shared: SharedDiscovery,
@@ -531,10 +547,27 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
         const entry = cache;
         const abort = new AbortController();
         const shared: SharedDiscovery = { abort, waiters: 0, promise: Promise.resolve([]) };
+        const earning =
+          holderEarning && provider.id === holderId
+            ? session.channel?.username.toLowerCase()
+            : undefined;
         shared.promise = discoverTwitchExtensionChannels({
           provider,
           query: options.source.query,
-          fetch: options.fetch,
+          // A page that keeps failing is asked less and less often, since each
+          // try can hold the tick for its whole time limit. Twitch's lists are
+          // still read every time.
+          fetch: (entry.directoryRetryAt ?? 0) <= now ? options.fetch : undefined,
+          onDirectoryRead: (ok) => {
+            if (!ok && !entry.directoryFailures)
+              options.diagnostic(
+                `Twitch extension ${provider.id} channel page unavailable; using Twitch's lists only`,
+              );
+            entry.directoryRetryAt = ok
+              ? undefined
+              : options.source.now() + outageDelayMs(entry.directoryFailures ?? 0);
+            entry.directoryFailures = ok ? 0 : (entry.directoryFailures ?? 0) + 1;
+          },
           excludedChannels: settings.platform.twitch.excludedChannels ?? [],
           signal: abort.signal,
         })
@@ -544,6 +577,23 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
               entry.expiresAt = options.source.now() + 5 * 60_000;
             }
             return channels;
+          })
+          .catch((error: unknown) => {
+            // A failed lookup waits as long as a finished one, or a source that
+            // hangs would hold every tick for its whole time limit. Only a
+            // channel that is earning right now outlives it: that needs no list.
+            if (
+              discovery.get(provider.id) === entry
+              && !abort.signal.aborted
+              && !(error instanceof TwitchExtensionClientRefusal)
+            ) {
+              entry.channels = entry.channels.filter(({ username }) => username === earning);
+              entry.expiresAt = options.source.now() + 5 * 60_000;
+              options.diagnostic(
+                `Twitch extension ${provider.id} channel lookup failed; trying again in 5 minutes`,
+              );
+            }
+            throw error;
           })
           .finally(() => {
             if (entry.pending === shared) entry.pending = undefined;
@@ -558,12 +608,16 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
           ? await awaitSharedDiscovery(cache.pending, signal)
           : cache.channels;
       } catch (error) {
-        if (!(error instanceof TwitchExtensionClientRefusal)) throw error;
-        if (!signal?.aborted && selectedGeneration === generation) {
-          runtime.stop(provider.id);
-          recordClientRefusal(provider.id);
+        if (error instanceof TwitchExtensionClientRefusal) {
+          if (!signal?.aborted && selectedGeneration === generation) {
+            runtime.stop(provider.id);
+            recordClientRefusal(provider.id);
+          }
+          continue;
         }
-        continue;
+        // Already logged. What the failed lookup left is all there is to choose
+        // from, usually nothing, so the next provider or source gets its turn.
+        candidates = cache.channels;
       }
       signal?.throwIfAborted();
       if (selectedGeneration !== generation) return;
@@ -594,7 +648,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
         previousIndex < 0
           ? candidates
           : [...candidates.slice(previousIndex + 1), ...candidates.slice(0, previousIndex + 1)];
-      const selected = ordered.find(eligible);
+      const selected = rests.next(provider.id, ordered.filter(eligible), candidates);
       if (selected) return { id: provider.id, channel: selected, tablessOnly: true };
     }
   }
@@ -631,6 +685,8 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
         || !allowed.has(id)
       ) {
         delete summaries[id];
+        // Switched off by a settings save rather than the provider's own switch.
+        if (!settings.twitchExtensions[id].enabled) rests.clear(id);
         continue;
       }
       if (clientRefused.has(id)) {
@@ -646,6 +702,21 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
             reasonCode: "identity-required",
             progress: [],
             pending: [{ key: "account-link", state: "blocked" }],
+            updatedAt: new Date(options.source.now()).toISOString(),
+          };
+        }
+        continue;
+      }
+      // A resting provider runs only on a channel the lane chose for it, one
+      // that has not failed yet. Say so on any other channel, where the lack of
+      // its extension would read as "nothing wrong, just waiting".
+      if (rests.resting(id) && session.supplementalWatch?.id !== id) {
+        if (summaries[id]?.reasonCode !== "provider-error") {
+          summaries[id] = {
+            status: "error",
+            reasonCode: "provider-error",
+            progress: [],
+            pending: [],
             updatedAt: new Date(options.source.now()).toISOString(),
           };
         }
@@ -723,6 +794,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
       completedUntil.clear();
       unavailableUntil.clear();
       identityRequiredUntil.clear();
+      rests.clear();
       discovery.clear();
       lastCompletedNoPixelChannel = undefined;
       if (!restoreApplied) clearedBeforeRestore.all = true;
@@ -740,6 +812,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
     identityCheck = undefined;
     if (clientChanged) {
       clientRefused.clear();
+      rests.clear();
       for (const entry of discovery.values()) entry.pending?.abort.abort();
       discovery.clear();
     }

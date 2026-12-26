@@ -60,4 +60,5 @@ The CLI does not need to ask for permission first. Link your accounts in a brows
 - **Rates differ by streamer.** Arena pays some of its streamers' viewers twice as fast as others. Lurkloot tries Arena's own teams first, where the faster ones usually are.
 - **Order against drops.** By default, drops come first, then the Twitch extensions, then your Watchlist. Change it in [Watch-source priority](/guide/choosing/watch-source-priority).
 - **No tab fallback.** Alienware Arena is always watched in the background. If a channel stops working, Lurkloot rests it for a few minutes and tries another channel or another source.
+- **When Arena is down.** If none of the live channels work, the popup says *Temporarily unavailable*. Lurkloot lets your other sources take over and tries Arena again after 5 to 30 minutes.
 - Blocked channels and pausing while you watch apply here too.
