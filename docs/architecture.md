@@ -1331,14 +1331,14 @@ settings patch to the controller through the same config store as other settings
 Channels"). Snapshot replies attach the lane's transient provider summaries. Core stays free of
 HTTP.
 
-The app asks each account it shows for a snapshot every five seconds, and nearly all of those answers
-repeat the one before. So `getSnapshot` answers are tagged (`SnapshotTagHeader`,
-`x-lurkloot-snapshot-tag`): serve builds the answer as always, and the tag is a hash of the bytes it
-would send. A request that names the same tag gets an empty 204 in their place. There is no revision
-to keep in step, so a new snapshot can never pass for the old one, and a tag outlives a restart when
-the snapshot does. Only `getSnapshot` has this. The answer to a change is always the snapshot itself. A
-client that does not know the header gets every answer whole. It is a header of ours because
-`If-None-Match` does not apply to a POST.
+The app asks each account it shows for a snapshot every five seconds, and more often for a moment after
+an action. Nearly all of those answers repeat the one before. So `getSnapshot` answers are tagged
+(`SnapshotTagHeader`, `x-lurkloot-snapshot-tag`): serve builds the answer as always, and the tag is a
+hash of the bytes it would send. A request that names the same tag gets an empty 204 in their place.
+There is no revision to keep in step, so a new snapshot can never pass for the old one, and a tag
+outlives a restart when the snapshot does. Only `getSnapshot` has this. The answer to a change is always
+the snapshot itself. A client that does not know the header gets every answer whole. It is a header of
+ours because `If-None-Match` does not apply to a POST.
 
 A route says whether its answers may be compressed (`compressed` in `ControlPlaneRoute`): the account
 list and the messages do. They are gzipped on the thread pool, off the event loop, for a client that
@@ -4175,6 +4175,26 @@ is awaited (`createPollGuard` in `packages/ui/src/pollGuard.ts`). Only the tick 
 a change or a view just opened asks at once. The extension makes no such promise, so there every tick
 asks, and one lost answer costs one poll. `packages/extension/tests/popupPollGuard.test.tsx` guards
 both.
+
+Most actions are answered as soon as they are saved, and the check that shows their result ends a second
+or three later. So the popup also looks after an action: eight more snapshots within seven seconds
+(`createQuickPolls` in `packages/ui/src/quickPolls.ts`). Every action goes through `sendAction` in
+`Popup.tsx`, and `engineWorkOf` tells from the message alone whether looks follow it. It lists every
+`RuntimeMessage`, so a new one has to say. A save counts when it asks for a check (`tickAfterSave`), so a
+change of the theme has no looks. `tickNow` answers only when both platforms are done, so there the looks
+come before the answer and end with it: they show the platform that is done first.
+
+The looks end at a fixed time, not when the result is there, because a snapshot does not say that it is:
+a check that changes nothing is not stored, and one that began before the action can still store its own.
+One series runs at a time, and the next action starts it over. A look is left out while any snapshot is
+awaited, on the extension too, since the five-second poll makes up for it, and while the popup is hidden.
+None is taken in a preview, after the popup is closed or after another account was chosen.
+
+Looks make it likelier that a snapshot is on its way while the user clicks. None of them may undo what the
+click shows: settings and presses still waiting for their answer are drawn over every snapshot, and a poll
+sent before an action was answered, or before one already shown, is dropped (`snapshotOrderRef`).
+`packages/extension/tests/popupQuickPolls.test.tsx` and `packages/app-ui/tests/quickPolls.test.tsx` guard
+all this, the number of requests included.
 
 The popup keeps its settings through a poll, but not when the keys changed (`showsSameAccounts`): then
 it takes the new account's, without the edits still waiting for the old one, and an armed reset is

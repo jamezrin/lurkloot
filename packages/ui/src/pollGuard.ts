@@ -4,6 +4,9 @@
  * so that the interval waits for that one instead. */
 export interface PollGuard {
   waiting(): boolean;
+  /** Whether the last request is awaited, also on a host that cannot promise its
+   * answer. For looks that may be left out, as the interval makes up for them. */
+  pending(): boolean;
   follow<T>(request: Promise<T>): Promise<T>;
 }
 
@@ -12,6 +15,7 @@ export function createPollGuard(readsAlwaysEnd: boolean): PollGuard {
   let last: Promise<unknown> | undefined;
   return {
     waiting: () => readsAlwaysEnd && last !== undefined,
+    pending: () => last !== undefined,
     follow(request) {
       last = request;
       const settled = () => {
