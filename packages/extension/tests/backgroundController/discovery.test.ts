@@ -162,7 +162,11 @@ describe("background controller", () => {
       names.map((name, index) => ({ ...campaign("kick"), id: `id-${index}`, name })),
     );
     env.kick.checkChannels = async (requests) => ({
-      checks: requests.map(({ channel: candidate }) => ({ candidate, live: false, categoryMatches: false })),
+      checks: requests.map(({ channel: candidate }) => ({
+        candidate,
+        live: false,
+        categoryMatches: false,
+      })),
       uniqueChannelChecks: 1,
     });
     await env.controller.tick(["kick"]);
