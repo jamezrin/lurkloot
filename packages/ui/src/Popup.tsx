@@ -11,6 +11,7 @@ import {
 } from "react";
 import { AnimatePresence } from "motion/react";
 import { createPollGuard } from "./pollGuard";
+import { createQuickPolls, engineWorkOf, type QuickPolls } from "./quickPolls";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
 import { useCampaignHistoryClock } from "./campaignHistoryClock";
@@ -573,6 +574,11 @@ export function PopupFrame({
   const snapshotRequestGenerationRef = useRef(0);
   // Follows every request for a snapshot, whatever it was sent for.
   const [snapshotPoll] = useState(() => createPollGuard(adapter.readsAlwaysEnd === true));
+  // Orders the polls and the answers to actions. `shown` is the newest one on
+  // screen, and a poll sent before it is dropped.
+  const snapshotOrderRef = useRef({ sent: 0, shown: 0 });
+  // The looks after an action, while the popup polls at all.
+  const quickPollsRef = useRef<QuickPolls | undefined>(undefined);
   // The chosen account, for what comes back after another was chosen.
   const selectionRef = useRef(selection);
   // The account last shown of each platform. Showing another one makes a new
@@ -739,10 +745,14 @@ export function PopupFrame({
   function pollSnapshot(): void {
     const generation = snapshotRequestGenerationRef.current;
     const visits = accountVisitsRef.current;
+    const order = snapshotOrderRef.current;
+    const sent = ++order.sent;
     void snapshotPoll.follow(adapter.send<RuntimeSnapshot>({ type: "getSnapshot" })).then(
       (nextSnapshot) => {
         if (generation !== snapshotRequestGenerationRef.current) return;
+        if (sent < order.shown) return;
         if (!isForShownAccount(nextSnapshot, visits)) return;
+        order.shown = sent;
         if (settingsOutdatedRef.current) {
           // An account that cannot answer shows what it had before, and that is
           // what is outdated.
@@ -768,14 +778,30 @@ export function PopupFrame({
     );
   }
 
+  // Sends what the user asked for. Where the engine has the result only after the
+  // answer, or long before it (`engineWorkOf`), the popup looks for it between its
+  // polls. Not when another account came on screen meanwhile.
+  async function sendAction<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> {
+    const visits = accountVisitsRef.current;
+    const work = engineWorkOf(message);
+    const endLooks = work === "until" ? quickPollsRef.current?.start() : undefined;
+    const answer = await (shown ? adapter.send<T>(message, shown) : adapter.send<T>(message));
+    if (visits !== accountVisitsRef.current) return answer;
+    // A poll sent before this answer may lack what it says.
+    snapshotOrderRef.current.shown = ++snapshotOrderRef.current.sent;
+    endLooks?.();
+    if (work === "after") quickPollsRef.current?.start();
+    return answer;
+  }
+
   // Sends a message that changes something, for the accounts on screen. Where
   // the host names them, one may be gone by now, and the change fails; what there
   // is instead shows at once.
   async function sendChange<T>(message: RuntimeMessage): Promise<T> {
     const shown = snapshot?.accountKeys;
-    if (!shown) return adapter.send<T>(message);
+    if (!shown) return sendAction<T>(message);
     try {
-      return await adapter.send<T>(message, shown);
+      return await sendAction<T>(message, shown);
     } catch (error) {
       pollSnapshot();
       throw error;
@@ -821,6 +847,7 @@ export function PopupFrame({
     if (selection && !accountLoading) return;
 
     snapshotRequestGenerationRef.current += 1;
+    quickPollsRef.current?.stop();
     settingsOutdatedRef.current = true;
     setActivityStream(createActivityStream());
     setActivitySessions([]);
@@ -1180,7 +1207,17 @@ export function PopupFrame({
     const interval = setInterval(() => {
       if (!snapshotPoll.waiting()) pollSnapshot();
     }, 5000);
-    return () => clearInterval(interval);
+    // The looks after an action are extra, so one is left out while the last
+    // request is awaited or nobody sees the popup.
+    const quickPolls = createQuickPolls(() => {
+      if (!snapshotPoll.pending() && document.visibilityState !== "hidden") pollSnapshot();
+    });
+    quickPollsRef.current = quickPolls;
+    return () => {
+      clearInterval(interval);
+      quickPolls.stop();
+      quickPollsRef.current = undefined;
+    };
   }, [adapter, preview]);
 
   function selectPlatform(nextPlatform: Platform): void {
@@ -1371,7 +1408,7 @@ export function PopupFrame({
     // The check would run on the account that came since, not on this one.
     if (changed) return result;
     const generation = snapshotRequestGenerationRef.current;
-    void adapter.send<RuntimeSnapshot>({ type: "tickNow" }).then(
+    void sendAction<RuntimeSnapshot>({ type: "tickNow" }).then(
       (next) => {
         if (generation !== snapshotRequestGenerationRef.current) return;
         if (!isForShownAccount(next, visits)) return;
@@ -1414,9 +1451,7 @@ export function PopupFrame({
             tickAfterSavePlatforms: options?.tickAfterSavePlatforms,
             ...(perAccount ? { accountPlatform: platform } : {}),
           };
-          saved = await (madeFor
-            ? adapter.send<RuntimeSnapshot>(message, madeFor)
-            : adapter.send<RuntimeSnapshot>(message));
+          saved = await sendAction<RuntimeSnapshot>(message, madeFor);
         } catch (error) {
           failure = { error };
           // A failed save may still have stored the edit: the background saves
@@ -1573,7 +1608,7 @@ export function PopupFrame({
     const visits = accountVisitsRef.current;
     setRefreshing(true);
     try {
-      showAnswer(await adapter.send<RuntimeSnapshot>({ type: "tickNow" }), visits);
+      showAnswer(await sendAction<RuntimeSnapshot>({ type: "tickNow" }), visits);
     } catch (error) {
       console.error("Failed to refresh the schedule", error);
     } finally {
