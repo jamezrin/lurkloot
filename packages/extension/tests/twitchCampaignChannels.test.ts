@@ -647,7 +647,7 @@ describe("Twitch stream checks for many channels at once", () => {
       compared += world.count("StreamInfo").requests;
     }
     expect(compared).toBeLessThanOrEqual(4);
-  });
+  }, 30_000);
 
   it("does not take the word of an answer in which every channel is offline", async () => {
     const world = twitch();

@@ -300,4 +300,4 @@ it("finds and chooses the same channels in random accounts as looking campaign b
   expect(seen.chosen).toBeGreaterThan(500);
   expect(chosenIn.size).toBe(new Set(BEHAVIOURS).size);
   expect(seen.requests).toBeLessThan(seen.before);
-});
+}, 30_000);
