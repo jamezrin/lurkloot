@@ -853,9 +853,9 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
     return result.status !== "stale" && recovered;
   }
 
-  // One segment poll outside the heartbeat lane. A failure here does not change
-  // the minute health commit; the next due heartbeat still reports watch health.
-  // A watch poll that commits no health. Its failure is only a diagnostic.
+  // One segment poll outside the heartbeat lane: between two heartbeats, or the
+  // early one of a new watch. A failure here is only a diagnostic and does not
+  // change the minute health commit; the next due heartbeat still reports it.
   async function pollTablessWatcher(
     watcher: TablessWatchController,
     platform: Platform,

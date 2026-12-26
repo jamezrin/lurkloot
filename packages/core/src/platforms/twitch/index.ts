@@ -4754,8 +4754,9 @@ export class TwitchAdapter implements PlatformAdapter {
 // hands them to the strategy. A strategy that also works between ticks (HLS)
 // gets a 10-second poll with the context the last tick resolved, so the poll
 // adds no channel lookups. Such a watch also starts with one early poll, which
-// looks the broadcast up itself because the first tick is a minute away. Stateless across channels except for the cached
-// viewer id, so the controller can keep a single instance alive.
+// looks the broadcast up itself because the first tick is a minute away.
+// Stateless across channels except for the cached viewer id, so the controller
+// can keep a single instance alive.
 class TwitchWatcher implements TablessWatchController {
   readonly platform = "twitch" as const;
   // Present only when the strategy polls between health ticks. The heartbeat
