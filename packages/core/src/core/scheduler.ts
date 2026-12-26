@@ -890,6 +890,8 @@ function channelFromCheck(
   return {
     ...candidate,
     live: check.live,
+    // The check can find the channel's page elsewhere than its name says.
+    url: check.candidate.url || candidate.url,
     displayName: check.candidate.displayName ?? candidate.displayName,
     categoryId: check.candidate.categoryId ?? candidate.categoryId,
     categoryName: check.candidate.categoryName ?? candidate.categoryName,

@@ -638,12 +638,15 @@ export function streamerItemFromFallback(
       live: true,
       subtitle: channel.categoryName,
       viewers: channel.viewerCount,
+      ...(channel.url ? { url: channel.url } : {}),
       ...kept,
     };
   }
   // An answer is shown only while fresh: reads stop when the platform is turned
   // off, and the last answer must not stay up as if it were current.
   const status = freshWatchlistStatus(entry, now);
+  const url = safeHttpsUrl(status?.url);
+  const page = url ? { url } : {};
   if (!status?.live) {
     // A channel nobody has asked about yet may well be live, so it is not called
     // offline: it is being checked, or with the platform off, nothing is said.
@@ -653,6 +656,8 @@ export function streamerItemFromFallback(
       name: status?.displayName ?? username,
       live: false,
       subtitle: entry ? t("watchlistChannel") : unread,
+      ...(status?.notFound ? { notFound: true } : {}),
+      ...page,
       ...kept,
     };
   }
@@ -662,6 +667,7 @@ export function streamerItemFromFallback(
     live: true,
     subtitle: status.categoryName,
     viewers: status.viewerCount,
+    ...page,
     ...kept,
     ...(alsoWatched === username.toLowerCase() ? { alsoWatched: true } : {}),
   };

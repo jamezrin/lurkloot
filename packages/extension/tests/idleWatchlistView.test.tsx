@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { secondChannelWatched } from "@lurkloot/shared/secondChannel";
 import { DEFAULT_ENGINE_SETTINGS, IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
+import { nextWatchlistStatusExpiry } from "@lurkloot/shared/watchlistStatus";
 import { localDayKey, shiftDayKey } from "@lurkloot/shared/watchStreakHistory";
 import type {
   ChannelPointsBalances,
@@ -809,6 +810,57 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
     expect(item("Dano", "quiet")).not.toHaveProperty("alsoWatched");
     expect(item("Dano")).not.toHaveProperty("alsoWatched");
     expect(item("quiet", "quiet")).not.toHaveProperty("alsoWatched");
+  });
+
+  // #1509: a mistyped name looked like a channel that is never live.
+  it("says that the platform has no channel with a name, while that answer is fresh", () => {
+    const answers: WatchlistStatusPoll = {
+      ...poll,
+      channels: { typo: { ...poll.channels.quiet!, status: { live: false, notFound: true } } },
+    };
+    expect(streamerItemFromFallback("typo", idle, t, answers, POLL_NOW)).toMatchObject({
+      live: false,
+      notFound: true,
+    });
+    const later = POLL_NOW + 10 * 60_000;
+    expect(streamerItemFromFallback("typo", idle, t, answers, later)).not.toHaveProperty(
+      "notFound",
+    );
+    expect(nextWatchlistStatusExpiry(answers, POLL_NOW)).toBe(
+      Date.parse("2026-12-05T12:10:00.000Z"),
+    );
+  });
+
+  it("labels a row without a channel, and links each row to the channel's own page", () => {
+    const { container } = mount([
+      { ...streamer("typo"), notFound: true },
+      { ...streamer("better_voice"), url: "https://kick.com/better-voice" },
+      streamer("quiet"),
+    ]);
+    const pills = [...container.querySelectorAll("[data-channel-not-found]")];
+    expect(pills.map((pill) => [pill.getAttribute("aria-label"), pill.textContent])).toEqual([
+      ["watchlistNotFoundHint", "watchlistNotFound"],
+    ]);
+    expect([...container.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
+      "https://kick.com/better-voice",
+      "https://www.twitch.tv/quiet",
+    ]);
+  });
+
+  it("links to the page the platform named, and only an https one", () => {
+    const item = (url: string) =>
+      streamerItemFromFallback(
+        "better_voice",
+        idle,
+        t,
+        {
+          ...poll,
+          channels: { better_voice: { ...poll.channels.quiet!, status: { live: false, url } } },
+        },
+        POLL_NOW,
+      );
+    expect(item("https://kick.com/better-voice").url).toBe("https://kick.com/better-voice");
+    expect(item("javascript:alert(1)")).not.toHaveProperty("url");
   });
 
   it("says a channel has channel points off whatever the age of the answer", () => {

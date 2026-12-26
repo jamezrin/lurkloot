@@ -64,7 +64,7 @@ const CHAT_ENDPOINT = {
   },
 };
 
-function setup() {
+function setup(slugOf?: (login: string) => string) {
   const connection = new FakeConnection();
   const timers: Array<{ callback: () => void; delayMs: number; cleared: boolean }> = [];
   const getJson = vi.fn(
@@ -76,6 +76,7 @@ function setup() {
     connection: connection as unknown as KickRealtimeConnection,
     getJson,
     postJson,
+    ...(slugOf ? { slugOf } : {}),
     setTimer: (callback, delayMs) => {
       const timer = { callback, delayMs, cleared: false };
       timers.push(timer);
@@ -120,6 +121,14 @@ describe("Kick chat presence", () => {
     expect(kickChatChannels({ channelId: "676", chatroomId: "668" })).toEqual(
       s.connection.subscriptions,
     );
+  });
+
+  it("looks the chatroom up at the channel's address, and answers by its name", async () => {
+    const s = setup((login) => (login === "x_qc" ? "xqc" : login));
+    await s.client.follow({ username: "x_qc" });
+    expect(s.getJson).toHaveBeenCalledWith("https://kick.com/api/v2/channels/xqc");
+    s.connection.confirmed.add("chatrooms.668.v2");
+    expect(s.client.status()).toEqual({ state: "joined", channel: "x_qc" });
   });
 
   it("reports joining until the chat channel is confirmed", async () => {

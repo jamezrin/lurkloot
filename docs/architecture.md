@@ -302,6 +302,20 @@ the channel API and the channel page return 404, it is observed as offline. The
 API's 404 alone is not enough, because Kick sends the same body for a channel
 route it does not have.
 
+A Kick account name can also differ from its channel's address: `better_voice`
+is at `kick.com/better-voice`, while `liquid_esports` keeps its underscore, and
+nothing in the name says which (#1509). So when a name with underscores has no
+channel, the adapter asks once more with hyphens, and takes that channel only if
+its `user.username` is the name asked for: another account can own the hyphenated
+name. Any failure of that extra request leaves the channel offline and never
+fails the refresh. `KickChannelAddresses` (`platforms/kick/channelAddress.ts`, on
+the shared `KickDiscoveryState`) remembers a confirmed address, so later checks
+go straight there; a 404 there forgets it. The address is used only for requests
+and links. The candidate keeps the name it was asked by as its `username`, so
+the scheduler, the Watchlist and its stored answers still match it, and gets the
+address as its `url`, which `channelFromCheck` carries into the watch. The
+settings are never rewritten: the engine does not write settings on its own.
+
 Twitch batches public stream checks for the known pool once per revision and
 reuses them for category checks and idle Watchlist selection. For a regular
 Drops campaign, a channel outside the directory or current watch needs a
@@ -3568,7 +3582,9 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   each, three at a time, stopped by a 429. Both answers carry the channel's profile picture at no
   extra cost: Twitch's `StreamInfo` asks for `profileImageURL(width: 70)`, the same size as the
   watch-streak avatars, and Kick's channel response names its owner's `user.profile_pic`. Only an
-  https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`.
+  https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`. Kick also says `notFound` when it
+  confirmed that no channel has the name, and gives the channel's page (`url`) when its address is not
+  the name in the Watchlist (`KickChannelAddresses`). Twitch says neither.
 - **Job, never the tick** (`background/watchlistStatus.ts`): `lurkloot.watchlist-status` wakes every
   minute on every host. A platform is read when it is enabled, has Watchlist channels, and either its
   5-minute stamp is due or a Watchlist channel has no entry yet. A due read asks about every channel;
@@ -3599,8 +3615,10 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   up as live. A channel without an entry, which nobody has asked about, reads **Checking** rather
   than **Offline**, or nothing while its platform is off. An unchanged snapshot keeps its identity
   and does not re-render the popup, so `useWatchlistStatusNow`
-  (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest live answer expires
-  (`nextWatchlistStatusExpiry`). The row's avatar is the entry's picture whatever
+  (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest answer with a badge expires
+  (`nextWatchlistStatusExpiry`). A fresh `notFound` answer shows **Not found**, expires the same way,
+  and leaves the row's name without a link; otherwise the name links to the answer's `url`, or to the
+  page its name gives. The row's avatar is the entry's picture whatever
   the answer's age, then the watched channel's own `profileImageUrl`, then the initials; the popup
   checks it is https again. A Streaks row the platform's streak list sent no picture for, such as a
   Watchlist channel without a streak, takes the entry's picture too (`withWatchlistPictures`).

@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1 zaten listede."
   },
+  "watchlistNotFound": {
+    "message": "Bulunamadı"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Bu adda bir kanal yok. Yazımını kontrol edin ya da listeden kaldırın."
+  },
   "watchlistOrderTitle": {
     "message": "İzleme sırası"
   },
