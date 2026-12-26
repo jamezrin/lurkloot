@@ -246,6 +246,20 @@ export async function collectDiscoverySnapshot(
     && candidate.categoryMatches
     && candidate.eligible !== false
     && !candidate.broadcastUnknown;
+  // A channel whose broadcast is not known is for when no campaign has another:
+  // moving a watch that earns to one that may not start would stop it.
+  const startable = (found: DiscoveryCampaignObservation[]): DiscoveryCampaignObservation[] => {
+    if (!found.some(({ candidates }) => candidates.some(canStart))) return found;
+    return found.map((observation) => {
+      const candidates = observation.candidates.filter(
+        ({ broadcastUnknown, candidate }) =>
+          !broadcastUnknown || candidate.username === session?.channel?.username,
+      );
+      return candidates.length < observation.candidates.length
+        ? { ...observation, candidates, unread: true }
+        : observation;
+    });
+  };
   const eligibilityTime = now();
   // Batched adapters resolve their candidates only after the entire loop.
   let offer =
@@ -556,7 +570,7 @@ export async function collectDiscoverySnapshot(
       signal.throwIfAborted();
       // Keep the entire inventory for progress and claims. Only the startup
       // tick may select from this prefix; the lane publishes the full scan.
-      const checked = new Map(observations.map((entry) => [entry.campaign, entry]));
+      const checked = new Map(startable(observations).map((entry) => [entry.campaign, entry]));
       // A repeat window can open while a directory request is in flight.
       // Only offer a prefix if it still covers the highest ranked campaigns.
       const observedAt = now();
@@ -591,17 +605,6 @@ export async function collectDiscoverySnapshot(
     const index = new Map(campaigns.map((campaign, i) => [campaign, i]));
     observations.sort((a, b) => index.get(a.campaign)! - index.get(b.campaign)!);
   }
-  // A channel whose broadcast is not known is for when no campaign has another:
-  // moving a watch that earns to one that may not start would stop it.
-  if (observations.some(({ candidates }) => candidates.some(canStart)))
-    for (const observation of observations) {
-      const usable = observation.candidates.filter(
-        ({ broadcastUnknown, candidate }) =>
-          !broadcastUnknown || candidate.username === session?.channel?.username,
-      );
-      if (usable.length < observation.candidates.length)
-        Object.assign(observation, { candidates: usable, unread: true });
-    }
   const observedIdleCandidates: DiscoveryCandidateObservation[] = [];
   if (adapter.checkChannels) {
     for (const candidate of idleCandidates) {
@@ -662,7 +665,7 @@ export async function collectDiscoverySnapshot(
   }
   signal.throwIfAborted();
   return {
-    campaigns: observations,
+    campaigns: startable(observations),
     idleCandidates: observedIdleCandidates,
     followedChannels,
     ...(session?.channelSwitch ? { switchId: session.channelSwitch.id } : {}),

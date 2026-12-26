@@ -243,13 +243,14 @@ keep candidates scoped to their campaign, even when campaigns share a category.
 A stream batch Twitch refuses says nothing about its 20 channels, so it is never
 turned into 20 single checks and 20 page reads. HTTP 429 ends the refresh's
 stream batches at once. A 5xx, a lost connection, an answer that is not a batch,
-or a batch whose every entry failed is repeated once, without the language field;
-two batches in a row left unanswered end them as well. The state is
+or a batch of several channels whose every entry failed is repeated once, without
+the language field. If the repeat fails in any of these ways, the batch counts as
+unanswered, and two of those in a row end the stream batches as well. The state is
 `StreamBatchHealth` in the Twitch adapter, new for each refresh, so the next one
-asks again. Single checks (StreamInfo, then the channel page) remain for an entry
-that failed inside an answered batch, 20 a refresh at most.
+asks again.
 
-The channels of a refused batch are read as follows (`checkUnanswered`):
+The channels of a refused batch, and those whose entry failed in an answered one,
+are read as follows (`checkUnanswered`):
 
 - The watched channel is asked about alone in every refresh. If neither its check
   nor its page answers (`unanswered`), its last answer stands while its minutes
@@ -257,7 +258,9 @@ The channels of a refused batch are read as follows (`checkUnanswered`):
 - Up to 10 other channels a refresh are asked about alone for all campaigns
   together, 4 of them at most for one campaign, and 4 for the Watchlist. Ones last
   seen live go first, and it stops at the first live one. The channels that said
-  no wait 10 minutes, so the next refresh goes on further down the list.
+  no wait 10 minutes, so the next refresh goes on further down the list. Where
+  each channel is also checked for the campaign (`strictAvailabilityFor`), it
+  stops only at one known to offer it, and live channels wait 10 minutes too.
 - The rest keep their last answer for 10 minutes (`LAST_ANSWER_MAX_AGE_MS`), then
   they are left out. A channel that ended within that time costs the few checks
   it costs when a channel goes offline just after it was picked.
@@ -265,10 +268,13 @@ The channels of a refused batch are read as follows (`checkUnanswered`):
   (`singlesRefused`, `pagesRefused`), the watched channel aside.
 - A channel page does not name the broadcast, which tabless watching needs. A
   channel known to be live only from its page (`broadcastUnknown`) is left out
-  while any campaign has a channel that can start.
+  while any campaign has a channel that can start, in the ranked prefix the first
+  tick may start from as well.
 
-`LastStreams` holds these answers. It is written on every answer and read only
-when Twitch refuses, so a refresh without refusals sends and picks the same.
+`LastStreams` holds these answers. Every answer is written to it, offline and
+missing channels included, through `TwitchDiscoveryState.rememberStream`, which
+drops one that a stream-up or stream-down push overtook. It is read only when a
+check fails, so a refresh without failures sends and picks the same.
 
 The refresh still completes, because its inventory and progress were read:
 failing it would freeze the watched minutes, which rotates a healthy watch, and
@@ -281,7 +287,8 @@ The tabless watcher asks for the channel's stream itself every minute, and that
 request is refused too. When it gets no answer (429, 5xx or no connection), the
 watcher starts or goes on with the broadcast the channel was last read live with,
 from a directory, a stream batch or its own check. `LastStreams` keeps it
-for two hours (`KNOWN_BROADCAST_MAX_AGE_MS`). A stream-down push or an answer that
+for two hours (`KNOWN_BROADCAST_MAX_AGE_MS`) from the last answer that named it,
+which a channel page never does. A stream-down push or an answer that
 says offline drops it. A sign-in or integrity rejection, any other 4xx and an
 error Twitch answered with still fail the heartbeat (`leftUnanswered`). The
 heartbeat itself still has to succeed, and a channel that stopped earning is left

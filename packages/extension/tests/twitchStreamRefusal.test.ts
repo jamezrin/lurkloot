@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   adapterFromDiscoverySnapshot,
   collectDiscoverySnapshot,
+  type DiscoverySnapshot,
   DiscoverySnapshotLane,
 } from "@lurkloot/core/discoverySnapshot";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
@@ -22,6 +23,7 @@ import { jsonFetcher, kickAdapter, twitchAdapter } from "./helpers/adapters";
 // What Twitch does with a StreamInfo batch. `undefined` answers it.
 type BatchFailure = (logins: string[], query: string) => unknown;
 type Operation = { operationName: string; query?: string; variables: Record<string, string> };
+type StreamAnswer = { data: { user: unknown } };
 
 const REFUSED = () => {
   throw new SafeFetchError({ kind: "http_error", status: 429 });
@@ -39,6 +41,10 @@ function fakeTwitch() {
     refuseSingles: false,
     refusePages: false,
     answerSingle: undefined as (() => unknown) | undefined,
+    // Runs once, while the next single check or page is on its way.
+    meanwhile: undefined as (() => void) | undefined,
+    // The campaigns a channel offers, for strict availability.
+    offers: (_login: string): string[] => [],
     events: [] as EngineEvent[],
     state: new TwitchDiscoveryState(),
     requests: () => fake.batches.length + fake.singles.length + fake.pages.length,
@@ -64,14 +70,30 @@ function fakeTwitch() {
       },
     },
   });
+  const offered = ({ variables: { channelID } }: Operation) => ({
+    data: {
+      channel: {
+        id: channelID,
+        viewerDropCampaigns: fake.offers(channelID!.replace("-id", "")).map((id) => ({ id })),
+      },
+    },
+  });
+  const passes = () => {
+    const { meanwhile } = fake;
+    fake.meanwhile = undefined;
+    meanwhile?.();
+  };
   function respond(url: string, init?: RequestInit): unknown {
     if (!url.includes("gql.twitch.tv")) {
       const login = url.split("/").pop()!;
       fake.pages.push(login);
+      passes();
       if (fake.refusePages) return REFUSED();
       return { html: live.has(login) ? '{"isLiveBroadcast":true,"game":{"id":"13"}}' : "" };
     }
     const body = JSON.parse(String(init?.body)) as Operation | Operation[];
+    const available = "DropsHighlightService_AvailableDrops";
+    if (Array.isArray(body) && body[0]?.operationName === available) return body.map(offered);
     if (Array.isArray(body)) {
       const logins = body.map(({ variables }) => variables.channel);
       expect(body.every(({ operationName }) => operationName === "StreamInfo")).toBe(true);
@@ -80,15 +102,20 @@ function fakeTwitch() {
     }
     if (body.operationName === "FollowedLiveChannels")
       return { data: { currentUser: { followedLiveUsers: { edges: [] } } } };
+    if (body.operationName === available) return offered(body);
     expect(body.operationName).toBe("StreamInfo");
-    fake.singles.push(body.variables.channel);
+    fake.singles.push(body.variables.channel!);
+    const answer = user(body.variables.channel!);
+    passes();
     if (fake.refuseSingles) return REFUSED();
-    if (fake.answerSingle) return fake.answerSingle();
-    return user(body.variables.channel);
+    return fake.answerSingle ? fake.answerSingle() : answer;
   }
   return fake;
 }
 
+const offline = (login: string): StreamAnswer => ({
+  data: { user: { id: `${login}-id`, stream: null } },
+});
 const logins = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, index) => `${prefix}-${index}`);
 const candidates = (names: string[]): ChannelCandidate[] =>
@@ -315,14 +342,56 @@ describe("a StreamInfo batch Twitch refuses", () => {
   });
 });
 
+describe("a campaign whose channels are checked for it, while Twitch refuses batches", () => {
+  const strict = (live: string[]) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const twitch = fakeTwitch();
+    for (const login of live) twitch.live.add(login);
+    const select = async () => {
+      const { channel } = await twitch
+        .adapter({ strictCampaignAvailability: true })
+        .selectCandidateChannel(candidates(logins("a", 20)), campaign("a", []));
+      vi.setSystemTime(Date.now() + 60_000);
+      return channel?.username;
+    };
+    return { twitch, select };
+  };
+
+  it("goes on past a live channel that does not offer it", async () => {
+    const { twitch, select } = strict(["a-0", "a-2", "a-3"]);
+    twitch.failBatch = REFUSED;
+    twitch.offers = (login) => (login === "a-2" ? ["a"] : []);
+    expect(await select()).toBe("a-2");
+    expect(twitch.singles).toEqual(["a-0", "a-1", "a-2"]);
+  });
+
+  it("goes on in the next refreshes when all it asked about do not offer it", async () => {
+    const { twitch, select } = strict([...logins("a", 5), "a-9"]);
+    twitch.failBatch = REFUSED;
+    twitch.offers = (login) => (login === "a-9" ? ["a"] : []);
+    expect([await select(), await select(), await select()]).toEqual([undefined, undefined, "a-9"]);
+    expect(twitch.singles).toEqual(logins("a", 10));
+  });
+
+  it("goes on when only the pages answer, and the check comes after them", async () => {
+    const { twitch, select } = strict(["a-0", "a-2"]);
+    await select();
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    twitch.failBatch = REFUSED;
+    twitch.refuseSingles = true;
+    twitch.offers = (login) => (login === "a-2" ? ["a"] : []);
+    twitch.forget();
+    expect(await select()).toBe("a-2");
+    expect(twitch.pages).toEqual(logins("a", 4));
+  });
+});
+
 describe("a StreamInfo batch Twitch answers in part", () => {
   it("checks only the channel whose entry failed", async () => {
     const twitch = fakeTwitch();
     twitch.live.add("a-5");
     twitch.failBatch = (names) =>
-      names.map((login) =>
-        login === "a-5" ? refusedEntry : { data: { user: { id: `${login}-id`, stream: null } } },
-      );
+      names.map((login) => (login === "a-5" ? refusedEntry : offline(login)));
     const result = await twitch
       .adapter()
       .selectCandidateChannel(candidates(logins("a", 20)), campaign("a", []));
@@ -333,26 +402,58 @@ describe("a StreamInfo batch Twitch answers in part", () => {
     expect(result.unread).toBeUndefined();
   });
 
+  // Its check and its page both fail: it is asked about once, and what it said last stands.
+  it("keeps the last answer of a channel whose entry, check and page all fail", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const twitch = fakeTwitch();
+    twitch.live.add("a-5");
+    const select = () =>
+      twitch.adapter().selectCandidateChannel(candidates(logins("a", 20)), campaign("a", []));
+    await select();
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    twitch.failBatch = (names) =>
+      names.map((login) => (login === "a-5" ? refusedEntry : offline(login)));
+    twitch.refuseSingles = true;
+    twitch.refusePages = true;
+    twitch.forget();
+    const result = await select();
+    expect([twitch.singles, twitch.pages]).toEqual([["a-5"], ["a-5"]]);
+    expect(result.unread).toBe(1);
+    expect(result.channel).toMatchObject({ username: "a-5", broadcastId: "a-5-stream" });
+  });
+
   it("bounds the single checks of a refresh, whatever the number of campaigns", async () => {
     const twitch = fakeTwitch();
     // One entry in ten answers, so the request itself worked.
     twitch.failBatch = (names) =>
-      names.map((login, index) =>
-        index % 10 ? refusedEntry : { data: { user: { id: `${login}-id`, stream: null } } },
-      );
+      names.map((login, index) => (index % 10 ? refusedEntry : offline(login)));
     const adapter = twitch.adapter();
     let unread = 0;
-    for (const id of ["a", "b", "c"]) {
+    for (const id of ["a", "b", "c", "d"]) {
       const result = await adapter.selectCandidateChannel(
         candidates(logins(id, 20)),
         campaign(id, []),
       );
       unread += result.unread ?? 0;
     }
+    expect(twitch.batches).toHaveLength(4);
+    expect(twitch.singles).toHaveLength(10);
+    expect(unread).toBe(4 * 18 - 10);
+  });
+
+  it("takes batches in which every entry fails for refused ones", async () => {
+    const twitch = fakeTwitch();
+    twitch.failBatch = (names) => names.map(() => refusedEntry);
+    const adapter = twitch.adapter();
+    const select = (id: string, count: number) =>
+      adapter.selectCandidateChannel(candidates(logins(id, count)), campaign(id, []));
+    // A batch of one says nothing about the others.
+    for (const id of ["one", "two", "three"]) await select(id, 1);
     expect(twitch.batches).toHaveLength(3);
-    // Twenty repeats of a failed entry, and four more a campaign at most.
-    expect(twitch.singles.length).toBeLessThanOrEqual(20 + 8);
-    expect(unread).toBe(3 * 18 - twitch.singles.length);
+    for (const id of ["a", "b", "c", "d"]) await select(id, 20);
+    // Each is repeated once, and the second one left unanswered is the last.
+    expect(twitch.batches).toHaveLength(3 + 2 * 2);
+    expect(twitch.singles).toHaveLength(10);
   });
 
   it("asks once more without the language when that field fails every entry", async () => {
@@ -460,6 +561,50 @@ describe("a refresh while Twitch refuses stream batches", () => {
     const watched = watching("own");
     const session = { ...watched, channel: { ...watched.channel, username: "own-1" } };
     expect((await live(["other-1"], session))[0]).toEqual(["own", ["own-1"], false]);
+  });
+
+  // The first tick may start from the campaigns read so far.
+  it("does not offer such a channel to the first tick either", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const twitch = fakeTwitch();
+    twitch.live.add("a-1").add("b-1");
+    const campaigns = ["a", "b", "c"].map((id) => campaign(id, [`${id}-1`]));
+    const collect = async (session?: ReturnType<typeof watching>) => {
+      const adapter = twitch.adapter();
+      vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue(campaigns);
+      const offered: unknown[] = [];
+      await collectDiscoverySnapshot(
+        adapter,
+        session,
+        signal(),
+        Date.now,
+        false,
+        [],
+        undefined,
+        mergeSettings(undefined),
+        undefined,
+        async (snapshot: DiscoverySnapshot) =>
+          offered.push(
+            snapshot.campaigns.map(({ candidates: found, unread }) => [
+              found.filter((check) => check.live).map((check) => check.candidate.username),
+              unread === true,
+            ]),
+          ) > 0,
+      );
+      return offered;
+    };
+    await twitch.adapter().selectCandidateChannel(candidates(["b-1"]), campaign("b", []));
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    twitch.failBatch = REFUSED;
+    twitch.refuseSingles = true;
+    const [b, c] = [
+      [["b-1"], false],
+      [[], false],
+    ];
+    expect(await collect()).toEqual([[[[], true], b, c]]);
+    const watched = watching("a");
+    const session = { ...watched, channel: { ...watched.channel, username: "a-1" } };
+    expect(await collect(session)).toEqual([[[["a-1"], false], b, c]]);
   });
 
   it("finds a live Watchlist channel wherever it is in the list", async () => {
@@ -620,6 +765,103 @@ describe("the watcher while Twitch leaves its stream check unanswered", () => {
     await expect(watcher.tick(context)).resolves.toMatchObject({ ok: true });
     twitch.state.recordPlaybackNotice({ type: "stream-down", channelId: "dir-1-id" } as never);
     await expect(watcher.tick(context)).rejects.toThrow("429");
+  });
+});
+
+describe("the broadcast a watcher goes on with while Twitch refuses its check", () => {
+  // A channel read live, and then a watcher on it.
+  const setup = async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const twitch = fakeTwitch();
+    twitch.live.add("a-1");
+    const adapter = twitch.adapter({
+      heartbeatStrategy: { id: "hls", tick: async () => ({ ok: true, live: true }) },
+    });
+    const list = candidates(logins("a", 3));
+    await adapter.selectCandidateChannel(list, campaign("a", []));
+    const watcher = adapter.createTablessWatcher!();
+    await watcher.start(list[1]!, { userId: "viewer" });
+    const later = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60_000);
+    return {
+      twitch,
+      later,
+      tick: () => watcher.tick({ userId: "viewer" }),
+      select: () => {
+        const watched = { username: "a-1", earning: true };
+        return adapter.selectCandidateChannel(list, campaign("a", []), { watched });
+      },
+    };
+  };
+  const streamDown = (twitch: ReturnType<typeof fakeTwitch>) => () =>
+    twitch.state.recordPlaybackNotice({ type: "stream-down", channelId: "a-1-id" } as never);
+
+  it.each<[string, (twitch: ReturnType<typeof fakeTwitch>) => void]>([
+    ["a check alone that says it is offline", (twitch) => twitch.live.delete("a-1")],
+    [
+      "a check alone that says it is gone",
+      (twitch) => {
+        twitch.answerSingle = () => ({ data: { user: null } });
+      },
+    ],
+    [
+      "a page that says it is offline",
+      (twitch) => {
+        twitch.live.delete("a-1");
+        twitch.refuseSingles = true;
+      },
+    ],
+  ])("is dropped after %s", async (_name, answer) => {
+    const { twitch, later, select, tick } = await setup();
+    later(1);
+    twitch.failBatch = (names) =>
+      names.map((login) => (login === "a-1" ? refusedEntry : offline(login)));
+    answer(twitch);
+    await select();
+    twitch.refuseSingles = true;
+    await expect(tick()).rejects.toThrow("429");
+  });
+
+  it.each([
+    ["the check alone", false],
+    ["the page", true],
+  ])("is dropped by a stream-down push while %s is on its way", async (_name, page) => {
+    const { twitch, later, select, tick } = await setup();
+    later(1);
+    twitch.failBatch = REFUSED;
+    if (page) {
+      // Only the page is left to ask.
+      twitch.refuseSingles = true;
+      twitch.meanwhile = () => {
+        twitch.meanwhile = streamDown(twitch);
+      };
+    } else twitch.meanwhile = streamDown(twitch);
+    await select();
+    expect(twitch.meanwhile).toBeUndefined();
+    twitch.refuseSingles = true;
+    await expect(tick()).rejects.toThrow("429");
+  });
+
+  it("is dropped by a stream-down push while the watcher's own check is on its way", async () => {
+    const { twitch, tick } = await setup();
+    twitch.meanwhile = streamDown(twitch);
+    await expect(tick()).resolves.toMatchObject({ ok: true });
+    twitch.refuseSingles = true;
+    await expect(tick()).rejects.toThrow("429");
+  });
+
+  it("gets no newer by a page, which does not name it", async () => {
+    const { twitch, later, select, tick } = await setup();
+    twitch.failBatch = REFUSED;
+    twitch.refuseSingles = true;
+    later(119);
+    expect((await select()).channel).toMatchObject({ broadcastId: "a-1-stream" });
+    await expect(tick()).resolves.toMatchObject({ ok: true });
+    later(1);
+    await expect(tick()).rejects.toThrow("429");
+    // Its page still says live, and it counts as one whose broadcast is not known.
+    const { observations } = await select();
+    const check = observations?.find(({ candidate }) => candidate.username === "a-1");
+    expect(check).toMatchObject({ live: true, broadcastUnknown: true });
   });
 });
 
