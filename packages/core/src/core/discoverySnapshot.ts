@@ -207,6 +207,25 @@ export async function collectDiscoverySnapshot(
   const checkedLogins = new Set<string>();
   let knownChecks: KnownChannelChecks | undefined;
   const precheckedStreams = new Map<string, ChannelCheck>();
+  // The logins a stream pass asked about, answered or not: none is asked twice
+  // in a refresh. A rate limit on any pass ends the optional ones.
+  const attemptedStreams = new Set<string>();
+  const streamPasses: KnownChannelChecks[] = [];
+  const turnedAway = () => streamPasses.some(({ rateLimited }) => rateLimited);
+  // A best-effort stream pass. It counts the logins it attempted, failed ones
+  // included, so reusing its evidence adds no unique checks.
+  const readStreams = async (candidates: ChannelCandidate[]) => {
+    const checks = await adapter.prepareKnownChannelChecks?.(candidates, { signal });
+    if (!checks) return undefined;
+    streamPasses.push(checks);
+    for (const { username } of candidates.slice(0, checks.streams.checked)) {
+      checkedLogins.add(username.toLowerCase());
+      attemptedStreams.add(username.toLowerCase());
+    }
+    for (const check of recordSelection(checks.streams))
+      precheckedStreams.set(check.candidate.username.toLowerCase(), check);
+    return checks;
+  };
   const recordSelection = (selection: CandidateChannelSelection): ChannelCheck[] => {
     cacheHits += selection.metrics?.cacheHits ?? 0;
     cacheMisses += selection.metrics?.cacheMisses ?? 0;
@@ -501,22 +520,45 @@ export async function collectDiscoverySnapshot(
         });
       }
     } else if (adapter.selectCandidateChannel) {
-      if (knownOnly.length && !knownChecks && adapter.prepareKnownChannelChecks) {
-        const candidates = [...knownChannels.values()];
-        knownChecks = await adapter.prepareKnownChannelChecks(candidates, { signal });
-        // The one-off stream pass counts actual attempted logins, including
-        // failed entries. Reusing its evidence adds no unique checks.
-        for (const candidate of candidates.slice(0, knownChecks.streams.checked)) {
-          checkedLogins.add(candidate.username.toLowerCase());
-        }
-        for (const check of recordSelection(knownChecks.streams)) {
-          precheckedStreams.set(check.candidate.username.toLowerCase(), check);
-        }
+      if (knownOnly.length && !knownChecks && !turnedAway()) {
+        knownChecks = await readStreams(
+          [...knownChannels].flatMap(([login, candidate]) =>
+            attemptedStreams.has(login) ? [] : [candidate],
+          ),
+        );
       }
       if (knownChecks && knownOnly.length) {
         const streams = knownOnly.flatMap(([login]) => precheckedStreams.get(login) ?? []);
         const selection = await knownChecks.checkCampaign(watchCampaign, streams);
         for (const check of recordChecks(selection)) observed.push(observe(check, watchCampaign));
+      }
+      // The session remembers the watched channel as live, and the adapter takes
+      // that for a listing. A game's listing that does not name it leaves nothing
+      // to say so: it may be below the busiest channels, or its stream may have
+      // ended or changed game with no push about it. So its stream is read
+      // (#1485). A language answer has decided this above.
+      const login = watched?.username.toLowerCase();
+      if (
+        watched
+        && login
+        && !found
+        && !campaign.allowedChannels?.length
+        && listed.has(login)
+        && !listedCandidates.some(({ username }) => username.toLowerCase() === login)
+      ) {
+        if (!attemptedStreams.has(login) && !turnedAway()) await readStreams([watched]);
+        const check = precheckedStreams.get(login);
+        // No answer is no reading. The session still counts as live, also after a
+        // refresh that found no stream, or the adapter would ask again and take a
+        // second refusal for an offline channel. That ends the row below: two
+        // wrong answers with an outage between them say nothing together.
+        if (!check) listed.set(login, { ...watched, live: true });
+        // The second refresh in a row without a stream ends the watch, as the
+        // listing agrees. One can be a wrong answer about a small live channel. A
+        // channel the user knows keeps offlineRetryLimit: it is preferred again as
+        // soon as it reads live, so leaving it wrongly costs two moves.
+        else if (!check.live && (session?.offlineChecks ?? 0) > 0 && !knownChannels.has(login))
+          precheckedStreams.set(login, { ...check, offlineConfirmed: true });
       }
       const selection = await adapter.selectCandidateChannel([...listed.values()], watchCampaign, {
         signal,

@@ -3280,6 +3280,9 @@ export class TwitchAdapter implements PlatformAdapter {
           singleFallbacks: 0,
         },
       },
+      get rateLimited() {
+        return probe.rateLimited;
+      },
       checkCampaign: async (campaign, checks) => {
         signal?.throwIfAborted();
         const matching = checks.filter(
