@@ -127,7 +127,7 @@ function gapRow(below: ActivityHistoryRecord): ActivityHistoryRecord {
     at: below.at,
     category: "diagnostic",
     level: "info",
-    message: `[list] Entries are missing here: this list was open too long to keep them all. "Load more" and "Export all" read them from the history.`,
+    message: `[list] Entries are missing here: this list was open too long to keep them all. "Load more" and "Export all" read them from the history, as long as it still has them.`,
   };
 }
 
