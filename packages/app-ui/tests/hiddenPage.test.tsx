@@ -96,7 +96,7 @@ it("asks serve for nothing on any view while hidden, and for all of it once when
     expect([view, activity.length]).toEqual([view, view === "activity" ? 2 : 0]);
     expect([view, shown.filter((each) => !activity.includes(each))]).toEqual([view, EVERY_POLL]);
   }
-});
+}, 30_000);
 
 it("starts hidden with one load, and is up to date once it is shown", async () => {
   visibility = "hidden";

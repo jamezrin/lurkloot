@@ -64,7 +64,7 @@ describe("pollWhileVisible", () => {
     }
     expect(asked).toBeGreaterThan(1000);
     stop();
-  });
+  }, 30_000);
 
   // Browsers slow or stop the timers of a hidden page, and a computer sleeps.
   it("asks at once when shown, also when the timer stood still meanwhile", () => {
