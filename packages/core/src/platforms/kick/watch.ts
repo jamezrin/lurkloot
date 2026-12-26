@@ -7,6 +7,8 @@ import {
 } from "../../core/tablessWatch";
 import type { WebSocketFactory, WebSocketLike } from "../../core/webSocket";
 import type { PageFetcher } from "../adapter";
+import { kickChannelInfoUrl } from "./channelAddress";
+import { kickChannelFromUrl } from "./channelUrl";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 // Tabless Kick farming: a viewer WebSocket that advances drop timers with no
@@ -506,7 +508,8 @@ export class KickWatcher implements TablessWatchController {
         categories?: Array<{ id?: string | number }>;
       } | null;
     }>(
-      `https://kick.com/api/v2/channels/${encodeURIComponent(channel.username)}/info`,
+      // By its address, which is not always its name (./channelAddress.ts).
+      kickChannelInfoUrl(kickChannelFromUrl(channel.url)?.username ?? channel.username),
       // Kick serves this route with max-age=14400; a cached copy hides a new
       // livestream id or an offline stream for hours.
       { cache: "no-store" },

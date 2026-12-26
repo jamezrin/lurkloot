@@ -141,6 +141,7 @@ import {
   type TwitchChannelPointsSettingsData,
 } from "./channelPointsSettings";
 import type { TwitchInventoryCapability } from "./inventory/types";
+import { redactDiagnosticText } from "@lurkloot/shared/diagnostics";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 export { createTwitchInventory } from "./inventory/factory";
@@ -197,6 +198,8 @@ const MULTI_CATEGORY_CANDIDATE_TARGET = 12;
 const MULTI_CATEGORY_DIRECTORY_LIMIT = 4;
 const GQL_BATCH_OPERATION_LIMIT = 20;
 const GQL_BATCH_CONCURRENCY = 2;
+// A channel selection that takes this long gets its own diagnostic.
+const SLOW_SELECTION_MS = 2_000;
 // How long a discovery result stays usable when Twitch stops answering. Long
 // enough to ride out an outage of many ticks, short enough that a campaign
 // Twitch quietly stopped serving does not linger for a whole session.
@@ -3266,7 +3269,12 @@ export class TwitchAdapter implements PlatformAdapter {
     let checked = 0;
     let winnerFallbacks = 0;
     let strictRejections = 0;
+    // An ordinary selection writes nothing: it runs for every campaign on every
+    // refresh, and the refresh reports the totals and the campaigns left without
+    // a channel.
     const reportSelectionFinished = () => {
+      const duration = Date.now() - startedAt;
+      if (duration < SLOW_SELECTION_MS && winnerFallbacks + strictRejections === 0) return;
       const mode = this.options.strictCampaignAvailability
         ? "strict campaign availability"
         : "trusted discovery sources";
@@ -3287,11 +3295,13 @@ export class TwitchAdapter implements PlatformAdapter {
         `${trustedDirectoryCandidates} directory candidates trusted`,
         `${winnerFallbacks} winner fallbacks`,
         `${strictRejections} candidates rejected by strict availability`,
-      ].join(", ");
+      ]
+        .filter((count) => !count.startsWith("0 "))
+        .join(", ");
       diagnostic(
         this.emit,
         "debug",
-        `Twitch ${selectionDescription} finished in ${Date.now() - startedAt}ms (${mode}, ${summary})`,
+        `Twitch ${selectionDescription} finished in ${duration}ms (${mode}, ${summary})`,
         "twitch",
       );
     };
@@ -3612,25 +3622,26 @@ export class TwitchAdapter implements PlatformAdapter {
       return { matches, singleFallbacks: candidates.length };
     }
     const responses = Array.isArray(raw) ? raw : candidates.length === 1 ? [raw] : [];
-    let singleFallbacks = 0;
+    const listed: string[] = [];
+    const unread: TwitchAvailabilityCandidate[] = [];
     for (const [index, candidate] of candidates.entries()) {
       const response = normalizeTwitchGqlResponse<TwitchAvailableDropsData>(responses[index]);
-      diagnostic(
-        this.emit,
-        "debug",
-        availableDropsEvidence(
-          response,
-          candidate,
-          campaignId,
-          `batch response index ${index} of ${candidates.length}`,
-        ),
-        "twitch",
-      );
       const campaignIds = parseAvailableDropCampaigns(response, candidate.channelId);
+      if (campaignIds?.has(campaignId)) listed.push(candidate.channelLogin);
+      else
+        diagnostic(
+          this.emit,
+          "debug",
+          availableDropsEvidence(
+            response,
+            candidate,
+            campaignId,
+            `batch response index ${index} of ${candidates.length}`,
+          ),
+          "twitch",
+        );
       if (!campaignIds) {
-        if (probe) continue;
-        singleFallbacks += 1;
-        await fallback(candidate);
+        if (!probe) unread.push(candidate);
         continue;
       }
       this.discoveryState.rememberChannelAvailability(
@@ -3641,7 +3652,18 @@ export class TwitchAdapter implements PlatformAdapter {
       );
       matches.set(candidate.channelId, campaignIds.has(campaignId));
     }
-    return { matches, singleFallbacks };
+    // One line for every channel that lists the campaign: in strict mode a line
+    // each was most of the log. A login that reads like a secret would get it redacted.
+    if (listed.length > 0)
+      diagnostic(
+        this.emit,
+        "debug",
+        `Twitch AvailableDrops evidence (${listed.length} of ${candidates.length} channels list campaign ${campaignId}): ${listed.map((login) => redactDiagnosticText(login)).join(", ")}`,
+        "twitch",
+      );
+    // Last, because one of these can end the whole selection.
+    for (const candidate of unread) await fallback(candidate);
+    return { matches, singleFallbacks: unread.length };
   }
 
   private async batchStreamInfoChecks(

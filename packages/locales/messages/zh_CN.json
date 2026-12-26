@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1 已在列表中。"
   },
+  "watchlistNotFound": {
+    "message": "未找到"
+  },
+  "watchlistNotFoundHint": {
+    "message": "没有此名称的频道。请检查拼写，或将其从列表中移除。"
+  },
   "watchlistOrderTitle": {
     "message": "观看顺序"
   },

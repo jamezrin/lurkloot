@@ -6,6 +6,7 @@ import type {
   Platform,
   WatchSession,
 } from "@lurkloot/shared/models";
+import { isChannelBlocked } from "@lurkloot/shared/blockedChannels";
 import { evaluateCampaignFarming } from "@lurkloot/shared/campaignFarming";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
 import { isRewardAvailableToEarn } from "@lurkloot/shared/rewards";
@@ -64,6 +65,8 @@ export interface DiscoveryRefreshMetrics {
   // Channels that may count for the drop the user asked to move (#1456), but
   // whose best-effort check failed. Absent when there are none.
   uncheckedAlternatives?: number;
+  // The farmable campaigns none of whose channels can be watched.
+  withoutChannel?: Array<{ campaign: DropCampaign; live: number; checked: number }>;
 }
 
 export interface DiscoverySnapshot {
@@ -168,7 +171,9 @@ export async function collectDiscoverySnapshot(
   const campaigns = reconcileCampaigns(campaignResult.value);
   const triedLogins = triedChannels?.(campaigns);
   const followedChannels = followedResult.value;
-  const excluded = new Set(settings?.platform[adapter.platform].excludedChannels);
+  const excludedChannels = settings?.platform[adapter.platform].excludedChannels ?? [];
+  const blocked = (channel: string | ChannelCandidate) =>
+    isChannelBlocked(excludedChannels, channel);
   const switchFrom = session?.channelSwitch?.from;
   let uncheckedAlternatives = 0;
   const knownChannels = new Map<string, ChannelCandidate>();
@@ -177,12 +182,12 @@ export async function collectDiscoverySnapshot(
     for (const candidate of idleCandidates) {
       if (knownChannels.size >= limit) break;
       const login = candidate.username.toLowerCase();
-      if (!excluded.has(login)) knownChannels.set(login, candidate);
+      if (!blocked(candidate)) knownChannels.set(login, candidate);
     }
     for (const username of followedChannels) {
       if (knownChannels.size >= limit) break;
       const login = username.trim().toLowerCase();
-      if (login && !excluded.has(login) && !knownChannels.has(login)) {
+      if (login && !blocked(login) && !knownChannels.has(login)) {
         knownChannels.set(login, channelCandidateForLogin(adapter.platform, login));
       }
     }
@@ -255,6 +260,10 @@ export async function collectDiscoverySnapshot(
   });
   const passes = (check: ChannelCheck) =>
     check.live && check.categoryMatches && check.campaignMatches !== false;
+  // Whether an ordinary candidate leaves its campaign with nothing more to
+  // check. A check can be the first to say another name of the channel. Blocked
+  // under that one, it is still observed, for the selection to leave it.
+  const settles = (check: ChannelCheck) => passes(check) && !blocked(check.candidate);
   const eligibilityTime = now();
   // Batched adapters resolve their candidates only after the entire loop.
   let offer =
@@ -341,12 +350,12 @@ export async function collectDiscoverySnapshot(
       && login !== switchFrom
       && !stalling
       && !session?.offlineChecks
-      && !excluded.has(login);
+      && !(current && blocked(current));
     const [left, stalled] = heldFor(campaign);
     const found = await languageLookup.find(watchCampaign, listedCandidates, {
       signal,
       skip: new Set([
-        ...excluded,
+        ...excludedChannels,
         ...left,
         ...stalled,
         ...(stalling ? [stalling] : []),
@@ -412,7 +421,7 @@ export async function collectDiscoverySnapshot(
         : watched;
     for (const candidate of current ? [current, ...listedCandidates] : listedCandidates) {
       const login = candidate.username.toLowerCase();
-      if (!excluded.has(login)) listed.set(login, candidate);
+      if (!blocked(candidate)) listed.set(login, candidate);
     }
     // Kick's batch, and the plain loop below, stop a campaign's ordinary
     // candidates at the first live match, and the current channel comes
@@ -557,7 +566,7 @@ export async function collectDiscoverySnapshot(
           !(includeKnown && knownChannels.has(login))
           && login !== passedOver
           && login !== switchFrom
-          && passes(check)
+          && settles(check)
         )
           break;
       }
@@ -617,6 +626,7 @@ export async function collectDiscoverySnapshot(
     const batch = await adapter.checkChannels(batchRequestsToCheck, {
       signal,
       requireComplete: true,
+      ruledOut: blocked,
     });
     signal.throwIfAborted();
     if (batch.checks.length !== batchRequestsToCheck.length)
@@ -644,7 +654,7 @@ export async function collectDiscoverySnapshot(
         continue;
       }
       candidatesChecked += 1;
-      if (request.campaign && !request.alwaysCheck && passes(check)) {
+      if (request.campaign && !request.alwaysCheck && settles(check)) {
         satisfiedCampaigns.add(request.campaign.id);
       }
       batchRecorders[index]!(check);
@@ -665,6 +675,12 @@ export async function collectDiscoverySnapshot(
     }
   }
   signal.throwIfAborted();
+  const withoutChannel = observations.flatMap(({ campaign, candidates }) => {
+    const live = candidates.filter((candidate) => candidate.live);
+    if (live.some(({ categoryMatches, eligible }) => categoryMatches && eligible !== false))
+      return [];
+    return farmable(campaign) ? [{ campaign, live: live.length, checked: candidates.length }] : [];
+  });
   return {
     campaigns: observations,
     idleCandidates: observedIdleCandidates,
@@ -681,6 +697,7 @@ export async function collectDiscoverySnapshot(
       batchRequests,
       singleFallbacks,
       ...(uncheckedAlternatives > 0 ? { uncheckedAlternatives } : {}),
+      withoutChannel,
     },
   };
 }
