@@ -6,6 +6,9 @@
 // the control plane (by `serve` itself in #980, by the Vite dev proxy before
 // that), which is what serve's Host and Origin checks expect.
 
+import type { SnapshotTagHeader } from "@lurkloot/shared/controlPlane";
+import { fetchPatiently, type Patience } from "./patientFetch";
+
 // A failure the UI can describe: serve's typed error body, or a request that
 // never got an answer (`network_error`, status 0).
 export class ControlPlaneError extends Error {
@@ -88,8 +91,37 @@ export function sessionTokenStore(storage: Storage = sessionStorage): TokenStore
 // sign-in), or null when the user gives up.
 export type TokenPrompt = (reason: "required" | "rejected") => Promise<{ token?: string } | null>;
 
+export const SNAPSHOT_TAG_HEADER: SnapshotTagHeader = "x-lurkloot-snapshot-tag";
+
+/** A read that is asked again and again, kept from one time to the next. A request
+ * that gets no answer is cancelled and sent again (patientFetch.ts). */
+export interface RepeatedRead<T> {
+  patience: Patience;
+  // It always asks for the same thing, so there is one answer to hold and no use
+  // for two open requests: a new one takes the place of the one before, whose
+  // caller is given the newer answer too.
+  single?: true;
+  // The last answer, and the tag serve gave it.
+  held?: { tag: string; answer: T };
+  open?: OpenRead<T>;
+}
+
+interface OpenRead<T> {
+  answer: Promise<T>;
+  cancel(): void;
+  // The one that took its place.
+  next?: OpenRead<T>;
+}
+
 export interface ControlPlaneClient {
-  request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T>;
+  // With a `read`, serve is told which answer it holds. When that is still the
+  // answer, serve sends nothing and the one held then is returned, the same object.
+  request<T>(
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    body?: unknown,
+    read?: RepeatedRead<T>,
+  ): Promise<T>;
 }
 
 export function createControlPlaneClient(options: {
@@ -127,12 +159,17 @@ export function createControlPlaneClient(options: {
     path: string,
     body: unknown,
     token: string | undefined,
+    tag: string | undefined,
+    patience: Patience | undefined,
+    stop: AbortSignal | undefined,
   ): Promise<Response> => {
     const headers: Record<string, string> = { accept: "application/json" };
     if (body !== undefined) headers["content-type"] = "application/json";
     if (token) headers.authorization = `Bearer ${token}`;
-    try {
-      return await fetchImpl(`${baseUrl}${path}`, {
+    if (tag) headers[SNAPSHOT_TAG_HEADER] = tag;
+    const fetchOnce = (signal?: AbortSignal) =>
+      fetchImpl(`${baseUrl}${path}`, {
+        ...(signal ? { signal } : {}),
         method,
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -141,6 +178,8 @@ export function createControlPlaneClient(options: {
         // is the only origin serve answers.
         credentials: "same-origin",
       });
+    try {
+      return await (patience ? fetchPatiently(fetchOnce, patience, stop) : fetchOnce());
     } catch (error) {
       throw new ControlPlaneError(
         0,
@@ -150,32 +189,74 @@ export function createControlPlaneClient(options: {
     }
   };
 
-  return {
-    async request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown) {
-      for (;;) {
-        const revision = signInRevision;
-        const token = tokenStore.get();
-        const response = await send(method, path, body, token);
-        // Only "not let in" asks: a wrong password is the caller's to show.
-        const error = response.status === 401 ? await errorFrom(response) : undefined;
-        if (error && error.code === "unauthorized") {
-          // A password sign-in changes only the cookie. Retry a stale 401
-          // even when there is no new bearer token to compare.
-          if (revision !== signInRevision) continue;
-          const current = tokenStore.get();
-          // Another request already replaced the token this one was sent
-          // with: try again with the new one before asking anybody.
-          if (current && current !== token) continue;
-          if (token) tokenStore.clear();
-          const next = await askForToken(token ? "rejected" : "required");
-          if (next === null) throw error;
-          continue;
-        }
-        if (error) throw error;
-        if (!response.ok) throw await errorFrom(response);
-        return (await response.json()) as T;
+  const exchange = async <T>(
+    method: string,
+    path: string,
+    body: unknown,
+    read?: RepeatedRead<T>,
+    stop?: AbortSignal,
+  ): Promise<T> => {
+    for (;;) {
+      const revision = signInRevision;
+      const token = tokenStore.get();
+      // Another answer can take its place before this one comes. "Unchanged" is
+      // about what was held when this request was sent.
+      const held = read?.held;
+      const response = await send(method, path, body, token, held?.tag, read?.patience, stop);
+      // Only "not let in" asks: a wrong password is the caller's to show.
+      const error = response.status === 401 ? await errorFrom(response) : undefined;
+      if (error && error.code === "unauthorized") {
+        // A password sign-in changes only the cookie. Retry a stale 401
+        // even when there is no new bearer token to compare.
+        if (revision !== signInRevision) continue;
+        const current = tokenStore.get();
+        // Another request already replaced the token this one was sent
+        // with: try again with the new one before asking anybody.
+        if (current && current !== token) continue;
+        if (token) tokenStore.clear();
+        const next = await askForToken(token ? "rejected" : "required");
+        if (next === null) throw error;
+        continue;
       }
-    },
+      if (error) throw error;
+      if (!response.ok) throw await errorFrom(response);
+      if (held && response.status === 204) return held.answer;
+      const answer = (await response.json()) as T;
+      const tag = response.headers.get(SNAPSHOT_TAG_HEADER);
+      // An older serve sends none, and then always the whole answer.
+      if (read?.single) read.held = tag ? { tag, answer } : undefined;
+      return answer;
+    }
+  };
+
+  const readSingle = <T>(
+    read: RepeatedRead<T>,
+    send: (stop: AbortSignal) => Promise<T>,
+  ): Promise<T> => {
+    const before = read.open;
+    before?.cancel();
+    const stop = new AbortController();
+    const current: OpenRead<T> = {
+      cancel: () => stop.abort(),
+      answer: send(stop.signal)
+        .catch((error: unknown) => {
+          if (current.next) return current.next.answer;
+          throw error;
+        })
+        .finally(() => {
+          if (read.open === current) read.open = undefined;
+        }),
+    };
+    read.open = current;
+    if (before) before.next = current;
+    return current.answer;
+  };
+
+  return {
+    request: (method, path, body, read) =>
+      read?.single
+        ? readSingle(read, (stop) => exchange(method, path, body, read, stop))
+        : exchange(method, path, body, read),
   };
 }
 
