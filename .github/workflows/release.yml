@@ -38,12 +38,12 @@ jobs:
       candidate_digest: ${{ steps.candidate-image.outputs.digest }}
       backup: ${{ steps.candidate-image.outputs.backup }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
       - id: metadata
@@ -155,7 +155,7 @@ jobs:
     outputs:
       artifact_name: ${{ steps.artifact.outputs.name }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.resolve.outputs.ref }}
           persist-credentials: false
@@ -165,7 +165,7 @@ jobs:
       # Emit the name from this job so a reused prior attempt still exposes the name it uploaded.
       - id: artifact
         run: echo "name=stable-site-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: packages/site/dist
@@ -202,12 +202,12 @@ jobs:
       IMAGE_BACKUP: ${{ needs.resolve.outputs.backup }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.resolve.outputs.ref }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
       - id: sync-token
@@ -220,12 +220,12 @@ jobs:
       # Prefer the producer job's recorded name/prefix so a re-run of publish alone still finds
       # artifacts uploaded by a reused site-build or docker job from an earlier attempt.
       - if: needs.docker.result == 'success'
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: ${{ needs.docker.outputs.artifact_prefix }}-oci-*
           path: docker-images
           merge-multiple: true
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: ${{ needs.site-build.outputs.artifact_name }}
           path: site-artifact
@@ -301,7 +301,7 @@ jobs:
         if: steps.updater.outputs.sign == 'true'
       - name: Install the Tauri CLI for signing
         if: steps.updater.outputs.sign == 'true'
-        run: pnpm install --frozen-lockfile --filter @lurkloot/desktop
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter @lurkloot/desktop
       - name: Sign the desktop updates and publish latest.json
         if: steps.updater.outputs.sign == 'true'
         env:
@@ -421,33 +421,44 @@ jobs:
           gh pr comment "$RELEASE_PR"
           --body "Released v$VERSION. Chrome Web Store review was requested with automatic publication: https://chrome.google.com/webstore/devconsole/5fdc4582-d1e8-4714-819e-d4bdcee7da79/aobaackpofkghaejdnnmpmeaiaoibhdn"
 
-  # Synchronization is deliberately outside publish. It verifies the merged `develop` tree, which is
-  # not the tree being released, so a develop-side failure must not be able to wedge a release that
-  # has already shipped: this leaves a completed release plus one retryable job, instead of a rerun
-  # that repeats the entire publication before failing in the same place. Its own checkout is clean,
-  # so nothing has to be restored before switching branches.
-  #
-  # GitHub skips a job when any ancestor in its needs chain was skipped, even if an intermediate job
-  # overrode that with its own `if` and succeeded. `docker` is skipped on the normal candidate path,
-  # `publish` continues via its `if`, and without a matching override here `sync` never runs.
+  # Verification runs project scripts on the combined tree without the App credential.
+  # Use the workflow commit for the sync tooling even when recovering an older release.
+  verify-sync:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      identity: ${{ steps.verify.outputs.identity }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - id: verify
+        run: node scripts/release/cli.mjs verify-sync
+
+  # A fresh runner reconstructs the merge and checks both parents and the resulting tree.
   sync:
-    needs: [resolve, publish]
-    if: >-
-      !cancelled() &&
-      needs.resolve.result == 'success' &&
-      needs.publish.result == 'success'
+    needs: verify-sync
+    if: ${{ !cancelled() && needs.verify-sync.result == 'success' }}
     runs-on: ubuntu-latest
     environment: production
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.resolve.outputs.ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
       - id: sync-token
@@ -458,6 +469,7 @@ jobs:
         run: node scripts/release/cli.mjs app-token
       - name: Merge main directly into develop with the dedicated App
         env:
+          VERIFIED_SYNC: ${{ needs.verify-sync.outputs.identity }}
           SYNC_TOKEN: ${{ steps.sync-token.outputs.token }}
         run: |
           auth=$(printf 'x-access-token:%s' "$SYNC_TOKEN" | base64 -w0)
@@ -465,9 +477,4 @@ jobs:
           export GIT_CONFIG_COUNT=1
           export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
           export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
-          # Playwright browsers live in the runner cache, not the worktree, so they survive the
-          # branch switch inside sync-branches. Candidate and PR verify jobs already install
-          # Chromium; this checkout may be an older release SHA whose defaultVerify does not.
-          pnpm install --frozen-lockfile
-          pnpm --filter @lurkloot/extension exec playwright install chromium
-          node scripts/release/cli.mjs sync-branches --remote origin
+          node scripts/release/cli.mjs push-verified-sync

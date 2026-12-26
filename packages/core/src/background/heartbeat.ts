@@ -397,7 +397,7 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
             session,
             watcher: next,
             created,
-            context: { generation, contextKey, cadence },
+            context: { generation, contextKey, cadence, newWatch: persisted === undefined },
           };
         });
         session.tablessHeartbeat =
@@ -505,6 +505,13 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
         ? watcher
         : undefined;
     if (discarded) await stopTablessWatcher(discarded, platform, emit);
+    // The first heartbeat of a new watch is a minute or more away. One poll
+    // now starts it earning. A context restored with its cadence, here or in
+    // restart recovery, gets none: a worker that dies and comes back every
+    // time would otherwise poll twice as often as its heartbeat is due.
+    if (publication.accepted && plan.context?.newWatch) {
+      trackBackgroundWork(pollTablessWatcher(watcher, platform, "prime"));
+    }
   }
 
   function drainWatcherEvents(watcher: TablessWatchController, emit: EventEmitter): void {
@@ -846,23 +853,25 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
     return result.status !== "stale" && recovered;
   }
 
-  // One segment poll outside the heartbeat lane. A failure here does not change
-  // the minute health commit; the next due heartbeat still reports watch health.
-  async function sustainTablessWatcher(
+  // One segment poll outside the heartbeat lane: between two heartbeats, or the
+  // early one of a new watch. A failure here is only a diagnostic and does not
+  // change the minute health commit; the next due heartbeat still reports it.
+  async function pollTablessWatcher(
     watcher: TablessWatchController,
     platform: Platform,
+    kind: "sustain" | "prime",
   ): Promise<void> {
-    if (!watcher.sustain) return;
+    if (!watcher[kind]) return;
     try {
-      await watcher.sustain();
+      await watcher[kind]();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Tabless watch sustain failed";
+      const message = error instanceof Error ? error.message : `Tabless watch ${kind} failed`;
       await reportBestEffort([
         {
           category: "diagnostic",
           platform,
           level: "debug",
-          message: `Tabless watch sustain failed: ${message}`,
+          message: `Tabless watch ${kind} failed: ${message}`,
         },
       ]);
       return;
@@ -980,7 +989,7 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
         }
         await reportBestEffort(events);
         const watcher = "sustain" in reservation ? reservation.sustain : undefined;
-        if (watcher) await sustainTablessWatcher(watcher, platform);
+        if (watcher) await pollTablessWatcher(watcher, platform, "sustain");
         return;
       }
 
