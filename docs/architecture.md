@@ -402,7 +402,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `supplementalSources.ts` | the supplemental target effect handler (#591) | none | 1 |
 | `problemAlerts.ts` | the persisted `problemAlerts` (#1449), `lifecycleSlice` (read), a commit hook | `notifications`, `reporting`, `stateCommit` | 0 |
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
-| `watchlistStatus.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
+| `watchlistStatus.ts` | its own in-flight reads and the platforms to read again after them, `lifecycleSlice` (read), a commit hook | `reporting`, `stateCommit`, `tickAdmission` | 3 |
 | `channelPointsBalances.ts` | its own in-flight runs, the platforms without balances, the count that tells which balance is newest and the hold after a run that could not be stored (#1455), `lifecycleSlice` (read) | `reporting`, `stateCommit`, `tickAdmission` | 4 |
 | `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels, the channels the user is playing (#1272) and the second channel's failures (#1458), `lifecycleSlice` (read) | `channelPoints`, `reporting`, `stateCommit` | 6 |
 | `rewardCodes.ts` | its own request queue per platform and the codes being shown (#1454), `lifecycleSlice` (read) | `lifecycle`, `reporting`, `stateCommit` | 5 |
@@ -3561,11 +3561,22 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`.
 - **Job, never the tick** (`background/watchlistStatus.ts`): `lurkloot.watchlist-status` wakes every
   minute on every host. A platform is read when it is enabled, has Watchlist channels, and either its
-  5-minute stamp is due or a Watchlist channel has no entry yet (just added). Every channel gets an
-  entry on every attempt, answered or not, so a failing channel waits for the interval like the rest.
-  `nextWatchlistStatusPoll` keeps an unanswered channel's last answer while it is under 10 minutes
-  old and then drops it, so the row shows no badge rather than a stale one, and prunes channels no
-  longer in the Watchlist. The picture is kept apart from the answer, on the entry: it never goes
+  5-minute stamp is due or a Watchlist channel has no entry yet. A due read asks about every channel;
+  between them only the channels without an entry are asked about, and the stamp stays where it was,
+  so adding a channel neither repeats nor postpones the read of the rest. Every channel asked about
+  gets an entry on every attempt, answered or not, so a failing channel waits for the interval like
+  the rest.
+- **At once after a save**: a settings commit that adds a channel to an enabled platform's Watchlist,
+  or turns on a platform that has one, starts the same read from the service's own commit hook, for
+  that platform only. The save and the other hooks never wait for it (`trackBackgroundWork`), and a
+  failure is only a debug diagnostic. There is still one read per platform at a time: a commit that
+  finds one out marks the platform (`readAgain`), and one more read follows for every channel still
+  without an entry. Only a commit marks it, so an answer that cannot be stored never starts a loop.
+  An import is one commit, so it costs one read. The job's fire covers what the hook could not, such
+  as a service worker stopped in between.
+- **Storing a read**: `nextWatchlistStatusPoll` keeps an unanswered channel's last answer while it
+  is under 10 minutes old and then drops it, so the row shows no badge rather than a stale one, and
+  prunes channels no longer in the Watchlist. The picture is kept apart from the answer, on the entry: it never goes
   stale, so it stays until a newer answer brings another or the channel leaves the Watchlist. The age limit and its check live in `@lurkloot/shared/watchlistStatus`.
   Like account progress, it holds no lock while reading, commits under the platform lock, and a
   failure is only a debug diagnostic. Every abort (shutdown, host reset) moves an abort
@@ -3575,9 +3586,11 @@ The Watchlist shows a live badge on every live channel, not only the one being w
 - **Popup**: `streamerItemFromFallback` (`packages/ui/src/viewModels.ts`) prefers the watched session's
   own numbers for the channel being watched, and otherwise the stored answer while
   `freshWatchlistStatus` still accepts it, so a platform turned off does not leave its last answers
-  up as live. An unchanged snapshot keeps its identity and does not re-render the popup, so
-  `useWatchlistStatusNow` (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
-  live answer expires (`nextWatchlistStatusExpiry`). The row's avatar is the entry's picture whatever
+  up as live. A channel without an entry, which nobody has asked about, reads **Checking** rather
+  than **Offline**, or nothing while its platform is off. An unchanged snapshot keeps its identity
+  and does not re-render the popup, so `useWatchlistStatusNow`
+  (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest live answer expires
+  (`nextWatchlistStatusExpiry`). The row's avatar is the entry's picture whatever
   the answer's age, then the watched channel's own `profileImageUrl`, then the initials; the popup
   checks it is https again. A Streaks row the platform's streak list sent no picture for, such as a
   Watchlist channel without a streak, takes the entry's picture too (`withWatchlistPictures`).

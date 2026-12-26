@@ -1997,6 +1997,7 @@ export function PopupFrame({
         username,
         watchlistStatusNow,
       ),
+      settings.platform[platform].enabled,
     ),
   );
   const screenshotWatchlist = watchlistShot
