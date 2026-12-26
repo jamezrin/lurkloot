@@ -36,6 +36,7 @@ export function ActivityLog({
   searchQuery = "",
   onSearchQueryChange = () => undefined,
   searchingDiagnostics = false,
+  searchUnfinished = false,
   onShowDiagnosticsChange,
   onLoadMore,
   onClear,
@@ -61,6 +62,9 @@ export function ActivityLog({
   searchQuery?: string;
   onSearchQueryChange?(query: string): void;
   searchingDiagnostics?: boolean;
+  // The history is still being read for the search, so it may have more matches
+  // than are on the list.
+  searchUnfinished?: boolean;
   onShowDiagnosticsChange(show: boolean): void;
   onLoadMore(): void;
   onClear(): void;
@@ -277,9 +281,11 @@ export function ActivityLog({
           <ActivitySessionTimeline sessions={sessions} events={visible} platform={platform} />
         ) : visible.length === 0 ? (
           <p className="px-2.5 py-6 text-center text-body text-zinc-400">
-            {showDiagnostics && searchingDiagnostics && trimmedSearchQuery
-              ? t("noDiagnosticsMatch", trimmedSearchQuery)
-              : t(showDiagnostics ? "noDiagnostics" : "noActivity")}
+            {searchUnfinished
+              ? t("searching")
+              : showDiagnostics && searchingDiagnostics && trimmedSearchQuery
+                ? t("noDiagnosticsMatch", trimmedSearchQuery)
+                : t(showDiagnostics ? "noDiagnostics" : "noActivity")}
           </p>
         ) : (
           <ul className="space-y-1 p-1">
@@ -289,7 +295,13 @@ export function ActivityLog({
           </ul>
         )}
       </div>
-      {hasMore ? (
+      {searchUnfinished ? (
+        visible.length > 0 ? (
+          <p role="status" className="px-2 py-1.5 text-center text-meta text-zinc-400">
+            {t("searching")}
+          </p>
+        ) : null
+      ) : hasMore ? (
         <button
           type="button"
           onClick={onLoadMore}
