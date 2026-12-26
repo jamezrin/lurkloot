@@ -78,6 +78,7 @@ import { twitchBrowserLogin } from "./auth/twitchBrowserLogin";
 import { twitchDeviceLogin } from "./auth/twitchDeviceFlow";
 import { kickDeviceLogin } from "./auth/kickDeviceFlow";
 import { endProcessWhenDone } from "./endProcess";
+import { androidHttp } from "./transport/kick";
 import { createLogger, tolerateClosedReader, type Logger } from "./logger";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -690,7 +691,9 @@ const serveCommand: CommandModule = {
       ...(argv.readyJson ? { readyOutput: process.stdout } : {}),
       ...(argv.exitWithStdin ? { exitWithInput: process.stdin } : {}),
     });
-    endProcessWhenDone();
+    // In the Android app this process also reports why farming stopped, once Node
+    // has returned (EngineService.java).
+    if (!androidHttp) endProcessWhenDone();
   },
 };
 

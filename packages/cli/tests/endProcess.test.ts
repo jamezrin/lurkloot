@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLATFORMS } from "@lurkloot/shared/models";
+import { WEB_LOGIN_FILE } from "../src/runtime/webLogin";
 import { accountFile } from "./helpers/fakeFarming";
 
 // How `run` and `serve` end, with the CLI as a real process, since what is
@@ -27,20 +28,26 @@ Socket.prototype.connect = function (options, ...rest) {
 };
 `;
 
-// What a finished command may still have to do, beside a connection nobody ends.
-const LEAVE_WORK_BEHIND = `
-import { appendFile } from "node:fs/promises";
+// Loaded before the CLI: hashing a password takes a second longer.
+const SLOW_HASH = `
+import crypto from "node:crypto";
+import { syncBuiltinESMExports } from "node:module";
+const { scrypt } = crypto;
+crypto.scrypt = (...args) => {
+  console.error("Hashing");
+  setTimeout(() => scrypt(...args), 1_000);
+};
+syncBuiltinESMExports();
+`;
+
+// Output a finished command still has to write, beside a connection nobody ends.
+const LEAVE_OUTPUT_BEHIND = `
 import { connect } from "node:net";
 import { endProcessWhenDone } from "./endProcess.mjs";
 connect(Number(process.env.OUTAGE_PORT), "127.0.0.1").on("error", () => {});
 process.exitCode = 3;
 process.stdout.write("x".repeat(1_000_000) + "end of stdout");
 process.stderr.write("y".repeat(1_000_000) + "end of stderr");
-(async () => {
-  const until = performance.now() + 700;
-  while (performance.now() < until) await appendFile(process.env.LOG_FILE, ".");
-  await appendFile(process.env.LOG_FILE, "end of file");
-})();
 endProcessWhenDone();
 `;
 
@@ -69,7 +76,8 @@ beforeAll(async () => {
     logLevel: "silent",
   });
   writeFileSync(join(bundled, "redirect.mjs"), REDIRECT);
-  writeFileSync(join(bundled, "work.mjs"), LEAVE_WORK_BEHIND);
+  writeFileSync(join(bundled, "slowHash.mjs"), SLOW_HASH);
+  writeFileSync(join(bundled, "output.mjs"), LEAVE_OUTPUT_BEHIND);
 }, 60_000);
 afterAll(() => rm(bundled, { recursive: true, force: true }));
 
@@ -155,14 +163,48 @@ describe.skipIf(process.platform === "win32")("a finished run or serve", () => {
     40_000,
   );
 
-  it("waits for output and files, and keeps the exit code", async () => {
-    const logFile = join(dir, "work.log");
-    const { child, ended } = start([join(bundled, "work.mjs")], { LOG_FILE: logFile });
-    // Nobody reads the output yet, so most of it waits inside the child.
-    await vi.waitFor(() => expect(readFileSync(logFile, "utf8")).toMatch(/end of file$/), {
-      timeout: 10_000,
+  // Node lists no open work while it hashes, and serve has closed the connection.
+  it("saves a password that was being set when serve was stopped", async () => {
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({ transport: "http", authDir: "./auth", updateCheck: false }),
+    );
+    const { child, ended } = start(
+      [
+        ...["--import", join(bundled, "redirect.mjs"), "--import", join(bundled, "slowHash.mjs")],
+        ...[join(bundled, "index.mjs"), "serve", "--port", "0", "--ready-json"],
+      ],
+      { LURKLOOT_SERVE_TOKEN: "serve-token-sentinel-0123456789" },
+    );
+    const output = ["", ""];
+    for (const [index, stream] of [child.stdout, child.stderr].entries())
+      stream.setEncoding("utf8").on("data", (text: string) => (output[index] += text));
+    await vi.waitFor(() => expect(output[0]).toContain("\n"), { timeout: 20_000 });
+    const { url } = JSON.parse(output[0]!) as { url: string };
+    const cutOff = expect(
+      fetch(new URL("v1/login/setup", url), {
+        method: "POST",
+        headers: {
+          authorization: "Bearer serve-token-sentinel-0123456789",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ password: "correct horse battery" }),
+      }),
+    ).rejects.toThrow();
+    await vi.waitFor(() => expect(output[1]).toContain("Hashing"), { timeout: 10_000 });
+    child.kill("SIGTERM");
+    await cutOff;
+    expect(await ended).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, "auth", WEB_LOGIN_FILE), "utf8"))).toMatchObject({
+      method: "password",
     });
-    await new Promise((resolve) => setTimeout(resolve, 500));
+  }, 40_000);
+
+  it("waits for output, and keeps the exit code", async () => {
+    const { child, ended } = start([join(bundled, "output.mjs")]);
+    await vi.waitFor(() => expect(connections.size).toBe(1), { timeout: 10_000 });
+    // Nobody reads the output yet, so most of it waits inside the child.
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
     expect(child.exitCode).toBeNull();
     const output = ["", ""];
     for (const [index, stream] of [child.stdout, child.stderr].entries())

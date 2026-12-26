@@ -17,8 +17,9 @@ const CHECK_INTERVAL_MS = 100;
 // by itself within milliseconds. In an outage it would not: a connection that is
 // being opened cannot be cancelled, and Node waits until it times out, for longer
 // than `docker stop` does. So this ends the process when nothing but leftovers
-// keeps it running. Anything else, such as a file being written or output that a
-// slow reader has not taken yet, is still waited for.
+// keeps it running. Output that a slow reader has not taken yet is still waited
+// for. Do not count on that for other work: Node does not list a password being
+// hashed, for one, nor since version 26 a whole file being read or written.
 export function endProcessWhenDone(): void {
   setInterval(() => {
     if (process.getActiveResourcesInfo().every((kind) => LEFTOVERS.has(kind))) process.exit();
