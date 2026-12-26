@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1(은)는 이미 목록에 있습니다."
   },
+  "watchlistNotFound": {
+    "message": "찾을 수 없음"
+  },
+  "watchlistNotFoundHint": {
+    "message": "이 이름의 채널이 없습니다. 철자를 확인하거나 목록에서 제거하세요."
+  },
   "watchlistOrderTitle": {
     "message": "시청 순서"
   },

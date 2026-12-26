@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1 पहले से सूची में है।"
   },
+  "watchlistNotFound": {
+    "message": "नहीं मिला"
+  },
+  "watchlistNotFoundHint": {
+    "message": "इस नाम का कोई चैनल नहीं है। वर्तनी जाँचें, या इसे सूची से हटा दें।"
+  },
   "watchlistOrderTitle": {
     "message": "देखने का क्रम"
   },

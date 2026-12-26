@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1 はすでにリストにあります。"
   },
+  "watchlistNotFound": {
+    "message": "見つかりません"
+  },
+  "watchlistNotFoundHint": {
+    "message": "この名前のチャンネルはありません。綴りを確認するか、リストから削除してください。"
+  },
   "watchlistOrderTitle": {
     "message": "視聴順序"
   },
