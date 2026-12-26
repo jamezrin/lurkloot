@@ -1471,6 +1471,7 @@ describe("store boundaries", () => {
   it("is never written by the run loop, even when a settings message reaches it", async () => {
     const before = readFileSync(configPath, "utf8");
     let controller: FarmingController | undefined;
+    let farmingSessions = async (): Promise<unknown[]> => [];
     const running = runLoop({
       settings: loadConfig(configPath).document,
       statePath: join(dir, "state.json"),
@@ -1484,6 +1485,8 @@ describe("store boundaries", () => {
       // Only to reach the controller; `run` itself starts no host.
       startHost: async (started) => {
         controller = controllerOf(started);
+        const engine = started.accounts()[0]!.engine!;
+        farmingSessions = () => engine.activityHistory.loadSessions("twitch");
         return { close: async () => {} };
       },
     });
@@ -1499,6 +1502,8 @@ describe("store boundaries", () => {
           enabled: false,
         }),
       ).rejects.toThrow(/applySettingsPatch/);
+      // Farming starts after the host. A stop before that leaves no activity.
+      await vi.waitFor(async () => expect(await farmingSessions()).toHaveLength(1));
     } finally {
       process.emit("SIGTERM");
       await running;
