@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveCompatibility } from "@lurkloot/core";
-import { DIAGNOSTIC_MESSAGE_LIMIT } from "@lurkloot/shared/diagnostics";
+import { DIAGNOSTIC_MESSAGE_LIMIT, toDiagnosticRecord } from "@lurkloot/shared/diagnostics";
 import type { DropCampaign, SchedulerState } from "@lurkloot/shared/models";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { DEFAULT_STATE } from "../../src/core/storage";
@@ -153,6 +153,31 @@ describe("background controller", () => {
     const changed = await refresh();
     expect(changed.total).toContain("without a channel=11");
     expect(changed.lines.join()).not.toContain("(id-1,");
+  });
+
+  it("keeps the other campaigns when the name of one looks like a secret", async () => {
+    const env = harness();
+    const names = ["First event", "Cookie Run event", "Ring Bearer", "Last event"];
+    vi.mocked(env.kick.refreshCampaigns).mockResolvedValue(
+      names.map((name, index) => ({ ...campaign("kick"), id: `id-${index}`, name })),
+    );
+    env.kick.checkChannels = async (requests) => ({
+      checks: requests.map(({ channel: candidate }) => ({ candidate, live: false, categoryMatches: false })),
+      uniqueChannelChecks: 1,
+    });
+    await env.controller.tick(["kick"]);
+    // As the CLI stores it, and every export shows it.
+    const stored = allDiagnostics(env)
+      .filter(({ message }) => message.startsWith("No channel to watch for "))
+      .map(
+        (event) => toDiagnosticRecord({ ...event, id: "1", at: "2026-01-01T00:00:00Z" })?.message,
+      );
+    const shown = ["First event", "[redacted]", "[redacted]", "Last event"];
+    expect(stored).toEqual([
+      `No channel to watch for ${shown
+        .map((name, index) => `${name} (id-${index}, 0 of 1 channels live)`)
+        .join("; ")}`,
+    ]);
   });
 
   it("labels unavailable discovery counters after failure instead of reporting zero work", async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SafeFetchError } from "@lurkloot/core/fetchError";
 import { TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import type { PageFetcher } from "@lurkloot/core/adapter";
 import type { DropCampaign, EngineSettings } from "@lurkloot/shared/models";
@@ -397,6 +398,39 @@ describe("strict availability comparison evidence", () => {
     expect(messages).toEqual([
       "Twitch AvailableDrops evidence (2 of 2 channels list campaign campaign): directory-one, directory-two",
     ]);
+  });
+
+  it("keeps the line when a later channel of the batch ends the selection", async () => {
+    const events: EngineEvent[] = [];
+    let batchAnswered = false;
+    const selection = twitchAdapter(
+      recordingFetcher([], (operationName, entry) => {
+        if (operationName !== "DropsHighlightService_AvailableDrops")
+          return respondWithOmittedCampaign(operationName, entry);
+        const { channelID: id } = entry.variables as { channelID: string };
+        if (id === "cookie-id")
+          return { data: { channel: { id, viewerDropCampaigns: [{ id: "campaign" }] } } };
+        // Unreadable in the batch, then signed out when it is asked for alone.
+        if (batchAnswered)
+          throw new SafeFetchError({ kind: "authentication_rejected", status: 401 });
+        batchAnswered = true;
+        return { errors: [{ message: "service error" }] };
+      }),
+      undefined,
+      { strictCampaignAvailability: true },
+      (event) => events.push(event),
+    ).selectCandidateChannel?.(
+      [directoryCandidate("cookie"), directoryCandidate("directory-two")],
+      CAMPAIGN,
+    );
+
+    await expect(selection).rejects.toThrow(SafeFetchError);
+    // A login that reads like a secret must not hide the line either.
+    expect(
+      events.flatMap((event) => (event.category === "diagnostic" ? [event.message] : [])),
+    ).toContain(
+      "Twitch AvailableDrops evidence (1 of 2 channels list campaign campaign): [redacted]",
+    );
   });
 
   // A per-entry failure inside an otherwise good batch is the case that is

@@ -141,6 +141,7 @@ import {
   type TwitchChannelPointsSettingsData,
 } from "./channelPointsSettings";
 import type { TwitchInventoryCapability } from "./inventory/types";
+import { redactDiagnosticText } from "@lurkloot/shared/diagnostics";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 export { createTwitchInventory } from "./inventory/factory";
@@ -3621,8 +3622,8 @@ export class TwitchAdapter implements PlatformAdapter {
       return { matches, singleFallbacks: candidates.length };
     }
     const responses = Array.isArray(raw) ? raw : candidates.length === 1 ? [raw] : [];
-    let singleFallbacks = 0;
     const listed: string[] = [];
+    const unread: TwitchAvailabilityCandidate[] = [];
     for (const [index, candidate] of candidates.entries()) {
       const response = normalizeTwitchGqlResponse<TwitchAvailableDropsData>(responses[index]);
       const campaignIds = parseAvailableDropCampaigns(response, candidate.channelId);
@@ -3640,9 +3641,7 @@ export class TwitchAdapter implements PlatformAdapter {
           "twitch",
         );
       if (!campaignIds) {
-        if (probe) continue;
-        singleFallbacks += 1;
-        await fallback(candidate);
+        if (!probe) unread.push(candidate);
         continue;
       }
       this.discoveryState.rememberChannelAvailability(
@@ -3654,15 +3653,17 @@ export class TwitchAdapter implements PlatformAdapter {
       matches.set(candidate.channelId, campaignIds.has(campaignId));
     }
     // One line for every channel that lists the campaign: in strict mode a line
-    // each was most of the log.
+    // each was most of the log. A login that reads like a secret would get it redacted.
     if (listed.length > 0)
       diagnostic(
         this.emit,
         "debug",
-        `Twitch AvailableDrops evidence (${listed.length} of ${candidates.length} channels list campaign ${campaignId}): ${listed.join(", ")}`,
+        `Twitch AvailableDrops evidence (${listed.length} of ${candidates.length} channels list campaign ${campaignId}): ${listed.map((login) => redactDiagnosticText(login)).join(", ")}`,
         "twitch",
       );
-    return { matches, singleFallbacks };
+    // Last, because one of these can end the whole selection.
+    for (const candidate of unread) await fallback(candidate);
+    return { matches, singleFallbacks: unread.length };
   }
 
   private async batchStreamInfoChecks(

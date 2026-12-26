@@ -1,6 +1,6 @@
 import { campaignAccountId } from "@lurkloot/shared/campaignFilters";
 import { campaignsSetAside } from "@lurkloot/shared/campaignHolds";
-import { DIAGNOSTIC_MESSAGE_LIMIT } from "@lurkloot/shared/diagnostics";
+import { DIAGNOSTIC_MESSAGE_LIMIT, redactDiagnosticText } from "@lurkloot/shared/diagnostics";
 import {
   PLATFORMS,
   type EngineSettings,
@@ -51,7 +51,11 @@ function withoutChannelLines(
 ): string[] {
   const lines: string[] = [];
   for (const { campaign, live, checked } of found) {
-    const entry = `${campaign.name} (${campaign.id}, ${live} of ${checked} channels live)`;
+    const details = `(${campaign.id}, ${live} of ${checked} channels live)`;
+    const named = `${campaign.name} ${details}`;
+    // A name that reads like a secret, such as "Cookie Run", would get the whole
+    // line redacted, with every other campaign on it.
+    const entry = redactDiagnosticText(named) === named ? named : `[redacted] ${details}`;
     const longer = `${lines.at(-1)}; ${entry}`;
     if (lines.length > 0 && longer.length <= DIAGNOSTIC_MESSAGE_LIMIT)
       lines[lines.length - 1] = longer;
