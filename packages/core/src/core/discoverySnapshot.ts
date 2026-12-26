@@ -35,10 +35,6 @@ import {
 // one request covers it, however many games it has.
 const LANGUAGE_LOOKUP_CATEGORIES = 3;
 
-// Watchlist channels to check one by one, with nothing being watched, when the
-// platform will not answer for many channels at once.
-const REQUIRED_IDLE_CHANNELS = 3;
-
 export type ChannelEligibility = true | false | "unknown";
 
 export interface DiscoveryCandidateObservation {
@@ -48,6 +44,7 @@ export interface DiscoveryCandidateObservation {
   // ChannelCheck.offlineConfirmed, kept so retention reads it from the snapshot.
   offlineConfirmed?: true;
   eligible: ChannelEligibility;
+  broadcastUnknown?: true;
   observedAt: number;
 }
 
@@ -238,11 +235,17 @@ export async function collectDiscoverySnapshot(
     live: check.live,
     categoryMatches: check.categoryMatches,
     ...(check.offlineConfirmed ? { offlineConfirmed: true as const } : {}),
+    ...(check.broadcastUnknown ? { broadcastUnknown: true as const } : {}),
     eligible: campaign ? (check.campaignMatches ?? "unknown") : "unknown",
     observedAt: now(),
   });
   const passes = (check: ChannelCheck) =>
     check.live && check.categoryMatches && check.campaignMatches !== false;
+  const canStart = (candidate: DiscoveryCandidateObservation) =>
+    candidate.live
+    && candidate.categoryMatches
+    && candidate.eligible !== false
+    && !candidate.broadcastUnknown;
   const eligibilityTime = now();
   // Batched adapters resolve their candidates only after the entire loop.
   let offer =
@@ -261,6 +264,15 @@ export async function collectDiscoverySnapshot(
   // The current channel, once a progress reading came back flat.
   const stallingFor = (campaign: DropCampaign) =>
     (session?.noProgressChecks ?? 0) > 0 ? currentFor(campaign)?.username.toLowerCase() : undefined;
+  // Whether the watched reward's minutes rise, one flat reading or so aside: the
+  // scheduler gives up on the channel after offlineRetryLimit of them.
+  const minutesRise = (campaign: DropCampaign) =>
+    campaign.rewards.some(
+      ({ id, watchedMinutes }) =>
+        id === session?.rewardId
+        && (watchedMinutes > (session.lastWatchedMinutes ?? -1)
+          || (session.noProgressChecks ?? 0) + 1 < (settings?.offlineRetryLimit ?? 1)),
+    );
   const languages = settings?.preferredStreamLanguages ?? [];
   // A stall in progress counts too, so the refresh before the rotation already
   // has the channels it would pick without the languages. Once the inventory
@@ -510,7 +522,11 @@ export async function collectDiscoverySnapshot(
       const selection = await adapter.selectCandidateChannel([...listed.values()], watchCampaign, {
         signal,
         precheckedStreams,
-        ...(watched ? { required: [watched.username.toLowerCase()] } : {}),
+        ...(watched
+          ? {
+              watched: { username: watched.username.toLowerCase(), earning: minutesRise(campaign) },
+            }
+          : {}),
       });
       unread = selection.unread ?? 0;
       if (campaign.id === session?.channelSwitch?.campaignId) uncheckedAlternatives += unread;
@@ -536,13 +552,7 @@ export async function collectDiscoverySnapshot(
       candidates: observed,
       ...(unread > 0 ? { unread: true } : {}),
     });
-    if (
-      offer
-      && observations.length < campaigns.length
-      && observed.some(
-        (candidate) => candidate.live && candidate.categoryMatches && candidate.eligible !== false,
-      )
-    ) {
+    if (offer && observations.length < campaigns.length && observed.some(canStart)) {
       signal.throwIfAborted();
       // Keep the entire inventory for progress and claims. Only the startup
       // tick may select from this prefix; the lane publishes the full scan.
@@ -581,6 +591,17 @@ export async function collectDiscoverySnapshot(
     const index = new Map(campaigns.map((campaign, i) => [campaign, i]));
     observations.sort((a, b) => index.get(a.campaign)! - index.get(b.campaign)!);
   }
+  // A channel whose broadcast is not known is for when no campaign has another:
+  // moving a watch that earns to one that may not start would stop it.
+  if (observations.some(({ candidates }) => candidates.some(canStart)))
+    for (const observation of observations) {
+      const usable = observation.candidates.filter(
+        ({ broadcastUnknown, candidate }) =>
+          !broadcastUnknown || candidate.username === session?.channel?.username,
+      );
+      if (usable.length < observation.candidates.length)
+        Object.assign(observation, { candidates: usable, unread: true });
+    }
   const observedIdleCandidates: DiscoveryCandidateObservation[] = [];
   if (adapter.checkChannels) {
     for (const candidate of idleCandidates) {
@@ -623,17 +644,11 @@ export async function collectDiscoverySnapshot(
       batchRecorders[index]!(check);
     }
   } else if (adapter.selectCandidateChannel) {
-    const watching = session?.status === "watching" ? session : undefined;
-    // A campaign's watch needs no Watchlist channel to go on.
-    const required = watching?.channel
-      ? watching.campaignId
-        ? []
-        : [watching.channel]
-      : idleCandidates.slice(0, REQUIRED_IDLE_CHANNELS);
+    const watched = session?.campaignId ? undefined : session?.channel;
     const selection = await adapter.selectCandidateChannel(idleCandidates, undefined, {
       signal,
       precheckedStreams,
-      required: required.map(({ username }) => username.toLowerCase()),
+      ...(watched ? { watched: { username: watched.username.toLowerCase(), earning: false } } : {}),
     });
     observedIdleCandidates.push(...recordChecks(selection).map((check) => observe(check)));
   } else {

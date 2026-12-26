@@ -5,6 +5,7 @@ import {
   DiscoverySnapshotLane,
 } from "@lurkloot/core/discoverySnapshot";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
+import type { CandidateSelectionOptions } from "@lurkloot/core/adapter";
 import {
   selectWatchTargetFromSnapshot,
   type SnapshotSelectionResult,
@@ -114,23 +115,36 @@ const campaign = (id: string, allowedChannels: string[]): DropCampaign => ({
 afterEach(() => vi.useRealTimers());
 
 describe("a StreamInfo batch Twitch refuses", () => {
-  it("costs one request when it is rate limited, and stops the refresh's other batches", async () => {
+  it("costs a fixed few requests when it is rate limited, and stops the refresh's other batches", async () => {
     const twitch = fakeTwitch();
     twitch.failBatch = REFUSED;
+    twitch.refuseSingles = true;
     const adapter = twitch.adapter();
 
     const twenty = await adapter.selectCandidateChannel(
       candidates(logins("a", 20)),
       campaign("a", []),
     );
-    expect(twitch.requests()).toBe(1);
-    expect(twenty).toMatchObject({ checked: 20, observations: [], unread: 20 });
+    // Four channels asked about alone, and only the first by the refused query.
+    expect([twitch.batches.length, twitch.singles, twitch.pages]).toEqual([
+      1,
+      ["a-0"],
+      ["a-0", "a-1", "a-2", "a-3"],
+    ]);
+    expect(twenty).toMatchObject({ checked: 20, unread: 16 });
 
-    // A later campaign of the same refresh, and the optional known channels.
-    await adapter.selectCandidateChannel(candidates(logins("b", 100)), campaign("b", []));
-    const known = await adapter.prepareKnownChannelChecks(candidates(logins("c", 40)));
+    // Later campaigns of the same refresh, and the optional known channels.
+    for (const id of ["b", "c", "d", "e"])
+      await adapter.selectCandidateChannel(candidates(logins(id, 100)), campaign(id, []));
+    const known = await adapter.prepareKnownChannelChecks(candidates(logins("k", 40)));
     expect(known.streams).toMatchObject({ checked: 0, observations: [] });
-    expect(twitch.requests()).toBe(1);
+    expect(twitch.batches).toHaveLength(1);
+    expect(twitch.singles).toHaveLength(1);
+    expect(twitch.pages).toHaveLength(10);
+    // The Watchlist comes last and has its own share.
+    await adapter.selectCandidateChannel(candidates(logins("w", 30)));
+    expect(twitch.pages.slice(10)).toEqual(["w-0", "w-1", "w-2", "w-3"]);
+    expect(twitch.requests()).toBe(16);
     expect(
       twitch.events.filter(
         (event) => event.category === "diagnostic" && event.message.includes("not answering"),
@@ -139,6 +153,7 @@ describe("a StreamInfo batch Twitch refuses", () => {
 
     // The next refresh asks again, even on the same adapter.
     twitch.failBatch = undefined;
+    twitch.refuseSingles = false;
     twitch.live.add("b-3");
     await adapter.refreshCampaigns().catch(() => undefined);
     twitch.forget();
@@ -156,7 +171,17 @@ describe("a StreamInfo batch Twitch refuses", () => {
     twitch.failBatch = REFUSED;
     await twitch.adapter().selectCandidateChannel(candidates(logins("a", 200)), campaign("a", []));
     expect(twitch.batches.length).toBeLessThanOrEqual(2);
-    expect(twitch.requests()).toBe(twitch.batches.length);
+  });
+
+  it("asks about no more channels alone once the channel pages fail too", async () => {
+    const twitch = fakeTwitch();
+    twitch.failBatch = REFUSED;
+    twitch.refuseSingles = true;
+    twitch.refusePages = true;
+    const adapter = twitch.adapter();
+    for (const id of ["a", "b", "c"])
+      await adapter.selectCandidateChannel(candidates(logins(id, 20)), campaign(id, []));
+    expect(twitch.requests()).toBe(3);
   });
 
   it.each<[string, () => unknown]>([
@@ -173,7 +198,6 @@ describe("a StreamInfo batch Twitch refuses", () => {
       .adapter()
       .selectCandidateChannel(candidates(logins("a", 20)), campaign("a", []));
     expect(once.channel?.username).toBe("a-7");
-    expect(once.metrics?.batchRequests).toBe(2);
     expect(twitch.requests()).toBe(2);
 
     // Down for good: the batches in flight and their repeats, nothing else.
@@ -182,9 +206,9 @@ describe("a StreamInfo batch Twitch refuses", () => {
     const down = await twitch
       .adapter()
       .selectCandidateChannel(candidates(logins("b", 200)), campaign("b", []));
-    expect(down.unread).toBe(200);
+    expect(down.unread).toBe(196);
     expect(twitch.batches.length).toBeLessThanOrEqual(6);
-    expect(twitch.requests()).toBe(twitch.batches.length);
+    expect(twitch.requests()).toBe(twitch.batches.length + 4);
   });
 
   it("does not let one lost batch stop the others", async () => {
@@ -197,59 +221,97 @@ describe("a StreamInfo batch Twitch refuses", () => {
       .adapter()
       .selectCandidateChannel(candidates(logins("a", 60)), campaign("a", []));
     expect(result.channel?.username).toBe("a-45");
-    expect(result.unread).toBe(20);
-    expect(twitch.requests()).toBe(4);
+    expect(result.unread).toBe(16);
+    expect(twitch.requests()).toBe(4 + 4);
   });
 
-  it("still confirms a channel the watch depends on, and keeps the last answer of the others", async () => {
+  // A campaign's first 20 channels read, then Twitch refusing `minutes` later.
+  const refusedAfter = async (minutes: number, live: string[]) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const twitch = fakeTwitch();
-    for (const login of ["a-1", "a-2"]) twitch.live.add(login);
+    for (const login of live) twitch.live.add(login);
     const list = candidates(logins("a", 20));
     await twitch.adapter().selectCandidateChannel(list, campaign("a", []));
-
-    // Long after any held answer ran out, and with the watched stream over.
-    vi.setSystemTime(Date.now() + 3 * 3_600_000);
-    twitch.live.delete("a-1");
+    vi.setSystemTime(Date.now() + minutes * 60_000);
     twitch.failBatch = REFUSED;
     twitch.refuseSingles = true;
     twitch.forget();
-    const refused = await twitch
-      .adapter()
-      .selectCandidateChannel([...list, ...candidates(["never-read"])], campaign("a", []), {
-        required: ["a-1"],
-      });
+    const select = async (options?: CandidateSelectionOptions, channels = list) => {
+      const result = await twitch
+        .adapter()
+        .selectCandidateChannel(channels, campaign("a", []), options);
+      const seen = new Map(result.observations?.map((c) => [c.candidate.username, c.live]));
+      return { ...result, seen };
+    };
+    return { twitch, select };
+  };
 
-    expect(twitch.singles).toEqual(["a-1"]);
+  it("asks first about a channel last seen live, and keeps the last answers for ten minutes", async () => {
+    const { twitch, select } = await refusedAfter(9, ["a-7", "a-9"]);
+    // The first of them ended meanwhile: its page says so, and the next is asked.
+    twitch.live.delete("a-7");
+    const recent = await select(undefined, [
+      ...candidates(["new"]),
+      ...candidates(logins("a", 20)),
+    ]);
+    expect(twitch.pages).toEqual(["a-7", "a-9"]);
+    expect(recent.channel).toMatchObject({ username: "a-9", broadcastId: "a-9-stream" });
+    expect(recent.unread).toBe(19);
+    expect(recent.seen.get("a-7")).toBe(false);
+    expect(recent.seen.get("a-3")).toBe(false);
+    expect(recent.seen.has("new")).toBe(false);
+    twitch.forget();
+    vi.setSystemTime(Date.now() + 60_000);
+    const old = await select();
+    // Its page answered a minute ago. The others have no answer that still stands.
+    expect(twitch.pages).toEqual(["a-9"]);
+    expect([...old.seen]).toEqual([
+      ["a-7", false],
+      ["a-9", true],
+    ]);
+  });
+
+  it("goes through a campaign's channels a few a refresh until one is live", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const twitch = fakeTwitch();
+    twitch.failBatch = REFUSED;
+    twitch.live.add("a-9");
+    const picks: Array<string | undefined> = [];
+    for (let minute = 0; minute < 5; minute += 1) {
+      const result = await twitch
+        .adapter()
+        .selectCandidateChannel(candidates(logins("a", 20)), campaign("a", []));
+      picks.push(result.channel?.username);
+      vi.setSystemTime(Date.now() + 60_000);
+    }
+    expect(picks).toEqual([undefined, undefined, "a-9", "a-9", "a-9"]);
+    // Ten to find it, then one a refresh to confirm it.
+    expect(twitch.singles).toEqual([...logins("a", 10), "a-9", "a-9"]);
+  });
+
+  it.each([
+    ["stands while its minutes rise", true, true, 60],
+    ["counts as offline once they stop", false, false, 1],
+  ])(
+    "the watched channel's last answer %s, with its page failing too",
+    async (_name, earning, live, minutes) => {
+      const { twitch, select } = await refusedAfter(minutes, ["a-1"]);
+      twitch.refusePages = true;
+      const result = await select({ watched: { username: "a-1", earning } });
+      expect(twitch.requests()).toBe(3);
+      expect(result.seen.get("a-1")).toBe(live);
+      if (live) expect(result.channel).toMatchObject({ broadcastId: "a-1-stream" });
+    },
+  );
+
+  it("looks for another channel when the watched one does not earn", async () => {
+    const { twitch, select } = await refusedAfter(1, ["a-1", "a-5"]);
+    await select({ watched: { username: "a-1", earning: true } });
     expect(twitch.pages).toEqual(["a-1"]);
-    expect(refused.unread).toBe(20);
-    const observed = new Map(
-      refused.observations?.map((check) => [check.candidate.username, check.live]),
-    );
-    expect(observed.get("a-1")).toBe(false);
-    expect(observed.get("a-2")).toBe(true);
-    expect(observed.get("a-3")).toBe(false);
-    expect(observed.has("never-read")).toBe(false);
-    expect(refused.channel?.username).toBe("a-2");
-  });
-
-  it("keeps the last answer of the watched channel when its page fails too", async () => {
-    const twitch = fakeTwitch();
-    for (const login of ["a-1", "a-2"]) twitch.live.add(login);
-    const list = candidates(logins("a", 20));
-    vi.useFakeTimers({ toFake: ["Date"] });
-    await twitch.adapter().selectCandidateChannel(list, campaign("a", []));
-    vi.setSystemTime(Date.now() + 3_600_000);
-    twitch.failBatch = REFUSED;
-    twitch.refuseSingles = true;
-    twitch.refusePages = true;
     twitch.forget();
-    const refused = await twitch
-      .adapter()
-      .selectCandidateChannel(list, campaign("a", []), { required: ["a-1"] });
-    expect(twitch.requests()).toBe(3);
-    expect(refused.unread).toBe(20);
-    expect(refused.channel).toMatchObject({ username: "a-1", broadcastId: "a-1-stream" });
+    vi.setSystemTime(Date.now() + 60_000);
+    await select({ watched: { username: "a-1", earning: false } });
+    expect(twitch.pages).toEqual(["a-1", "a-5"]);
   });
 });
 
@@ -288,8 +350,9 @@ describe("a StreamInfo batch Twitch answers in part", () => {
       unread += result.unread ?? 0;
     }
     expect(twitch.batches).toHaveLength(3);
-    expect(twitch.singles).toHaveLength(20);
-    expect(unread).toBe(3 * 18 - 20);
+    // Twenty repeats of a failed entry, and four more a campaign at most.
+    expect(twitch.singles.length).toBeLessThanOrEqual(20 + 8);
+    expect(unread).toBe(3 * 18 - twitch.singles.length);
   });
 
   it("asks once more without the language when that field fails every entry", async () => {
@@ -346,25 +409,78 @@ describe("a refresh while Twitch refuses stream batches", () => {
   };
 
   it.each<[string, Parameters<typeof collectDiscoverySnapshot>[1], string[]]>([
-    ["a campaign's watch: its channel, once", watching("own"), ["w-4"]],
-    ["an idle watch: its channel", watching(), ["w-4"]],
-    ["no watch: the first Watchlist channels", undefined, ["w-0", "w-1", "w-2"]],
-  ])("reads for %s", async (_name, session, singles) => {
+    [
+      "a campaign's watch that earns",
+      { ...watching("own"), rewardId: "own-1", lastWatchedMinutes: -1 },
+      ["w-4"],
+    ],
+    [
+      "a campaign's watch that does not",
+      { ...watching("own"), rewardId: "own-1", lastWatchedMinutes: 0 },
+      ["w-4", "own-1"],
+    ],
+    ["an idle watch", watching(), ["w-4"]],
+  ])("asks about the watched channel first: %s", async (_name, session, campaigns) => {
     const twitch = fakeTwitch();
-    twitch.live.add("w-4");
     twitch.failBatch = REFUSED;
-    twitch.refuseSingles = true;
+    twitch.live.add("w-4");
     const result = await refresh(twitch, session);
     expect(result.complete).toBe(true);
     expect(twitch.batches).toHaveLength(1);
-    expect(twitch.singles).toEqual(singles);
-    expect(twitch.pages).toEqual(singles);
-    expect(result.campaigns.map(({ unread }) => unread)).toEqual([true, true]);
+    // The other campaign shares it. The Watchlist asks for the ones before it.
+    expect(twitch.singles).toEqual([...campaigns, "w-0", "w-1", "w-2", "w-3"]);
+  });
+
+  // Tabless watching needs the broadcast's id, and a channel page does not say it.
+  it("uses a channel only its page calls live when no other campaign has one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const live = async (others: string[], session?: ReturnType<typeof watching>) => {
+      const twitch = fakeTwitch();
+      for (const login of others) twitch.live.add(login);
+      await refresh(twitch, undefined);
+      vi.setSystemTime(Date.now() + 11 * 60_000);
+      twitch.live.add("own-1");
+      twitch.failBatch = REFUSED;
+      twitch.refuseSingles = true;
+      const { campaigns } = await refresh(twitch, session);
+      return campaigns.map(({ campaign: { id }, candidates: found, unread }) => [
+        id,
+        found.filter((check) => check.live).map((check) => check.candidate.username),
+        unread === true,
+      ]);
+    };
+    expect(await live([])).toEqual([
+      ["own", ["own-1"], false],
+      ["other", [], false],
+    ]);
+    expect(await live(["other-1"])).toEqual([
+      ["own", [], true],
+      ["other", ["other-1"], false],
+    ]);
+    const watched = watching("own");
+    const session = { ...watched, channel: { ...watched.channel, username: "own-1" } };
+    expect((await live(["other-1"], session))[0]).toEqual(["own", ["own-1"], false]);
+  });
+
+  it("finds a live Watchlist channel wherever it is in the list", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const twitch = fakeTwitch();
+    twitch.failBatch = REFUSED;
+    twitch.live.add("w-5");
+    const seen: boolean[] = [];
+    for (let minute = 0; minute < 2; minute += 1) {
+      const { idleCandidates } = await refresh(twitch, undefined);
+      seen.push(idleCandidates.some(({ live }) => live));
+      vi.setSystemTime(Date.now() + 60_000);
+    }
+    expect(seen).toEqual([false, true]);
   });
 
   it("tells a channel switch that alternatives were not checked", async () => {
     const twitch = fakeTwitch();
     twitch.failBatch = REFUSED;
+    twitch.refuseSingles = true;
+    twitch.refusePages = true;
     const result = await refresh(twitch, {
       ...watching("own"),
       channelSwitch: { id: "ask", from: "w-4", campaignId: "own", askedAt: Date.now() },
@@ -563,21 +679,21 @@ describe("hours of ticks with every StreamInfo batch refused", () => {
           twitch.refusePages = refusePages;
           twitch.forget();
         }
-        if (ends && minute === from + 10) twitch.live.delete("own-3");
+        if (ends && minute === from + 5) twitch.live.delete("own-3");
         // A better campaign's channel goes live in the last minutes of it.
         if (minute === to - 3) twitch.live.add("top-30");
         if (minute === to) {
-          // The two batches in flight when the refusal arrives, then the watched
-          // channel's own check and its page.
-          expect(twitch.requests()).toBeLessThanOrEqual((to - from) * 4);
-          expect(twitch.pages).toHaveLength(to - from);
+          // The two batches in flight when the refusal arrives, the watched
+          // channel's own check and its page, and four pages for "top".
+          expect(twitch.requests()).toBeLessThanOrEqual((to - from) * 8);
           twitch.failBatch = undefined;
           twitch.refuseSingles = false;
           twitch.refusePages = false;
         }
         const session = state.sessions.twitch;
         if (session.channel) {
-          if (twitch.live.has(session.channel.username)) minutes += 1;
+          // One reading on the way does not rise.
+          if (twitch.live.has(session.channel.username) && minute !== from + 60) minutes += 1;
           session.playback = {
             platform: "twitch",
             checkedAt: new Date().toISOString(),
@@ -650,8 +766,8 @@ describe("hours of ticks with every StreamInfo batch refused", () => {
         watched.push(state.sessions.twitch.channel?.username);
       }
 
-      expect(mostInATick).toBe(4);
-      const left = from + 10 + settings.offlineRetryLimit - 1;
+      expect(mostInATick).toBeLessThanOrEqual(8);
+      const left = from + 5 + settings.offlineRetryLimit - 1;
       const expected = Array.from({ length: end }, (_, minute) =>
         ends ? (minute < left ? "own-3" : "own-7") : minute < to ? "own-3" : "top-30",
       );

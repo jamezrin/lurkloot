@@ -6130,11 +6130,12 @@ describe("TwitchAdapter", () => {
       categoryId: "game",
     } as DropCampaign);
 
-    expect(singleCalls).toBe(20);
+    // Twenty for failed entries, then four more channels alone.
+    expect(singleCalls).toBe(24);
     expect(maxActiveSingles).toBeLessThanOrEqual(2);
     expect(
       diagnostics.some((message) =>
-        message.includes("20 StreamInfo single fallbacks, 5 channels Twitch did not answer for"),
+        message.includes("24 StreamInfo single fallbacks, 1 channels Twitch did not answer for"),
       ),
     ).toBe(true);
   });

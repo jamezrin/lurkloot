@@ -287,6 +287,9 @@ export interface ChannelCheck {
   // Set when the platform gave no answer at all, so `live: false` is not a
   // reading of the channel.
   unanswered?: true;
+  // Set for a live channel whose broadcast the platform did not name, so a
+  // tabless watch may not be able to start on it.
+  broadcastUnknown?: true;
   reason?: string;
   candidate: ChannelCandidate;
 }

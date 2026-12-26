@@ -197,12 +197,6 @@ const MULTI_CATEGORY_CANDIDATE_TARGET = 12;
 const MULTI_CATEGORY_DIRECTORY_LIMIT = 4;
 const GQL_BATCH_OPERATION_LIMIT = 20;
 const GQL_BATCH_CONCURRENCY = 2;
-// Stream checks one refresh may repeat one by one because Twitch answered their
-// batch but not them.
-const STREAM_INFO_SINGLE_LIMIT = 20;
-// Stream batches in a row Twitch may leave unanswered before a refresh stops
-// sending them.
-const STREAM_INFO_UNANSWERED_LIMIT = 2;
 // How long a discovery result stays usable when Twitch stops answering. Long
 // enough to ride out an outage of many ticks, short enough that a campaign
 // Twitch quietly stopped serving does not linger for a whole session.
@@ -667,45 +661,22 @@ interface TwitchStreamInfoData {
 
 type StreamUser = NonNullable<TwitchStreamInfoData["user"]>;
 
-// How long the watcher may go on with a broadcast last seen live while Twitch
-// leaves its own stream check unanswered. Most broadcasts outlast it, and a
-// channel that stopped earning is left by the no-progress limit long before.
-const KNOWN_BROADCAST_MAX_AGE_MS = 2 * 60 * 60_000;
-
 class StreamObservations {
   private readonly entries = new Map<string, { user: StreamUser; at: number; ttl: number }>();
-  // The broadcast each channel was last read live with, a directory's included.
-  private readonly broadcasts = new Map<string, { user: StreamUser; at: number }>();
   generation = 0;
 
   invalidate(channelId: string): void {
     this.generation++;
-    for (const known of [this.entries, this.broadcasts])
-      for (const [login, entry] of known) if (entry.user.id === channelId) known.delete(login);
+    for (const [login, entry] of this.entries)
+      if (entry.user.id === channelId) this.entries.delete(login);
   }
 
-  // An answer that says the channel is offline, or gone, forgets its broadcast.
-  saw(username: string, user: StreamUser | null): void {
-    const login = username.toLowerCase();
-    this.broadcasts.delete(login);
-    if (!user?.id || !user.stream?.id) return;
-    if (this.broadcasts.size >= 8192) this.broadcasts.delete(this.broadcasts.keys().next().value!);
-    this.broadcasts.set(login, { user, at: Date.now() });
-  }
-
-  lastBroadcast(username: string): StreamUser | undefined {
-    const known = this.broadcasts.get(username.toLowerCase());
-    if (known && Date.now() - known.at < KNOWN_BROADCAST_MAX_AGE_MS) return known.user;
-  }
-
-  // `last` takes the last answer however old it is, for a channel Twitch would
-  // not answer for now.
-  get(candidate: ChannelCandidate, last = false): StreamUser | undefined {
+  get(candidate: ChannelCandidate): StreamUser | undefined {
     if (!candidate.isAclMatch || candidate.broadcastId || candidate.live !== undefined) return;
     const entry = this.entries.get(candidate.username.toLowerCase());
     if (!entry || (candidate.channelId && entry.user.id !== candidate.channelId)) return;
     const age = Date.now() - entry.at;
-    if (last || (age >= 0 && age < entry.ttl)) return entry.user;
+    if (age >= 0 && age < entry.ttl) return entry.user;
   }
 
   remember(candidate: ChannelCandidate, user: StreamUser, generation: number, at: number): void {
@@ -782,6 +753,8 @@ type TwitchAvailabilityCandidate = {
   broadcastId: string;
 };
 
+type StreamAnswer = NonNullable<TwitchStreamInfoData["user"]>;
+
 interface TwitchKnownChannelProbe {
   rateLimited: boolean;
   attemptedAvailability: Set<string>;
@@ -795,19 +768,59 @@ function failedStreamEntry(entry: TwitchGqlResponse<TwitchStreamInfoData> | null
   return entry?.data?.user === undefined || Boolean(entry.errors?.length || entry.error);
 }
 
-interface StreamInfoBatch {
-  checks: ChannelCheck[];
-  unread: ChannelCandidate[];
-  singleFallbacks: number;
-  requests: number;
+// Stream checks one refresh may repeat one by one because Twitch answered their
+// batch but not them.
+const STREAM_INFO_SINGLE_LIMIT = 20;
+// Stream batches in a row Twitch may leave unanswered before a refresh stops
+// sending them.
+const STREAM_INFO_UNANSWERED_LIMIT = 2;
+// Channels of refused batches one refresh asks about alone: for all campaigns
+// together, and for one campaign or the Watchlist.
+const ALONE_PER_REFRESH = 10;
+const ALONE_PER_LIST = 4;
+// As long as StreamObservations holds a live channel: within one refresh.
+const ALONE_REUSE_MS = 30_000;
+// How long the last answer about a channel stands in for one Twitch refused.
+// Streams run for hours, so few end within it, and picking one that did costs a
+// few checks, as when a channel goes offline just after it was picked.
+const LAST_ANSWER_MAX_AGE_MS = 10 * 60_000;
+// How long the watcher may go on with a broadcast last seen live while Twitch
+// leaves its own stream check unanswered. Most broadcasts outlast it, and a
+// channel that stopped earning is left by the no-progress limit long before.
+const KNOWN_BROADCAST_MAX_AGE_MS = 2 * 60 * 60_000;
+
+// The last answer about each channel's stream, a directory's included. Only read
+// while Twitch refuses to answer: StreamObservations is what saves requests.
+class LastStreams {
+  private readonly known = new Map<string, { user: StreamAnswer; at: number }>();
+
+  saw(username: string, user: StreamAnswer | null): void {
+    const login = username.toLowerCase();
+    this.known.delete(login);
+    if (this.known.size >= 8192) this.known.delete(this.known.keys().next().value!);
+    this.known.set(login, { user: user ?? { stream: null }, at: Date.now() });
+  }
+
+  get(username: string, maxAgeMs: number): StreamAnswer | undefined {
+    const known = this.known.get(username.toLowerCase());
+    if (known && Date.now() - known.at < maxAgeMs) return known.user;
+  }
+
+  forget(channelId: string): void {
+    for (const [login, { user }] of this.known) if (user.id === channelId) this.known.delete(login);
+  }
 }
 
-// How Twitch has answered one refresh's stream batches, optional probes aside.
+// How Twitch has answered one refresh's stream checks, optional probes aside.
 class StreamBatchHealth {
-  // Twitch turned the requests away: send no more of them this refresh.
+  // Twitch turned the batches away: send no more of them this refresh.
   refused = false;
+  // The same for a check of one channel, and for the channel pages.
+  singlesRefused = false;
+  pagesRefused = false;
   private unansweredInARow = 0;
   private singles = 0;
+  private alone = 0;
 
   answered(): void {
     this.unansweredInARow = 0;
@@ -824,6 +837,13 @@ class StreamBatchHealth {
   takeSingle(): boolean {
     this.singles += 1;
     return this.singles <= STREAM_INFO_SINGLE_LIMIT;
+  }
+
+  // The Watchlist comes last, so it has its own share: ALONE_PER_LIST.
+  takeAlone(watchlist: boolean): boolean {
+    if (this.pagesRefused) return false;
+    if (!watchlist) this.alone += 1;
+    return this.alone <= ALONE_PER_REFRESH || watchlist;
   }
 }
 
@@ -919,6 +939,7 @@ export class TwitchDiscoveryState {
   private readonly campaignDetailsByDropId = new Map<string, CachedCampaignDetails>();
   private readonly accountLinkingDiagnosticFingerprints = new Map<string, string>();
   private readonly subscriptionEvidenceFingerprints = new Map<string, string>();
+  readonly lastStreams = new LastStreams();
   private readonly availableCampaignsByChannel = new Map<string, CachedAvailableCampaigns>();
   private readonly progressConfirmedAvailabilityByPair = new Map<
     string,
@@ -963,6 +984,7 @@ export class TwitchDiscoveryState {
 
   recordPlaybackNotice(notice: PlaybackNotice, now = Date.now()): void {
     this.streams.invalidate(notice.channelId);
+    this.lastStreams.forget(notice.channelId);
     if (notice.type === "stream-down") this.streamDownAt.set(notice.channelId, now);
     else this.streamDownAt.delete(notice.channelId);
   }
@@ -3251,7 +3273,7 @@ export class TwitchAdapter implements PlatformAdapter {
   async selectCandidateChannel(
     candidates: ChannelCandidate[],
     campaign?: DropCampaign,
-    { signal, precheckedStreams, required }: CandidateSelectionOptions = {},
+    { signal, precheckedStreams, watched }: CandidateSelectionOptions = {},
   ): Promise<CandidateChannelSelection> {
     if (candidates.length === 0) return { checked: 0 };
     const startedAt = Date.now();
@@ -3284,7 +3306,7 @@ export class TwitchAdapter implements PlatformAdapter {
         && !this.streamEndReported(candidate.channelId)
       ) {
         trustedDirectoryCandidates += 1;
-        this.discoveryState.streams.saw(candidate.username, {
+        this.discoveryState.lastStreams.saw(candidate.username, {
           id: candidate.channelId,
           stream: {
             id: candidate.broadcastId,
@@ -3313,33 +3335,23 @@ export class TwitchAdapter implements PlatformAdapter {
       streamCandidates.map(({ candidate, index }) => [candidate.username.toLowerCase(), index]),
     );
     const recordStream = (check: ChannelCheck) => {
-      const index = streamIndexes.get(check.candidate.username.toLowerCase());
+      const login = check.candidate.username.toLowerCase();
+      const index = streamIndexes.get(login);
       if (index !== undefined) checks[index] = check;
+      return login;
     };
-    streamCheckResult.checks.forEach(recordStream);
-    // A request Twitch refused says nothing about its channels. Only those the
-    // watch depends on are asked about again; the rest keep their last answer.
-    let singleFallbacks = streamCheckResult.singleFallbacks;
-    let unread = 0;
-    const askedAlone = new Set<ChannelCheck>();
-    for (const candidate of streamCheckResult.unread) {
-      const last = campaign && this.discoveryState.streams.get(candidate, true);
-      if (required?.includes(candidate.username.toLowerCase())) {
-        singleFallbacks += 1;
-        // The channel page names no channel id, so it keeps the one last read.
-        const known = last ? { ...candidate, channelId: last.id } : candidate;
-        const check = await this.checkChannel(known, { campaign, signal });
-        // Neither the check nor the page answered: the last answer stands, as it
-        // does for the others, or the watch would jump to one of them.
-        if (!check.unanswered || !last) {
-          askedAlone.add(check);
-          recordStream(check);
-          continue;
-        }
-      }
-      unread += 1;
-      if (last) recordStream(this.streamCheck(candidate, last, campaign));
-    }
+    const answered = new Set(streamCheckResult.checks.map(recordStream));
+    const { unread, asked, ...alone } = await this.checkUnanswered(
+      streamCandidates
+        .map(({ candidate }) => candidate)
+        .filter(({ username }) => !answered.has(username.toLowerCase())),
+      campaign,
+      watched,
+      signal,
+    );
+    alone.checks.forEach(recordStream);
+    const settled = new Set(alone.checks);
+    const singleFallbacks = streamCheckResult.singleFallbacks + asked;
     // Without strict validation the matches map stays empty, so every candidate
     // reads `undefined` below and passes on live/category evidence alone.
     const availabilityResult =
@@ -3428,7 +3440,7 @@ export class TwitchAdapter implements PlatformAdapter {
       if (!check.live || !check.categoryMatches) continue;
       let campaignMatches: boolean | undefined;
       let selectedCandidate = check.candidate;
-      if (campaign && !check.candidate.channelId && !askedAlone.has(check)) {
+      if (campaign && !check.candidate.channelId && !settled.has(check)) {
         winnerFallbacks += 1;
         const confirmed = await this.checkChannel(check.candidate, { campaign, signal });
         checks[index] = confirmed;
@@ -3760,8 +3772,6 @@ export class TwitchAdapter implements PlatformAdapter {
     probe?: TwitchKnownChannelProbe,
   ): Promise<{
     checks: ChannelCheck[];
-    // Never set for a probe, which leaves a channel without an answer out.
-    unread: ChannelCandidate[];
     singleFallbacks: number;
     checked: number;
     batchRequests: number;
@@ -3774,7 +3784,7 @@ export class TwitchAdapter implements PlatformAdapter {
           (index + 1) * GQL_BATCH_OPERATION_LIMIT,
         ),
     );
-    const results = new Array<StreamInfoBatch>(chunks.length);
+    const results = new Array<{ checks: ChannelCheck[]; singleFallbacks: number }>(chunks.length);
     let nextChunk = 0;
     let checked = 0;
     await Promise.all(
@@ -3782,8 +3792,8 @@ export class TwitchAdapter implements PlatformAdapter {
         { length: Math.min(probe ? 1 : GQL_BATCH_CONCURRENCY, chunks.length) },
         async () => {
           while (!probe?.rateLimited) {
-            // Optional checks do not follow a refusal of the ones that are not.
-            if (probe && this.streamBatches.refused) return;
+            // Twitch is turning them away. What is not asked is left out.
+            if (this.streamBatches.refused) return;
             const chunkIndex = nextChunk;
             nextChunk += 1;
             const chunk = chunks[chunkIndex];
@@ -3798,10 +3808,9 @@ export class TwitchAdapter implements PlatformAdapter {
     const completed = results.filter((result) => result);
     return {
       checks: completed.flatMap((result) => result.checks),
-      unread: completed.flatMap((result) => result.unread),
       singleFallbacks: completed.reduce((total, result) => total + result.singleFallbacks, 0),
       checked,
-      batchRequests: completed.reduce((total, result) => total + result.requests, 0),
+      batchRequests: completed.length,
     };
   }
 
@@ -3811,9 +3820,7 @@ export class TwitchAdapter implements PlatformAdapter {
     signal?: AbortSignal,
     probe?: TwitchKnownChannelProbe,
     retried = false,
-  ): Promise<StreamInfoBatch> {
-    if (!probe && this.streamBatches.refused)
-      return { checks: [], unread: [...candidates], singleFallbacks: 0, requests: 0 };
+  ): Promise<{ checks: ChannelCheck[]; singleFallbacks: number }> {
     const cache = this.discoveryState.streams;
     const generation = cache.generation;
     const at = Date.now();
@@ -3864,7 +3871,7 @@ export class TwitchAdapter implements PlatformAdapter {
     }
     if (failure && probe) {
       if (failure.status === 429) probe.rateLimited = true;
-      return { checks: [], unread: [], singleFallbacks: 0, requests: 1 };
+      return { checks: [], singleFallbacks: 0 };
     }
     const responses = Array.isArray(raw) ? raw : candidates.length === 1 ? [raw] : [];
     const entries = candidates.map((_, index) =>
@@ -3872,38 +3879,32 @@ export class TwitchAdapter implements PlatformAdapter {
     );
     // The request failed, not its channels: asking for each of them again would
     // answer a refusal with twenty times the requests. A rate limit is not even
-    // retried once, and for a single channel the check below is the retry.
-    const alone = candidates.length === 1 && failure?.status !== 429;
+    // retried once, and for a single channel its check alone is the retry.
     if (
       !probe
       && !retried
-      && !alone
+      && candidates.length > 1
       && (failure ? failure.status !== 429 : entries.every(failedStreamEntry))
-    ) {
-      const again = await this.batchStreamInfoChunk(candidates, campaign, signal, probe, true);
-      return { ...again, requests: again.requests + 1 };
+    )
+      return this.batchStreamInfoChunk(candidates, campaign, signal, probe, true);
+    if (failure) {
+      if (this.streamBatches.unanswered(failure.status))
+        diagnostic(
+          this.emit,
+          "warn",
+          `Twitch is not answering stream checks; no more batches this refresh, and most channels keep their last known state: ${failure.message}`,
+          "twitch",
+        );
+      return { checks: [], singleFallbacks: 0 };
     }
-    if (!failure) this.streamBatches.answered();
-    else if (this.streamBatches.unanswered(failure.status))
-      diagnostic(
-        this.emit,
-        "warn",
-        `Twitch is not answering stream checks; no more batches this refresh, and channels keep their last known state: ${failure.message}`,
-        "twitch",
-      );
-    if (failure && !alone)
-      return { checks: [], unread: [...candidates], singleFallbacks: 0, requests: 1 };
+    if (!probe) this.streamBatches.answered();
     const checks: ChannelCheck[] = [];
-    const unread: ChannelCandidate[] = [];
     let singleFallbacks = 0;
     for (const [index, candidate] of candidates.entries()) {
       const response = entries[index];
       if (!response?.data?.user || response.errors?.length || response.error) {
         if (probe) continue;
-        if (failedStreamEntry(response) && !this.streamBatches.takeSingle()) {
-          unread.push(candidate);
-          continue;
-        }
+        if (failedStreamEntry(response) && !this.streamBatches.takeSingle()) continue;
         singleFallbacks += 1;
         checks.push(await this.checkChannel(candidate, { campaign, signal }));
         continue;
@@ -3911,10 +3912,108 @@ export class TwitchAdapter implements PlatformAdapter {
       const user = response.data.user;
       if (probe && user.stream === undefined) continue;
       if (!probe && campaign && !signal?.aborted) cache.remember(candidate, user, generation, at);
-      if (generation === cache.generation) cache.saw(candidate.username, user);
+      if (generation === cache.generation)
+        this.discoveryState.lastStreams.saw(candidate.username, user);
       checks.push(this.streamCheck(candidate, user, campaign));
     }
-    return { checks, unread, singleFallbacks, requests: 1 };
+    return { checks, singleFallbacks };
+  }
+
+  // A batch Twitch refused says nothing about its channels. The watched one is
+  // asked about alone, and so are a few others a refresh, until one of the
+  // campaign is live. Its other channels keep their last answer while that is
+  // recent. The Watchlist reports only channels that were answered for.
+  private async checkUnanswered(
+    candidates: readonly ChannelCandidate[],
+    campaign: DropCampaign | undefined,
+    watched: CandidateSelectionOptions["watched"],
+    signal?: AbortSignal,
+  ): Promise<{ checks: ChannelCheck[]; asked: number; unread: number }> {
+    const { lastStreams } = this.discoveryState;
+    const isWatched = ({ username }: ChannelCandidate) =>
+      username.toLowerCase() === watched?.username;
+    const recent = ({ username }: ChannelCandidate) =>
+      lastStreams.get(username, LAST_ANSWER_MAX_AGE_MS);
+    // Any live channel will do for a campaign, and one last seen live is the
+    // likeliest. The Watchlist keeps the user's order.
+    const place = (candidate: ChannelCandidate) => {
+      if (isWatched(candidate)) return 0;
+      const stream = campaign && recent(candidate)?.stream;
+      return stream ? (stream.id ? 1 : 2) : 3;
+    };
+    const checks: ChannelCheck[] = [];
+    let asked = 0;
+    let others = 0;
+    let unread = 0;
+    let found = false;
+    for (const candidate of [...candidates].sort((a, b) => place(a) - place(b))) {
+      const watching = isWatched(candidate);
+      const earning = watching && watched?.earning === true;
+      // Minutes that go on rising say the stream is live, however old the answer.
+      const last = earning
+        ? lastStreams.get(candidate.username, Number.POSITIVE_INFINITY)
+        : recent(candidate);
+      const settles = (check: ChannelCheck) => {
+        found ||= check.live && check.categoryMatches && (!watching || earning);
+        checks.push(check);
+      };
+      // Another campaign of this refresh asked about it.
+      const fresh = lastStreams.get(candidate.username, ALONE_REUSE_MS);
+      if (fresh) {
+        settles(this.streamCheck(candidate, fresh, campaign));
+        continue;
+      }
+      const worthAsking = !found && last?.stream !== null && others < ALONE_PER_LIST;
+      if (watching || (worthAsking && this.streamBatches.takeAlone(!campaign))) {
+        asked += 1;
+        if (!watching) others += 1;
+        const check = await this.checkAlone(candidate, campaign, signal);
+        if (!check.unanswered) {
+          settles(check);
+          continue;
+        }
+        // Nothing says that the watched channel is live, so it counts as offline
+        // once more, and the watch leaves after a few of these.
+        if (watching && !(earning && last?.stream)) {
+          checks.push(check);
+          continue;
+        }
+      }
+      unread += 1;
+      if (campaign && last) checks.push(this.streamCheck(candidate, last, campaign));
+    }
+    for (const check of checks)
+      if (check.live && !check.candidate.broadcastId) check.broadcastUnknown = true;
+    return { checks, asked, unread };
+  }
+
+  private async checkAlone(
+    candidate: ChannelCandidate,
+    campaign: DropCampaign | undefined,
+    signal?: AbortSignal,
+  ): Promise<ChannelCheck> {
+    signal?.throwIfAborted();
+    const { lastStreams } = this.discoveryState;
+    // The channel page names neither the channel's id nor its broadcast.
+    const last = lastStreams.get(candidate.username, KNOWN_BROADCAST_MAX_AGE_MS);
+    const known = last
+      ? { ...candidate, channelId: last.id, broadcastId: last.stream?.id }
+      : candidate;
+    const check = this.streamBatches.singlesRefused
+      ? await this.checkChannelFromPage(known, campaign, "stream checks are refused", signal)
+      : await this.checkChannel(known, { campaign, signal });
+    if (check.unanswered) this.streamBatches.pagesRefused = true;
+    else {
+      const { channelId, broadcastId, categoryId, categoryName } = check.candidate;
+      lastStreams.saw(candidate.username, {
+        ...last,
+        id: channelId,
+        stream: check.live
+          ? { ...last?.stream, id: broadcastId, game: { id: categoryId, name: categoryName } }
+          : null,
+      });
+    }
+    return check;
   }
 
   private streamCheck(
@@ -4021,6 +4120,7 @@ export class TwitchAdapter implements PlatformAdapter {
       };
     } catch (error) {
       signal?.throwIfAborted();
+      if (leftUnanswered(error)) this.streamBatches.singlesRefused = true;
       return this.checkChannelFromPage(channel, campaign, error, signal);
     }
   }
@@ -5111,10 +5211,17 @@ class TwitchWatcher implements TablessWatchController {
 
     // Public stream info (anonymous, like checkChannel) for a fresh broadcast id
     // and liveness; logged-in GQL without an integrity token would be rejected.
-    const user = await this.readStream(channel);
+    const info = await this.readStream(
+      "StreamInfo",
+      TWITCH_QUERIES.streamInfoHash,
+      { channel: channel.username },
+      STREAM_INFO_QUERY,
+      "omit",
+      this.diagnostics.emit,
+    );
     if (!current()) return { ok: false, live: true, message: "Twitch watch stopped" };
-    const stream = user?.stream;
-    const channelId = user?.id ?? channel.channelId;
+    const stream = info.data?.user?.stream;
+    const channelId = info.data?.user?.id ?? channel.channelId;
     const broadcastId = stream?.id ?? channel.broadcastId;
     if (!stream || !channelId || !broadcastId) {
       this.sustainContext = undefined;
@@ -5152,34 +5259,6 @@ class TwitchWatcher implements TablessWatchController {
     return await this.heartbeatStrategy.tick(heartbeatContext);
   }
 
-  // The channel's stream now. When Twitch leaves the question unanswered, it is
-  // the broadcast last read, so a refused lookup does not stop a watch that needs
-  // nothing else from it.
-  private async readStream(channel: ChannelCandidate): Promise<StreamUser | null | undefined> {
-    // Read each time: an account switch replaces it.
-    const { streams } = this.discoveryState;
-    try {
-      const { data } = await this.gql<TwitchStreamInfoData>(
-        "StreamInfo",
-        TWITCH_QUERIES.streamInfoHash,
-        { channel: channel.username },
-        STREAM_INFO_QUERY,
-        "omit",
-        this.diagnostics.emit,
-      );
-      if (data?.user !== undefined) streams.saw(channel.username, data.user);
-      return data?.user;
-    } catch (error) {
-      const known = leftUnanswered(error) && streams.lastBroadcast(channel.username);
-      if (!known) throw error;
-      this.log(
-        "debug",
-        `Twitch did not answer the stream check for ${channel.username}; going on with the broadcast last read: ${errorMessage(error)}`,
-      );
-      return known;
-    }
-  }
-
   private async resolveUserId(): Promise<string | undefined> {
     if (this.viewerUserId) return this.viewerUserId;
     try {
@@ -5213,6 +5292,30 @@ class TwitchWatcher implements TablessWatchController {
       this.log("warn", `Could not resolve the Twitch viewer id for tabless watching: ${message}`);
     }
     return this.viewerUserId;
+  }
+
+  // Asks for the channel's stream. When Twitch leaves that unanswered, the answer
+  // is the broadcast last read, so a refused lookup does not stop a watch that
+  // needs nothing else from it.
+  private async readStream(
+    ...request: Parameters<TwitchGqlTransport>
+  ): Promise<TwitchGqlResponse<TwitchStreamInfoData>> {
+    const { lastStreams } = this.discoveryState;
+    const username = String(request[2].channel);
+    try {
+      const response = await this.gql<TwitchStreamInfoData>(...request);
+      const user = response.data?.user;
+      if (user !== undefined) lastStreams.saw(username, user);
+      return response;
+    } catch (error) {
+      const known = lastStreams.get(username, KNOWN_BROADCAST_MAX_AGE_MS);
+      if (!leftUnanswered(error) || !known?.id || !known.stream?.id) throw error;
+      this.log(
+        "debug",
+        `Twitch did not answer the stream check for ${username}; going on with the broadcast last read: ${errorMessage(error)}`,
+      );
+      return { data: { user: known } };
+    }
   }
 }
 
