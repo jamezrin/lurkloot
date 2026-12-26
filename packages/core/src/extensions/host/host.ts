@@ -362,7 +362,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
           options.source.now() + 5 * 60_000,
         );
       }
-      rests.record(id, report, channel?.username);
+      const probeFailed = rests.record(id, report, channel?.username);
       summaries[id] = {
         ...report,
         ...(channel ? { channel: { ...channel } } : {}),
@@ -398,7 +398,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
       if (["complete", "farming", "error", "unavailable"].includes(report.status)) persist();
       // Release the lane now rather than at the next poll, which can be an
       // hour away; the session would otherwise sit on a provider that stopped.
-      if (identityRequired) options.requestTick?.();
+      if (identityRequired || probeFailed) options.requestTick?.();
     },
     onClientRefusal: (id) => {
       recordClientRefusal(id);
@@ -509,6 +509,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
     const session = state.sessions.twitch;
     const holderId = session.status === "watching" ? session.supplementalWatch?.id : undefined;
     const holderSummary = holderId ? summaries[holderId as TwitchExtensionProviderId] : undefined;
+    const watchUnused = session.status !== "watching";
     const nowForRanking = options.source.now();
     const holderEarning =
       holderId !== undefined
@@ -554,10 +555,10 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
         shared.promise = discoverTwitchExtensionChannels({
           provider,
           query: options.source.query,
-          // A page that keeps failing is asked less and less often, since each
-          // try can hold the tick for its whole time limit. Twitch's lists are
-          // still read every time.
-          fetch: (entry.directoryRetryAt ?? 0) <= now ? options.fetch : undefined,
+          // A page that keeps failing is asked less often, since each try can
+          // hold the tick for its whole time limit. Twitch's lists are still read
+          // every time, and so is the page while nothing else uses the watch.
+          fetch: watchUnused || (entry.directoryRetryAt ?? 0) <= now ? options.fetch : undefined,
           onDirectoryRead: (ok) => {
             if (!ok && !entry.directoryFailures)
               options.diagnostic(
@@ -648,7 +649,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
         previousIndex < 0
           ? candidates
           : [...candidates.slice(previousIndex + 1), ...candidates.slice(0, previousIndex + 1)];
-      const selected = rests.next(provider.id, ordered.filter(eligible), candidates);
+      const selected = rests.next(provider.id, ordered.filter(eligible), candidates, watchUnused);
       if (selected) return { id: provider.id, channel: selected, tablessOnly: true };
     }
   }
@@ -707,9 +708,9 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
         }
         continue;
       }
-      // A resting provider runs only on a channel the lane chose for it, one
-      // that has not failed yet. Say so on any other channel, where the lack of
-      // its extension would read as "nothing wrong, just waiting".
+      // A resting provider runs only on a channel the lane chose for it. Say so
+      // on any other channel, where the lack of its extension would read as
+      // "nothing wrong, just waiting".
       if (rests.resting(id) && session.supplementalWatch?.id !== id) {
         if (summaries[id]?.reasonCode !== "provider-error") {
           summaries[id] = {

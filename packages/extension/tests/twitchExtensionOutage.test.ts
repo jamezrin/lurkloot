@@ -73,10 +73,12 @@ function lane(options: { enabled: Id[]; live: Partial<Record<Id, string[]>> }) {
     answer: (_id: Id, _login: string): TwitchExtensionReport => FARMING,
     // Fails or stalls Twitch's own lists; undefined answers as usual.
     lists: (_text: string): Promise<never> | undefined => undefined,
+    // Whether anything below the providers has something to watch.
+    watchlist: true,
     page: async (_signal?: AbortSignal | null): Promise<Response> =>
       new Response(world.live.alienware.map((login) => `https://www.twitch.tv/${login}`).join(" ")),
   };
-  const calls = { lists: 0, page: 0, sessions: 0, backend: { nopixel: 0, alienware: 0 } };
+  const calls = { ticks: 0, lists: 0, page: 0, sessions: 0, backend: { nopixel: 0, alienware: 0 } };
   const owner = (login: string) =>
     (["nopixel", "alienware"] as const).find((id) => world.live[id].includes(login));
   const query = async (text: string, variables: Record<string, unknown>): Promise<unknown> => {
@@ -131,12 +133,16 @@ function lane(options: { enabled: Id[]; live: Partial<Record<Id, string[]>> }) {
     };
   };
   const diagnostics: string[] = [];
+  // Every channel a provider failed on, in order.
+  const failed: string[] = [];
   const driver = (id: Id) =>
     vi.fn(
       async (_session: unknown, emit: (value: unknown) => void, channel?: { username: string }) => {
         const poll = async () => {
           calls.backend[id] += 1;
-          emit(world.answer(id, channel!.username));
+          const answer = world.answer(id, channel!.username);
+          if (answer.status === "error") failed.push(channel!.username);
+          emit(answer);
         };
         await poll();
         return { stop: () => undefined, refresh: poll };
@@ -158,7 +164,11 @@ function lane(options: { enabled: Id[]; live: Partial<Record<Id, string[]>> }) {
       },
       diagnostic: (message) => diagnostics.push(message),
       publish: vi.fn(),
+      requestTick: () => {
+        tickRequested = true;
+      },
     });
+  let tickRequested = false;
   let host = createHost();
   let hook = createTwitchExtensionCommitHook(host, () => diagnostics.push("reconcile failed"));
 
@@ -169,9 +179,20 @@ function lane(options: { enabled: Id[]; live: Partial<Record<Id, string[]>> }) {
       if (target) return target;
     }
   }
-  // One minute of the engine; returns what the lane watches after it.
+  // One minute of the engine, with the ticks the lane asks for in it; returns
+  // what it watches after them.
   async function minute(): Promise<string> {
     await vi.advanceTimersByTimeAsync(MINUTE);
+    let label: string;
+    do {
+      tickRequested = false;
+      label = await tick();
+    } while (tickRequested);
+    watched.push(label);
+    return label;
+  }
+  async function tick(): Promise<string> {
+    calls.ticks += 1;
     const selecting = select();
     // Lets a request that never answers reach its limit.
     let settled = false;
@@ -181,24 +202,30 @@ function lane(options: { enabled: Id[]; live: Partial<Record<Id, string[]>> }) {
     await vi.advanceTimersByTimeAsync(0);
     while (!settled) await vi.advanceTimersByTimeAsync(1_000);
     const target = await selecting;
-    const channel = target?.channel ?? {
-      platform: "twitch" as const,
-      username: "watchlist_friend",
-      channelId: "999",
-      url: "https://www.twitch.tv/watchlist_friend",
-      live: true,
-    };
+    const channel =
+      target?.channel
+      ?? (world.watchlist
+        ? {
+            platform: "twitch" as const,
+            username: "watchlist_friend",
+            channelId: "999",
+            url: "https://www.twitch.tv/watchlist_friend",
+            live: true,
+          }
+        : undefined);
     const previous = state;
     state = structuredClone(state);
     state.lastTickAt = new Date().toISOString();
-    state.sessions.twitch = {
-      platform: "twitch",
-      status: "watching",
-      offlineChecks: 0,
-      watchMode: "tabless",
-      channel,
-      ...(target ? { supplementalWatch: { id: target.id, tablessOnly: true } } : {}),
-    };
+    state.sessions.twitch = channel
+      ? {
+          platform: "twitch",
+          status: "watching",
+          offlineChecks: 0,
+          watchMode: "tabless",
+          channel,
+          ...(target ? { supplementalWatch: { id: target.id, tablessOnly: true } } : {}),
+        }
+      : { platform: "twitch", status: "idle", offlineChecks: 0 };
     hook.onCommit({
       kind: "state",
       platforms: ["twitch"],
@@ -207,9 +234,8 @@ function lane(options: { enabled: Id[]; live: Partial<Record<Id, string[]>> }) {
       committedAt: Date.now(),
     });
     await hook.reconcile();
-    const label = target ? `${target.id}:${channel.username}` : "watchlist";
-    watched.push(label);
-    return label;
+    if (target) return `${target.id}:${target.channel.username}`;
+    return channel ? "watchlist" : "idle";
   }
   async function minutes(count: number): Promise<string[]> {
     const from = watched.length;
@@ -219,6 +245,7 @@ function lane(options: { enabled: Id[]; live: Partial<Record<Id, string[]>> }) {
   return {
     world,
     calls,
+    failed,
     diagnostics,
     minute,
     minutes,
@@ -327,24 +354,35 @@ describe("a provider's own channel page that does not answer", () => {
     expect(s.calls.page).toBe(3);
   });
 
-  it("asks a page that keeps hanging about twice an hour, and again as usual once it answers", async () => {
+  it("asks a page that keeps hanging every ten minutes or so, and as usual once it answers", async () => {
     const s = lane({ enabled: ["alienware"], live: { alienware: logins("aw", 5) } });
     const page = s.world.page;
     s.world.page = hangs;
     await s.minutes(3 * 60);
     const before = s.calls.page;
     await s.minutes(6 * 60);
-    expect((s.calls.page - before) / 6).toBeLessThanOrEqual(2);
+    expect((s.calls.page - before) / 6).toBeLessThanOrEqual(6);
     expect(s.diagnostics).toEqual([
       "Twitch extension alienware channel page unavailable; using Twitch's lists only",
     ]);
 
     s.world.page = page;
     const recovered = await s.minutes(60);
-    expect(recovered.findIndex((label) => label.startsWith("alienware"))).toBeLessThanOrEqual(36);
+    expect(recovered.findIndex((label) => label.startsWith("alienware"))).toBeLessThanOrEqual(12);
     const working = s.calls.page;
     await s.minutes(60);
     expect(s.calls.page - working).toBeGreaterThanOrEqual(9);
+  });
+
+  it("asks it at every lookup while nothing else uses the watch", async () => {
+    const s = lane({ enabled: ["alienware"], live: { alienware: logins("aw", 5) } });
+    s.world.watchlist = false;
+    const page = s.world.page;
+    s.world.page = hangs;
+    await s.minutes(2 * 60);
+    s.world.page = page;
+    const recovered = await s.minutes(10);
+    expect(recovered.findIndex((label) => label.startsWith("alienware"))).toBeLessThanOrEqual(6);
   });
 
   it("leaves no timer when the tick or the lane stops during the lookup", async () => {
@@ -429,11 +467,12 @@ describe("a provider whose service fails on every live channel", () => {
 
       const before = s.calls.backend.nopixel;
       const day = await s.minutes(21 * 60);
-      // Three channels every half hour, against one a minute without a rest.
-      expect(count(day, "watchlist") / day.length).toBeGreaterThan(0.9);
-      expect((s.calls.backend.nopixel - before) / 21).toBeLessThan(7);
+      // Two probes every ten minutes, one right after the other, against one
+      // channel a minute that keeps the watch without a rest.
+      expect(count(day, "watchlist")).toBe(day.length);
+      expect((s.calls.backend.nopixel - before) / 21).toBeLessThanOrEqual(12);
       expect(s.calls.backend.nopixel).toBeGreaterThan(before);
-      expect(rests(s.diagnostics).at(-1)).toContain("resting it for 30 minutes");
+      expect(rests(s.diagnostics).at(-1)).toContain("resting it for 10 minutes");
     },
   );
 
@@ -455,6 +494,7 @@ describe("a provider whose service fails on every live channel", () => {
     expect(s.diagnostics.filter((line) => line.includes("rest is over"))).toEqual([
       "Twitch extension nopixel rest is over; trying it again",
     ]);
+    expect(s.calls.backend.nopixel).toBe(backend + 2);
   });
 
   it("is used again after the rest once it recovers, and starts over from a short rest", async () => {
@@ -464,7 +504,7 @@ describe("a provider whose service fails on every live channel", () => {
     s.world.answer = () => FARMING;
     const recovered = await s.minutes(60);
     const back = recovered.findIndex((label) => label.startsWith("nopixel"));
-    expect(back).toBeLessThanOrEqual(30);
+    expect(back).toBeLessThanOrEqual(11);
     expect(count(recovered.slice(back), "nopixel")).toBe(recovered.length - back);
 
     s.world.answer = () => FAILURES["503"];
@@ -472,13 +512,109 @@ describe("a provider whose service fails on every live channel", () => {
     expect(rests(s.diagnostics).at(-1)).toContain("resting it for 5 minutes");
   });
 
-  it("tries the channel that failed longest ago first after a rest", async () => {
-    const s = lane({ enabled: ["nopixel"], live: { nopixel: logins("gta", 8) } });
+  // The delay is what a rest costs, so it is measured at every point of a cycle.
+  it.each([
+    ["within eleven minutes while something below uses the watch", true, 11],
+    ["within two minutes while nothing else uses the watch", false, 2],
+  ])("notices a recovery %s", async (_name, watchlist, limit) => {
+    const delays: number[] = [];
+    for (let phase = 0; phase < 12; phase += 1) {
+      const s = lane({ enabled: ["nopixel"], live: { nopixel: logins("gta", 12) } });
+      s.world.watchlist = watchlist;
+      await s.minutes(3);
+      s.world.answer = () => FAILURES["503"];
+      await s.minutes(60 + phase);
+      s.world.answer = () => FARMING;
+      let minutes = 1;
+      while (!(await s.minute()).startsWith("nopixel") && minutes < 120) minutes += 1;
+      delays.push(minutes);
+    }
+    expect(Math.max(...delays)).toBeLessThanOrEqual(limit);
+  });
+
+  it("finds the channel that worked before at the first try when others stay broken", async () => {
+    const s = lane({ enabled: ["nopixel"], live: { nopixel: logins("gta", 12) } });
+    s.world.answer = (_id, login) => (login === "gta_4" ? FARMING : FAILURES["503"]);
+    await s.minutes(10);
+    const answer = s.world.answer;
     s.world.answer = () => FAILURES["503"];
-    const watched = (await s.minutes(60)).filter((label) => label !== "watchlist");
-    expect(watched.slice(0, 14)).toEqual(
-      [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5].map((index) => `nopixel:gta_${index}`),
+    await s.minutes(2 * 60);
+    s.world.answer = answer;
+    const back = await s.minutes(11);
+    expect(back.at(-1)).toBe("nopixel:gta_4");
+  });
+
+  // Channels that failed while the service worked are broken themselves, so they
+  // must not use up the probes once the channel that worked has gone offline.
+  it("finds a working channel at the first try when the one that worked is offline", async () => {
+    const broken = logins("broken", 8);
+    const good = logins("gta", 4);
+    const answer = (_id: Id, login: string) =>
+      login.startsWith("broken") ? FAILURES["503"] : FARMING;
+    // One more rest each time, so the rotation stands at every place once.
+    for (let rest = 0; rest < 6; rest += 1) {
+      const s = lane({ enabled: ["nopixel"], live: { nopixel: [...broken, ...good] } });
+      s.world.answer = answer;
+      expect((await s.minutes(12)).at(-1)).toBe("nopixel:gta_0");
+      s.world.answer = () => FAILURES["503"];
+      await s.minutes(20);
+      s.world.live.nopixel = [...broken, ...good.slice(1)];
+      await s.minutes(20 + 11 * rest);
+      s.world.answer = answer;
+      expect((await s.minutes(11)).at(-1)).toMatch(/^nopixel:gta_/);
+    }
+  });
+
+  it("still gives the broken channels their turn while the service is down", async () => {
+    const s = lane({
+      enabled: ["nopixel"],
+      live: { nopixel: [...logins("broken", 6), ...logins("gta", 3)] },
+    });
+    s.world.answer = (_id, login) => (login.startsWith("broken") ? FAILURES["503"] : FARMING);
+    await s.minutes(10);
+    s.world.answer = () => FAILURES["503"];
+    await s.minutes(30);
+    s.failed.length = 0;
+    await s.minutes(4 * 60);
+    expect(new Set(s.failed)).toEqual(new Set(s.world.live.nopixel));
+  });
+
+  it("goes on trying while nothing else uses the watch, and yields every other tick", async () => {
+    const s = lane({ enabled: ["nopixel"], live: { nopixel: logins("gta", 8) } });
+    s.world.watchlist = false;
+    s.world.answer = () => FAILURES["503"];
+    await s.minutes(60);
+    expect(count(await s.minutes(60), "nopixel")).toBeGreaterThanOrEqual(25);
+    // Whatever comes up below gets the watch at the next tick or the one after.
+    s.world.watchlist = true;
+    expect(await s.minutes(2)).toContain("watchlist");
+  });
+
+  it("probes the channel that last worked and each other one in turn after a rest", async () => {
+    const s = lane({ enabled: ["nopixel"], live: { nopixel: logins("gta", 6) } });
+    s.world.answer = (_id, login) => (login === "gta_4" ? FARMING : FAILURES["503"]);
+    await s.minutes(10);
+    s.world.answer = () => FAILURES["503"];
+    while (!rests(s.diagnostics).length) await s.minute();
+    s.failed.length = 0;
+    await s.minutes(60);
+    const turns = s.failed.filter((_login, index) => index % 2 === 1);
+    expect(s.failed.filter((_login, index) => index % 2 === 0)).toEqual(
+      s.failed.filter((_login, index) => index % 2 === 0).map(() => "gta_4"),
     );
+    expect(turns.slice(0, 5).sort()).toEqual(["gta_0", "gta_1", "gta_2", "gta_3", "gta_5"]);
+  });
+
+  // The regression guard for the ticks a failed probe asks for.
+  it("asks for at most two extra ticks per rest, and none before the first one", async () => {
+    const s = lane({ enabled: ["nopixel"], live: { nopixel: logins("gta", 12) } });
+    s.world.answer = () => FAILURES["503"];
+    await s.minutes(17);
+    expect(s.calls.ticks).toBe(17);
+    await s.minutes(24 * 60);
+    const extra = s.calls.ticks - 17 - 24 * 60;
+    expect(extra).toBeGreaterThan(0);
+    expect(extra).toBeLessThanOrEqual(2 * rests(s.diagnostics).length);
   });
 
   it("does not hold up the other provider", async () => {
@@ -519,8 +655,11 @@ describe("a provider whose service fails on every live channel", () => {
     s.host().invalidate();
     await s.host().reconcile();
     expect(s.host().snapshot().nopixel).toMatchObject({ status: "error" });
+    const backend = s.calls.backend.nopixel;
     expect(await s.minutes(4)).toEqual(Array(4).fill("watchlist"));
-    expect(await s.minute()).toMatch(/^nopixel:/);
+    expect(s.calls.backend.nopixel).toBe(backend);
+    await s.minute();
+    expect(s.calls.backend.nopixel).toBeGreaterThan(backend);
   });
 });
 
@@ -546,7 +685,7 @@ describe("a healthy provider with broken channels", () => {
     // The only good channel is offline long enough for the longest rest.
     s.world.live.nopixel = broken;
     await s.minutes(3 * 60);
-    expect(rests(s.diagnostics).at(-1)).toContain("30 minutes");
+    expect(rests(s.diagnostics).at(-1)).toContain("10 minutes");
     while ((await s.minute()) !== "watchlist");
     s.world.live.nopixel = [...broken, "good"];
     // Found by the next channel lookup, as without a rest.
