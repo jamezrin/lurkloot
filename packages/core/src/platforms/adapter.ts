@@ -37,11 +37,14 @@ export function watchlistStatusFromCheck(check: ChannelCheck): WatchlistChannelS
   if (!check.live)
     return {
       live: false,
+      ...(check.notFound ? { notFound: true as const } : {}),
+      ...(candidate.aliases ? { aliases: candidate.aliases } : {}),
       ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
       ...(imageUrl ? { imageUrl } : {}),
     };
   return {
     live: true,
+    ...(candidate.aliases ? { aliases: candidate.aliases } : {}),
     ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
     ...(candidate.categoryName ? { categoryName: candidate.categoryName } : {}),
     ...(candidate.viewerCount != null ? { viewerCount: candidate.viewerCount } : {}),
@@ -118,9 +121,17 @@ export interface ChannelCheckRequest {
   bestEffort?: true;
 }
 
+export interface ChannelCheckBatchOptions extends AdapterOperationOptions {
+  // Whether the user's settings rule a checked channel out. A check can learn a
+  // name of the channel that the request did not have, so a live match that is
+  // ruled out does not end the ordinary checks of its campaign.
+  ruledOut?: (channel: ChannelCandidate) => boolean;
+}
+
 export interface ChannelCheckBatch {
   // Request order. Best-effort checks may be omitted, as may ordinary campaign
-  // checks after an earlier ordinary candidate passed for that campaign.
+  // checks after an earlier ordinary candidate passed for that campaign and was
+  // not ruled out.
   checks: Array<ChannelCheck | undefined>;
   uniqueChannelChecks: number;
 }
@@ -354,7 +365,7 @@ export interface PlatformAdapter {
   // but must preserve campaign-specific decisions and drain all work on failure.
   checkChannels?(
     requests: ChannelCheckRequest[],
-    options?: AdapterOperationOptions,
+    options?: ChannelCheckBatchOptions,
   ): Promise<ChannelCheckBatch>;
   // False when the reward was not claimed. A refusal the adapter has already
   // explained to the user leaves `reward.claimGuidance` set, and the claim loop

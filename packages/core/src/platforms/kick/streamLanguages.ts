@@ -1,3 +1,4 @@
+import { channelNames } from "@lurkloot/shared/blockedChannels";
 import type { ChannelCandidate, DropCampaign } from "@lurkloot/shared/models";
 import {
   STREAM_LANGUAGES,
@@ -111,7 +112,8 @@ export function kickLanguageLookup(
       const allowed = campaign.allowedChannels?.length
         ? new Set(listed.map(({ username }) => username.toLowerCase()))
         : undefined;
-      const usable = (candidate: ChannelCandidate) => !skip.has(candidate.username.toLowerCase());
+      const usable = (candidate: ChannelCandidate) =>
+        !channelNames(candidate).some((name) => skip.has(name.toLowerCase()));
       // One channel leaves nothing to reorder, and a listing that is not full
       // has every live channel in it.
       if (allowed ? listed.length < 2 : listed.length < KICK_DIRECTORY_LIMIT) return undefined;

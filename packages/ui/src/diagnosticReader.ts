@@ -5,6 +5,7 @@ import {
 } from "@lurkloot/shared/activityHistory";
 import type { ActivityPage, ActivityQuery } from "@lurkloot/shared/messages";
 import { DIAGNOSTIC_POLLED_ROW_LIMIT } from "./activity.logic";
+import { pollWhileVisible } from "./pollWhileVisible";
 
 // A day of diagnostics is tens of thousands of rows. A word that few of them have,
 // or a platform that has few of them, fills a page only once they are all read. So
@@ -14,7 +15,6 @@ import { DIAGNOSTIC_POLLED_ROW_LIMIT } from "./activity.logic";
 
 /** The rows one request reads, about 50 ms of the background's time. */
 export const HISTORY_SLICE_ROWS = 2_000;
-const LOOK_INTERVAL_MS = 5_000;
 /** How late a row can be stored: a check stores what it logs when it ends. */
 const LATE_ROWS_MS = 10 * 60_000;
 /** A browser that stops its background can lose an answer. The next look sends the
@@ -68,7 +68,8 @@ export async function readHistoryPage(
 }
 
 /** Reads the first page of the diagnostics, for a platform and maybe a search word,
- * then looks for new rows every five seconds. Returns what stops it. */
+ * then looks for new rows every five seconds while the page can be seen. Returns what
+ * stops it. */
 export function startDiagnosticReader(host: {
   read: ReadHistory;
   show(page: ActivityPage, kind: "refresh" | "page"): void;
@@ -138,10 +139,10 @@ export function startDiagnosticReader(host: {
   };
 
   lookIfFree();
-  const interval = setInterval(lookIfFree, LOOK_INTERVAL_MS);
+  const stopLooking = pollWhileVisible(lookIfFree);
   return () => {
     newestLook += 1;
-    clearInterval(interval);
+    stopLooking();
   };
 }
 

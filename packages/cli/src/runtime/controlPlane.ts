@@ -253,6 +253,9 @@ export interface ControlPlane {
   // 127.0.0.1 for a wildcard bind. What `serve --ready-json` prints.
   localUrl: string;
   close(): Promise<void>;
+  // Resolves once no request is being answered. close() ends the connections but
+  // not what a request set going, such as saving a password.
+  settled(): Promise<void>;
 }
 
 export class RequestError extends Error {
@@ -649,6 +652,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   const maxBodyBytes = options.maxBodyBytes ?? MAX_REQUEST_BODY_BYTES;
   const routes = [HEALTH_ROUTE, ...(options.routes ?? [])];
   let closing = false;
+  const answering = new Set<Promise<void>>();
 
   // The app's files are what a browser loads before it can ask for the
   // token, so they need no token; the Host check still applies.
@@ -868,7 +872,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   };
 
   const server = createServer((request, response) => {
-    route(request, response)
+    const answer = route(request, response)
       .catch((error: unknown) => {
         // A file that failed mid-stream: its status is already out.
         if (response.headersSent) {
@@ -897,11 +901,13 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
         sendError(response, new RequestError(500, "internal_error", "The request failed"));
       })
       .finally(() => {
+        answering.delete(answer);
         // The path only: a query string is the client's and could carry anything.
         logger.debug(`${request.method} ${requestPath(request)} ${response.statusCode}`, "serve");
         // An unread body (refused or over the limit) must not keep the socket.
         if (!request.complete) response.once("finish", () => request.destroy());
       });
+    answering.add(answer);
   });
   server.requestTimeout = 30_000;
   server.headersTimeout = 10_000;
@@ -956,5 +962,8 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
         // Keep-alive sockets would hold close() open indefinitely.
         server.closeAllConnections();
       }),
+    settled: async () => {
+      await Promise.allSettled(answering);
+    },
   };
 }

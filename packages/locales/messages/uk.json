@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1 уже в списку."
   },
+  "watchlistNotFound": {
+    "message": "Не знайдено"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Каналу з такою назвою немає. Перевірте написання або видаліть його зі списку."
+  },
   "watchlistOrderTitle": {
     "message": "Порядок перегляду"
   },

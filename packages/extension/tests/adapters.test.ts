@@ -1,5 +1,5 @@
 import { RaidJoinUnsupportedError } from "@lurkloot/core/channelPointsPush";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { PageFetcher, PlatformAdapter } from "@lurkloot/core/adapter";
 import {
   createKickClaimCapability,
@@ -4864,9 +4864,21 @@ describe("TwitchAdapter", () => {
         live: true,
         isAclMatch: false,
       };
-      const fetcher = jsonFetcher(() => ({
-        data: { channel: { id: "winner-id", viewerDropCampaigns: [{ id: "campaign" }] } },
-      }));
+      // Checked first and rejected, which is what gets a selection its line.
+      const rejected = { ...candidate, username: "directory-first", channelId: "first-id" };
+      const fetcher = jsonFetcher((_url, init) => {
+        const answer = ({
+          variables: { channelID: id },
+        }: {
+          variables: { channelID: string };
+        }) => ({
+          data: {
+            channel: { id, viewerDropCampaigns: id === "winner-id" ? [{ id: "campaign" }] : [] },
+          },
+        });
+        const body = JSON.parse(String(init?.body));
+        return Array.isArray(body) ? body.map(answer) : answer(body);
+      });
       const discoveryState = new TwitchDiscoveryState();
       const events: EngineEvent[] = [];
       const emit = (event: EngineEvent) => events.push(event);
@@ -4874,31 +4886,31 @@ describe("TwitchAdapter", () => {
 
       // First selection: a genuine miss, establishes the cache entry.
       await twitchAdapter(fetcher, undefined, { discoveryState }, emit).selectCandidateChannel?.(
-        [candidate],
+        [rejected, candidate],
         campaign,
       );
       expect(events).toContainEqual(
         expect.objectContaining({
           category: "diagnostic",
           message: expect.stringContaining(
-            "0 availability cache hits, 1 availability cache misses, 0 availability cache expirations",
+            "2 availability cache misses, 2 directory candidates trusted",
           ),
         }),
       );
       events.length = 0;
 
       // Second selection, ~60s later (a fresh adapter, as a real tick would
-      // be): the entry is still within TTL, so it must report as a hit.
+      // be): the winner's entry is still within TTL, so it must report as a hit.
       vi.advanceTimersByTime(60_001);
       await twitchAdapter(fetcher, undefined, { discoveryState }, emit).selectCandidateChannel?.(
-        [candidate],
+        [rejected, candidate],
         campaign,
       );
       expect(events).toContainEqual(
         expect.objectContaining({
           category: "diagnostic",
           message: expect.stringContaining(
-            "1 availability cache hits, 0 availability cache misses, 0 availability cache expirations",
+            "1 availability cache hits, 1 availability cache expirations",
           ),
         }),
       );
@@ -4907,14 +4919,14 @@ describe("TwitchAdapter", () => {
       // Third selection, past the TTL: an expiration, not a fresh miss.
       vi.advanceTimersByTime(60_000);
       await twitchAdapter(fetcher, undefined, { discoveryState }, emit).selectCandidateChannel?.(
-        [candidate],
+        [rejected, candidate],
         campaign,
       );
       expect(events).toContainEqual(
         expect.objectContaining({
           category: "diagnostic",
-          message: expect.stringContaining(
-            "0 availability cache hits, 0 availability cache misses, 1 availability cache expirations",
+          message: expect.stringMatching(
+            /1 AvailableDrops batch requests, 2 availability cache expirations/,
           ),
         }),
       );
@@ -5089,20 +5101,20 @@ describe("TwitchAdapter", () => {
     const candidates = [
       {
         platform: "twitch" as const,
-        username: "channel-a",
-        url: "https://www.twitch.tv/channel-a",
-        channelId: "channel-a",
-        broadcastId: "broadcast-a",
+        username: "channel-b",
+        url: "https://www.twitch.tv/channel-b",
+        channelId: "channel-b",
+        broadcastId: "broadcast-b",
         categoryId: "game",
         live: true,
         isAclMatch: false,
       },
       {
         platform: "twitch" as const,
-        username: "channel-b",
-        url: "https://www.twitch.tv/channel-b",
-        channelId: "channel-b",
-        broadcastId: "broadcast-b",
+        username: "channel-a",
+        url: "https://www.twitch.tv/channel-a",
+        channelId: "channel-a",
+        broadcastId: "broadcast-a",
         categoryId: "game",
         live: true,
         isAclMatch: false,
@@ -5950,15 +5962,60 @@ describe("TwitchAdapter", () => {
         (event) =>
           event.category === "diagnostic"
           && event.message.includes(
-            "2 AvailableDrops batch requests, 0 AvailableDrops single fallbacks",
+            "2 AvailableDrops batch requests, 24 availability cache misses",
           ),
       ),
     ).toBe(true);
   });
 
-  it("labels idle channel selection diagnostics when no candidate wins", async () => {
+  // It runs for every campaign on every refresh, so a line each filled the log.
+  it("writes no diagnostic for ordinary channel selections", async () => {
     const events: EngineEvent[] = [];
     const fetcher = jsonFetcher((_url, init) => {
+      const body = JSON.parse(String(init?.body)) as Array<{ variables: { channel: string } }>;
+      return body.map(({ variables: { channel } }) => ({
+        data: {
+          user: {
+            id: `${channel}-id`,
+            stream: channel.endsWith("-1") ? { id: `${channel}-b`, game: { id: "game" } } : null,
+          },
+        },
+      }));
+    });
+    const adapter = twitchAdapter(
+      fetcher,
+      undefined,
+      { strictCampaignAvailability: false },
+      (event) => events.push(event),
+    );
+    for (let index = 0; index < 40; index += 1) {
+      const candidates = [0, 1].map((channel) => ({
+        platform: "twitch" as const,
+        username: `partner-${index}-${channel}`,
+        url: `https://www.twitch.tv/partner-${index}-${channel}`,
+        isAclMatch: true,
+      }));
+      const campaign = { id: `c-${index}`, name: "Campaign", categoryId: "game" } as DropCampaign;
+      const selection = await adapter.selectCandidateChannel?.(candidates, campaign);
+      expect(selection?.channel?.username).toBe(`partner-${index}-1`);
+    }
+    await adapter.selectCandidateChannel?.([
+      {
+        platform: "twitch",
+        username: "offline",
+        url: "https://www.twitch.tv/offline",
+        isAclMatch: true,
+      },
+    ]);
+    expect(events).toEqual([]);
+  });
+
+  it("writes a diagnostic for a slow idle channel selection", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const events: EngineEvent[] = [];
+    const fetcher = jsonFetcher((_url, init) => {
+      vi.setSystemTime(Date.now() + 2_000);
       const body = JSON.parse(String(init?.body)) as Array<Record<string, unknown>>;
       expect(body).toHaveLength(1);
       expect(body[0]?.operationName).toBe("StreamInfo");
@@ -5991,7 +6048,8 @@ describe("TwitchAdapter", () => {
     expect(events).toContainEqual(
       expect.objectContaining({
         category: "diagnostic",
-        message: expect.stringMatching(/^Twitch idle channel selection finished in \d+ms/),
+        message:
+          "Twitch idle channel selection finished in 2000ms (strict campaign availability, 1 candidates batch-checked, 1 candidates evaluated, 1 StreamInfo batch requests)",
       }),
     );
   });
@@ -6088,6 +6146,8 @@ describe("TwitchAdapter", () => {
   });
 
   it("bounds single StreamInfo fallbacks when Twitch rejects channel batches", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
     const candidates = Array.from({ length: 25 }, (_, index) => ({
       platform: "twitch" as const,
       username: `fallback-${index}`,
@@ -6102,7 +6162,10 @@ describe("TwitchAdapter", () => {
       const body = JSON.parse(String(init?.body)) as
         | Record<string, unknown>
         | Array<Record<string, unknown>>;
-      if (Array.isArray(body)) throw new Error("batch unavailable");
+      if (Array.isArray(body)) {
+        vi.setSystemTime(Date.now() + 1_000);
+        throw new Error("batch unavailable");
+      }
       if (body.operationName === "StreamInfo") {
         singleCalls += 1;
         activeSingles += 1;

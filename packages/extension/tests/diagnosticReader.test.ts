@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { compareActivityRecords, decodeActivityCursor } from "@lurkloot/shared/activityHistory";
 import type { ActivityPage } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";

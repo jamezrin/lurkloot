@@ -472,4 +472,42 @@ describe("runLoop", () => {
     await running;
     expect(transport.dispose).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["until they are done", 2_000, 2_000, 0],
+    ["for five seconds at most", Infinity, 5_000, 1],
+  ])("waits for the requests of a closed host %s", async (_, takes, waited, warnings) => {
+    const transport = idleTransport();
+    const logger = quietLogger();
+    const warn = vi.spyOn(logger, "warn");
+    const storage = loopStorage();
+    const stop = new AbortController();
+    let done = false;
+    const running = runLoop({
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
+      statePath: "unused",
+      settingsStore: memorySettings(settingsStore().current).store,
+      storage,
+      ...accountsOn(transport),
+      logger,
+      stopSignal: stop.signal,
+      checkCredentialAvailability: async () => ({ status: "available" }),
+      startHost: async () => ({
+        close: async () => {},
+        settled: () =>
+          new Promise((resolve) => {
+            // The engines have stopped by now.
+            expect(transport.dispose).toHaveBeenCalledTimes(1);
+            if (Number.isFinite(takes)) setTimeout(resolve, takes);
+          }),
+      }),
+    }).then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(1_000);
+    stop.abort();
+    await vi.advanceTimersByTimeAsync(waited - 1);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await running;
+    expect(warn.mock.calls.filter(([message]) => /Timed out/.test(message))).toHaveLength(warnings);
+  });
 });

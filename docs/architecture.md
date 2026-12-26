@@ -302,6 +302,31 @@ the channel API and the channel page return 404, it is observed as offline. The
 API's 404 alone is not enough, because Kick sends the same body for a channel
 route it does not have.
 
+A Kick account name can also differ from its channel's address: `better_voice`
+is at `kick.com/better-voice`, while `liquid_esports` keeps its underscore, and
+nothing in the name says which (#1509). So when a name with underscores has no
+channel, the adapter asks once more with hyphens, and takes that channel only if
+its `user.username` is the name asked for: another account can own the hyphenated
+name. Any failure of that extra request leaves the channel offline and never
+fails the refresh. `KickChannelAddresses` (`platforms/kick/channelAddress.ts`, on
+the shared `KickDiscoveryState`) remembers a confirmed address, so later checks
+go straight there; a 404 there forgets it. The address is used only for requests
+and links. The candidate keeps the name it was asked by as its `username`, so
+the scheduler, the Watchlist and its stored answers still match it, and gets the
+address as its `url`, which `channelFromCheck` carries into the watch. The
+settings are never rewritten: the engine does not write settings on its own.
+
+Its other names go into the candidate's `aliases` (`kickChannelAliases`): the
+address for a name the user typed, the account's name for a channel known by its
+address. The directory and every channel check say them, so nothing is guessed
+from the spelling. They exist for the blocked list, where the user can have
+either name (#1527). `isChannelBlocked` takes the whole candidate and matches any
+of its names, with no Kick rule in shared code. Campaign allow lists and followed
+channels come with addresses only, so there the check is the first to say the
+account's name. That is why a check is compared with the blocked list too:
+`firstValidCandidate` passes over such a channel, and `ruledOut` keeps
+`checkChannels` from ending a campaign's checks at it.
+
 Twitch batches public stream checks for the known pool once per revision and
 reuses them for category checks and idle Watchlist selection. For a regular
 Drops campaign, a channel outside the directory or current watch needs a
@@ -335,6 +360,16 @@ refresh. Failed attempts without counters report that work metrics are unavailab
 rather than reporting zero work. The attribution fields contain only counts;
 strict missing-evidence failures use fixed messages. Both extension and CLI run
 this collector and the same Kick adapter.
+
+One count is the farmable campaigns left without a channel to watch. "No channel to
+watch for" lines name them with their live and checked channels, when the set changes
+and every ten minutes, so that the CLI's 500 diagnostics always hold it. The set last
+written lives in `createDiscovery`, one per platform, and starts empty with the engine.
+Nothing else is written per campaign and refresh, which used to be nine tenths of the
+stored log: a Twitch channel selection has its own line, without the counters that are
+zero, only when it took two seconds, rejected a channel or had to check its pick again.
+AvailableDrops answers that list the campaign share one line per request; every other
+answer has its own.
 
 Failed followed-channel lookups on either platform remain best effort and cache
 an empty list for the existing five-minute window. The followed-list cache in
@@ -1418,6 +1453,15 @@ tick still reading state cannot start a save after the drain. It disposes the tr
 teardown finally block gives disposal reports up to five seconds to settle, then closes the
 activity history followed by the diagnostics history even if disposal fails. `--once` and host
 startup failure use the same farming teardown.
+Once the loop has returned, `run` and `serve` call `endProcessWhenDone`
+(`packages/cli/src/endProcess.ts`). Node would otherwise wait in an outage for connections that are
+still being opened, which nothing can cancel. It ends the process only when connections, name
+lookups, timers and idle standard streams are all that is left. Unwritten output is still waited
+for. Anything else that has to outlive the loop must be awaited before it returns, because Node does
+not list all of it: not a password being hashed, nor since version 26 a whole file being written.
+That is why the loop waits up to five seconds for the requests the closed control plane was still
+answering (`settled`), after the engines have stopped and before the storage closes. Short commands
+end by themselves, and so does `serve` in the Android app, whose process has to report the stop first.
 The host's `ready` hook runs once the loop has taken the host and yielded to I/O for two
 event-loop turns, provided shutdown has yet to begin. `serve --exit-with-stdin` (#1023) aborts the
 stop signal when stdin ends, closes or fails. A launcher can stop `serve` by closing the pipe,
@@ -2536,7 +2580,8 @@ other channels. `preferredStreamLanguages` breaks ties, then viewer count. Per-p
 provider and idle Watchlist candidates, stop a watch already on one, and keep
 watch streaks off them. The streak job reloads settings after fetching the list
 so a channel blocked during discovery receives no watch event. `isChannelBlocked` in `@lurkloot/shared/blockedChannels`
-is the one check; only a watch the user starts ignores it. The per-platform
+is the one check, by any name the channel has (`ChannelCandidate.aliases`), so a
+caller that has the channel passes it whole; only a watch the user starts ignores it. The per-platform
 `unlinkedCampaigns` (`skip` only), `rewardFilter`, and `blockedCategories`
 narrow eligibility before ranking.
 
@@ -3569,7 +3614,10 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   each, three at a time, stopped by a 429. Both answers carry the channel's profile picture at no
   extra cost: Twitch's `StreamInfo` asks for `profileImageURL(width: 70)`, the same size as the
   watch-streak avatars, and Kick's channel response names its owner's `user.profile_pic`. Only an
-  https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`.
+  https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`. Kick also says `notFound` when it
+  confirmed that no channel has the name, and gives the channel's page (`url`) when its address is not
+  the name in the Watchlist (`KickChannelAddresses`). Its `aliases` let the row show **Blocked** when
+  the blocked list has the channel under another name. Twitch says none of these.
 - **Job, never the tick** (`background/watchlistStatus.ts`): `lurkloot.watchlist-status` wakes every
   minute on every host. A platform is read when it is enabled, has Watchlist channels, and either its
   5-minute stamp is due or a Watchlist channel has no entry yet. A due read asks about every channel;
@@ -3600,8 +3648,10 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   up as live. A channel without an entry, which nobody has asked about, reads **Checking** rather
   than **Offline**, or nothing while its platform is off. An unchanged snapshot keeps its identity
   and does not re-render the popup, so `useWatchlistStatusNow`
-  (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest live answer expires
-  (`nextWatchlistStatusExpiry`). The row's avatar is the entry's picture whatever
+  (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest answer with a badge expires
+  (`nextWatchlistStatusExpiry`). A fresh `notFound` answer shows **Not found**, expires the same way,
+  and leaves the row's name without a link; otherwise the name links to the answer's `url`, or to the
+  page its name gives. The row's avatar is the entry's picture whatever
   the answer's age, then the watched channel's own `profileImageUrl`, then the initials; the popup
   checks it is https again. A Streaks row the platform's streak list sent no picture for, such as a
   Watchlist channel without a streak, takes the entry's picture too (`withWatchlistPictures`).
@@ -4235,9 +4285,25 @@ its new account, and so do `tickNow` and a save of shared
 settings alone, which no single account owns. An id is never given to another account, so a first
 sign-in, which keeps the id of the signed-out stand-in, changes nothing here.
 
-The popup asks for a snapshot every five seconds, and for the activity while that is open. Over a slow
-link the requests would pile up, each making the next one slower. So on a host whose reads always end
-(`PopupAdapter.readsAlwaysEnd`, the app alone), a tick asks nothing while the last request of its kind
+The popup asks for a snapshot every five seconds, and for the activity while that is open. The app reads
+its list of accounts as often. All of these polls run through `pollWhileVisible`
+(`packages/ui/src/pollWhileVisible.ts`). While nobody can see the page they ask for nothing: the desktop
+app's window waits in the tray for days, and a web view need not slow its timers there. A page shown again
+after a turn was left out asks at once, so what was on screen when it was hidden stays only until that
+answer comes. Two turns are never closer than five seconds, however often the page is hidden and shown.
+Nothing else may depend on a poll of a hidden page: alerts, the tray and farming belong to the host. What
+a page loads when it opens it loads hidden too, because Chromium's toolbar popup opens as hidden for a
+moment and the desktop app can start in the tray. The app's reads of a waiting sign-in
+(`useDeviceLogin.ts`) go on while it is hidden, as the user approves that somewhere else.
+`packages/extension/tests/popupHiddenPolls.test.tsx` and `packages/app-ui/tests/hiddenPage.test.tsx` hide
+every view for an hour and fail on any request, so a new poll has to go through `pollWhileVisible` too.
+
+Whether a page is hidden is up to the system (`document.visibilityState`). Hiding the desktop window hides
+the page on Linux and macOS. On Windows, wry leaves the web view's `IsVisible` on when the window is hidden,
+so the page may count as visible in the tray and then polls as before.
+
+Over a slow link the requests would pile up, each making the next one slower. So on a host whose reads
+always end (`PopupAdapter.readsAlwaysEnd`, the app alone), a tick asks nothing while the last request of its kind
 is awaited (`createPollGuard` in `packages/ui/src/pollGuard.ts`). Only the tick waits: another account,
 a change or a view just opened asks at once. The extension makes no such promise, so there every tick
 asks, and one lost answer costs one poll. `packages/extension/tests/popupPollGuard.test.tsx` guards
