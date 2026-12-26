@@ -203,6 +203,13 @@ function failingPlainly(
 const accountOption = (describe: string) =>
   ({ account: { type: "string", describe } }) satisfies Record<string, Options>;
 
+// A long option takes a lone "-" as its value only with `requiresArg`. Without
+// it, yargs-parser leaves the "-" as an argument of its own, which strict() refuses.
+const outOption = (describe: string) =>
+  ({
+    out: { type: "string", default: "-", requiresArg: true, describe },
+  }) satisfies Record<string, Options>;
+
 // The account --account names, or undefined without it. Throws when there is no
 // such account, or when it is not one of `platform`: before the command starts
 // anything.
@@ -332,16 +339,10 @@ const configCommand: CommandModule = {
         command: "export",
         describe: 'Print the current settings as a portable file ("-" or --out - = stdout)',
         builder: (yy) =>
-          yy
-            .option("out", {
-              type: "string",
-              default: "-",
-              describe: 'Output file, or "-" for stdout',
-            })
-            .option("account", {
-              type: "string",
-              describe: "Export this account's own settings only",
-            }),
+          yy.options(outOption('Output file, or "-" for stdout')).option("account", {
+            type: "string",
+            describe: "Export this account's own settings only",
+          }),
         handler: failingPlainly(async (argv) => {
           const logger = loggerOf(argv);
           const config = configOf(argv, logger);
@@ -448,11 +449,7 @@ const diagnosticsCommand: CommandModule = {
         describe: "Generate a diagnostics report for a bug report",
         builder: (yy) =>
           yy
-            .option("out", {
-              type: "string",
-              default: "-",
-              describe: 'New output file, or "-" for stdout',
-            })
+            .options(outOption('New output file, or "-" for stdout'))
             .option("account", {
               type: "string",
               describe: "Report this account only (default: every account)",

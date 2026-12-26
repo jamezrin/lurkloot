@@ -89,7 +89,7 @@ beforeEach(() => {
   storageGet.mockReset();
   storageGet.mockResolvedValue({
     settings: { showInPagePanel: true, platform: { twitch: { watchlistChannels: [] } } },
-    schedulerState: {},
+    "schedulerState:live": {},
   });
 });
 
@@ -175,7 +175,7 @@ describe("in-page nav menu", () => {
         showInPagePanel: true,
         platform: { twitch: { watchlistChannels: ["summit1g"] } },
       },
-      schedulerState: {},
+      "schedulerState:live": {},
     });
     setUpPage("https://www.twitch.tv/summit1g");
     await mount("twitch");
@@ -191,7 +191,7 @@ describe("in-page nav menu", () => {
         showInPagePanel: true,
         platform: { twitch: { idleWatchlistChannels: ["summit1g"] } },
       },
-      schedulerState: {},
+      "schedulerState:live": {},
     });
     setUpPage("https://www.twitch.tv/summit1g");
     await mount("twitch");

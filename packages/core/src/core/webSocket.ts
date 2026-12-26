@@ -16,3 +16,7 @@ export interface WebSocketLike {
 }
 
 export type WebSocketFactory = (url: string) => WebSocketLike;
+
+// How long a platform socket must hold before its next drop starts a fresh
+// reconnect backoff. A shorter one keeps doubling it.
+export const STABLE_CONNECTION_MS = 60_000;

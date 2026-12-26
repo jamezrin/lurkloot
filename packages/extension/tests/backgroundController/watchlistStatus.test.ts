@@ -511,3 +511,204 @@ describe("Watchlist channel points check", () => {
     );
   });
 });
+
+// A channel just added is read by the commit that added it, not by the job's
+// next fire: until then its row cannot say whether it is live.
+describe("Watchlist status after a settings save", () => {
+  const read = (at: string) => ({ checkedAt: at, status: live, fetchedAt: at });
+
+  function answering(settings: ExtensionSettings, initialState = state()) {
+    const env = harness(settings, { initialState });
+    const fetchKick = vi.fn(
+      async (logins: readonly string[]): Promise<Answers> =>
+        Object.fromEntries(logins.map((login) => [login, live])),
+    );
+    env.kick.fetchWatchlistStatus = fetchKick;
+    return { env, fetchKick, asked: () => fetchKick.mock.calls.map(([logins]) => logins) };
+  }
+
+  // The raw controller answers a message without waiting for background work.
+  const save = (env: ReturnType<typeof harness>, watchlistChannels: string[]) =>
+    env.rawController.handleMessage({
+      type: "saveSettings",
+      settingsPatch: { platform: { kick: { watchlistChannels } } },
+    });
+
+  it("reads an added channel now, and only that one", async () => {
+    const lastCheckedAt = ago(1);
+    const { env, asked } = answering(
+      withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]),
+      state({
+        watchlistStatus: { kick: { lastCheckedAt, channels: { dano: read(lastCheckedAt) } } },
+      }),
+    );
+
+    await save(env, ["dano", "Newcomer"]);
+    await env.controller.settleBackgroundWork();
+
+    expect(asked()).toEqual([["newcomer"]]);
+    const poll = env.state.watchlistStatus?.kick;
+    expect(poll?.channels.newcomer?.status).toEqual(live);
+    // The rest of the list keeps its answers and its interval.
+    expect(poll?.channels.dano).toEqual(read(lastCheckedAt));
+    expect(poll?.lastCheckedAt).toBe(lastCheckedAt);
+  });
+
+  it("does not hold the save, or its hooks, until the read ends", async () => {
+    const { env, fetchKick } = answering(withWatchlist(farming(DEFAULT_SETTINGS), []));
+    const answer = deferred<Answers>();
+    fetchKick.mockImplementation(async () => answer.promise);
+
+    await save(env, ["dano"]);
+    await vi.waitFor(() => expect(fetchKick).toHaveBeenCalledOnce());
+    // Waits for every commit hook, the one that started the read among them.
+    await env.rawController.handleMessage({
+      type: "setPlatformEnabled",
+      platform: "twitch",
+      enabled: true,
+    });
+
+    expect(env.state.watchlistStatus?.kick).toBeUndefined();
+    answer.resolve({ dano: live });
+    await env.controller.settleBackgroundWork();
+    expect(env.state.watchlistStatus?.kick?.channels.dano?.status).toEqual(live);
+  });
+
+  it("answers every channel added while a read is out, with one more read", async () => {
+    const { env, fetchKick, asked } = answering(withWatchlist(farming(DEFAULT_SETTINGS), []));
+    const first = deferred<Answers>();
+    fetchKick.mockImplementationOnce(async () => first.promise);
+
+    await save(env, ["one"]);
+    await vi.waitFor(() => expect(fetchKick).toHaveBeenCalledOnce());
+    await save(env, ["one", "two"]);
+    await save(env, ["one", "two", "three"]);
+    first.resolve({ one: live });
+    await env.controller.settleBackgroundWork();
+
+    expect(asked()).toEqual([["one"], ["two", "three"]]);
+    expect(Object.keys(env.state.watchlistStatus?.kick?.channels ?? {})).toEqual([
+      "one",
+      "two",
+      "three",
+    ]);
+  });
+
+  it("does not read in a loop for a channel the platform never answers for", async () => {
+    const { env, fetchKick } = answering(withWatchlist(farming(DEFAULT_SETTINGS), []));
+    const first = deferred<Answers>();
+    fetchKick.mockImplementationOnce(async () => first.promise);
+    fetchKick.mockImplementation(async () => ({}));
+
+    await save(env, ["one"]);
+    await vi.waitFor(() => expect(fetchKick).toHaveBeenCalledOnce());
+    await save(env, ["one", "two"]);
+    first.resolve({});
+    await env.controller.settleBackgroundWork();
+    for (let fire = 0; fire < 4; fire += 1) await runJob(env);
+
+    expect(fetchKick).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not read in a loop when the answers cannot be stored", async () => {
+    const { env, fetchKick } = answering(withWatchlist(farming(DEFAULT_SETTINGS), []));
+    const first = deferred<Answers>();
+    fetchKick.mockImplementationOnce(async () => first.promise);
+    await save(env, ["one"]);
+    await vi.waitFor(() => expect(fetchKick).toHaveBeenCalledOnce());
+    vi.mocked(env.deps.saveState).mockRejectedValue(new Error("quota"));
+    await save(env, ["one", "two"]);
+    first.resolve({ one: live });
+    await env.controller.settleBackgroundWork();
+
+    expect(fetchKick).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the save when the read fails, and does not report it as an auth problem", async () => {
+    const { env, fetchKick } = answering(withWatchlist(farming(DEFAULT_SETTINGS), []));
+    fetchKick.mockRejectedValue(new SafeFetchError({ kind: "http_error", status: 429 }));
+
+    const answer = await save(env, ["dano"]);
+    await env.controller.settleBackgroundWork();
+
+    expect(answer).toMatchObject({
+      settings: { platform: { kick: { watchlistChannels: ["dano"] } } },
+    });
+    expect(env.settings.platform.kick.watchlistChannels).toEqual(["dano"]);
+    expect(env.state.authHealth.kick.status).toBe("healthy");
+    expect(fetchKick).toHaveBeenCalledOnce();
+  });
+
+  it("reads a whole imported list at once", async () => {
+    const { env, asked } = answering(withWatchlist(farming(DEFAULT_SETTINGS), []));
+    const channels = Array.from({ length: 30 }, (_, index) => `channel${index}`);
+
+    await save(env, channels);
+    await env.controller.settleBackgroundWork();
+
+    expect(asked()).toEqual([channels]);
+  });
+
+  it("reads nothing for a save that adds no channel", async () => {
+    const lastCheckedAt = ago(1);
+    const { env, fetchKick } = answering(
+      withWatchlist(farming(DEFAULT_SETTINGS), ["dano", "quiet"]),
+      state({
+        watchlistStatus: {
+          kick: {
+            lastCheckedAt,
+            channels: { dano: read(lastCheckedAt), quiet: read(lastCheckedAt) },
+          },
+        },
+      }),
+    );
+
+    // The same list, a new order, one fewer, an unrelated setting.
+    await save(env, ["dano", "quiet"]);
+    await save(env, ["quiet", "dano"]);
+    await save(env, ["quiet"]);
+    await env.rawController.handleMessage({
+      type: "saveSettings",
+      settingsPatch: { pollIntervalMinutes: 7 },
+    });
+    await env.controller.settleBackgroundWork();
+
+    expect(fetchKick).not.toHaveBeenCalled();
+  });
+
+  it("reads nothing for a platform that is off, and reads its list when it is turned on", async () => {
+    const { env, asked } = answering(withWatchlist(notFarming(DEFAULT_SETTINGS), []));
+
+    await save(env, ["dano"]);
+    await env.controller.settleBackgroundWork();
+    expect(asked()).toEqual([]);
+
+    const toggle = (enabled: boolean) =>
+      env.rawController.handleMessage({ type: "setPlatformEnabled", platform: "kick", enabled });
+    await toggle(true);
+    await env.controller.settleBackgroundWork();
+    expect(asked()).toEqual([["dano"]]);
+
+    // Off and on again within the interval asks for nothing new.
+    await toggle(false);
+    await toggle(true);
+    await env.controller.settleBackgroundWork();
+    expect(asked()).toEqual([["dano"]]);
+  });
+
+  it("starts no read, and no second one, once shut down", async () => {
+    const { env, fetchKick } = answering(withWatchlist(farming(DEFAULT_SETTINGS), []));
+    const first = deferred<Answers>();
+    fetchKick.mockImplementationOnce(async () => first.promise);
+    await save(env, ["one"]);
+    await vi.waitFor(() => expect(fetchKick).toHaveBeenCalledOnce());
+    await save(env, ["one", "two"]);
+
+    env.controller.shutdown();
+    first.resolve({ one: live });
+    await env.controller.settleBackgroundWork();
+
+    expect(fetchKick).toHaveBeenCalledOnce();
+    expect(env.state.watchlistStatus?.kick).toBeUndefined();
+  });
+});
