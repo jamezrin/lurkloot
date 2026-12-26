@@ -125,6 +125,19 @@ export interface ChannelCheckBatch {
   uniqueChannelChecks: number;
 }
 
+// What one discovery refresh read for several campaigns at once.
+export interface PreparedCampaignChannels {
+  // Live channels by the adapter's own key for a listing, without the campaign
+  // they are listed for. The adapter adds the listings it reads later.
+  readonly listings: Map<string, Promise<ChannelCandidate[]>>;
+  readonly batchRequests: number;
+}
+
+export interface CandidateListingOptions extends AdapterOperationOptions {
+  // From prepareCampaignChannels in the same refresh.
+  prepared?: PreparedCampaignChannels;
+}
+
 export interface CandidateSelectionOptions extends AdapterOperationOptions {
   // Stream checks from the same discovery refresh, collected without a
   // campaign. Apply the current campaign's validation before selecting.
@@ -315,9 +328,17 @@ export interface PlatformAdapter {
   ): Promise<DropCampaign[]>;
   // Independent directory reads allowed at once in a discovery pass. Defaults to one.
   readonly candidateLookupConcurrency?: 1 | 2 | 3;
+  // Reads together what these campaigns' lookups need, so campaigns that share
+  // a listing or a channel do not ask for it one by one. Only an optimisation:
+  // what it could not read is left for those lookups. It rejects only for an
+  // abort.
+  prepareCampaignChannels?(
+    campaigns: readonly DropCampaign[],
+    options?: AdapterOperationOptions,
+  ): Promise<PreparedCampaignChannels>;
   listCandidateChannels(
     campaign: DropCampaign,
-    options?: AdapterOperationOptions,
+    options?: CandidateListingOptions,
   ): Promise<ChannelCandidate[]>;
   // Snapshot entries are already scoped and validated per campaign.
   campaignScopedCandidates?: true;
