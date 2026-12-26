@@ -220,8 +220,8 @@ export interface ActivityQuery {
   query?: string;
   cursor?: string;
   limit?: number;
-  // The most records to read for this answer, matching or not, so that a search
-  // of a long history can be asked for in parts. A host with a short history may
+  // The most records to read for this answer, matching or not, so that a long
+  // history can be asked for in parts. A host with a short history may
   // ignore it and answer with the whole page.
   scanLimit?: number;
 }

@@ -168,9 +168,9 @@ import {
 import {
   historyPage,
   readHistoryPage,
-  startDiagnosticSearch,
+  startDiagnosticReader,
   useSettledSearch,
-} from "./diagnosticSearch";
+} from "./diagnosticReader";
 import {
   installedForDays,
   KofiNudge,
@@ -602,20 +602,20 @@ export function PopupFrame({
   const [activityRequestGeneration, setActivityRequestGeneration] = useState(0);
   const typedDiagnosticSearch = diagnosticSearchQuery.trim();
   const trimmedDiagnosticSearchQuery = useSettledSearch(typedDiagnosticSearch);
-  // The last search whose first page is complete.
-  const [answeredSearch, setAnsweredSearch] = useState<ActivityRequestScope>();
+  // The last list of diagnostics whose first page is complete.
+  const [completeDiagnostics, setCompleteDiagnostics] = useState<ActivityRequestScope>();
   const loadingMoreActivityRef = useRef(loadingMoreActivity);
   loadingMoreActivityRef.current = loadingMoreActivity;
-  const searchUnfinished =
-    typedDiagnosticSearch !== ""
+  const diagnosticsUnfinished =
+    showDiagnostics
     && !preview
-    && (loadingMoreActivity
-      || !answeredSearch
-      || !isActivityRequestCurrent(answeredSearch, {
+    && (!completeDiagnostics
+      || !isActivityRequestCurrent(completeDiagnostics, {
         generation: activityRequestGeneration,
         platform,
         query: typedDiagnosticSearch,
-      }));
+      })
+      || (loadingMoreActivity && typedDiagnosticSearch !== ""));
   const languageOverride =
     initialState?.locale
     ?? snapshot?.settings.languageOverride
@@ -1003,82 +1003,19 @@ export function PopupFrame({
       !activityOpen
       || !activityHistory
       || preview
-      || activityRequestScopeRef.current.query
-      || clearingActivity
-      || !showDiagnostics
-      || !diagnosticLogging
-    )
-      return;
-    let cancelled = false;
-    const requestScope = activityRequestScopeRef.current;
-    const refresh = () => {
-      if (
-        activityClearInFlightRef.current
-        || !isActivityRequestCurrent(requestScope, activityRequestScopeRef.current)
-      )
-        return;
-      const refreshRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
-      void sendRead<ActivityPage>({
-        type: "getActivity",
-        platform: requestScope.platform,
-        category: "diagnostic",
-        query: requestScope.query || undefined,
-        limit: 80,
-      })
-        .then((page) => {
-          if (!cancelled) {
-            setDiagnosticStream((current) =>
-              applyActivityMutationForRequest(
-                current,
-                page,
-                "refresh",
-                requestScope,
-                activityRequestScopeRef.current,
-                diagnosticMutationSequenceRef.current,
-                refreshRequest,
-              ),
-            );
-          }
-        })
-        .catch(() => undefined);
-    };
-    refresh();
-    const interval = setInterval(refresh, 5000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [
-    activityHistory,
-    activityOpen,
-    activityRequestGeneration,
-    adapter,
-    clearingActivity,
-    preview,
-    showDiagnostics,
-    diagnosticLogging,
-  ]);
-
-  // The same view with a search word, which the history is read for in slices.
-  useEffect(() => {
-    const requestScope = activityRequestScopeRef.current;
-    if (
-      !requestScope.query
-      || !activityOpen
-      || !activityHistory
-      || preview
       || clearingActivity
       || !showDiagnostics
       || !diagnosticLogging
     )
       return undefined;
-    return startDiagnosticSearch({
+    const requestScope = activityRequestScopeRef.current;
+    return startDiagnosticReader({
       read: (part) =>
         sendRead<ActivityPage>({
           type: "getActivity",
           platform: requestScope.platform,
           category: "diagnostic",
-          query: requestScope.query,
+          query: requestScope.query || undefined,
           ...part,
         }),
       show: (page, kind) =>
@@ -1091,7 +1028,7 @@ export function PopupFrame({
             activityRequestScopeRef.current,
           ),
         ),
-      onAnswered: () => setAnsweredSearch(requestScope),
+      onComplete: () => setCompleteDiagnostics(requestScope),
       isPaused: () => activityClearInFlightRef.current || loadingMoreActivityRef.current,
     });
   }, [
@@ -2516,7 +2453,7 @@ export function PopupFrame({
             searchQuery={diagnosticSearchQuery}
             onSearchQueryChange={setDiagnosticSearchQuery}
             searchingDiagnostics={Boolean(typedDiagnosticSearch)}
-            searchUnfinished={searchUnfinished}
+            diagnosticsUnfinished={diagnosticsUnfinished}
             onShowDiagnosticsChange={handleShowDiagnosticsChange}
             onLoadMore={loadMoreActivity}
             onClear={clearActivityHistory}

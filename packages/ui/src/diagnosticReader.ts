@@ -1,20 +1,21 @@
 import { useEffect, useState } from "react";
-import { DEFAULT_ACTIVITY_PAGE_LIMIT } from "@lurkloot/shared/activityHistory";
+import {
+  DEFAULT_ACTIVITY_PAGE_LIMIT,
+  decodeActivityCursor,
+} from "@lurkloot/shared/activityHistory";
 import type { ActivityPage, ActivityQuery } from "@lurkloot/shared/messages";
 
-// A day of diagnostics is tens of thousands of rows, and a word that few of them
-// have is only found by reading them all. So the popup asks for them a slice at a
-// time: a search nobody waits for any more ends with the slice it is at, one that
-// was cut off goes on where it was, and the background keeps nothing between them.
+// A day of diagnostics is tens of thousands of rows. A word that few of them have,
+// or a platform that has few of them, fills a page only once they are all read. So
+// the popup asks for them a slice at a time: a page nobody waits for any more ends
+// with the slice it is at, one that was cut off goes on where it was, and the
+// background keeps nothing between them.
 
-/** The rows one request reads, about 50 ms of the background's time. A look for
- * new rows reads as many: at 11,000 rows an hour, a large account's rate, they
- * reach back ten minutes, so rows a long check stored late are among them. */
-export const SEARCH_SLICE_ROWS = 2_000;
+/** The rows one request reads, about 50 ms of the background's time. */
+export const HISTORY_SLICE_ROWS = 2_000;
 const LOOK_INTERVAL_MS = 5_000;
-/** After this long without a look, new rows may not fit in one slice any more
- * (a frozen tab), so the search starts over. */
-const START_OVER_AFTER_MS = 2 * 60_000;
+/** How late a row can be stored: a check stores what it logs when it ends. */
+const LATE_ROWS_MS = 10 * 60_000;
 /** A browser that stops its background can lose an answer. The next look sends the
  * request again instead of waiting for ever. */
 const LOST_ANSWER_MS = 30_000;
@@ -36,70 +37,79 @@ export const historyPage = (cursor?: string): PagePosition => ({
 });
 
 /** Reads one page, however many slices it takes, and shows what each one finds.
- * Answers false when it ended early, because `isWanted` said no. `position` keeps up
- * with what was shown, so a caller can go on from there, also after a failure. */
+ * Rows older than `until` need not be read. Answers false when it ended early,
+ * because `isWanted` said no. `position` keeps up with what was shown, so a caller
+ * can go on from there, also after a failure. */
 export async function readHistoryPage(
   read: ReadHistory,
   show: (page: ActivityPage) => void,
   isWanted: () => boolean,
   position: PagePosition,
+  until = "",
 ): Promise<boolean> {
   for (;;) {
     const page = await read({
       cursor: position.cursor,
       limit: position.missing,
-      scanLimit: SEARCH_SLICE_ROWS,
+      scanLimit: HISTORY_SLICE_ROWS,
     });
     if (!isWanted()) return false;
     position.cursor = page.nextCursor;
     position.missing -= page.events.length;
-    const complete = !page.partial || position.missing <= 0;
+    const complete =
+      !page.partial
+      || !page.nextCursor
+      || position.missing <= 0
+      || decodeActivityCursor(page.nextCursor)[0] < until;
     if (complete || page.events.length > 0) show(page);
     if (complete) return true;
   }
 }
 
-/** Searches the history for one page of matches, then looks for new ones every
- * five seconds. Returns what stops it. */
-export function startDiagnosticSearch(host: {
+/** Reads the first page of the diagnostics, for a platform and maybe a search word,
+ * then looks for new rows every five seconds. Returns what stops it. */
+export function startDiagnosticReader(host: {
   read: ReadHistory;
   show(page: ActivityPage, kind: "refresh" | "page"): void;
   // The first page is complete, or there is no more to find.
-  onAnswered(): void;
-  // Something else reads or changes the list, so the search waits for it.
+  onComplete(): void;
+  // Something else reads or changes the list, so the reader waits for it.
   isPaused(): boolean;
 }): () => void {
-  let unread: PagePosition | undefined = historyPage();
-  let lastLookAt = Date.now();
+  let firstPage: PagePosition | undefined = historyPage();
+  // Every row stored before this is read, but for those stored late.
+  let readUpTo = Date.now();
   let sentAt: number | undefined;
   let newestLook = 0;
 
   const look = async (): Promise<void> => {
     const thisLook = ++newestLook;
+    const startedAt = Date.now();
     const isNewest = () => thisLook === newestLook;
     const isWanted = () => isNewest() && !host.isPaused();
     const read: ReadHistory = (part) => {
       sentAt = Date.now();
       return host.read(part);
     };
-    if (Date.now() - lastLookAt > START_OVER_AFTER_MS) unread ??= historyPage();
     try {
-      if (unread) {
+      if (firstPage) {
         const show = (page: ActivityPage) => host.show(page, "page");
-        if (!(await readHistoryPage(read, show, isWanted, unread))) return;
-        unread = undefined;
-        host.onAnswered();
-      } else {
-        const page = await read({
-          limit: DEFAULT_ACTIVITY_PAGE_LIMIT,
-          scanLimit: SEARCH_SLICE_ROWS,
-        });
-        if (!isWanted()) return;
-        // What is below this slice was read before, so its end is no place for
-        // "Load more" to start.
-        host.show(page.partial ? { events: page.events } : page, "refresh");
+        if (!(await readHistoryPage(read, show, isWanted, firstPage))) return;
+        firstPage = undefined;
+        host.onComplete();
+        return;
       }
-      lastLookAt = Date.now();
+      // One slice, unless the last look was long ago, as in a frozen tab.
+      const until = new Date(Math.min(readUpTo, startedAt) - LATE_ROWS_MS).toISOString();
+      const position = historyPage();
+      const events: ActivityPage["events"] = [];
+      const collect = (page: ActivityPage) => events.push(...page.events);
+      if (!(await readHistoryPage(read, collect, isWanted, position, until))) return;
+      readUpTo = startedAt;
+      // Below a page that is not full, all rows were read before: its end is no
+      // place for "Load more" to start.
+      const nextCursor = position.missing > 0 ? undefined : position.cursor;
+      host.show({ events, nextCursor }, "refresh");
     } catch {
       // The next look goes on from here.
     } finally {

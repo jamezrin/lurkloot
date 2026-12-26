@@ -7,18 +7,22 @@ import {
 } from "@lurkloot/shared/activityHistory";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type { ActivityPage, ActivityQuery } from "@lurkloot/shared/messages";
+import type { Platform } from "@lurkloot/shared/models";
+
+export const HISTORY_START = Date.parse("2026-08-01T00:00:00.000Z");
 
 export function diagnosticRow(
   seconds: number,
   message: string,
   id = String(seconds).padStart(8, "0"),
+  platform: Platform = "twitch",
 ): ActivityHistoryRecord {
   return {
     id,
-    at: new Date(Date.parse("2026-08-01T00:00:00.000Z") + seconds * 1_000).toISOString(),
+    at: new Date(HISTORY_START + seconds * 1_000).toISOString(),
     category: "diagnostic",
     level: "info",
-    platform: "twitch",
+    platform,
     message,
   };
 }
@@ -33,7 +37,7 @@ export class CountedHistory {
     this.rows = [...rows];
   }
 
-  rowsReadFor(word: string): number {
+  rowsReadFor(word?: string): number {
     return this.reads
       .filter(({ query }) => query.query === word)
       .reduce((sum, { rowsRead }) => sum + rowsRead, 0);

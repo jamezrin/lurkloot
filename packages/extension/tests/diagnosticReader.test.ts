@@ -1,5 +1,6 @@
 import { compareActivityRecords, decodeActivityCursor } from "@lurkloot/shared/activityHistory";
 import type { ActivityPage } from "@lurkloot/shared/messages";
+import type { Platform } from "@lurkloot/shared/models";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyActivityPage,
@@ -7,18 +8,18 @@ import {
   type ActivityStream,
 } from "../../ui/src/activity.logic";
 import {
+  HISTORY_SLICE_ROWS,
   historyPage,
   readHistoryPage,
-  SEARCH_SLICE_ROWS,
-  startDiagnosticSearch,
+  startDiagnosticReader,
   type ReadHistory,
-} from "../../ui/src/diagnosticSearch";
-import { CountedHistory, diagnosticRow } from "./helpers/countedHistory";
+} from "../../ui/src/diagnosticReader";
+import { CountedHistory, diagnosticRow, HISTORY_START } from "./helpers/countedHistory";
 
 const LOOK_MS = 5_000;
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ now: HISTORY_START + 7_000 * 1_000 });
 });
 
 afterEach(() => {
@@ -28,22 +29,23 @@ afterEach(() => {
 const settle = () => vi.advanceTimersByTimeAsync(0);
 const nextLook = () => vi.advanceTimersByTimeAsync(LOOK_MS);
 
-function search(
+function open(
   history: CountedHistory,
-  word: string,
+  // No word is the plain list of the platform.
+  list: { query?: string; platform?: Platform },
   answer: (page: ActivityPage) => Promise<ActivityPage> = async (page) => page,
 ) {
-  const state = { stream: createActivityStream() as ActivityStream, answered: 0, paused: false };
+  const state = { stream: createActivityStream() as ActivityStream, completed: 0, paused: false };
   const read: ReadHistory = async (part) =>
-    answer(history.load({ category: "diagnostic", platform: "twitch", query: word, ...part }));
+    answer(history.load({ category: "diagnostic", platform: "twitch", ...list, ...part }));
   const show = (page: ActivityPage, kind: "refresh" | "page") => {
     state.stream = applyActivityPage(state.stream, page, kind);
   };
-  const stop = startDiagnosticSearch({
+  const stop = startDiagnosticReader({
     read,
     show,
-    onAnswered: () => {
-      state.answered += 1;
+    onComplete: () => {
+      state.completed += 1;
     },
     isPaused: () => state.paused,
   });
@@ -57,6 +59,8 @@ function search(
   return { state, stop, loadMore, messages: () => state.stream.events.map((row) => row.message) };
 }
 
+const zebra = { query: "zebra" };
+
 // 7,000 rows, and only the oldest has the word.
 const longHistory = () =>
   new CountedHistory(
@@ -65,27 +69,27 @@ const longHistory = () =>
     ),
   );
 
-describe("diagnostic search", () => {
-  it("reads the history once, in slices, and calls it answered only at the end", async () => {
+describe("diagnostic reader", () => {
+  it("reads the history once, in slices, and calls the page complete only at the end", async () => {
     const history = longHistory();
-    const answeredAt: number[] = [];
-    const { state, stop, messages } = search(history, "zebra", async (page) => {
+    const completedAt: number[] = [];
+    const { state, stop, messages } = open(history, zebra, async (page) => {
       await Promise.resolve();
-      answeredAt.push(state.answered);
+      completedAt.push(state.completed);
       return page;
     });
     await settle();
     expect(messages()).toEqual(["zebra failure"]);
     expect(history.reads.map((read) => read.rowsRead)).toEqual([2_000, 2_000, 2_000, 1_000]);
-    expect(answeredAt).toEqual([0, 0, 0, 0]);
-    expect(state.answered).toBe(1);
+    expect(completedAt).toEqual([0, 0, 0, 0]);
+    expect(state.completed).toBe(1);
     expect(state.stream.nextCursor).toBeUndefined();
     stop();
   });
 
   it("then reads only the newest rows, and finds one that was stored late", async () => {
     const history = longHistory();
-    const { state, stop, messages } = search(history, "zebra");
+    const { state, stop, messages } = open(history, zebra);
     await settle();
     history.reads = [];
     history.rows.push(diagnosticRow(7_001, "zebra again"), diagnosticRow(6_500.5, "zebra late"));
@@ -93,7 +97,7 @@ describe("diagnostic search", () => {
     expect(messages()).toEqual(["zebra again", "zebra late", "zebra failure"]);
     for (let look = 0; look < 11; look += 1) await nextLook();
     expect(history.reads).toHaveLength(12);
-    expect(Math.max(...history.reads.map((read) => read.rowsRead))).toBe(SEARCH_SLICE_ROWS);
+    expect(Math.max(...history.reads.map((read) => read.rowsRead))).toBe(HISTORY_SLICE_ROWS);
     // A slice ends above rows that were read before: nothing is left to load.
     expect(state.stream.nextCursor).toBeUndefined();
     stop();
@@ -102,9 +106,9 @@ describe("diagnostic search", () => {
   it("stops reading within a slice once nobody waits for it", async () => {
     const history = longHistory();
     let release = () => undefined as void;
-    const { state, stop } = search(
+    const { state, stop } = open(
       history,
-      "zebra",
+      zebra,
       (page) =>
         new Promise((resolve) => {
           release = () => resolve(page);
@@ -115,23 +119,23 @@ describe("diagnostic search", () => {
     release();
     await nextLook();
     await nextLook();
-    expect(history.reads.map((read) => read.rowsRead)).toEqual([SEARCH_SLICE_ROWS]);
+    expect(history.reads.map((read) => read.rowsRead)).toEqual([HISTORY_SLICE_ROWS]);
     expect(state.stream.initialized).toBe(false);
-    expect(state.answered).toBe(0);
+    expect(state.completed).toBe(0);
   });
 
   it("goes on where it was when the background is stopped in the middle", async () => {
     const history = longHistory();
     let answers = 0;
-    const { state, stop, messages } = search(history, "zebra", async (page) => {
+    const { state, stop, messages } = open(history, zebra, async (page) => {
       answers += 1;
       if (answers === 3) throw new Error("The message channel closed");
       return page;
     });
     await settle();
-    expect(state.answered).toBe(0);
+    expect(state.completed).toBe(0);
     await nextLook();
-    expect(state.answered).toBe(1);
+    expect(state.completed).toBe(1);
     expect(messages()).toEqual(["zebra failure"]);
     // Only the slice whose answer was lost is read twice.
     expect(history.reads.map((read) => read.rowsRead)).toEqual([2_000, 2_000, 2_000, 2_000, 1_000]);
@@ -141,7 +145,7 @@ describe("diagnostic search", () => {
   it("sends a request again whose answer never comes, and waits for a slow one", async () => {
     const history = longHistory();
     let answers = 0;
-    const { state, stop } = search(history, "zebra", (page) => {
+    const { state, stop } = open(history, zebra, (page) => {
       answers += 1;
       return answers === 2 ? new Promise(() => undefined) : Promise.resolve(page);
     });
@@ -149,30 +153,60 @@ describe("diagnostic search", () => {
     for (let look = 0; look < 6; look += 1) await nextLook();
     expect(history.reads).toHaveLength(2);
     await nextLook();
-    expect(state.answered).toBe(1);
+    expect(state.completed).toBe(1);
     expect(history.reads).toHaveLength(5);
     stop();
   });
 
-  it("starts over when it could not look for so long that a slice may not reach back", async () => {
+  it("reads what was stored while it could not look, and then a slice again", async () => {
     const history = longHistory();
-    const { state, stop, messages } = search(history, "zebra");
+    const { state, stop, messages } = open(history, zebra);
     await settle();
     // A frozen tab: no timers, while more rows are stored than one slice reads.
     state.paused = true;
-    for (let index = 0; index < 3_000; index += 1)
+    for (let index = 0; index < 5_000; index += 1)
       history.rows.push(diagnosticRow(7_000 + index, index === 1 ? "zebra missed" : "row"));
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    history.reads = [];
+    await vi.advanceTimersByTimeAsync(5_000 * 1_000);
     state.paused = false;
     await nextLook();
     expect(messages()).toEqual(["zebra missed", "zebra failure"]);
+    expect(state.stream.nextCursor).toBeUndefined();
+    // Down to ten minutes before the last look, not the 12,000 there are.
+    expect(history.reads.map((read) => read.rowsRead)).toEqual([2_000, 2_000, 2_000]);
+    await nextLook();
+    expect(history.reads).toHaveLength(4);
+    stop();
+  });
+
+  it("keeps the place of Load more, and the rows it loaded, over a long pause", async () => {
+    const history = new CountedHistory(
+      Array.from({ length: 7_000 }, (_, index) =>
+        diagnosticRow(index, `row ${index}`, undefined, index % 40 === 0 ? "kick" : "twitch"),
+      ),
+    );
+    const { state, stop, loadMore } = open(history, { platform: "kick" });
+    await settle();
+    await loadMore();
+    expect(state.stream.events).toHaveLength(160);
+    const place = state.stream.nextCursor;
+    expect(place).toBeDefined();
+    state.paused = true;
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    history.rows.push(diagnosticRow(10_000, "new row", undefined, "kick"));
+    state.paused = false;
+    await nextLook();
+    expect(state.stream.events).toHaveLength(161);
+    expect(state.stream.nextCursor).toBe(place);
+    await loadMore();
+    expect(state.stream.events).toHaveLength(176);
     expect(state.stream.nextCursor).toBeUndefined();
     stop();
   });
 
   it("lets Load more go first, and loses nothing it had read by then", async () => {
     const history = longHistory();
-    const { state, stop, messages } = search(history, "zebra", async (page) => {
+    const { state, stop, messages } = open(history, zebra, async (page) => {
       await Promise.resolve();
       // Clicked while the last slice, which has the match, is on its way.
       if (history.reads.length === 4) state.paused = true;
@@ -180,24 +214,49 @@ describe("diagnostic search", () => {
     });
     await settle();
     await nextLook();
-    expect(state.answered).toBe(0);
+    expect(state.completed).toBe(0);
     expect(history.reads).toHaveLength(4);
     state.paused = false;
     await nextLook();
     expect(messages()).toEqual(["zebra failure"]);
-    expect(state.answered).toBe(1);
+    expect(state.completed).toBe(1);
     expect(history.reads).toHaveLength(5);
     stop();
   });
 
-  it("answers a word every row has with its first request", async () => {
-    const history = longHistory();
-    const { state, stop, loadMore } = search(history, "row");
+  it.each([{}, { query: "row" }])(
+    "fills the page of %o, which every row belongs to, with one request",
+    async (list) => {
+      const history = longHistory();
+      const { state, stop, loadMore } = open(history, list);
+      await settle();
+      expect(history.reads.map((read) => read.rowsRead)).toEqual([81]);
+      expect(state.stream.events).toHaveLength(80);
+      await nextLook();
+      expect(history.reads.map((read) => read.rowsRead)).toEqual([81, 81]);
+      await loadMore();
+      expect(state.stream.events).toHaveLength(160);
+      stop();
+    },
+  );
+
+  it.each([0, 20, 79])("lists a platform that has %i of the rows", async (count) => {
+    const history = new CountedHistory(
+      Array.from({ length: 7_000 }, (_, index) =>
+        diagnosticRow(index, `row ${index}`, undefined, index < count ? "kick" : "twitch"),
+      ),
+    );
+    const { state, stop } = open(history, { platform: "kick" });
     await settle();
-    expect(history.reads.map((read) => read.rowsRead)).toEqual([81]);
-    expect(state.stream.events).toHaveLength(80);
-    await loadMore();
-    expect(state.stream.events).toHaveLength(160);
+    expect(state.completed).toBe(1);
+    expect(state.stream.events).toHaveLength(count);
+    expect(state.stream.nextCursor).toBeUndefined();
+    expect(history.rowsReadFor()).toBe(7_000);
+    history.reads = [];
+    history.rows.push(diagnosticRow(7_001, "new row", undefined, "kick"));
+    await nextLook();
+    expect(state.stream.events).toHaveLength(count + 1);
+    expect(history.reads.map((read) => read.rowsRead)).toEqual([HISTORY_SLICE_ROWS]);
     stop();
   });
 
@@ -205,10 +264,10 @@ describe("diagnostic search", () => {
     const history = longHistory();
     const whole = new CountedHistory([]);
     whole.load = ({ scanLimit: _ignored, ...query }) => history.load(query);
-    const { state, stop, messages } = search(whole, "zebra");
+    const { state, stop, messages } = open(whole, zebra);
     await settle();
     expect(history.reads).toHaveLength(1);
-    expect(state.answered).toBe(1);
+    expect(state.completed).toBe(1);
     expect(messages()).toEqual(["zebra failure"]);
     stop();
   });
@@ -216,20 +275,20 @@ describe("diagnostic search", () => {
   it("finds on a history cleared or pruned in the middle what is still there", async () => {
     const history = longHistory();
     let answers = 0;
-    const { state, stop, messages } = search(history, "zebra", async (page) => {
+    const { state, stop, messages } = open(history, zebra, async (page) => {
       answers += 1;
       if (answers === 1) history.rows = history.rows.slice(4_500);
       return page;
     });
     await settle();
-    expect(state.answered).toBe(1);
+    expect(state.completed).toBe(1);
     expect(messages()).toEqual([]);
     expect(state.stream.nextCursor).toBeUndefined();
     stop();
   });
 
-  // Random histories, with rows stored and requests lost in between, against the
-  // answer that one scan of everything gives.
+  // Random histories, with rows stored, requests lost and long pauses in between,
+  // against the answer that one scan of everything gives.
   it.each(Array.from({ length: 40 }, (_, seed) => seed))(
     "lists what a scan of the whole history lists (seed %i)",
     async (seed) => {
@@ -240,20 +299,26 @@ describe("diagnostic search", () => {
       };
       const share = [0, 0.0005, 0.005, 0.05, 1][seed % 5]!;
       let stored = 0;
-      const newRow = (seconds: number) =>
-        diagnosticRow(
+      const list = seed % 2 ? { query: "[zebra] (100%)" } : { platform: "kick" as const };
+      const isListed = (row: { message?: string; platform?: Platform }) =>
+        seed % 2 ? Boolean(row.message?.includes("Zebra")) : row.platform === "kick";
+      const newRow = (seconds: number) => {
+        const wanted = random() < share;
+        return diagnosticRow(
           seconds,
-          random() < share ? "a [Zebra] (100%)" : "other",
+          wanted ? "a [Zebra] (100%)" : "other",
           `${seconds}-${stored++}-${random()}`,
+          wanted && seed % 2 === 0 ? "kick" : "twitch",
         );
+      };
       const history = new CountedHistory(
         Array.from({ length: Math.floor(random() * 9_000) }, (_, index) =>
-          newRow(Math.floor(index / 3)),
+          newRow(4_000 + Math.floor(index / 3)),
         ),
       );
       const late = new Set<string>();
       const store = () => {
-        const now = 4_000 + Math.floor(stored / 3);
+        const now = Math.floor((Date.now() - HISTORY_START) / 1_000);
         for (let count = Math.floor(random() * 40); count > 0; count -= 1) {
           const isLate = random() < 0.2;
           const row = newRow(isLate ? now - Math.floor(random() * 60) : now);
@@ -262,7 +327,7 @@ describe("diagnostic search", () => {
         }
       };
       let calm = false;
-      const run = search(history, "[zebra] (100%)", async (page) => {
+      const run = open(history, list, async (page) => {
         if (calm) return page;
         if (random() < 0.3) store();
         if (random() < 0.1) throw new Error("The background was stopped");
@@ -270,7 +335,15 @@ describe("diagnostic search", () => {
       });
       for (let look = 0; look < 30; look += 1) {
         await nextLook();
-        if (random() < 0.2 && run.state.answered && run.state.stream.nextCursor) {
+        if (random() < 0.1) {
+          run.state.paused = true;
+          for (let pause = Math.floor(random() * 300); pause > 0; pause -= 1) {
+            await vi.advanceTimersByTimeAsync(60_000);
+            store();
+          }
+          run.state.paused = false;
+        }
+        if (random() < 0.2 && run.state.completed && run.state.stream.nextCursor) {
           run.state.paused = true;
           await run.loadMore().catch(() => undefined);
           run.state.paused = false;
@@ -280,17 +353,15 @@ describe("diagnostic search", () => {
       await nextLook();
       run.stop();
 
-      expect(run.state.answered).toBe(1);
+      expect(run.state.completed).toBe(1);
       const { events, nextCursor } = run.state.stream;
       const listed = events.map((row) => row.id);
-      const top = history.load({ category: "diagnostic", query: "[zebra] (100%)" }).events;
+      const top = history.load({ category: "diagnostic", ...list }).events;
       expect(listed.slice(0, top.length)).toEqual(top.map((row) => row.id));
       // Further down, every match above the place "Load more" starts from. Only a
       // late row that sorts below the newest page is missing, as in any open list.
       const [at, id] = nextCursor ? decodeActivityCursor(nextCursor) : ["", ""];
-      const matches = history.rows
-        .filter((row) => row.message?.includes("Zebra"))
-        .sort((a, b) => compareActivityRecords(b, a));
+      const matches = history.rows.filter(isListed).sort((a, b) => compareActivityRecords(b, a));
       const missing = matches.filter(
         (row) => compareActivityRecords(row, { at, id }) >= 0 && !listed.includes(row.id),
       );
