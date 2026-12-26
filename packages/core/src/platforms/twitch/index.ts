@@ -724,7 +724,8 @@ class StreamObservations {
         ? 150_000
         : 30_000 + freshnessSpread(user.id, 3) * 60_000;
     this.entries.delete(login);
-    if (this.entries.size >= 8192) this.entries.delete(this.entries.keys().next().value!);
+    if (this.entries.size >= STREAM_OBSERVATION_LIMIT)
+      this.entries.delete(this.entries.keys().next().value!);
     this.entries.set(login, { user, at, ttl });
     this.missing.delete(login);
   }
