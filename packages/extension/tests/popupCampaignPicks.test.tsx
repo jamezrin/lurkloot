@@ -7,10 +7,16 @@ import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import { applySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
 import type { DropCampaign, Platform, PlatformSettings } from "@lurkloot/shared/models";
+import { resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";
+
+vi.mock("@lurkloot/locales", async (importOriginal) =>
+  (await import("./helpers/popupCatalog")).delayedLocales(importOriginal),
+);
 
 let root: Root | undefined;
 
 afterEach(() => {
+  resetCatalogTracking();
   if (root) act(() => root?.unmount());
   root = undefined;
   vi.unstubAllGlobals();
@@ -53,7 +59,7 @@ async function openPopup(
     root = createRoot(container);
     root.render(<Popup adapter={adapter} />);
   });
-  await settle();
+  await waitForCatalog();
   const button = (id: string, attribute: string) => {
     const found = container.querySelector<HTMLButtonElement>(
       `[data-campaign-id="${id}"] [${attribute}]`,
