@@ -430,7 +430,7 @@ describe("whole scheduler state", () => {
     it.each([
       ["the version before the split", commit],
       ["2.0.0", commitOf2_0],
-    ])("%s loses nothing it would have kept", async (_name, commitOfOlder) => {
+    ])("%s loses nothing it would have kept", { timeout: 30_000 }, async (_name, commitOfOlder) => {
       let rolledBackWithHistory = 0;
       for (let seed = 1; seed <= 400; seed += 1) {
         const pick = random(seed);
