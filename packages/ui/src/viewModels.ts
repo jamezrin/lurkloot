@@ -639,6 +639,7 @@ export function streamerItemFromFallback(
       subtitle: channel.categoryName,
       viewers: channel.viewerCount,
       ...(channel.url ? { url: channel.url } : {}),
+      ...(channel.aliases ? { aliases: channel.aliases } : {}),
       ...kept,
     };
   }
@@ -646,7 +647,10 @@ export function streamerItemFromFallback(
   // off, and the last answer must not stay up as if it were current.
   const status = freshWatchlistStatus(entry, now);
   const url = safeHttpsUrl(status?.url);
-  const page = url ? { url } : {};
+  const identity = {
+    ...(url ? { url } : {}),
+    ...(status?.aliases ? { aliases: status.aliases } : {}),
+  };
   if (!status?.live) {
     // A channel nobody has asked about yet may well be live, so it is not called
     // offline: it is being checked, or with the platform off, nothing is said.
@@ -657,7 +661,7 @@ export function streamerItemFromFallback(
       live: false,
       subtitle: entry ? t("watchlistChannel") : unread,
       ...(status?.notFound ? { notFound: true } : {}),
-      ...page,
+      ...identity,
       ...kept,
     };
   }
@@ -667,7 +671,7 @@ export function streamerItemFromFallback(
     live: true,
     subtitle: status.categoryName,
     viewers: status.viewerCount,
-    ...page,
+    ...identity,
     ...kept,
     ...(alsoWatched === username.toLowerCase() ? { alsoWatched: true } : {}),
   };

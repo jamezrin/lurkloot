@@ -235,6 +235,7 @@ describe("Kick names in the Watchlist's own reads", () => {
         categoryName: "Just Chatting",
         viewerCount: 50,
         url: "https://kick.com/better-voice",
+        aliases: ["better-voice"],
       },
       liquid_esports: { live: false },
       no_body: { live: false, notFound: true },

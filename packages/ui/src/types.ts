@@ -81,6 +81,8 @@ export type StreamerItem = {
   notFound?: boolean;
   // The channel's page, when it is not the one its name gives.
   url?: string;
+  // The channel's other names, any of which can be the one that is blocked.
+  aliases?: string[];
   subtitle?: string;
   viewers?: number;
   // The channel's profile picture; the row shows its initials without one.

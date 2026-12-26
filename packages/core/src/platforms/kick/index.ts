@@ -26,6 +26,7 @@ import {
   type AdapterOperationOptions,
   type ChannelPointsBalanceRead,
   type ChannelCheckBatch,
+  type ChannelCheckBatchOptions,
   type ChannelCheckRequest,
   type ChannelLanguageLookup,
   type ClaimedChallenge,
@@ -53,6 +54,7 @@ import { fetchKickAccountProgress } from "./accountProgress";
 import {
   hyphenatedSlug,
   KickChannelAddresses,
+  kickChannelAliases,
   kickChannelInfoUrl,
   kickChannelPageUrl,
 } from "./channelAddress";
@@ -878,6 +880,7 @@ export class KickAdapter implements PlatformAdapter {
         return {
           platform: "kick",
           username,
+          ...kickChannelAliases(username, stream.channel?.username),
           displayName: username,
           url: `https://kick.com/${username}`,
           campaignId: campaign.id,
@@ -962,7 +965,7 @@ export class KickAdapter implements PlatformAdapter {
 
   async checkChannels(
     requests: ChannelCheckRequest[],
-    { signal }: AdapterOperationOptions = {},
+    { signal, ruledOut }: ChannelCheckBatchOptions = {},
   ): Promise<ChannelCheckBatch> {
     // The cache belongs to this revision, never the adapter lifetime. Cache raw
     // responses so category expectations and ACL/campaign metadata stay local.
@@ -1035,6 +1038,7 @@ export class KickAdapter implements PlatformAdapter {
               && check.live
               && check.categoryMatches
               && check.campaignMatches !== false
+              && !ruledOut?.(check.candidate)
             )
               break;
           }
@@ -1061,10 +1065,11 @@ export class KickAdapter implements PlatformAdapter {
     // The page asked and the tab opened are the channel's own, whatever name and
     // URL it came with.
     const address = kickChannelFromUrl(requested.url)?.username;
-    const channel =
-      address === undefined || address === slug
-        ? requested
-        : { ...requested, url: kickChannelPageUrl(slug) };
+    const channel = {
+      ...requested,
+      ...(address === undefined || address === slug ? {} : { url: kickChannelPageUrl(slug) }),
+      ...kickChannelAliases(requested.username, slug),
+    };
     try {
       // The route KickWatcher reads. The one without /info also reports a stream
       // that is geo-blocked for this viewer as live, so the scheduler would keep a
@@ -1112,6 +1117,7 @@ export class KickAdapter implements PlatformAdapter {
         reason: livestream ? undefined : "Kick channel is offline",
         candidate: {
           ...channel,
+          ...kickChannelAliases(channel.username, slug, data.user?.username),
           categoryId: actualCategoryId ?? channel.categoryId,
           categoryName: category?.name ?? channel.categoryName,
           viewerCount: livestream?.viewer_count ?? channel.viewerCount,
