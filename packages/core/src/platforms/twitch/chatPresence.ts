@@ -6,10 +6,11 @@ import type {
 } from "@lurkloot/shared/models";
 import type { ChatPresenceClient, ChatPresenceTarget } from "../../core/chatPresence";
 import { PendingDiscoverySignalDiagnostics } from "../../core/discoverySignals";
-import type {
-  WebSocketFactory,
-  WebSocketLike,
-  WebSocketMessageEventLike,
+import {
+  STABLE_CONNECTION_MS,
+  type WebSocketFactory,
+  type WebSocketLike,
+  type WebSocketMessageEventLike,
 } from "../../core/webSocket";
 import { errorMessage } from "@lurkloot/shared/errors";
 
@@ -31,7 +32,6 @@ export const TWITCH_IRC_JOIN_TIMEOUT_MS = 30_000;
 export const TWITCH_IRC_PONG_TIMEOUT_MS = 10_000;
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 60_000;
-const STABLE_CONNECTION_MS = 60_000;
 const WEBSOCKET_OPEN = 1;
 const AUTH_FAILURE_NOTICES = ["Login authentication failed", "Improperly formatted auth"];
 // Trailing text is read for these commands only, so chat content never is.
