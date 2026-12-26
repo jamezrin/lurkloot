@@ -594,6 +594,47 @@ describe("choosing another account of the same platform", () => {
   });
 });
 
+describe("the poll while an answer is awaited", () => {
+  const snapshotsAsked = (client: Client, from: number) =>
+    client.calls.slice(from).flatMap(({ path, body }) => {
+      const id = /^\/v1\/accounts\/([^/]+)\/messages$/.exec(path)?.[1];
+      return id && (body as Body)?.type === "getSnapshot" ? [id] : [];
+    });
+
+  it("asks another account at once, and goes on polling that one", async () => {
+    const { container, client, hold } = await openApp("settings");
+    const answer = hold("twitch", "getSnapshot", "before");
+    await poll();
+    let from = client.calls.length;
+    // The first account's answer is still awaited, so nobody is asked again.
+    await poll();
+    expect(snapshotsAsked(client, from)).toEqual([]);
+
+    from = client.calls.length;
+    await choose("twitch-2");
+    await vi.waitFor(() => expect(loading(container)).toBeNull());
+    expect(snapshotsAsked(client, from)).toContain("twitch-2");
+
+    // The one left behind holds back nothing, and shows nowhere when it comes.
+    from = client.calls.length;
+    await poll();
+    expect(snapshotsAsked(client, from)).toEqual(["twitch-2", "kick"]);
+    await answer();
+    expect(loading(container)).toBeNull();
+  });
+
+  it("saves a setting at once", async () => {
+    const { container, client, hold } = await openApp("settings");
+    const answer = hold("twitch", "getSnapshot", "before");
+    await poll();
+    const from = client.calls.length;
+    await click(toggle(container, "autoClaimTitle"));
+    await vi.waitFor(() => expect(changesSent(client, from)).toEqual(["twitch saveSettings"]));
+    await answer();
+    expect(checked(container, "autoClaimTitle")).toBe("false");
+  });
+});
+
 describe("the account of each platform", () => {
   const stored = () => localStorage.getItem("lurkloot.app.popup:selectedAccount");
 
