@@ -4168,9 +4168,25 @@ its new account, and so do `tickNow` and a save of shared
 settings alone, which no single account owns. An id is never given to another account, so a first
 sign-in, which keeps the id of the signed-out stand-in, changes nothing here.
 
-The popup asks for a snapshot every five seconds, and for the activity while that is open. Over a slow
-link the requests would pile up, each making the next one slower. So on a host whose reads always end
-(`PopupAdapter.readsAlwaysEnd`, the app alone), a tick asks nothing while the last request of its kind
+The popup asks for a snapshot every five seconds, and for the activity while that is open. The app reads
+its list of accounts as often. All of these polls run through `pollWhileVisible`
+(`packages/ui/src/pollWhileVisible.ts`). While nobody can see the page they ask for nothing: the desktop
+app's window waits in the tray for days, and a web view need not slow its timers there. A page shown again
+after a turn was left out asks at once, so what was on screen when it was hidden stays only until that
+answer comes. Two turns are never closer than five seconds, however often the page is hidden and shown.
+Nothing else may depend on a poll of a hidden page: alerts, the tray and farming belong to the host. What
+a page loads when it opens it loads hidden too, because Chromium's toolbar popup opens as hidden for a
+moment and the desktop app can start in the tray. The app's reads of a waiting sign-in
+(`useDeviceLogin.ts`) go on while it is hidden, as the user approves that somewhere else.
+`packages/extension/tests/popupHiddenPolls.test.tsx` and `packages/app-ui/tests/hiddenPage.test.tsx` hide
+every view for an hour and fail on any request, so a new poll has to go through `pollWhileVisible` too.
+
+Whether a page is hidden is up to the system (`document.visibilityState`). Hiding the desktop window hides
+the page on Linux and macOS. On Windows, wry leaves the web view's `IsVisible` on when the window is hidden,
+so the page may count as visible in the tray and then polls as before.
+
+Over a slow link the requests would pile up, each making the next one slower. So on a host whose reads
+always end (`PopupAdapter.readsAlwaysEnd`, the app alone), a tick asks nothing while the last request of its kind
 is awaited (`createPollGuard` in `packages/ui/src/pollGuard.ts`). Only the tick waits: another account,
 a change or a view just opened asks at once. The extension makes no such promise, so there every tick
 asks, and one lost answer costs one poll. `packages/extension/tests/popupPollGuard.test.tsx` guards
