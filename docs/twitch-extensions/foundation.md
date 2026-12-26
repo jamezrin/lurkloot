@@ -73,7 +73,8 @@ validation instructions are in
   it never obtains per-candidate viewer JWTs. A five-minute cache bounds scans.
   Per-platform watch-source priority controls the lane; the default is Drops,
   NoPixelV, Fortnite, then Watchlist. Completed providers release it and
-  unavailable channels back off. See [selection policy](../watch-source-priority.md).
+  unavailable channels back off, and so does a provider that fails on every live
+  channel. See [selection policy](../watch-source-priority.md).
   Normal healthy channel changes cancel active resources while preserving completed
   public summaries and their bounded cooldowns. Authority loss/reset clears them.
 - The browser-free scheduler accepts a host-supplied supplemental target after
