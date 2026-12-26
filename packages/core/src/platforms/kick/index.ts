@@ -51,6 +51,13 @@ import type { ResolvedCompatibility } from "../../compatibility/types";
 import { createKickClaimCapability } from "./claim/factory";
 import { fetchKickAccountProgress } from "./accountProgress";
 import {
+  hyphenatedSlug,
+  KickChannelAddresses,
+  kickChannelInfoUrl,
+  kickChannelPageUrl,
+} from "./channelAddress";
+import { kickChannelFromUrl } from "./channelUrl";
+import {
   kickChannelPointsFailure,
   kickChannelPointsUrl,
   parseKickChannelPoints,
@@ -80,6 +87,7 @@ export class KickDiscoveryState {
   readonly followedChannels = new FollowedChannelsCache("kick", "Kick");
   readonly routeDiagnostics = new KickRouteState();
   readonly languageLookup = new LanguageLookupState<ChannelCandidate[]>("kick", "Kick");
+  readonly channelAddresses = new KickChannelAddresses();
 }
 
 export interface KickAdapterOptions {
@@ -139,7 +147,7 @@ interface KickChannelResponse {
     language?: string | null;
   } | null;
   // The channel's owner. profile_pic is null for an account without one.
-  user?: { profile_pic?: string | null } | null;
+  user?: { username?: string; profile_pic?: string | null } | null;
 }
 
 interface KickClaimResponse {
@@ -631,7 +639,12 @@ export class KickAdapter implements PlatformAdapter {
       const getJson = (url: string) =>
         realtimeFetcher.fetchJson<unknown>(url, undefined, this.emit);
       this.createChatPresenceClient = () =>
-        new KickChatPresenceClient({ connection: createChatConnection(), postJson, getJson });
+        new KickChatPresenceClient({
+          connection: createChatConnection(),
+          postJson,
+          getJson,
+          slugOf: (login) => this.discoveryState.channelAddresses.slugOf(login),
+        });
     }
     this.claimCapability = createKickClaimCapability(
       options.compatibility.claim,
@@ -906,30 +919,40 @@ export class KickAdapter implements PlatformAdapter {
       checks.flatMap((check) =>
         // The channel lookup carries no display name, only the login the
         // check started from, so the row keeps the name the user typed.
-        check
-          ? [
-              [
-                check.candidate.username.toLowerCase(),
-                { ...watchlistStatusFromCheck(check), displayName: undefined },
-              ],
-            ]
-          : [],
+        check ? [[check.candidate.username.toLowerCase(), this.watchlistStatus(check)]] : [],
       ),
     );
+  }
+
+  private watchlistStatus(check: ChannelCheck): WatchlistChannelStatus {
+    const { username, url } = check.candidate;
+    const elsewhere =
+      this.discoveryState.channelAddresses.slugOf(username) !== username.toLowerCase();
+    return {
+      ...watchlistStatusFromCheck(check),
+      displayName: undefined,
+      ...(elsewhere ? { url } : {}),
+    };
   }
 
   async fetchChannelPointsBalance(
     login: string,
     { signal }: AdapterOperationOptions = {},
   ): Promise<ChannelPointsBalanceRead> {
+    const slug = this.discoveryState.channelAddresses.slugOf(login);
     let response: unknown;
     try {
       response = await this.balanceFetcher.fetchJson<unknown>(
-        kickChannelPointsUrl(login),
+        kickChannelPointsUrl(slug),
         { cache: "no-store", ...(signal ? { signal } : {}) },
         this.emit,
       );
     } catch (error) {
+      // A channel without points and a name without a channel are both a 404.
+      if (isNotFoundError(error) && slug === login.toLowerCase()) {
+        const { found } = await this.findChannelAddress(slug, this.balanceFetcher, signal);
+        if (found) return this.fetchChannelPointsBalance(login, { signal });
+      }
       const answer = kickChannelPointsFailure(error);
       if (answer) return answer;
       throw error;
@@ -1030,17 +1053,25 @@ export class KickAdapter implements PlatformAdapter {
   }
 
   private async checkChannelWithFetcher(
-    channel: ChannelCandidate,
+    requested: ChannelCandidate,
     { campaign, signal, requireComplete }: AdapterOperationOptions & { campaign?: DropCampaign },
     fetcher: PageFetcher,
   ): Promise<ChannelCheck> {
+    const slug = this.discoveryState.channelAddresses.slugOf(requested.username);
+    // The page asked and the tab opened are the channel's own, whatever name and
+    // URL it came with.
+    const address = kickChannelFromUrl(requested.url)?.username;
+    const channel =
+      address === undefined || address === slug
+        ? requested
+        : { ...requested, url: kickChannelPageUrl(slug) };
     try {
       // The route KickWatcher reads. The one without /info also reports a stream
       // that is geo-blocked for this viewer as live, so the scheduler would keep a
       // channel the watcher can only see as offline. Uncached for the same reason
       // as there: Kick serves it with max-age=14400.
       const data = await fetcher.fetchJson<KickChannelResponse>(
-        `https://kick.com/api/v2/channels/${encodeURIComponent(channel.username.toLowerCase())}/info`,
+        kickChannelInfoUrl(slug),
         { signal, cache: "no-store" },
         this.emit,
       );
@@ -1320,6 +1351,21 @@ export class KickAdapter implements PlatformAdapter {
       // answer, not missing evidence: one mistyped or deleted Watchlist channel
       // must not fail the whole refresh.
       if (isNotFoundError(originalError) && isNotFoundError(pageError)) {
+        const addresses = this.discoveryState.channelAddresses;
+        const login = channel.username.toLowerCase();
+        // An address that was right and no longer is: the next check starts over
+        // from the name.
+        const moved = addresses.slugOf(login) !== login;
+        if (moved) addresses.forget(login);
+        const { found, answered } = moved
+          ? { found: false, answered: false }
+          : await this.findChannelAddress(login, fetcher, signal);
+        if (found)
+          return this.checkChannelWithFetcher(
+            channel,
+            { campaign, signal, requireComplete },
+            fetcher,
+          );
         diagnostic(
           this.emit,
           "debug",
@@ -1331,6 +1377,7 @@ export class KickAdapter implements PlatformAdapter {
           live: false,
           categoryMatches: !expectedCategoryId,
           reason: "Kick channel does not exist",
+          ...(answered ? { notFound: true as const } : {}),
           candidate: channel,
         };
       }
@@ -1343,6 +1390,35 @@ export class KickAdapter implements PlatformAdapter {
         candidate: channel,
       };
     }
+  }
+
+  // Looks for the channel of an account whose name has none under it, and
+  // remembers where it is. The account name in Kick's answer has to be the one
+  // asked for: another account can have the hyphenated name as its own. Only a
+  // cancelled read throws. The name itself is known to have no channel, so a
+  // failure here leaves it at that instead of failing the refresh over one
+  // Watchlist entry, and `answered` says that it is not settled.
+  private async findChannelAddress(
+    login: string,
+    fetcher: PageFetcher,
+    signal?: AbortSignal,
+  ): Promise<{ found: boolean; answered: boolean }> {
+    const slug = hyphenatedSlug(login);
+    if (!slug) return { found: false, answered: true };
+    try {
+      const data = await fetcher.fetchJson<KickChannelResponse | undefined>(
+        kickChannelInfoUrl(slug),
+        { signal, cache: "no-store" },
+        this.emit,
+      );
+      if (data?.user?.username?.toLowerCase() !== login) return { found: false, answered: true };
+    } catch (error) {
+      signal?.throwIfAborted();
+      return { found: false, answered: isNotFoundError(error) };
+    }
+    if (this.discoveryState.channelAddresses.remember(login, slug))
+      diagnostic(this.emit, "debug", `Kick channel ${login} is at kick.com/${slug}`, "kick");
+    return { found: true, answered: true };
   }
 }
 

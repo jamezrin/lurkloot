@@ -285,6 +285,9 @@ export interface ChannelCheck {
   // the channel two refreshes in a row. One such check ends the watch instead of
   // waiting for offlineRetryLimit consecutive ones.
   offlineConfirmed?: boolean;
+  // The platform confirmed that no channel has this name. Unset when it did not
+  // say, which is no evidence that there is one.
+  notFound?: true;
   reason?: string;
   candidate: ChannelCandidate;
 }
@@ -1103,6 +1106,10 @@ export type PlatformAccountProgress = KickAccountProgress;
 // One Watchlist channel's stream, as the platform reported it.
 export interface WatchlistChannelStatus {
   live: boolean;
+  // The platform confirmed that no channel has this name. Only Kick says so.
+  notFound?: true;
+  // The channel's page (https), when it is not the one its name gives.
+  url?: string;
   displayName?: string;
   categoryName?: string;
   viewerCount?: number;

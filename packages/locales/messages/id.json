@@ -2684,6 +2684,12 @@
   "watchlistDuplicate": {
     "message": "$1 sudah ada di daftar."
   },
+  "watchlistNotFound": {
+    "message": "Tidak ditemukan"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Tidak ada saluran dengan nama ini. Periksa ejaannya, atau hapus dari daftar."
+  },
   "watchlistOrderTitle": {
     "message": "Urutan tonton"
   },
