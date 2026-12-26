@@ -475,7 +475,7 @@ describe("popup activity poll", () => {
     pages.hold = true;
     await act(async () => more.click());
     await poll();
-    expect(rows()).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT + 400);
+    expect(rows()).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT);
     expect(rows().at(-1)?.textContent).toBe(lastRow);
     pages.hold = false;
     await act(async () => pages.answer?.());

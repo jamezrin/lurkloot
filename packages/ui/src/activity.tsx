@@ -50,6 +50,7 @@ export function ActivityLog({
   searchQuery = "",
   onSearchQueryChange = () => undefined,
   searchingDiagnostics = false,
+  diagnosticsUnfinished = false,
   onShowDiagnosticsChange,
   onLoadMore,
   onClear,
@@ -75,6 +76,8 @@ export function ActivityLog({
   searchQuery?: string;
   onSearchQueryChange?(query: string): void;
   searchingDiagnostics?: boolean;
+  // The history is still being read for the list, so it may have more rows.
+  diagnosticsUnfinished?: boolean;
   onShowDiagnosticsChange(show: boolean): void;
   onLoadMore(): void;
   onClear(): void;
@@ -105,6 +108,7 @@ export function ActivityLog({
   // same thing twice and buried the high-level story in plumbing detail.
   const visible = showDiagnostics ? diagnosticsForPlatform : forPlatform;
   const trimmedSearchQuery = searchQuery.trim();
+  const unfinishedLabel = t(trimmedSearchQuery ? "searching" : "loading");
   const errorCount = visible.filter((event) => event.level === "error").length;
   // The session timeline draws its own cards, so it sits without the list's frame.
   const showTimeline = !showDiagnostics && (visible.length > 0 || sessions.length > 0);
@@ -293,9 +297,11 @@ export function ActivityLog({
           <ActivitySessionTimeline sessions={sessions} events={visible} platform={platform} />
         ) : visible.length === 0 ? (
           <p className="px-2.5 py-6 text-center text-body text-zinc-400">
-            {showDiagnostics && searchingDiagnostics && trimmedSearchQuery
-              ? t("noDiagnosticsMatch", trimmedSearchQuery)
-              : t(showDiagnostics ? "noDiagnostics" : "noActivity")}
+            {diagnosticsUnfinished
+              ? unfinishedLabel
+              : showDiagnostics && searchingDiagnostics && trimmedSearchQuery
+                ? t("noDiagnosticsMatch", trimmedSearchQuery)
+                : t(showDiagnostics ? "noDiagnostics" : "noActivity")}
           </p>
         ) : (
           <ul className="space-y-1 p-1">
@@ -305,7 +311,13 @@ export function ActivityLog({
           </ul>
         )}
       </div>
-      {hasMore ? (
+      {diagnosticsUnfinished ? (
+        visible.length > 0 ? (
+          <p role="status" className="px-2 py-1.5 text-center text-meta text-zinc-400">
+            {unfinishedLabel}
+          </p>
+        ) : null
+      ) : hasMore ? (
         <button
           type="button"
           onClick={onLoadMore}

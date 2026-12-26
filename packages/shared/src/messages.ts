@@ -220,6 +220,10 @@ export interface ActivityQuery {
   query?: string;
   cursor?: string;
   limit?: number;
+  // The most records to read for this answer, matching or not, so that a long
+  // history can be asked for in parts. A host with a short history may
+  // ignore it and answer with the whole page.
+  scanLimit?: number;
 }
 
 // A platform's farming sessions within the activity retention, newest first.
@@ -230,6 +234,9 @@ export interface ActivitySessionsPage {
 export interface ActivityPage {
   events: ActivityHistoryRecord[];
   nextCursor?: string;
+  // The answer ended at `scanLimit`. `nextCursor` is the last record read, and
+  // the rest of the page may be below it.
+  partial?: true;
 }
 
 export interface DiagnosticsExport {

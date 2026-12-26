@@ -372,6 +372,8 @@ class IndexedDbActivityRepository implements ActivityRepository {
     const limit = activityPageLimit(query.limit);
     const matches = activityQueryMatcher(query);
     const events: ActivityHistoryRecord[] = [];
+    let recordsRead = 0;
+    let scanEnd: ActivityHistoryRecord | undefined;
 
     await new Promise<void>((resolve, reject) => {
       request.onerror = () => reject(request.error ?? new Error("Could not read activity"));
@@ -389,11 +391,24 @@ class IndexedDbActivityRepository implements ActivityRepository {
             return;
           }
         }
+        recordsRead += 1;
+        if (query.scanLimit !== undefined && recordsRead >= query.scanLimit) {
+          scanEnd = event;
+          resolve();
+          return;
+        }
         cursor.continue();
       };
     });
     await transactionDone(transaction);
 
+    if (scanEnd) {
+      return {
+        events,
+        nextCursor: encodeActivityCursor([scanEnd.at, scanEnd.id]),
+        partial: true,
+      };
+    }
     const hasMore = events.length > limit;
     if (hasMore) events.pop();
     const last = events.at(-1);
