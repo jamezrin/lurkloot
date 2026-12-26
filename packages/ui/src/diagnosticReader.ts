@@ -4,6 +4,7 @@ import {
   decodeActivityCursor,
 } from "@lurkloot/shared/activityHistory";
 import type { ActivityPage, ActivityQuery } from "@lurkloot/shared/messages";
+import { DIAGNOSTIC_POLLED_ROW_LIMIT } from "./activity.logic";
 
 // A day of diagnostics is tens of thousands of rows. A word that few of them have,
 // or a platform that has few of them, fills a page only once they are all read. So
@@ -79,6 +80,8 @@ export function startDiagnosticReader(host: {
   let firstPage: PagePosition | undefined = historyPage();
   // Every row stored before this is read, but for those stored late.
   let readUpTo = Date.now();
+  // The rows of the last look, to know where new ones end.
+  let known = new Set<string>();
   let sentAt: number | undefined;
   let newestLook = 0;
 
@@ -93,7 +96,10 @@ export function startDiagnosticReader(host: {
     };
     try {
       if (firstPage) {
-        const show = (page: ActivityPage) => host.show(page, "page");
+        const show = (page: ActivityPage) => {
+          for (const event of page.events) known.add(event.id);
+          host.show(page, "page");
+        };
         if (!(await readHistoryPage(read, show, isWanted, firstPage))) return;
         firstPage = undefined;
         host.onComplete();
@@ -101,14 +107,24 @@ export function startDiagnosticReader(host: {
       }
       // One slice, unless the last look was long ago, as in a frozen tab.
       const until = new Date(Math.min(readUpTo, startedAt) - LATE_ROWS_MS).toISOString();
-      const position = historyPage();
       const events: ActivityPage["events"] = [];
       const collect = (page: ActivityPage) => events.push(...page.events);
-      if (!(await readHistoryPage(read, collect, isWanted, position, until))) return;
+      let nextCursor: string | undefined;
+      // One check can store more than a page. Rows left out here would be a hole in
+      // the list, and "Load more" would go from there through all that is below it.
+      do {
+        const position = historyPage(nextCursor);
+        if (!(await readHistoryPage(read, collect, isWanted, position, until))) return;
+        // Below a page that is not full, all rows were read before: its end is no
+        // place for "Load more" to start.
+        nextCursor = position.missing > 0 ? undefined : position.cursor;
+      } while (
+        nextCursor
+        && events.length < DIAGNOSTIC_POLLED_ROW_LIMIT
+        && !events.some((event) => known.has(event.id))
+      );
       readUpTo = startedAt;
-      // Below a page that is not full, all rows were read before: its end is no
-      // place for "Load more" to start.
-      const nextCursor = position.missing > 0 ? undefined : position.cursor;
+      known = new Set(events.map((event) => event.id));
       host.show({ events, nextCursor }, "refresh");
     } catch {
       // The next look goes on from here.

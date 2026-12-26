@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyActivityPage,
   createActivityStream,
+  DIAGNOSTIC_POLLED_ROW_LIMIT,
   type ActivityStream,
 } from "../../ui/src/activity.logic";
 import {
@@ -221,6 +222,44 @@ describe("diagnostic reader", () => {
     expect(messages()).toEqual(["zebra failure"]);
     expect(state.completed).toBe(1);
     expect(history.reads).toHaveLength(5);
+    stop();
+  });
+
+  it("lists all rows of a check that stored more than a page, and leaves Load more in place", async () => {
+    const history = longHistory();
+    const { state, stop, loadMore, messages } = open(history, {});
+    await settle();
+    for (let page = 0; page < 4; page += 1) await loadMore();
+    const place = state.stream.nextCursor;
+    history.reads = [];
+    for (let index = 0; index < 180; index += 1)
+      history.rows.push(diagnosticRow(7_000 + index / 100, `new ${index}`));
+    await nextLook();
+    expect(messages().filter((message) => message?.startsWith("new"))).toHaveLength(180);
+    expect(history.reads).toHaveLength(3);
+    expect(state.stream.nextCursor).toBe(place);
+    // One click brings older rows, not the ones that are already there.
+    await loadMore();
+    expect(state.stream.events).toHaveLength(180 + 6 * 80);
+    history.reads = [];
+    await nextLook();
+    expect(history.reads).toHaveLength(1);
+    stop();
+  });
+
+  it("starts over at the newest rows when more were stored than an open list keeps", async () => {
+    const history = longHistory();
+    const { state, stop } = open(history, {});
+    await settle();
+    history.reads = [];
+    for (let index = 0; index < 3_000; index += 1)
+      history.rows.push(diagnosticRow(7_000 + index / 1_000, `new ${index}`));
+    await nextLook();
+    expect(history.reads).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT / 80);
+    expect(state.stream.events).toHaveLength(80 + DIAGNOSTIC_POLLED_ROW_LIMIT);
+    expect(decodeActivityCursor(state.stream.nextCursor!)[1]).toBe(
+      state.stream.events[DIAGNOSTIC_POLLED_ROW_LIMIT - 1]!.id,
+    );
     stop();
   });
 
