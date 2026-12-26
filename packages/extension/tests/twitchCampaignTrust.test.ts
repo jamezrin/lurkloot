@@ -386,6 +386,19 @@ describe("strict availability comparison evidence", () => {
     expect(message).toContain("errors=none");
   });
 
+  it("names the channels that list the campaign in one line", async () => {
+    const messages = await evidence((operationName, entry) => {
+      const response = respondWithOmittedCampaign(operationName, entry);
+      if (operationName !== "DropsHighlightService_AvailableDrops") return response;
+      const { channelID: id } = entry.variables as { channelID: string };
+      return { data: { channel: { id, viewerDropCampaigns: [{ id: "campaign" }] } } };
+    });
+
+    expect(messages).toEqual([
+      "Twitch AvailableDrops evidence (2 of 2 channels list campaign campaign): directory-one, directory-two",
+    ]);
+  });
+
   // A per-entry failure inside an otherwise good batch is the case that is
   // impossible to diagnose without the evidence line: the response is present
   // but carries no campaign list.

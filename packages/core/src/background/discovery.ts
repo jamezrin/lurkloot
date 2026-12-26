@@ -1,5 +1,6 @@
 import { campaignAccountId } from "@lurkloot/shared/campaignFilters";
 import { campaignsSetAside } from "@lurkloot/shared/campaignHolds";
+import { DIAGNOSTIC_MESSAGE_LIMIT } from "@lurkloot/shared/diagnostics";
 import {
   PLATFORMS,
   type EngineSettings,
@@ -21,6 +22,7 @@ import {
 import {
   collectDiscoverySnapshot,
   DiscoverySnapshotLane,
+  type DiscoveryRefreshMetrics,
   type DiscoverySnapshot,
   type DiscoverySnapshotState,
 } from "../core/discoverySnapshot";
@@ -37,6 +39,26 @@ import type {
   TickTrigger,
 } from "./types";
 import { errorMessage } from "@lurkloot/shared/errors";
+
+// How soon an unchanged list of campaigns without a channel is written again. The
+// CLI keeps only its latest 500 diagnostics, some twenty minutes of a large
+// account, and a log someone cleared starts empty.
+const WITHOUT_CHANNEL_REPEAT_MS = 10 * 60_000;
+
+// As few diagnostics as hold every campaign without being cut.
+function withoutChannelLines(
+  found: NonNullable<DiscoveryRefreshMetrics["withoutChannel"]>,
+): string[] {
+  const lines: string[] = [];
+  for (const { campaign, live, checked } of found) {
+    const entry = `${campaign.name} (${campaign.id}, ${live} of ${checked} channels live)`;
+    const longer = `${lines.at(-1)}; ${entry}`;
+    if (lines.length > 0 && longer.length <= DIAGNOSTIC_MESSAGE_LIMIT)
+      lines[lines.length - 1] = longer;
+    else lines.push(`No channel to watch for ${entry}`);
+  }
+  return lines;
+}
 
 // Discovery lanes and snapshot selection.
 export function createDiscovery<S extends EngineSettings>(
@@ -101,6 +123,30 @@ export function createDiscovery<S extends EngineSettings>(
   // try again (#1482). The sign-in check passes meanwhile, or there would be no
   // refresh, so nothing else slows them down.
   const rejections: Partial<Record<Platform, { count: number; retryAt: string }>> = {};
+
+  // The campaigns without a channel last written to the diagnostics, and when.
+  const reportedWithoutChannel: Partial<Record<Platform, { key: string; at: number }>> = {};
+
+  function reportWithoutChannel(
+    platform: Platform,
+    found: NonNullable<DiscoveryRefreshMetrics["withoutChannel"]>,
+  ): void {
+    const key = found
+      .map(({ campaign }) => campaign.id)
+      .sort()
+      .join();
+    const last = reportedWithoutChannel[platform];
+    if (last?.key === key && Date.now() - last.at < WITHOUT_CHANNEL_REPEAT_MS) return;
+    reportedWithoutChannel[platform] = { key, at: Date.now() };
+    for (const message of withoutChannelLines(found)) {
+      discoverySlice.discoveryEvents[platform].push({
+        category: "diagnostic",
+        platform,
+        level: "debug",
+        message,
+      });
+    }
+  }
 
   function noteRefreshRejection(
     platform: Platform,
@@ -264,7 +310,7 @@ export function createDiscovery<S extends EngineSettings>(
         ? "complete"
         : `incomplete (${attempt.failure ?? "unknown failure"})`;
     const workMetrics = metrics
-      ? `campaigns=${metrics.campaigns}, skipped before channel work=${metrics.skippedBeforeChannelWork ?? 0}, candidates=${metrics.candidates}, unique channel checks=${metrics.uniqueChannelChecks ?? 0}, cache hits=${metrics.cacheHits}, cache misses=${metrics.cacheMisses}, batch requests=${metrics.batchRequests}, single fallbacks=${metrics.singleFallbacks}`
+      ? `campaigns=${metrics.campaigns}, skipped before channel work=${metrics.skippedBeforeChannelWork ?? 0}, without a channel=${metrics.withoutChannel?.length ?? 0}, candidates=${metrics.candidates}, unique channel checks=${metrics.uniqueChannelChecks ?? 0}, cache hits=${metrics.cacheHits}, cache misses=${metrics.cacheMisses}, batch requests=${metrics.batchRequests}, single fallbacks=${metrics.singleFallbacks}`
       : "work metrics=unavailable";
     discoverySlice.discoveryEvents[platform].push({
       category: "diagnostic",
@@ -272,6 +318,7 @@ export function createDiscovery<S extends EngineSettings>(
       level: attempt.complete ? "debug" : "warn",
       message: `Discovery refresh finished in ${duration}ms (${outcome}, revision=${snapshot?.revision ?? 0}, age=${age}ms, coalesced=${attempt.coalesced}, ${workMetrics})`,
     });
+    if (metrics?.withoutChannel) reportWithoutChannel(platform, metrics.withoutChannel);
     if (attempt.complete && snapshot) {
       discoverySlice.discoveryEvents[platform].push({
         category: "diagnostic",

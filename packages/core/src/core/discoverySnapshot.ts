@@ -64,6 +64,8 @@ export interface DiscoveryRefreshMetrics {
   // Channels that may count for the drop the user asked to move (#1456), but
   // whose best-effort check failed. Absent when there are none.
   uncheckedAlternatives?: number;
+  // The farmable campaigns none of whose channels can be watched.
+  withoutChannel?: Array<{ campaign: DropCampaign; live: number; checked: number }>;
 }
 
 export interface DiscoverySnapshot {
@@ -665,6 +667,12 @@ export async function collectDiscoverySnapshot(
     }
   }
   signal.throwIfAborted();
+  const withoutChannel = observations.flatMap(({ campaign, candidates }) => {
+    const live = candidates.filter((candidate) => candidate.live);
+    if (live.some(({ categoryMatches, eligible }) => categoryMatches && eligible !== false))
+      return [];
+    return farmable(campaign) ? [{ campaign, live: live.length, checked: candidates.length }] : [];
+  });
   return {
     campaigns: observations,
     idleCandidates: observedIdleCandidates,
@@ -681,6 +689,7 @@ export async function collectDiscoverySnapshot(
       batchRequests,
       singleFallbacks,
       ...(uncheckedAlternatives > 0 ? { uncheckedAlternatives } : {}),
+      withoutChannel,
     },
   };
 }
