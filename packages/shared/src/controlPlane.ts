@@ -84,6 +84,12 @@ export interface MessageAnswer<T> {
   result: T;
 }
 
+/** The header with the tag of a `getSnapshot` answer: a hash of the exact JSON.
+ * serve puts it on every such answer. A client that sends it back with its next
+ * `getSnapshot` to that account gets an empty 204 instead of the same JSON. It
+ * is not `ETag` and `If-None-Match`, which mean nothing on a POST. */
+export type SnapshotTagHeader = "x-lurkloot-snapshot-tag";
+
 // Where a platform's effective credential comes from: "environment" means an
 // SA_* override won, "stored" means the on-disk credentials.json supplied it,
 // "none" means neither did.

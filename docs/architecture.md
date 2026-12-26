@@ -1331,6 +1331,24 @@ settings patch to the controller through the same config store as other settings
 Channels"). Snapshot replies attach the lane's transient provider summaries. Core stays free of
 HTTP.
 
+The app asks each account it shows for a snapshot every five seconds, and nearly all of those answers
+repeat the one before. So `getSnapshot` answers are tagged (`SnapshotTagHeader`,
+`x-lurkloot-snapshot-tag`): serve builds the answer as always, and the tag is a hash of the bytes it
+would send. A request that names the same tag gets an empty 204 in their place. There is no revision
+to keep in step, so a new snapshot can never pass for the old one, and a tag outlives a restart when
+the snapshot does. Only `getSnapshot` has this. The answer to a change is always the snapshot itself. A
+client that does not know the header gets every answer whole. It is a header of ours because
+`If-None-Match` does not apply to a POST.
+
+A route says whether its answers may be compressed (`compressed` in `ControlPlaneRoute`): the account
+list and the messages do. They are gzipped on the thread pool, off the event loop, for a client that
+accepts it. The size of a compressed answer can leak a secret in it to somebody who sees the encrypted
+traffic and can choose a part of the answer, so a route that answers with a secret beside something
+the request sent must not be compressed. The sign-in routes are not, nor is any error body, which can
+quote the request. `cache-control: no-store` is on every answer, also a compressed or an empty one.
+`packages/cli/tests/serveSnapshots.test.ts` guards all of this, and the bytes that a minute of the
+app's polls may transfer.
+
 What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the accounts and
 sign-in answers, the message envelope and the error body with its codes. It holds types only. The
 CLI's serializers, the app UI's client and the app UI's fixture are all checked against it, so a
@@ -4150,6 +4168,14 @@ its new account, and so do `tickNow` and a save of shared
 settings alone, which no single account owns. An id is never given to another account, so a first
 sign-in, which keeps the id of the signed-out stand-in, changes nothing here.
 
+The popup asks for a snapshot every five seconds, and for the activity while that is open. Over a slow
+link the requests would pile up, each making the next one slower. So on a host whose reads always end
+(`PopupAdapter.readsAlwaysEnd`, the app alone), a tick asks nothing while the last request of its kind
+is awaited (`createPollGuard` in `packages/ui/src/pollGuard.ts`). Only the tick waits: another account,
+a change or a view just opened asks at once. The extension makes no such promise, so there every tick
+asks, and one lost answer costs one poll. `packages/extension/tests/popupPollGuard.test.tsx` guards
+both.
+
 The popup keeps its settings through a poll, but not when the keys changed (`showsSameAccounts`): then
 it takes the new account's, without the edits still waiting for the old one, and an armed reset is
 disarmed. An edit of the old account's lists would otherwise overwrite the new one's.
@@ -4162,6 +4188,22 @@ failed save never shows on the other account. Twitch Extensions are Twitch's on 
 router and the views share that rule (`accountSettingOwner`). Without `accountSettings` `settingsOf`
 returns the snapshot's `settings` itself, and no message changes (`accountSettings.test.ts` and
 `popupAccountSettings.test.tsx` in `packages/extension/tests/`).
+
+The app keeps the last snapshot of each account with its tag (`createAccountPost` in
+`src/adapter.ts`, `RepeatedRead` in `src/api.ts`), and sends the tag along with every `getSnapshot`. On a
+204 the client returns the snapshot it held when it sent that request, not the one it holds by the
+time the answer comes. To the router that is an answer like any other, so what follows applies to it.
+`packages/cli/tests/serveSnapshotsDifferential.test.ts` drives two tabs through random changes, account
+switches, restarts, sign-ins and lost or late answers, and compares what they show with a whole answer
+after every step.
+
+The app's reads end because `fetchPatiently` (`src/patientFetch.ts`) sends the list of accounts, a
+snapshot and the activity again when no byte came for 5 seconds. It cancels the silent request first,
+which closes its connection: a browser opens only six to a server, and silent ones would take them all.
+Only silence counts, so a slow download is never cut. The limit doubles up to a minute while the
+silence lasts, and an answer that takes long to begin raises it for the next ones. A change is never
+cancelled or sent twice. An account has one `getSnapshot` open at most: a new one cancels the one
+before, whose caller is given the newer answer.
 
 Requests overlap, and a snapshot that may predate a change answered meanwhile, by any account,
 never replaces what that change answered: a late poll is dropped, and any other late answer is
