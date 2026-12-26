@@ -244,10 +244,10 @@ A stream batch Twitch refuses says nothing about its 20 channels, so it is never
 turned into 20 single checks and 20 page reads. HTTP 429 ends the refresh's
 stream batches at once. A 5xx, a lost connection, an answer that is not a batch,
 or a batch of several channels whose every entry failed is repeated once, without
-the language field. If the repeat fails in any of these ways, the batch counts as
-unanswered, and two of those in a row end the stream batches as well. The state is
-`StreamBatchHealth` in the Twitch adapter, new for each refresh, so the next one
-asks again.
+the language field, unless the stream batches ended meanwhile. If the repeat fails
+in any of these ways, the batch counts as unanswered, and two of those in a row end
+the stream batches as well. The state is `StreamBatchHealth` in the Twitch adapter,
+new for each refresh, so the next one asks again.
 
 The channels of a refused batch, and those whose entry failed in an answered one,
 are read as follows (`checkUnanswered`):
