@@ -201,7 +201,10 @@ export function IdleWatchlistPanel({
             index={index}
             count={streamers.length}
             platform={platform}
-            blocked={isChannelBlocked(blockedChannels, streamer.id)}
+            blocked={isChannelBlocked(blockedChannels, {
+              username: streamer.id,
+              aliases: streamer.aliases,
+            })}
             streak={
               streaks
                 ? {

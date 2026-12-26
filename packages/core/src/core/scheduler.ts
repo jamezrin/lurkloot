@@ -497,7 +497,7 @@ export async function chooseCampaignDecision(
     const deduplicated = [
       ...new Map(
         listedCandidates
-          .filter((candidate) => !isChannelBlocked(excludedChannels, candidate.username))
+          .filter((candidate) => !isChannelBlocked(excludedChannels, candidate))
           .map((candidate) => ({
             ...candidate,
             campaignId: campaign.id,
@@ -562,6 +562,7 @@ export async function chooseCampaignDecision(
       rank(preferred, tried),
       watchCampaign,
       adapter,
+      excludedChannels,
       signal,
       countCheck,
     );
@@ -573,6 +574,7 @@ export async function chooseCampaignDecision(
           rank(skipped),
           watchCampaign,
           adapter,
+          excludedChannels,
           signal,
           countCheck,
         );
@@ -663,6 +665,7 @@ async function chooseIdleWatchlistDecision(
       .map((username) => fallbackChannel(platform, username)),
     undefined,
     adapter,
+    blocked,
     signal,
     onCheck,
   );
@@ -860,10 +863,14 @@ function onlySubscriptionCampaigns(campaigns: DropCampaign[], settings: EngineSe
   );
 }
 
+// The first candidate that can be watched. The callers leave out the ones they
+// know to be blocked. `blocked` catches the rest: a check can be the first to
+// say another name of the channel, such as the address of a Watchlist entry.
 async function firstValidCandidate(
   candidates: ChannelCandidate[],
   campaign: DropCampaign | undefined,
   adapter: Pick<PlatformAdapter, "selectCandidateChannel" | "checkChannel">,
+  blocked: readonly string[] | undefined,
   signal?: AbortSignal,
   onCheck?: () => void,
 ): Promise<ChannelCandidate | undefined> {
@@ -877,7 +884,8 @@ async function firstValidCandidate(
     onCheck?.();
     const check = await adapter.checkChannel(candidate, { campaign, signal });
     if (check.live && check.categoryMatches && check.campaignMatches !== false) {
-      return channelFromCheck(candidate, check);
+      const channel = channelFromCheck(candidate, check);
+      if (!isChannelBlocked(blocked, channel)) return channel;
     }
   }
   return undefined;
@@ -892,6 +900,7 @@ function channelFromCheck(
     live: check.live,
     // The check can find the channel's page elsewhere than its name says.
     url: check.candidate.url || candidate.url,
+    aliases: check.candidate.aliases ?? candidate.aliases,
     displayName: check.candidate.displayName ?? candidate.displayName,
     categoryId: check.candidate.categoryId ?? candidate.categoryId,
     categoryName: check.candidate.categoryName ?? candidate.categoryName,
@@ -1461,7 +1470,7 @@ async function* selectWatchSources(
         || target.tablessOnly !== true
         || target.channel.platform !== platform
         || target.channel.live !== true
-        || isChannelBlocked(settings.platform[platform].excludedChannels, target.channel.username)
+        || isChannelBlocked(settings.platform[platform].excludedChannels, target.channel)
       )
         continue;
       const decision: WatchDecision = {
@@ -1792,12 +1801,7 @@ function retainHealthyWatchOnAmbiguousDiscovery(
     return decline("its campaign is no longer eligible under the current settings");
   if (activeReward(campaign, settings)?.id !== previous.rewardId)
     return decline("its reward is no longer the campaign's active reward");
-  if (
-    isChannelBlocked(
-      settings.platform[previous.platform].excludedChannels,
-      previous.channel.username,
-    )
-  )
+  if (isChannelBlocked(settings.platform[previous.platform].excludedChannels, previous.channel))
     return decline("its channel is blocked");
   const decision: WatchDecision = {
     platform: previous.platform,
@@ -3445,7 +3449,7 @@ async function preferredChannelLiveForCampaign(
   const watchCampaign = campaignForWatching(campaign, platformSettings);
   for (const candidate of await adapter.listCandidateChannels(watchCampaign, { signal })) {
     signal?.throwIfAborted();
-    if (isChannelBlocked(platformSettings.excludedChannels, candidate.username)) continue;
+    if (isChannelBlocked(platformSettings.excludedChannels, candidate)) continue;
     if (!(await ranking.outranks(candidate))) continue;
     const check = await adapter.checkChannel(candidate, { campaign: watchCampaign, signal });
     if (check.live && check.categoryMatches && check.campaignMatches !== false) return true;
@@ -3505,12 +3509,7 @@ async function shouldKeepWatching(
   }
   // Any watch Lurkloot chose, not only a drop's: a Watchlist channel blocked
   // while it is watched stops too.
-  if (
-    isChannelBlocked(
-      settings.platform[previous.platform].excludedChannels,
-      previous.channel.username,
-    )
-  ) {
+  if (isChannelBlocked(settings.platform[previous.platform].excludedChannels, previous.channel)) {
     return stopWatching("Current channel is blocked", "channel_excluded");
   }
   if (previous.rewardId && nextDecision.reward?.id !== previous.rewardId) {
