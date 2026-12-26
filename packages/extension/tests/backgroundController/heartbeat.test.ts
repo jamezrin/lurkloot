@@ -2601,6 +2601,87 @@ describe("background controller", () => {
     expect(env.state.sessions.twitch.tablessHeartbeat?.nextDueAt).toBe("2026-09-02T12:01:00.000Z");
   });
 
+  describe("the early poll of a new watch", () => {
+    function primedEnv(prime: () => Promise<void> = async () => {}) {
+      const watchers: (ReturnType<typeof fakeTablessWatcher> & { prime: typeof prime })[] = [];
+      const primed = vi.fn(prime);
+      const env = tablessEnv();
+      env.twitch.createTablessWatcher = () => {
+        const watcher = Object.assign(
+          fakeTablessWatcher(async () => ({ ok: true, live: true })),
+          { sustain: vi.fn(async () => {}), prime: primed },
+        );
+        watchers.push(watcher);
+        return watcher as unknown as TablessWatchController;
+      };
+      return { env, primed, watchers };
+    }
+
+    it("asks a new watch for one poll, without a heartbeat and without waiting for it", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-09-02T12:00:00.000Z"));
+      const running = deferred<void>();
+      const { env, primed, watchers } = primedEnv(() => running.promise);
+
+      // The tick ends while the poll is still running.
+      await env.controller.tick(["twitch"]);
+      expect(primed).toHaveBeenCalledOnce();
+      expect(watchers[0]!.tick).not.toHaveBeenCalled();
+      const session = env.state.sessions.twitch;
+      expect(session.lastHeartbeatAt).toBeUndefined();
+      expect(session.tablessHeartbeat?.nextDueAt).toBe("2026-09-02T12:01:00.000Z");
+
+      running.resolve();
+      await env.controller.settleBackgroundWork();
+      expect(env.state.sessions.twitch).toEqual(session);
+
+      // The same watch on the next tick is not a new one.
+      await env.controller.tick(["twitch"]);
+      expect(primed).toHaveBeenCalledOnce();
+    });
+
+    it("reports a poll that throws as a diagnostic and counts no failed heartbeat", async () => {
+      const { env } = primedEnv(async () => {
+        throw new Error("early poll broke");
+      });
+
+      await env.controller.tick(["twitch"]);
+      await env.controller.settleBackgroundWork();
+
+      expect(allDiagnostics(env)).toContainEqual(
+        expect.objectContaining({
+          level: "debug",
+          message: "Tabless watch prime failed: early poll broke",
+        }),
+      );
+      expect(env.state.sessions.twitch.heartbeatChecks ?? 0).toBe(0);
+      expect(env.state.sessions.twitch.watchMode).toBe("tabless");
+    });
+
+    it("asks nothing of a watch restored with its cadence, however often its worker restarts", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-09-02T12:00:00.000Z"));
+      const first = primedEnv();
+      await first.env.controller.tick(["twitch"]);
+      expect(first.primed).toHaveBeenCalledOnce();
+
+      const stored = structuredClone(first.env.state);
+      for (const wake of ["runWatchHeartbeat", "tick"] as const) {
+        const { env, primed, watchers } = primedEnv();
+        Object.assign(env.state, structuredClone(stored));
+        vi.setSystemTime(new Date("2026-09-02T12:00:30.000Z"));
+        if (wake === "tick") await env.controller.tick(["twitch"]);
+        else await env.controller.runWatchHeartbeat();
+        await env.controller.settleBackgroundWork();
+        expect(watchers).toHaveLength(1);
+        expect(primed).not.toHaveBeenCalled();
+        expect(env.state.sessions.twitch.tablessHeartbeat?.nextDueAt).toBe(
+          "2026-09-02T12:01:00.000Z",
+        );
+      }
+    });
+  });
+
   describe("watch job period", () => {
     function watchJobPeriods(env: ReturnType<typeof tablessEnv>): number[] {
       return env.deps.createAlarm.mock.calls

@@ -1,4 +1,5 @@
 import type { ChannelCandidate } from "@lurkloot/shared/models";
+import { withHeartbeatTimeout } from "../platforms/twitch/heartbeat/timeout";
 import { TwitchExtensionClientRefusal } from "./host/session";
 import type { TwitchExtensionProviderDescriptor } from "./types";
 
@@ -49,23 +50,28 @@ function sameSite(directory: string, final: string): boolean {
   }
 }
 
-async function directoryLogins(
+// The tick waits for this page, so a server that accepts the connection and
+// never answers would hold it until the host's own fetch gave up (five minutes
+// in Node). It gets the same time as each Twitch query beside it, body included.
+function directoryLogins(
   url: string,
   fetcher: TwitchExtensionFetch,
-  signal?: AbortSignal,
+  caller?: AbortSignal,
 ): Promise<string[]> {
-  const response = await fetcher(url, {
-    method: "GET",
-    credentials: "omit",
-    redirect: "follow",
-    signal,
-  });
-  if (!response.ok) throw new Error(`Provider channel page returned HTTP ${response.status}.`);
-  if (response.url && !sameSite(url, response.url))
-    throw new Error("Provider channel page redirected off its site.");
-  const text = await response.text();
-  if (text.length > MAX_DIRECTORY_BYTES) throw new Error("Provider channel page is too large.");
-  return twitchLoginsInText(text);
+  return withHeartbeatTimeout(async (signal) => {
+    const response = await fetcher(url, {
+      method: "GET",
+      credentials: "omit",
+      redirect: "follow",
+      signal,
+    });
+    if (!response.ok) throw new Error(`Provider channel page returned HTTP ${response.status}.`);
+    if (response.url && !sameSite(url, response.url))
+      throw new Error("Provider channel page redirected off its site.");
+    const text = await response.text();
+    if (text.length > MAX_DIRECTORY_BYTES) throw new Error("Provider channel page is too large.");
+    return twitchLoginsInText(text);
+  }, caller);
 }
 
 async function teamLogins(
@@ -110,6 +116,7 @@ async function discoverLoginChannels(options: {
   provider: TwitchExtensionProviderDescriptor;
   query(query: string, variables: Record<string, unknown>, signal?: AbortSignal): Promise<unknown>;
   fetch?: TwitchExtensionFetch;
+  onDirectoryRead?(ok: boolean): void;
   excluded: ReadonlySet<string>;
   known: ReadonlySet<string>;
   signal?: AbortSignal;
@@ -122,7 +129,16 @@ async function discoverLoginChannels(options: {
   const directory = options.provider.discoveryDirectoryUrl;
   if (directory && options.fetch) {
     const fetcher = options.fetch;
-    sources.push(() => directoryLogins(directory, fetcher, options.signal));
+    sources.push(async () => {
+      try {
+        const found = await directoryLogins(directory, fetcher, options.signal);
+        options.onDirectoryRead?.(true);
+        return found;
+      } catch (error) {
+        if (!options.signal?.aborted) options.onDirectoryRead?.(false);
+        throw error;
+      }
+    });
   }
   if (!sources.length) return [];
   const logins: string[] = [];
@@ -191,6 +207,8 @@ export async function discoverTwitchExtensionChannels(options: {
   query(query: string, variables: Record<string, unknown>, signal?: AbortSignal): Promise<unknown>;
   // Reads the provider's own channel page, when it has one.
   fetch?: TwitchExtensionFetch;
+  // Whether that page could be read. The other sources may find channels anyway.
+  onDirectoryRead?(ok: boolean): void;
   excludedChannels: readonly string[];
   signal?: AbortSignal;
 }): Promise<ChannelCandidate[]> {
@@ -201,6 +219,7 @@ export async function discoverTwitchExtensionChannels(options: {
     provider: options.provider,
     query: options.query,
     fetch: options.fetch,
+    onDirectoryRead: options.onDirectoryRead,
     excluded: new Set(options.excludedChannels.map((value) => value.toLowerCase())),
     known: new Set(categories.map((candidate) => candidate.username)),
     signal: options.signal,

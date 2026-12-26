@@ -1,12 +1,15 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { request as httpRequest } from "node:http";
-import { mkdirSync, readdirSync, readlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import {
+  acceptedCodings,
   APP_CONTENT_SECURITY_POLICY,
   defaultAppRoot,
   resolveAppAsset,
@@ -33,6 +36,7 @@ interface Reply {
   status: number;
   headers: Record<string, string | string[] | undefined>;
   text: string;
+  body: Buffer;
 }
 
 // node:http with a raw path, so `..` and encoded separators reach the server
@@ -60,6 +64,7 @@ function send(
             status: res.statusCode ?? 0,
             headers: res.headers,
             text: Buffer.concat(chunks).toString("utf8"),
+            body: Buffer.concat(chunks),
           }),
         );
       },
@@ -327,5 +332,235 @@ describe("serve's app UI", () => {
     // dist/index.mjs beside dist/app/index.html, as the CLI build lays them out.
     expect(defaultAppRoot(pathToFileURL(join(base, "index.mjs")).href)).toBe(`${root}/`);
     expect(defaultAppRoot(pathToFileURL(join(root, "assets", "index.mjs")).href)).toBeUndefined();
+  });
+});
+
+// What a browser sends: Chromium and Firefox offer brotli over https and on localhost, not over plain http.
+const OVER_HTTPS = "gzip, deflate, br, zstd";
+const OVER_LAN_HTTP = "gzip, deflate";
+
+describe("which compressed copy a client gets", () => {
+  it.each<[string | undefined, string[]]>([
+    [undefined, []],
+    ["", []],
+    [OVER_HTTPS, ["br", "gzip"]],
+    [OVER_LAN_HTTP, ["gzip"]],
+    ["br", ["br"]],
+    ["GZIP", ["gzip"]],
+    ["gzip;q=1.0, br;q=0.5", ["gzip", "br"]],
+    ["br;q=0, gzip", ["gzip"]],
+    ["br ; q=0.000 , gzip ; q=0.001", ["gzip"]],
+    ["gzip;q=0", []],
+    ["*", ["br", "gzip"]],
+    ["*;q=0", []],
+    ["*;q=0, gzip", ["gzip"]],
+    ["br;q=0, *", ["gzip"]],
+    ["identity", []],
+    ["identity, gzip", ["gzip"]],
+    ["identity;q=1, gzip;q=0.5", []],
+    ["identity;q=0.5, *;q=0.2, br", ["br"]],
+    ["identity;q=0", []],
+    ["deflate, zstd", []],
+    ["gzipped, xbr", []],
+    // Weights that make no sense refuse the coding, so the client gets a file it can read.
+    ["gzip;q=high, br;q=2", []],
+    ["gzip;q=-1", []],
+    ["gzip;q=", []],
+    [",, ;q=1, gzip;level=9", ["gzip"]],
+  ])("%j: %j", (header, codings) => {
+    expect(acceptedCodings(header)).toEqual(codings);
+  });
+});
+
+describe("serve's compressed app files", () => {
+  const packages = fileURLToPath(new URL("../../", import.meta.url));
+  const read = (path: string) => readFileSync(join(packages, path));
+  // Real text of the kinds the app ships, so the sizes mean something: its catalog, some of its
+  // own source and its stylesheet. Written and compressed by the build's own script.
+  const FILES: Record<string, Buffer> = {
+    "assets/index-abc123.js": Buffer.concat(
+      ["Popup.tsx", "settings.tsx", "drops.tsx"].map((file) => read(`ui/src/${file}`)),
+    ),
+    "assets/index-abc123.css": read("ui/src/styles.css"),
+    "assets/en-abc123.js": read("locales/messages/en.json"),
+    "assets/tiny-abc123.js": Buffer.from("export {};"),
+    "assets/font-abc123.woff2": Buffer.alloc(4096, "font"),
+    "icon-128.png": Buffer.alloc(4096, "png"),
+    "index.html": Buffer.from(
+      '<!doctype html><script type="module" src="./assets/index-abc123.js"></script><link rel="stylesheet" href="./assets/index-abc123.css">',
+    ),
+  };
+  const FIRST_VISIT = [
+    "index.html",
+    "assets/index-abc123.js",
+    "assets/index-abc123.css",
+    "assets/en-abc123.js",
+  ];
+  const SCRIPT = "/assets/index-abc123.js";
+  const script = FILES["assets/index-abc123.js"]!;
+  let built: string;
+
+  beforeAll(() => {
+    const source = join(base, "app-ui-dist");
+    built = join(base, "built");
+    mkdirSync(join(source, "assets"), { recursive: true });
+    for (const [path, content] of Object.entries(FILES)) writeFileSync(join(source, path), content);
+    // A copy left by an older build goes with it.
+    mkdirSync(built);
+    writeFileSync(join(built, "old.js.gz"), "old");
+    execFileSync(process.execPath, [
+      fileURLToPath(new URL("../scripts/copyAppUi.mjs", import.meta.url)),
+      source,
+      built,
+    ]);
+  }, 30_000);
+
+  const get = (port: number, path: string, coding?: string, method = "GET") =>
+    send(port, path, {
+      method,
+      headers: coding === undefined ? {} : { "accept-encoding": coding },
+    });
+
+  it("are written by the build beside each text file worth it, and the originals kept", () => {
+    const files = readdirSync(built, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name)
+      .sort();
+    expect(files).toEqual(
+      [
+        ...["index-abc123.js", "index-abc123.css", "en-abc123.js"].flatMap((name) => [
+          name,
+          `${name}.br`,
+          `${name}.gz`,
+        ]),
+        "tiny-abc123.js",
+        "font-abc123.woff2",
+        "icon-128.png",
+        "index.html",
+      ].sort(),
+    );
+    const asset = join(built, "assets", "index-abc123.js");
+    expect(readFileSync(asset).equals(script)).toBe(true);
+    expect(brotliDecompressSync(readFileSync(`${asset}.br`)).equals(script)).toBe(true);
+    expect(gunzipSync(readFileSync(`${asset}.gz`)).equals(script)).toBe(true);
+  });
+
+  it.each([
+    ["br", OVER_HTTPS, brotliDecompressSync],
+    ["gzip", OVER_LAN_HTTP, gunzipSync],
+  ] as const)("go out as %s with the original's headers", async (coding, accept, decompress) => {
+    const port = await start({ appRoot: built });
+    const plain = await get(port, SCRIPT);
+    const reply = await get(port, SCRIPT, accept);
+    expect(reply.status).toBe(200);
+    expect(reply.headers["content-encoding"]).toBe(coding);
+    // Compressed once, by the build: one pass gives the original back.
+    expect(decompress(reply.body).equals(script)).toBe(true);
+    expect(Number(reply.headers["content-length"])).toBe(reply.body.length);
+    // Everything else is the plain answer's: type, caching, security headers and Vary.
+    const rest = ({ headers }: Reply) => ({
+      ...headers,
+      date: undefined,
+      "content-length": undefined,
+      "content-encoding": undefined,
+    });
+    expect(rest(reply)).toEqual(rest(plain));
+    expect(plain.headers["content-encoding"]).toBeUndefined();
+    expect(plain.headers.vary).toBe("Accept-Encoding");
+    expect(plain.headers["content-type"]).toBe("text/javascript; charset=utf-8");
+    expect(plain.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect(plain.headers["content-security-policy"]).toBe(APP_CONTENT_SECURITY_POLICY);
+
+    const head = await get(port, SCRIPT, accept, "HEAD");
+    expect(head.body.length).toBe(0);
+    expect(rest(head)).toEqual(rest(reply));
+    expect(head.headers["content-length"]).toBe(reply.headers["content-length"]);
+    expect(head.headers["content-encoding"]).toBe(coding);
+  });
+
+  it("give way to the original for a client that takes none", async () => {
+    const port = await start({ appRoot: built });
+    for (const accept of [undefined, "", "identity", "deflate", "br;q=0, gzip;q=0"]) {
+      const reply = await get(port, SCRIPT, accept);
+      expect(reply.headers["content-encoding"], accept).toBeUndefined();
+      expect(reply.body.equals(script), accept).toBe(true);
+      expect(Number(reply.headers["content-length"]), accept).toBe(script.length);
+    }
+  });
+
+  it("give way to the original where the build wrote none, and never touch fonts or images", async () => {
+    const port = await start({ appRoot: built });
+    for (const path of ["index.html", "assets/tiny-abc123.js"]) {
+      const reply = await get(port, `/${path}`, OVER_HTTPS);
+      expect(reply.headers["content-encoding"], path).toBeUndefined();
+      expect(reply.headers.vary, path).toBe("Accept-Encoding");
+      expect(reply.body.equals(FILES[path]!), path).toBe(true);
+    }
+    for (const path of ["assets/font-abc123.woff2", "icon-128.png"]) {
+      const reply = await get(port, `/${path}`, OVER_HTTPS);
+      expect(reply.headers["content-encoding"], path).toBeUndefined();
+      expect(reply.headers.vary, path).toBeUndefined();
+      expect(reply.body.equals(FILES[path]!), path).toBe(true);
+    }
+  });
+
+  it("fall back to the other copy, then to the original, when one is missing", async () => {
+    const partial = join(base, "partial");
+    mkdirSync(partial);
+    writeFileSync(join(partial, "index.html"), INDEX);
+    writeFileSync(join(partial, "app.js"), "the original");
+    writeFileSync(join(partial, "app.js.gz"), "the gzip copy");
+    // A directory by a copy's name is no copy.
+    mkdirSync(join(partial, "app.js.br"));
+    const port = await start({ appRoot: partial });
+    const gzip = await get(port, "/app.js", OVER_HTTPS);
+    expect([gzip.headers["content-encoding"], gzip.text]).toEqual(["gzip", "the gzip copy"]);
+    const plain = await get(port, "/app.js", "br");
+    expect([plain.headers["content-encoding"], plain.text]).toEqual([undefined, "the original"]);
+  });
+
+  it("are not files of their own, and open no way around the path checks", async () => {
+    writeFileSync(join(base, "secret.js"), SECRET);
+    writeFileSync(join(base, "secret.js.gz"), SECRET);
+    const port = await start({ appRoot: built });
+    for (const path of [
+      `${SCRIPT}.br`,
+      `${SCRIPT}.gz`,
+      `${SCRIPT}.GZ`,
+      `${SCRIPT}%2egz`,
+      "/assets/gone.js",
+      "/../secret.js",
+      "/%2e%2e/secret.js",
+      "/assets/..%2f..%2fsecret.js",
+      "/../secret.js.gz",
+    ]) {
+      for (const accept of [undefined, OVER_HTTPS, OVER_LAN_HTTP]) {
+        const reply = await get(port, path, accept);
+        expect(reply.status, path).toBe(404);
+        expect(reply.text, path).toBe("Not found");
+        expect(reply.headers["content-encoding"], path).toBeUndefined();
+      }
+    }
+  });
+
+  it("keep a first visit to about a third of its size, brotli below gzip", async () => {
+    const port = await start({ appRoot: built });
+    const visit = async (accept?: string) => {
+      let bytes = 0;
+      for (const path of FIRST_VISIT) {
+        const reply = await get(port, `/${path}`, accept);
+        expect(reply.status, path).toBe(200);
+        bytes += reply.body.length;
+      }
+      return bytes;
+    };
+    const [plain, gzip, brotli] = [
+      await visit(),
+      await visit(OVER_LAN_HTTP),
+      await visit(OVER_HTTPS),
+    ];
+    expect(plain).toBe(FIRST_VISIT.reduce((sum, path) => sum + FILES[path]!.length, 0));
+    expect(gzip / plain).toBeLessThan(0.35);
+    expect(brotli).toBeLessThan(gzip);
   });
 });

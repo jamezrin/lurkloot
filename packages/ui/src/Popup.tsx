@@ -10,6 +10,8 @@ import {
   useState,
 } from "react";
 import { AnimatePresence } from "motion/react";
+import { createPollGuard } from "./pollGuard";
+import { createQuickPolls, engineWorkOf, type QuickPolls } from "./quickPolls";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
 import { useCampaignHistoryClock } from "./campaignHistoryClock";
@@ -146,7 +148,7 @@ import {
   withWatchlistPictures,
 } from "./viewModels";
 import { IconButton, cn, scrollIntoPanel } from "./primitives";
-import { ActivityLog } from "./activity";
+import { ActivityLog, diagnosticRowsInUse } from "./activity";
 import { ActivityHostSummary } from "./activitySummary";
 import {
   advanceActivityRequestScope,
@@ -157,7 +159,9 @@ import {
   createActivityMutationSequence,
   createActivityRequestScope,
   createActivityStream,
+  createDiagnosticStream,
   createDiagnosticsExportRequest,
+  holdActivityRows,
   isActivityRequestCurrent,
   isDiagnosticsExportCurrent,
   type ActivityRequestScope,
@@ -538,7 +542,7 @@ export function PopupFrame({
     hostCapabilities.extensionPreferences && Boolean(snapshot?.settings.diagnosticLogging);
   const [activityStream, setActivityStream] = useState<ActivityStream>(createActivityStream);
   const [activitySessions, setActivitySessions] = useState<FarmingSessionSummary[]>([]);
-  const [diagnosticStream, setDiagnosticStream] = useState<ActivityStream>(createActivityStream);
+  const [diagnosticStream, setDiagnosticStream] = useState<ActivityStream>(createDiagnosticStream);
   const [reportEvents, setReportEvents] = useState<ActivityHistoryRecord[]>([]);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [diagnosticSearchQuery, setDiagnosticSearchQuery] = useState("");
@@ -580,6 +584,13 @@ export function PopupFrame({
   >([]);
   const settingsSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const snapshotRequestGenerationRef = useRef(0);
+  // Follows every request for a snapshot, whatever it was sent for.
+  const [snapshotPoll] = useState(() => createPollGuard(adapter.readsAlwaysEnd === true));
+  // Orders the polls and the answers to actions. `shown` is the newest one on
+  // screen, and a poll sent before it is dropped.
+  const snapshotOrderRef = useRef({ sent: 0, shown: 0 });
+  // The looks after an action, while the popup polls at all.
+  const quickPollsRef = useRef<QuickPolls | undefined>(undefined);
   // The chosen account, for what comes back after another was chosen.
   const selectionRef = useRef(selection);
   // The account last shown of each platform. Showing another one makes a new
@@ -746,10 +757,14 @@ export function PopupFrame({
   function pollSnapshot(): void {
     const generation = snapshotRequestGenerationRef.current;
     const visits = accountVisitsRef.current;
-    void adapter.send<RuntimeSnapshot>({ type: "getSnapshot" }).then(
+    const order = snapshotOrderRef.current;
+    const sent = ++order.sent;
+    void snapshotPoll.follow(adapter.send<RuntimeSnapshot>({ type: "getSnapshot" })).then(
       (nextSnapshot) => {
         if (generation !== snapshotRequestGenerationRef.current) return;
+        if (sent < order.shown) return;
         if (!isForShownAccount(nextSnapshot, visits)) return;
+        order.shown = sent;
         if (settingsOutdatedRef.current) {
           // An account that cannot answer shows what it had before, and that is
           // what is outdated.
@@ -775,14 +790,30 @@ export function PopupFrame({
     );
   }
 
+  // Sends what the user asked for. Where the engine has the result only after the
+  // answer, or long before it (`engineWorkOf`), the popup looks for it between its
+  // polls. Not when another account came on screen meanwhile.
+  async function sendAction<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> {
+    const visits = accountVisitsRef.current;
+    const work = engineWorkOf(message);
+    const endLooks = work === "until" ? quickPollsRef.current?.start() : undefined;
+    const answer = await (shown ? adapter.send<T>(message, shown) : adapter.send<T>(message));
+    if (visits !== accountVisitsRef.current) return answer;
+    // A poll sent before this answer may lack what it says.
+    snapshotOrderRef.current.shown = ++snapshotOrderRef.current.sent;
+    endLooks?.();
+    if (work === "after") quickPollsRef.current?.start();
+    return answer;
+  }
+
   // Sends a message that changes something, for the accounts on screen. Where
   // the host names them, one may be gone by now, and the change fails; what there
   // is instead shows at once.
   async function sendChange<T>(message: RuntimeMessage): Promise<T> {
     const shown = snapshot?.accountKeys;
-    if (!shown) return adapter.send<T>(message);
+    if (!shown) return sendAction<T>(message);
     try {
-      return await adapter.send<T>(message, shown);
+      return await sendAction<T>(message, shown);
     } catch (error) {
       pollSnapshot();
       throw error;
@@ -828,10 +859,11 @@ export function PopupFrame({
     if (selection && !accountLoading) return;
 
     snapshotRequestGenerationRef.current += 1;
+    quickPollsRef.current?.stop();
     settingsOutdatedRef.current = true;
     setActivityStream(createActivityStream());
     setActivitySessions([]);
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
     setShowDiagnostics(false);
     setSettingsFocus(undefined);
     const known = adapter.knownSnapshot?.();
@@ -850,7 +882,7 @@ export function PopupFrame({
   useEffect(() => {
     const visits = accountVisitsRef.current;
     void Promise.all([
-      adapter.send<RuntimeSnapshot>({ type: "getSnapshot" }),
+      snapshotPoll.follow(adapter.send<RuntimeSnapshot>({ type: "getSnapshot" })),
       preview
         ? Promise.resolve({ [SELECTED_PLATFORM_KEY]: previewPlatform })
         : adapter.getStorage(SELECTED_PLATFORM_KEY),
@@ -876,19 +908,20 @@ export function PopupFrame({
     if (!activityOpen || !activityHistory || (preview && !touring) || clearingActivity) return;
     let cancelled = false;
     const requestScope = activityRequestScopeRef.current;
-    const refresh = () => {
-      if (
-        activityClearInFlightRef.current
-        || !isActivityRequestCurrent(requestScope, activityRequestScopeRef.current)
-      )
-        return;
+    // Of this scope alone: another account or a cleared history starts anew.
+    const eventsPoll = createPollGuard(adapter.readsAlwaysEnd === true);
+    const sessionsPoll = createPollGuard(adapter.readsAlwaysEnd === true);
+    const refreshEvents = () => {
       const refreshRequest = beginActivityMutation(activityMutationSequenceRef.current);
-      void sendRead<ActivityPage>({
-        type: "getActivity",
-        platform: requestScope.platform,
-        category: "activity",
-        limit: 80,
-      })
+      void eventsPoll
+        .follow(
+          sendRead<ActivityPage>({
+            type: "getActivity",
+            platform: requestScope.platform,
+            category: "activity",
+            limit: 80,
+          }),
+        )
         .then((page) => {
           if (!cancelled) {
             setActivityStream((current) =>
@@ -905,16 +938,30 @@ export function PopupFrame({
           }
         })
         .catch(() => undefined);
-      // The session summaries the Activity view groups its rows under.
-      void sendRead<ActivitySessionsPage>({
-        type: "getActivitySessions",
-        platform: requestScope.platform,
-      })
+    };
+    // The session summaries the Activity view groups its rows under.
+    const refreshSessions = () => {
+      void sessionsPoll
+        .follow(
+          sendRead<ActivitySessionsPage>({
+            type: "getActivitySessions",
+            platform: requestScope.platform,
+          }),
+        )
         .then((page) => {
           if (!cancelled && isActivityRequestCurrent(requestScope, activityRequestScopeRef.current))
             setActivitySessions((current) => structuralShareById(current, page?.sessions ?? []));
         })
         .catch(() => undefined);
+    };
+    const refresh = () => {
+      if (
+        activityClearInFlightRef.current
+        || !isActivityRequestCurrent(requestScope, activityRequestScopeRef.current)
+      )
+        return;
+      if (!eventsPoll.waiting()) refreshEvents();
+      if (!sessionsPoll.waiting()) refreshSessions();
     };
     refresh();
     const interval = setInterval(refresh, 5000);
@@ -941,7 +988,7 @@ export function PopupFrame({
     }
     setActivityStream(createActivityStream());
     setActivitySessions([]);
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
     setDiagnosticSearchQuery("");
     setShowDiagnostics(false);
     setClearActivityArmed(false);
@@ -951,7 +998,7 @@ export function PopupFrame({
   useEffect(() => {
     if (activityRequestScopeRef.current.query === trimmedDiagnosticSearchQuery) return;
     invalidateActivityRequests(platform, trimmedDiagnosticSearchQuery);
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
   }, [platform, trimmedDiagnosticSearchQuery]);
 
   useEffect(() => {
@@ -994,20 +1041,25 @@ export function PopupFrame({
       return;
     let cancelled = false;
     const requestScope = activityRequestScopeRef.current;
+    const diagnosticsPoll = createPollGuard(adapter.readsAlwaysEnd === true);
     const refresh = () => {
       if (
         activityClearInFlightRef.current
+        || diagnosticsPoll.waiting()
         || !isActivityRequestCurrent(requestScope, activityRequestScopeRef.current)
       )
         return;
       const refreshRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
-      void sendRead<ActivityPage>({
-        type: "getActivity",
-        platform: requestScope.platform,
-        category: "diagnostic",
-        query: requestScope.query || undefined,
-        limit: 80,
-      })
+      void diagnosticsPoll
+        .follow(
+          sendRead<ActivityPage>({
+            type: "getActivity",
+            platform: requestScope.platform,
+            category: "diagnostic",
+            query: requestScope.query || undefined,
+            limit: 80,
+          }),
+        )
         .then((page) => {
           if (!cancelled) {
             setDiagnosticStream((current) =>
@@ -1019,6 +1071,7 @@ export function PopupFrame({
                 activityRequestScopeRef.current,
                 diagnosticMutationSequenceRef.current,
                 refreshRequest,
+                diagnosticRowsInUse,
               ),
             );
           }
@@ -1076,6 +1129,7 @@ export function PopupFrame({
     if (showDiagnostics && diagnosticLogging && diagnosticStream.nextCursor) {
       const cursor = diagnosticStream.nextCursor;
       const pageRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
+      setDiagnosticStream(holdActivityRows);
       requests.push(
         sendRead<ActivityPage>({
           type: "getActivity",
@@ -1134,7 +1188,7 @@ export function PopupFrame({
         invalidateActivityRequests();
         setActivityStream(createActivityStream());
         setActivitySessions([]);
-        setDiagnosticStream(createActivityStream());
+        setDiagnosticStream(createDiagnosticStream());
         setDiagnosticSearchQuery("");
         invalidateActivityRequests(platform, "");
         setClearActivityArmed(false);
@@ -1164,8 +1218,20 @@ export function PopupFrame({
   // background scheduler ticks are reflected without needing a manual refresh.
   useEffect(() => {
     if (preview) return;
-    const interval = setInterval(pollSnapshot, 5000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (!snapshotPoll.waiting()) pollSnapshot();
+    }, 5000);
+    // The looks after an action are extra, so one is left out while the last
+    // request is awaited or nobody sees the popup.
+    const quickPolls = createQuickPolls(() => {
+      if (!snapshotPoll.pending() && document.visibilityState !== "hidden") pollSnapshot();
+    });
+    quickPollsRef.current = quickPolls;
+    return () => {
+      clearInterval(interval);
+      quickPolls.stop();
+      quickPollsRef.current = undefined;
+    };
   }, [adapter, preview]);
 
   function selectPlatform(nextPlatform: Platform): void {
@@ -1254,7 +1320,7 @@ export function PopupFrame({
     setClearActivityArmed(false);
     setClearActivityFailed(false);
     setDiagnosticSearchQuery("");
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
   }
 
   function handleShowDiagnosticsChange(nextShowDiagnostics: boolean): void {
@@ -1265,7 +1331,7 @@ export function PopupFrame({
         platform,
       );
       setDiagnosticSearchQuery("");
-      setDiagnosticStream(createActivityStream());
+      setDiagnosticStream(createDiagnosticStream());
     }
     setShowDiagnostics(nextShowDiagnostics);
   }
@@ -1356,7 +1422,7 @@ export function PopupFrame({
     // The check would run on the account that came since, not on this one.
     if (changed) return result;
     const generation = snapshotRequestGenerationRef.current;
-    void adapter.send<RuntimeSnapshot>({ type: "tickNow" }).then(
+    void sendAction<RuntimeSnapshot>({ type: "tickNow" }).then(
       (next) => {
         if (generation !== snapshotRequestGenerationRef.current) return;
         if (!isForShownAccount(next, visits)) return;
@@ -1399,17 +1465,15 @@ export function PopupFrame({
             tickAfterSavePlatforms: options?.tickAfterSavePlatforms,
             ...(perAccount ? { accountPlatform: platform } : {}),
           };
-          saved = await (madeFor
-            ? adapter.send<RuntimeSnapshot>(message, madeFor)
-            : adapter.send<RuntimeSnapshot>(message));
+          saved = await sendAction<RuntimeSnapshot>(message, madeFor);
         } catch (error) {
           failure = { error };
           // A failed save may still have stored the edit: the background saves
           // before it reschedules its jobs, and that can throw. Read back what
           // storage holds instead of guessing; if that fails too, the edit is
           // taken as not stored.
-          saved = await adapter
-            .send<RuntimeSnapshot>({ type: "getSnapshot" })
+          saved = await snapshotPoll
+            .follow(adapter.send<RuntimeSnapshot>({ type: "getSnapshot" }))
             .catch(() => undefined);
         }
         pendingSettingsEditsRef.current = pendingSettingsEditsRef.current.filter(
@@ -1558,7 +1622,7 @@ export function PopupFrame({
     const visits = accountVisitsRef.current;
     setRefreshing(true);
     try {
-      showAnswer(await adapter.send<RuntimeSnapshot>({ type: "tickNow" }), visits);
+      showAnswer(await sendAction<RuntimeSnapshot>({ type: "tickNow" }), visits);
     } catch (error) {
       console.error("Failed to refresh the schedule", error);
     } finally {
@@ -1596,7 +1660,7 @@ export function PopupFrame({
         invalidateActivityRequests("twitch");
         setActivityStream(createActivityStream());
         setActivitySessions([]);
-        setDiagnosticStream(createActivityStream());
+        setDiagnosticStream(createDiagnosticStream());
         setShowDiagnostics(false);
         setPlatform("twitch");
         setPendingChangelogVersion(undefined);
@@ -1947,6 +2011,7 @@ export function PopupFrame({
         username,
         watchlistStatusNow,
       ),
+      settings.platform[platform].enabled,
     ),
   );
   const screenshotWatchlist = watchlistShot

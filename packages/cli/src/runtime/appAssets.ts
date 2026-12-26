@@ -11,6 +11,11 @@ import { standaloneAppRoot } from "./standalone";
 // bundle next to dist/index.mjs, so the default root sits beside the bundle
 // that runs. The standalone executable has no bundle file of its own; its
 // archive puts app/ beside the executable (runtime/standalone.ts).
+//
+// The build also writes a brotli and a gzip copy beside each text file
+// (scripts/copyAppUi.mjs). A client that accepts one gets that copy, streamed
+// from disk like any other file; nothing is compressed per request or kept in
+// memory.
 
 const APP_INDEX = "index.html";
 
@@ -49,6 +54,35 @@ const CONTENT_TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
   ".webmanifest": "application/manifest+json",
 };
+
+// Content types the build compresses. Fonts and images are compressed already.
+const TEXT_TYPE = /^text\/|json|svg/;
+
+type ContentCoding = "br" | "gzip";
+
+// Smallest first, which is the order they win a tie in.
+const COMPRESSED_COPIES: Record<ContentCoding, string> = { br: ".br", gzip: ".gz" };
+
+/**
+ * The compressed copies a client takes, the one it prefers first (RFC 9110, 12.5.3). Empty when
+ * it prefers the plain file or sent no header. The plain file is also the last resort for a
+ * client that refuses it (`identity;q=0`) and takes no copy, rather than a 406.
+ */
+export function acceptedCodings(header: string | undefined): ContentCoding[] {
+  const weights = new Map<string, number>();
+  for (const entry of (header ?? "").toLowerCase().replace(/\s/g, "").split(",")) {
+    const [coding = "", ...parameters] = entry.split(";");
+    const quality = parameters.find((parameter) => parameter.startsWith("q="));
+    const weight = quality === undefined ? 1 : Number(quality.slice(2));
+    // A weight that makes no sense (NaN included) refuses the coding.
+    weights.set(coding, weight >= 0 && weight <= 1 ? weight : 0);
+  }
+  const weightOf = (coding: ContentCoding) => weights.get(coding) ?? weights.get("*") ?? 0;
+  const plain = weights.get("identity") ?? 0;
+  return (Object.keys(COMPRESSED_COPIES) as ContentCoding[])
+    .filter((coding) => weightOf(coding) > 0 && weightOf(coding) >= plain)
+    .sort((a, b) => weightOf(b) - weightOf(a));
+}
 
 // The page talks to its own origin only. Drop artwork and avatars come from
 // Twitch's and Kick's CDNs, hence https: images. React sets style attributes,
@@ -112,6 +146,8 @@ export async function resolveAppAsset(root: string, pathname: string): Promise<A
   if (candidate !== base && !candidate.startsWith(base + sep)) return { kind: "not_found" };
 
   const extension = extname(candidate).toLowerCase();
+  // The compressed copies are a way to send a file, not files of their own.
+  if (Object.values(COMPRESSED_COPIES).includes(extension)) return { kind: "not_found" };
   try {
     const info = await stat(candidate);
     if (info.isFile()) {
@@ -140,6 +176,24 @@ function sendText(response: ServerResponse, status: number, text: string, head: 
   response.end(head ? undefined : text);
 }
 
+// The compressed copy to send this client, or undefined for the plain file: it
+// takes none, or the build wrote none.
+async function compressedCopy(
+  path: string,
+  acceptEncoding: string | undefined,
+): Promise<{ path: string; size: number; coding: ContentCoding } | undefined> {
+  for (const coding of acceptedCodings(acceptEncoding)) {
+    const copy = path + COMPRESSED_COPIES[coding];
+    try {
+      const info = await stat(copy);
+      if (info.isFile()) return { path: copy, size: info.size, coding };
+    } catch {
+      // Not written: the next one, or the plain file.
+    }
+  }
+  return undefined;
+}
+
 // Answers a GET or HEAD for the app's files. Other methods get a 405: the
 // app's paths take no writes.
 export async function serveAppAsset(
@@ -158,11 +212,18 @@ export async function serveAppAsset(
   if (asset.kind === "bad_request") return sendText(response, 400, "Bad request", head);
   if (asset.kind === "not_found" || !existsSync(asset.path))
     return sendText(response, 404, "Not found", head);
-  const info = await stat(asset.path);
+  const text = TEXT_TYPE.test(asset.contentType);
+  const copy = text
+    ? await compressedCopy(asset.path, request.headers["accept-encoding"])
+    : undefined;
+  const size = copy?.size ?? (await stat(asset.path)).size;
   response.writeHead(200, {
     ...APP_HEADERS,
     "content-type": asset.contentType,
-    "content-length": String(info.size),
+    "content-length": String(size),
+    ...(copy ? { "content-encoding": copy.coding } : {}),
+    // On the plain answer too, or a shared cache would hand it to everyone.
+    ...(text ? { vary: "Accept-Encoding" } : {}),
     // The page itself always revalidates, so a new CLI's bundle is picked up.
     "cache-control": asset.immutable ? "public, max-age=31536000, immutable" : "no-cache",
   });
@@ -173,7 +234,7 @@ export async function serveAppAsset(
   // pipeline destroys the file stream however the response ends, so a client
   // that goes away mid-download does not leave its descriptor open.
   try {
-    await pipeline(createReadStream(asset.path), response);
+    await pipeline(createReadStream(copy?.path ?? asset.path), response);
   } catch (error) {
     // The client went away: nothing to answer, nothing to report.
     if ((error as NodeJS.ErrnoException).code === "ERR_STREAM_PREMATURE_CLOSE") return;
