@@ -456,6 +456,28 @@ describe("a StreamInfo batch Twitch answers in part", () => {
     expect(twitch.singles).toHaveLength(10);
   });
 
+  it("does not count an optional read in which every entry fails", async () => {
+    const twitch = fakeTwitch();
+    twitch.live.add("c-0");
+    const adapter = twitch.adapter();
+    twitch.failBatch = (names) => names.map(() => refusedEntry);
+    // The Watchlist and followed channels: two batches in a row.
+    const known = await adapter.prepareKnownChannelChecks(candidates(logins("k", 40)));
+    expect(known.streams.observations).toEqual([]);
+    twitch.forget();
+    twitch.failBatch = undefined;
+
+    const names = logins("c", 3);
+    const { channel } = await adapter.selectCandidateChannel(
+      candidates(names),
+      campaign("c", names),
+    );
+
+    expect(channel?.username).toBe("c-0");
+    expect(twitch.batches).toEqual([names]);
+    expect(twitch.events.filter(({ level }) => level === "warn")).toEqual([]);
+  });
+
   it("asks once more without the language when that field fails every entry", async () => {
     const twitch = fakeTwitch();
     twitch.live.add("a-9");

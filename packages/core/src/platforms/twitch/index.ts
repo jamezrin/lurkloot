@@ -3892,12 +3892,13 @@ export class TwitchAdapter implements PlatformAdapter {
     );
     // One channel left unanswered may be the channel's fault. All of them is not.
     const answered = !entries.every(failedStreamEntry);
-    if (!answered && candidates.length > 1)
+    // An optional read just leaves them out.
+    if (!probe && !answered && candidates.length > 1)
       failure ??= { message: "it answered for none of the channels" };
     // The request failed, not its channels: asking for each of them again would
     // answer a refusal with twenty times the requests. A rate limit is not even
     // retried once, and for a single channel its check alone is the retry.
-    if (!probe && !retried && candidates.length > 1 && failure && failure.status !== 429)
+    if (!retried && candidates.length > 1 && failure && failure.status !== 429)
       return this.batchStreamInfoChunk(candidates, campaign, signal, probe, true);
     if (failure) {
       if (this.streamBatches.unanswered(failure.status))
