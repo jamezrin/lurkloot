@@ -151,7 +151,7 @@ a stream that ended or changed game with no push about it until the no-progress
 rotation, about five minutes. So a watched channel the directory does not name
 has its stream read once per refresh (`readStreams` in
 `collectDiscoverySnapshot`). It needs no request when the known-channel pool has
-already read it.
+already asked for it, answered or not, and the pool does not ask for it again.
 
 - **Another game** ends the watch at once, as in any stream check.
 - **No stream** ends it at the second refresh in a row (`offlineConfirmed`),
@@ -162,7 +162,7 @@ already read it.
   Watchlist channel or a live follow keeps `offlineRetryLimit`: it is preferred
   again as soon as it reads live, so leaving it wrongly costs two moves.
 - **No answer** changes nothing. The read is best effort, like the pool's: no
-  single retry, no page read, and none at all after the pool met a 429. The
+  single retry and no page read. A 429 on either ends both for the refresh. The
   session counts as live, also right after a refresh that found no stream, so a
   refusal never adds to the row. It ends the row instead: two wrong answers with
   an outage between them could be hours apart. The no-progress rotation remains.

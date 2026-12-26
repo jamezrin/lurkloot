@@ -65,6 +65,8 @@ type Stream = { category: string } | null;
 
 interface World {
   listing: string[];
+  // What another game's listing names, by its slug.
+  others?: Record<string, string[]>;
   streams: Record<string, Stream>;
   // Answers a stream batch in place of the streams above.
   batch?: (logins: string[]) => unknown;
@@ -81,7 +83,7 @@ function twitchWorld(world: World, discoveryState = new TwitchDiscoveryState()) 
         pages.push(url);
         return { html: "" };
       }
-      type Request = { operationName: string; variables: { channel: string } };
+      type Request = { operationName: string; variables: { channel: string; slug?: string } };
       const body = JSON.parse(String(init?.body)) as Request | Request[];
       const requests = Array.isArray(body) ? body : [body];
       const logins = requests
@@ -93,7 +95,8 @@ function twitchWorld(world: World, discoveryState = new TwitchDiscoveryState()) 
       }
       const answers = requests.map(({ operationName, variables }) => {
         if (operationName === "DirectoryPage_Game") {
-          const edges = world.listing.map((login) => ({
+          const listing = world.others?.[variables.slug ?? ""] ?? world.listing;
+          const edges = listing.map((login) => ({
             node: {
               id: `${login}-stream`,
               viewersCount: 5_000,
@@ -122,10 +125,17 @@ function twitchWorld(world: World, discoveryState = new TwitchDiscoveryState()) 
 async function refresh(
   adapter: Parameters<typeof collectDiscoverySnapshot>[0],
   session: WatchSession,
-  { drops = campaign(session.platform), watchlist = [] as string[], offlineRetryLimit = 3 } = {},
+  {
+    drops = campaign(session.platform),
+    later = [] as DropCampaign[],
+    watchlist = [] as string[],
+    followed = [] as string[],
+    offlineRetryLimit = 3,
+  } = {},
 ) {
   const { platform } = session;
-  vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue([drops]);
+  vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue([drops, ...later]);
+  vi.spyOn(adapter, "listFollowedChannels").mockResolvedValue(followed);
   const settings = mergeSettings(undefined);
   settings.platform[platform].watchlistChannels = watchlist;
   settings.offlineRetryLimit = offlineRetryLimit;
@@ -134,7 +144,7 @@ async function refresh(
     username,
     url: `https://www.twitch.tv/${username}`,
   }));
-  const known = watchlist.length > 0;
+  const known = watchlist.length + followed.length > 0;
   const lane = new DiscoverySnapshotLane(platform, ({ signal }) =>
     collectDiscoverySnapshot(adapter, session, signal, Date.now, known, idle, undefined, settings),
   );
@@ -357,6 +367,68 @@ describe("a watched Twitch channel the game's listing does not name", () => {
 
     expect(retention).toMatchObject({ keep: true, offlineChecks: 0 });
     expect(batches.flat()).not.toContain("small");
+  });
+
+  it("is not asked for again when the known channels' read of it failed", async () => {
+    let asked = 0;
+    const { adapter, batches } = twitchWorld({
+      listing: ["busy"],
+      streams: {},
+      batch: (logins) => {
+        asked += 1;
+        if (asked === 1) throw refused(503);
+        return logins.map((login) => ({ data: { user: { id: `${login}-id`, stream: null } } }));
+      },
+    });
+    const session = { ...watching("twitch", { live: false }), offlineChecks: 1 };
+
+    const { retention } = await refresh(adapter, session, { followed: ["small", "friend"] });
+
+    // No answer is no reading, so the count starts over.
+    expect(retention).toMatchObject({ keep: true, offlineChecks: 0 });
+    expect(batches).toEqual([["small", "friend"]]);
+  });
+
+  describe("with a campaign of another game after its own", () => {
+    const later = [
+      campaign("twitch", { id: "later", categoryId: "14", gameName: "Other", slug: "other" }),
+    ];
+
+    it("ends the optional reads of the refresh when it is rate limited", async () => {
+      const { adapter, batches } = twitchWorld({
+        // The friend is in its own game's listing, and not in the other's.
+        listing: ["busy", "friend"],
+        others: { other: ["elsewhere"] },
+        streams: {},
+        batch: () => {
+          throw refused(429);
+        },
+      });
+
+      const { retention } = await refresh(adapter, watching("twitch"), {
+        later,
+        followed: ["small", "friend"],
+      });
+
+      expect(retention).toMatchObject({ keep: true, offlineChecks: 0 });
+      expect(batches).toEqual([["small"]]);
+    });
+
+    it("is asked for once when the user knows it", async () => {
+      const { adapter, batches } = twitchWorld({
+        listing: ["busy"],
+        others: { other: ["elsewhere"] },
+        streams: { small: LIVE },
+      });
+
+      const { retention } = await refresh(adapter, watching("twitch"), {
+        later,
+        followed: ["small"],
+      });
+
+      expect(retention).toMatchObject({ keep: true, offlineChecks: 0 });
+      expect(batches).toEqual([["small"]]);
+    });
   });
 });
 

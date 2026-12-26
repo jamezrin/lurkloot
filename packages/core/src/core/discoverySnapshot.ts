@@ -205,13 +205,21 @@ export async function collectDiscoverySnapshot(
   const checkedLogins = new Set<string>();
   let knownChecks: KnownChannelChecks | undefined;
   const precheckedStreams = new Map<string, ChannelCheck>();
+  // The logins a stream pass asked about, answered or not: none is asked twice
+  // in a refresh. A rate limit on any pass ends the optional ones.
+  const attemptedStreams = new Set<string>();
+  const streamPasses: KnownChannelChecks[] = [];
+  const turnedAway = () => streamPasses.some(({ rateLimited }) => rateLimited);
   // A best-effort stream pass. It counts the logins it attempted, failed ones
   // included, so reusing its evidence adds no unique checks.
   const readStreams = async (candidates: ChannelCandidate[]) => {
     const checks = await adapter.prepareKnownChannelChecks?.(candidates, { signal });
     if (!checks) return undefined;
-    for (const { username } of candidates.slice(0, checks.streams.checked))
+    streamPasses.push(checks);
+    for (const { username } of candidates.slice(0, checks.streams.checked)) {
       checkedLogins.add(username.toLowerCase());
+      attemptedStreams.add(username.toLowerCase());
+    }
     for (const check of recordSelection(checks.streams))
       precheckedStreams.set(check.candidate.username.toLowerCase(), check);
     return checks;
@@ -493,8 +501,12 @@ export async function collectDiscoverySnapshot(
         });
       }
     } else if (adapter.selectCandidateChannel) {
-      if (knownOnly.length && !knownChecks) {
-        knownChecks = await readStreams([...knownChannels.values()]);
+      if (knownOnly.length && !knownChecks && !turnedAway()) {
+        knownChecks = await readStreams(
+          [...knownChannels].flatMap(([login, candidate]) =>
+            attemptedStreams.has(login) ? [] : [candidate],
+          ),
+        );
       }
       if (knownChecks && knownOnly.length) {
         const streams = knownOnly.flatMap(([login]) => precheckedStreams.get(login) ?? []);
@@ -515,8 +527,7 @@ export async function collectDiscoverySnapshot(
         && listed.has(login)
         && !listedCandidates.some(({ username }) => username.toLowerCase() === login)
       ) {
-        if (!precheckedStreams.has(login) && !knownChecks?.rateLimited)
-          await readStreams([watched]);
+        if (!attemptedStreams.has(login) && !turnedAway()) await readStreams([watched]);
         const check = precheckedStreams.get(login);
         // No answer is no reading. The session still counts as live, also after a
         // refresh that found no stream, or the adapter would ask again and take a
