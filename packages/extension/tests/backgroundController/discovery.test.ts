@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveCompatibility } from "@lurkloot/core";
+import { DIAGNOSTIC_MESSAGE_LIMIT } from "@lurkloot/shared/diagnostics";
 import type { DropCampaign, SchedulerState } from "@lurkloot/shared/models";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { DEFAULT_STATE } from "../../src/core/storage";
@@ -95,6 +96,63 @@ describe("background controller", () => {
     expect(diagnostic?.message).toContain("skipped before channel work=1");
     expect(diagnostic?.message).toContain("unique channel checks=1");
     expect(env.state.campaigns.kick).toHaveLength(2);
+  });
+
+  it("names every farmable campaign without a channel to watch, in lines short enough to keep", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const env = harness();
+    const names = Array.from({ length: 12 }, (_, index) => `Campaign ${index} ${"x".repeat(80)}`);
+    vi.mocked(env.kick.refreshCampaigns).mockResolvedValue([
+      campaign("kick"),
+      { ...campaign("kick"), id: "expired", name: "Expired campaign", status: "expired" },
+      ...names.map((name, index) => ({ ...campaign("kick"), id: `id-${index}`, name })),
+    ]);
+    let back = "";
+    env.kick.checkChannels = async (requests) => ({
+      checks: requests.map(({ channel: candidate, campaign: checked }) => ({
+        candidate,
+        // Live, but in another category for the campaigns with an odd number.
+        live: !/^id-\d*[02468]$/.test(checked?.id ?? ""),
+        categoryMatches: [campaign("kick").id, back].includes(checked?.id ?? ""),
+      })),
+      uniqueChannelChecks: 1,
+    });
+    const refresh = async () => {
+      env.reportEvents.mockClear();
+      await env.controller.tick(["kick"]);
+      const messages = allDiagnostics(env).map(({ message }) => message);
+      return {
+        total: messages.find((message) => message.startsWith("Discovery refresh finished")),
+        lines: messages.filter((message) => message.startsWith("No channel to watch for ")),
+      };
+    };
+
+    const { total, lines } = await refresh();
+    expect(total).toContain("without a channel=12");
+    expect(lines).toHaveLength(2);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(DIAGNOSTIC_MESSAGE_LIMIT);
+    const listed = lines.flatMap((line) =>
+      line.slice("No channel to watch for ".length).split("; "),
+    );
+    expect(listed).toEqual(
+      names.map((name, index) => `${name} (id-${index}, ${index % 2} of 1 channels live)`),
+    );
+
+    // An hour of refreshes with the same campaigns repeats the list six times.
+    let repeated = 0;
+    for (let minute = 0; minute < 60; minute += 1) {
+      vi.setSystemTime(Date.now() + 60_000);
+      const next = await refresh();
+      expect(next.total).toContain("without a channel=12");
+      if (next.lines.length > 0) repeated += 1;
+    }
+    expect(repeated).toBe(6);
+
+    back = "id-1";
+    vi.setSystemTime(Date.now() + 60_000);
+    const changed = await refresh();
+    expect(changed.total).toContain("without a channel=11");
+    expect(changed.lines.join()).not.toContain("(id-1,");
   });
 
   it("labels unavailable discovery counters after failure instead of reporting zero work", async () => {

@@ -295,6 +295,16 @@ rather than reporting zero work. The attribution fields contain only counts;
 strict missing-evidence failures use fixed messages. Both extension and CLI run
 this collector and the same Kick adapter.
 
+One count is the farmable campaigns left without a channel to watch. "No channel to
+watch for" lines name them with their live and checked channels, when the set changes
+and every ten minutes, so that the CLI's 500 diagnostics always hold it. The set last
+written lives in `createDiscovery`, one per platform, and starts empty with the engine.
+Nothing else is written per campaign and refresh, which used to be nine tenths of the
+stored log: a Twitch channel selection has its own line, without the counters that are
+zero, only when it took two seconds, rejected a channel or had to check its pick again.
+AvailableDrops answers that list the campaign share one line per request; every other
+answer has its own.
+
 Failed followed-channel lookups on either platform remain best effort and cache
 an empty list for the existing five-minute window. The followed-list cache in
 each platform's discovery state also records whether it has warned for the
