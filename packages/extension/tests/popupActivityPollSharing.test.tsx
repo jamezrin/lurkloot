@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
+import { decodeActivityCursor } from "@lurkloot/shared/activityHistory";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import type {
@@ -16,6 +17,7 @@ import { ActivityLog } from "../../ui/src/activity";
 import {
   applyActivityPage,
   createActivityStream,
+  DIAGNOSTIC_POLLED_ROW_LIMIT,
   type ActivityStream,
 } from "../../ui/src/activity.logic";
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
@@ -247,6 +249,90 @@ describe("activity rows", () => {
 // The Activity view polls its rows, its sessions and (when shown) the
 // diagnostics every five seconds, and every answer is a fresh object graph
 // from message passing. An unchanged poll must not re-render the popup.
+// The real popup on Activity > Diagnostics, with 400 new rows in every poll and
+// the list at its limit.
+async function openFullDiagnostics() {
+  const document = stubDom();
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+    window.setTimeout(() => callback(Date.now()), 0),
+  );
+  vi.stubGlobal("cancelAnimationFrame", (handle: number) => window.clearTimeout(handle));
+  vi.stubGlobal("getComputedStyle", () => ({ direction: "ltr", columnGap: "0" }));
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+
+  const demo = createDemoPopupAdapter();
+  let written = 0;
+  const newRows = () =>
+    Array.from({ length: 400 }, () => {
+      const at = new Date(Date.parse("2026-08-01T12:00:00.000Z") + written * 1_000).toISOString();
+      const id = `${at}-${written++}`;
+      return { id, at, category: "diagnostic", level: "info", platform: "twitch", message: id };
+    }).reverse() as ActivityHistoryRecord[];
+  const cursors: Array<string | undefined> = [];
+  // Set to keep the answers to "Load more" back until it is called.
+  const pages: { hold: boolean; answer?: () => void } = { hold: false };
+  const adapter: PopupAdapter = {
+    ...demo,
+    getStorage: async () => ({ "popup:selectedPlatform": "twitch" }),
+    send: async <T,>(message: RuntimeMessage): Promise<T> => {
+      if (message.type === "getActivity" && message.category === "diagnostic") {
+        cursors.push(message.cursor);
+        if (message.cursor && pages.hold)
+          await new Promise<void>((resolve) => {
+            pages.answer = resolve;
+          });
+        return { events: message.cursor ? [] : newRows() } as T;
+      }
+      if (message.type === "getActivity") return { events: [] } as T;
+      if (message.type === "getActivitySessions") return { sessions: [] } as T;
+      const reply = structuredClone(await demo.send<RuntimeSnapshot>(message));
+      if (message.type === "getSnapshot") reply.settings.diagnosticLogging = true;
+      return reply as T;
+    },
+  };
+  const container = document.getElementById("app")!;
+  // Where the list's rows are: 30 pixels each, from `reader.listTop` down.
+  const reader: { listTop: number; selected?: string } = { listTop: 0 };
+  vi.stubGlobal("innerHeight", 600);
+  Object.defineProperty(document.defaultView!.HTMLElement.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value(this: HTMLElement) {
+      const index = [...(this.parentElement?.children ?? [])].indexOf(this);
+      return { top: reader.listTop + index * 30, bottom: reader.listTop + index * 30 + 30 };
+    },
+  });
+  document.getSelection = (() => ({
+    isCollapsed: reader.selected === undefined,
+    containsNode: (node: HTMLElement) => node.dataset.diagnosticRow === reader.selected,
+  })) as unknown as typeof document.getSelection;
+  await act(async () => {
+    root = createRoot(container);
+    root.render(<Popup adapter={adapter} />);
+  });
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+  const click = async (selector: string) => {
+    const button = container.querySelector<HTMLButtonElement>(selector);
+    if (!button) throw new Error(`Missing ${selector}`);
+    await act(async () => button.click());
+    await settle();
+  };
+  await settle();
+  await click('button[data-view="activity"]');
+  await click('[data-activity-view-tab="diagnostics"]');
+
+  const rows = () => [...container.querySelectorAll('[data-tour="activity-list"] li')];
+  const poll = () =>
+    act(async () => {
+      vi.advanceTimersByTime(5000);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  while (rows().length < DIAGNOSTIC_POLLED_ROW_LIMIT) await poll();
+  return { container, rows, poll, settle, cursors, pages, reader };
+}
+
 describe("popup activity poll", () => {
   it("does not re-render for unchanged activity and diagnostics polls", async () => {
     const document = stubDom();
@@ -371,4 +457,66 @@ describe("popup activity poll", () => {
     expect(commits).toBeGreaterThan(settledCommits);
     expect(container.textContent).toContain("a new diagnostic");
   });
+
+  it("bounds a Diagnostics list left open and loads on from its last row", async () => {
+    const { container, rows, poll, settle, cursors, pages } = await openFullDiagnostics();
+    for (let index = 0; index < 3; index += 1) {
+      await poll();
+      expect(rows()).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT);
+    }
+
+    const more = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("Load more"),
+    );
+    if (!more) throw new Error("Missing Load more");
+    // A poll that answers before the older page does leaves the rows that were
+    // there at the click, although that page then comes too late to be used.
+    const lastRow = rows().at(-1)?.textContent;
+    pages.hold = true;
+    await act(async () => more.click());
+    await poll();
+    expect(rows()).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT + 400);
+    expect(rows().at(-1)?.textContent).toBe(lastRow);
+    pages.hold = false;
+    await act(async () => pages.answer?.());
+    await settle();
+
+    await act(async () => more.click());
+    await settle();
+    const [, lastId] = decodeActivityCursor(cursors.filter(Boolean).at(-1)!);
+    expect(lastRow).toContain(lastId);
+    expect(rows().at(-1)?.textContent).toBe(lastRow);
+  }, 30_000);
+
+  it("drops Diagnostics rows that are far from the screen", async () => {
+    const { rows, poll, reader } = await openFullDiagnostics();
+    // 400 rows leave, and the first of them is just over a screen below the visible part.
+    reader.listTop = 1_230 - (DIAGNOSTIC_POLLED_ROW_LIMIT - 400) * 30;
+    const before = rows().at(-1)?.textContent;
+    await poll();
+    expect(rows()).toHaveLength(DIAGNOSTIC_POLLED_ROW_LIMIT);
+    expect(rows().at(-1)?.textContent).not.toBe(before);
+  }, 30_000);
+
+  it.each(["within a screen of the visible part", "in a text selection"])(
+    "keeps Diagnostics rows that are %s, and stays bounded",
+    async (where) => {
+      const { rows, poll, reader } = await openFullDiagnostics();
+      const last = () => rows().at(-1)?.textContent;
+      const before = last();
+      for (let index = 0; index < 8; index += 1) {
+        if (where === "in a text selection")
+          reader.selected = rows().at(-1)?.getAttribute("data-diagnostic-row") ?? undefined;
+        else reader.listTop = 1_100 - rows().length * 30;
+        await poll();
+        expect(last()).toBe(before);
+      }
+      // What was there, one more limit of polled rows, and the line at the gap.
+      expect(rows()).toHaveLength(2 * DIAGNOSTIC_POLLED_ROW_LIMIT + 400 + 1);
+      expect(
+        rows().filter((row) => row.textContent?.includes("Entries are missing here")),
+      ).toHaveLength(1);
+    },
+    30_000,
+  );
 });
