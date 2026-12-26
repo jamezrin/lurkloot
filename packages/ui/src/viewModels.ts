@@ -612,6 +612,8 @@ export function streamerItemFromFallback(
   // The login of the channel watched beside the session's, if there is one.
   alsoWatched?: string,
   points?: ChannelPointsBalanceView,
+  // Whether the platform is on. While it is off nobody asks about its channels.
+  platformOn = true,
 ): StreamerItem {
   const channel = session.channel;
   const entry = watchlistStatus?.channels[username.trim().toLowerCase()];
@@ -643,11 +645,14 @@ export function streamerItemFromFallback(
   // off, and the last answer must not stay up as if it were current.
   const status = freshWatchlistStatus(entry, now);
   if (!status?.live) {
+    // A channel nobody has asked about yet may well be live, so it is not called
+    // offline: it is being checked, or with the platform off, nothing is said.
+    const unread = platformOn ? t("automationChecking") : undefined;
     return {
       id: username,
       name: status?.displayName ?? username,
       live: false,
-      subtitle: t("watchlistChannel"),
+      subtitle: entry ? t("watchlistChannel") : unread,
       ...kept,
     };
   }

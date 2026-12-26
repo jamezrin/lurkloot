@@ -43,7 +43,8 @@ const LEGACY_WARNING =
   "settings.enabledLogLevels is deprecated and ignored; use --log debug|info|warn|error";
 
 beforeAll(() => {
-  execFileSync("pnpm", ["build"], { cwd: CLI_PACKAGE_DIR, stdio: "pipe" });
+  // The bundle alone: nothing here uses the app UI or CycleTLS that a full build adds.
+  execFileSync("pnpm", ["build:bundle"], { cwd: CLI_PACKAGE_DIR, stdio: "pipe" });
 });
 
 function cliEnv(overrides?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {

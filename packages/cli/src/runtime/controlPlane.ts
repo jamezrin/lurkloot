@@ -6,11 +6,17 @@ import {
   type ServerResponse,
 } from "node:http";
 import { isIP, isIPv4, isIPv6, type AddressInfo } from "node:net";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import { InvalidActivityCursorError } from "@lurkloot/shared/activityHistory";
 import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
-import type { ControlPlaneErrorBody, ControlPlaneErrorCode } from "@lurkloot/shared/controlPlane";
+import type {
+  ControlPlaneErrorBody,
+  ControlPlaneErrorCode,
+  SnapshotTagHeader,
+} from "@lurkloot/shared/controlPlane";
 import { errorMessage } from "@lurkloot/shared/errors";
 import {
   isNotificationChannelId,
@@ -41,6 +47,15 @@ export const DEFAULT_SERVE_PORT = 8420;
 // A token guarding a non-loopback bind must not be guessable.
 const MIN_SERVE_TOKEN_LENGTH = 16;
 const MAX_REQUEST_BODY_BYTES = 64 * 1024;
+
+export const SNAPSHOT_TAG_HEADER: SnapshotTagHeader = "x-lurkloot-snapshot-tag";
+// About one network packet: compressing less than that saves none.
+const MIN_COMPRESSED_BYTES = 1400;
+// Level 6 makes a snapshot a tenth smaller for almost three times the CPU time,
+// which a Raspberry Pi notices more than the network does.
+const GZIP_LEVEL = 1;
+// On the thread pool, so a large snapshot does not hold up the event loop.
+const compress = promisify(gzip);
 
 interface MessageTraits {
   // Names a platform, which must be twitch or kick.
@@ -201,10 +216,21 @@ export function resolveServeBinding(input: {
 export interface ControlPlaneRoute {
   method: "GET" | "POST" | "DELETE";
   path: string;
-  handle(
-    body: unknown,
-    params: Readonly<Record<string, string>>,
-  ): Promise<{ status?: number; body: unknown }>;
+  // Its answers may be compressed. The size of a compressed answer tells who can
+  // see the traffic whether two parts of it are alike, so only a route that
+  // never puts a secret beside something a request or a stranger chose has it.
+  // No sign-in route does. A snapshot goes out without the secrets in its
+  // settings (withoutNotificationSecrets).
+  compressed?: true;
+  handle(body: unknown, params: Readonly<Record<string, string>>): Promise<ControlPlaneAnswer>;
+}
+
+interface ControlPlaneAnswer {
+  status?: number;
+  body: unknown;
+  // The client may hold this very answer already: it gets a tag, and an empty
+  // 204 for the client that sends that tag (SNAPSHOT_TAG_HEADER).
+  tagged?: true;
 }
 
 export interface ControlPlaneOptions extends ServeBinding {
@@ -281,8 +307,8 @@ function settingsStoreRequestError(error: CliSettingsStoreError): RequestError {
   }
 }
 
-function digest(value: string): Buffer {
-  return createHash("sha256").update(value, "utf8").digest();
+function digest(value: string | Buffer): Buffer {
+  return createHash("sha256").update(value).digest();
 }
 
 // Constant-time: both sides are hashed to equal-length digests first.
@@ -338,15 +364,62 @@ function sendJson(
   body: unknown,
   headers: Record<string, string> = {},
 ): void {
-  const text = JSON.stringify(body);
+  sendBytes(response, status, Buffer.from(JSON.stringify(body)), headers);
+}
+
+function sendBytes(
+  response: ServerResponse,
+  status: number,
+  bytes: Buffer,
+  headers: Record<string, string>,
+): void {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    "content-length": String(Buffer.byteLength(text)),
+    "content-length": String(bytes.length),
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
     ...headers,
   });
-  response.end(text);
+  response.end(bytes);
+}
+
+function acceptsGzip(header: string | string[] | undefined): boolean {
+  return String(header ?? "")
+    .split(",")
+    .some((coding) => /^\s*gzip\s*(;|$)/i.test(coding) && !/;\s*q=0(\.0*)?\s*$/i.test(coding));
+}
+
+// A route's answer. The tag is a hash of the very bytes that would be sent, so a
+// client is told that nothing changed only when it holds those bytes.
+async function sendAnswer(
+  request: IncomingMessage,
+  response: ServerResponse,
+  { compressed }: ControlPlaneRoute,
+  { status = 200, body, tagged }: ControlPlaneAnswer,
+): Promise<void> {
+  const bytes = Buffer.from(JSON.stringify(body));
+  const headers: Record<string, string> = {};
+  if (tagged) {
+    const tag = digest(bytes).toString("base64url");
+    headers[SNAPSHOT_TAG_HEADER] = tag;
+    if (request.headers[SNAPSHOT_TAG_HEADER] === tag) {
+      response.writeHead(204, {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        ...headers,
+      });
+      response.end();
+      return;
+    }
+  }
+  if (!compressed) return sendBytes(response, status, bytes, headers);
+  headers.vary = "accept-encoding";
+  if (bytes.length < MIN_COMPRESSED_BYTES || !acceptsGzip(request.headers["accept-encoding"]))
+    return sendBytes(response, status, bytes, headers);
+  sendBytes(response, status, await compress(bytes, { level: GZIP_LEVEL }), {
+    ...headers,
+    "content-encoding": "gzip",
+  });
 }
 
 function sendError(response: ServerResponse, error: RequestError): void {
@@ -791,8 +864,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
     const { candidate, params } = match;
     const body =
       candidate.method === "POST" ? await readJsonBody(request, maxBodyBytes) : undefined;
-    const result = await candidate.handle(body, params);
-    sendJson(response, result.status ?? 200, result.body);
+    await sendAnswer(request, response, candidate, await candidate.handle(body, params));
   };
 
   const server = createServer((request, response) => {

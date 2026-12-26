@@ -167,6 +167,8 @@ export type WatcherPlan =
         readonly generation: number;
         readonly contextKey: string;
         readonly cadence: TablessHeartbeatCadence;
+        // No stored cadence matched it: a new watch, not a restored one.
+        readonly newWatch: boolean;
       };
     };
 

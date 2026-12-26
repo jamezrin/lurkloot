@@ -43,7 +43,11 @@ const PANEL_ID = "lurkloot-panel";
 // The background upgrades the stored document on its first load. A migration
 // that renames either key has to update these reads.
 const SETTINGS_KEY = "settings";
+// Both parts of the scheduler state that name the managed tabs
+// (schedulerStateLayout.ts). The live one is small. It is missing until the first
+// save after an update, and for a state too large to split.
 const STATE_KEY = "schedulerState";
+const LIVE_STATE_KEY = "schedulerState:live";
 const UI_STATE_KEY = "inPagePanelUi";
 
 // The panel document renders <Popup>, whose root is 600px tall and 720px wide
@@ -228,19 +232,22 @@ async function start(): Promise<void> {
       fitPanel();
       clampIntoViewport();
     }
-    if (!(SETTINGS_KEY in changes || STATE_KEY in changes)) return;
+    const state = (changes[LIVE_STATE_KEY]?.newValue ?? changes[STATE_KEY]?.newValue) as
+      | Partial<SchedulerState>
+      | undefined;
+    if (!(SETTINGS_KEY in changes || state)) return;
     if (SETTINGS_KEY in changes)
       show =
         (changes[SETTINGS_KEY].newValue as Partial<ExtensionSettings> | undefined)?.showInPagePanel
         === true;
-    if (STATE_KEY in changes)
-      managed = isManagedTab(changes[STATE_KEY].newValue as Partial<SchedulerState> | undefined);
+    if (state) managed = isManagedTab(state);
     update();
   });
-  const stored = await browser.storage.local.get([SETTINGS_KEY, STATE_KEY]);
+  const stored = await browser.storage.local.get([SETTINGS_KEY, LIVE_STATE_KEY]);
+  const state = stored[LIVE_STATE_KEY] ?? (await browser.storage.local.get(STATE_KEY))[STATE_KEY];
   show ??=
     (stored[SETTINGS_KEY] as Partial<ExtensionSettings> | undefined)?.showInPagePanel === true;
-  managed ??= isManagedTab(stored[STATE_KEY] as Partial<SchedulerState> | undefined);
+  managed ??= isManagedTab(state as Partial<SchedulerState> | undefined);
   update();
 }
 
