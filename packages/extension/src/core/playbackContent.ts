@@ -1,6 +1,7 @@
 import { browser } from "wxt/browser";
 import type { PlaybackControl } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";
+import { isUnattended } from "./unattendedTab";
 
 const REPORT_INTERVAL_MS = 5000;
 const DEFAULT_VIDEO_VOLUME = 1;
@@ -8,6 +9,9 @@ const DEFAULT_VIDEO_VOLUME = 1;
 // mute/unmute/replay mutations trigger, so recovering a blocked unmute does not
 // re-queue control and spin a tight loop.
 const CONTROL_SUPPRESS_MS = 300;
+// A user who opens the farming tab does not wait longer than this for a slow
+// background before the page counts as looked at.
+const ATTENDED_AFTER_MS = 2000;
 const controlledVideos = new WeakSet<HTMLVideoElement>();
 let queuedPlaybackControl = false;
 let suppressControlUntil = 0;
@@ -72,24 +76,29 @@ function queuePlaybackControl(platform: Platform): void {
   }, 250);
 }
 
-async function controlPlaybackAndReport(platform: Platform): Promise<void> {
-  const control = (await browser.runtime
-    .sendMessage({
-      type: "getPlaybackControl",
-      platform,
-    })
-    .catch(
-      (): PlaybackControl => ({
-        managed: false,
-        keepVideosUnmuted: false,
-        ownTab: false,
-        broughtToFront: false,
-      }),
-    )) as PlaybackControl | undefined;
+// No answer for a tab whose background is gone. Once the extension was reloaded
+// or removed the call itself throws, and the flags of a farming tab it left
+// open must still be cleared.
+async function askPlaybackControl(platform: Platform): Promise<PlaybackControl | undefined> {
+  try {
+    return await browser.runtime.sendMessage({ type: "getPlaybackControl", platform });
+  } catch {
+    return undefined;
+  }
+}
 
-  // Signal the MAIN-world keep-alive script (see keepAliveContent.ts) whether
-  // this is the managed watch tab, so it only spoofs visibility while farming.
-  setKeepAlive(Boolean(control?.managed));
+async function controlPlaybackAndReport(platform: Platform): Promise<void> {
+  const late = setTimeout(() => {
+    if (!document.hidden) setPageFlag("smUnattended", false);
+  }, ATTENDED_AFTER_MS);
+  const control = await askPlaybackControl(platform);
+  clearTimeout(late);
+
+  // Signal the MAIN-world scripts: the keep-alive (keepAliveContent.ts) only
+  // spoofs visibility in the managed watch tab, and a platform's own script
+  // (twitchFarmingQuality.ts) only acts while nobody looks at Lurkloot's tab.
+  setPageFlag("smKeepalive", Boolean(control?.managed));
+  setPageFlag("smUnattended", isUnattended(control));
 
   const videos = [...document.querySelectorAll("video")];
   let blockedPlaybackCount = 0;
@@ -183,13 +192,13 @@ function detectAd(platform: Platform): boolean {
   return detectAdIn(platform, document);
 }
 
-function setKeepAlive(active: boolean): void {
+function setPageFlag(name: "smKeepalive" | "smUnattended", active: boolean): void {
   const root = document.documentElement;
   if (!root) return;
   if (active) {
-    root.dataset.smKeepalive = "1";
+    root.dataset[name] = "1";
   } else {
-    delete root.dataset.smKeepalive;
+    delete root.dataset[name];
   }
 }
 

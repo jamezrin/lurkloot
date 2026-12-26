@@ -24,6 +24,8 @@ Leave that tab alone. Lurkloot reuses it when it switches channels, and closes i
 
 If you close it yourself, Lurkloot takes that as a sign you want it to stop. Farming on that platform pauses with *You closed the farming tab, so Lurkloot stopped farming here.* Click **Resume farming** to carry on.
 
+On Twitch, the stream in that tab plays at the lowest quality while the tab is out of sight, because nobody is watching it and it saves a lot of data. Open the tab and your usual quality comes back within seconds. Click anywhere in the page, and it keeps that quality until Lurkloot opens the next channel there. Your own tabs keep the quality you chose.
+
 Turn tabless mode off to always use a tab.
 
 ## Settings for farming tabs

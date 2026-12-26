@@ -1,4 +1,5 @@
 import { startVisibilityKeepAlive } from "../src/core/keepAliveContent";
+import { startTwitchFarmingQuality } from "../src/core/twitchFarmingQuality";
 
 export default defineContentScript({
   matches: ["https://www.twitch.tv/*"],
@@ -7,6 +8,9 @@ export default defineContentScript({
   world: "MAIN",
   runAt: "document_start",
   main() {
+    // First, so that its "pagehide" listener runs before the keep-alive ends
+    // that event for everybody else.
+    startTwitchFarmingQuality();
     startVisibilityKeepAlive();
   },
 });
