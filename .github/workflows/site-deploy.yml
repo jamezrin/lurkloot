@@ -21,7 +21,7 @@ on:
         required: true
     secrets:
       CLOUDFLARE_API_TOKEN:
-        required: true
+        required: false
       CLOUDFLARE_ACCOUNT_ID:
         required: true
 
@@ -48,7 +48,7 @@ jobs:
             prerelease|production) ;;
             *) echo "Unsupported release channel: $CHANNEL" >&2; exit 1 ;;
           esac
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
@@ -57,7 +57,7 @@ jobs:
           channel: ${{ inputs.channel }}
       - id: artifact
         run: echo "name=site-${{ inputs.channel }}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: packages/site/dist
@@ -78,12 +78,12 @@ jobs:
     steps:
       # The local deployment action comes from the trusted caller commit. Candidate source remains
       # confined to the credential-free build job and crosses this boundary only as checksummed data.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       # Prefer the build job's recorded name so a re-run of deploy alone still finds a reused build.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: ${{ needs.build.outputs.artifact_name }}
           path: site-artifact

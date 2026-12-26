@@ -153,12 +153,54 @@ test("defaultVerify includes command stdout when verification fails", async () =
   );
 });
 
-test("the sync job installs Playwright Chromium before synchronizing develop", async () => {
+test("sync verification and the App credential run on separate runners", async () => {
   const yaml = await readFile(
     new URL("../../.github/workflows/release.yml", import.meta.url),
     "utf8",
   );
-  assert.match(yaml, /playwright install chromium\s+node scripts\/release\/cli\.mjs sync-branches/);
+  const [verify, push] = yaml.split("\n  verify-sync:")[1].split("\n  sync:");
+  assert.match(verify, /cli.mjs verify-sync/);
+  assert.doesNotMatch(verify, /environment:|secrets\.|SYNC_TOKEN/);
+  assert.match(push, /needs.verify-sync.outputs.identity/);
+  assert.match(push, /environment: production/);
+  assert.match(push, /cli.mjs push-verified-sync/);
+  assert.doesNotMatch(push, /pnpm|npm install/);
+});
+
+test("a fresh runner pushes only the verified merge of the same two branches", async () => {
+  const { seed, root, remote } = await fixture();
+  for (const branch of ["main", "develop"]) {
+    await git(seed, "switch", branch);
+    await writeFile(join(seed, branch), branch);
+    await git(seed, "add", branch);
+    await git(seed, "commit", "-m", branch);
+    await git(seed, "push", "origin", branch);
+  }
+  const before = (await git(seed, "rev-parse", "origin/develop")).stdout.trim();
+  const result = await syncBranches({ cwd: seed, verifyOnly: true, verify: async () => {} });
+  assert.match(result.identity, /^[a-f0-9]{40}:[a-f0-9]{40}:[a-f0-9]{40}$/);
+  const cwd = join(root, "publisher");
+  await git(root, "clone", "-b", "main", remote, cwd);
+  assert.equal((await git(cwd, "rev-parse", "origin/develop")).stdout.trim(), before);
+  for (const expectedIdentity of [
+    "",
+    "already-contained",
+    ...result.identity.split(":").map((_, i) =>
+      result.identity
+        .split(":")
+        .map((v, j) => (i === j ? "0".repeat(40) : v))
+        .join(":"),
+    ),
+  ]) {
+    await assert.rejects(syncBranches({ cwd, expectedIdentity }), /sync inputs changed/);
+  }
+  const pushed = await syncBranches({
+    cwd,
+    expectedIdentity: result.identity,
+    verify: async () => assert.fail("must not run project code"),
+  });
+  assert.equal(pushed.mode, "merge");
+  assert.equal((await git(cwd, "rev-parse", "origin/develop")).stdout.trim(), pushed.sha);
 });
 
 test("production uses the trusted default branch and checks out only a merged release or recovery main", async () => {
@@ -180,11 +222,13 @@ test("production uses the trusted default branch and checks out only a merged re
     ),
   );
   assert.ok(resolve.includes('if [ "$EVENT_NAME" = pull_request_target ]; then'));
-  for (const job of ["publish", "sync"]) {
-    const body = yaml.split(`\n  ${job}:\n`)[1].split(/\n  [\w-]+:\n/)[0];
-    assert.ok(body.includes("environment: production"));
-    assert.ok(body.includes("ref: ${{ needs.resolve.outputs.ref }}"));
-  }
+  const job = (name) => yaml.split(`\n  ${name}:\n`)[1].split(/\n  [\w-]+:\n/)[0];
+  assert.ok(job("publish").includes("environment: production"));
+  assert.ok(job("publish").includes("ref: ${{ needs.resolve.outputs.ref }}"));
+  // Synchronization tooling comes from the trusted workflow commit, the default branch.
+  assert.ok(job("sync").includes("environment: production"));
+  for (const name of ["verify-sync", "sync"])
+    assert.ok(job(name).includes("ref: ${{ github.sha }}"));
 });
 
 test("recovery skips promotion when the GitHub release is already stable", async () => {
@@ -213,6 +257,33 @@ test("candidate lookup does not persist the GitHub token in Docker credentials",
   assert.doesNotMatch(resolveJob, /docker\/login-action/);
   assert.match(resolveJob, /https:\/\/ghcr\.io\/token/);
   assert.match(resolveJob, /Docker-Content-Digest/i);
+});
+
+test("an already-contained sync rejects stale identities and accepts its own", async () => {
+  const { seed: cwd } = await fixture();
+  const { identity } = await syncBranches({ cwd, verifyOnly: true });
+  const tip = (await git(cwd, "rev-parse", "origin/develop")).stdout.trim();
+  assert.equal(identity, `already-contained:${tip}:${tip}`);
+  await assert.rejects(syncBranches({ cwd, expectedIdentity: "stale" }), /sync inputs changed/);
+  assert.equal((await syncBranches({ cwd, expectedIdentity: identity })).mode, "already-contained");
+});
+
+test("an already-contained sync detects movement of either branch without a push", async () => {
+  const { seed: cwd } = await fixture();
+  const before = await syncBranches({ cwd, verifyOnly: true });
+  await git(cwd, "commit", "--allow-empty", "-m", "advance develop");
+  await git(cwd, "push", "origin", "develop");
+  await assert.rejects(
+    syncBranches({ cwd, expectedIdentity: before.identity }),
+    /sync inputs changed/,
+  );
+  const after = await syncBranches({ cwd, verifyOnly: true });
+  assert.equal(after.mode, "already-contained");
+  await git(cwd, "push", "origin", "develop:main");
+  await assert.rejects(
+    syncBranches({ cwd, expectedIdentity: after.identity }),
+    /sync inputs changed/,
+  );
 });
 
 test("the publisher reads candidate data only and checks the attested bytes before upload", async () => {

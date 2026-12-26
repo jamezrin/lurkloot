@@ -142,6 +142,40 @@ observed channels. Campaigns with a channel allow list use that list. Disabling
 the preference skips follow lookup and expansion. Watchlist checks remain
 available.
 
+A game's directory names its busiest channels only, 25 on Twitch, so a smaller
+channel can be live, earning and missing from it on every refresh. The watched
+channel therefore stays a candidate of its campaign whether the directory names
+it or not. Twitch takes directory entries as live without checking them, and the
+session's own copy of the channel looks like one. Taken at its word it would hide
+a stream that ended or changed game with no push about it until the no-progress
+rotation, about five minutes. So a watched channel the directory does not name
+has its stream read once per refresh (`readStreams` in
+`collectDiscoverySnapshot`). It needs no request when the known-channel pool has
+already asked for it, answered or not, and the pool does not ask for it again.
+
+- **Another game** ends the watch at once, as in any stream check.
+- **No stream** ends it at the second refresh in a row (`offlineConfirmed`),
+  because the directory agrees. One such answer can be wrong, and for a small
+  live channel nothing else would contradict it. The row is counted by the
+  session's own `offlineChecks`, so it survives a restart. A lower
+  `offlineRetryLimit`, or a `stream-down` push, still ends the watch sooner. A
+  Watchlist channel or a live follow keeps `offlineRetryLimit`: it is preferred
+  again as soon as it reads live, so leaving it wrongly costs two moves.
+- **No answer** changes nothing. The read is best effort, like the pool's: no
+  single retry and no page read. A 429 on either ends both for the refresh. The
+  session counts as live, also right after a refresh that found no stream, so a
+  refusal never adds to the row. It ends the row instead: two wrong answers with
+  an outage between them could be hours apart. The no-progress rotation remains.
+
+On a host with browser tabs, a heartbeat that lands during the refresh leaves the
+counts as they were (`selectionAlreadyCommitted`), so there a stream that ended
+can still reach the tab fallback before the second reading counts.
+
+A campaign with an allow list, or with an answer from the language lookup below,
+already checks the watched channel by its own rules. So does Kick, which reads
+the current channel on every refresh. `unlistedWatch.test.ts` covers all of this
+and drives four hours of refreshes on a small channel.
+
 `preferredStreamLanguages` (empty by default, at most three) ranks a campaign's
 channels by language after `preferKnownChannels` and before viewer count. The
 one list of languages is `@lurkloot/shared/streamLanguages`. Each adapter maps
@@ -418,6 +452,11 @@ appears inside a lock, and the runtime lock tracker fails any guarded port calle
   no longer matches, the tick re-selects inside the lock with `reselectUnderLock`, which evaluates
   straight over the discovery snapshot: it never joins another tick's selection run or goes
   through the testing selection hook, so it is not locked I/O (#587).
+  When the prepared selection chose the target already watched, the tick keeps that watch and its
+  counts instead (`selectionAlreadyCommitted`). On a host without browser tabs it does so only when
+  the snapshot is no newer than the session's last check: a heartbeat that fails in every refresh
+  changes the session each time, so a new reading would never be checked and a dead channel never
+  left. With browser tabs the same failures end in the tab fallback, which comes first.
 - **Heartbeat lane:** none. Restart recovery reserves the lane, starts its watcher with no lane
   held, and publishes it only if the reservation is still the lane's (#586).
 - **Claims outside the tick:** none. `claimRewardNow` and the drop-claim job (`runDropClaims`, which
@@ -1938,6 +1977,7 @@ tested too (#598).
 | `ranking_changed` re-selects without rediscovery and loses to any trigger that needs fresh discovery | `controllerContract.test.ts`; `backgroundController/settingsTransitions.test.ts` ("reordering what is farmed") |
 | Cancelled work publishes no state or activity | `controllerContract.test.ts` (shutdown); `backgroundController/lifecycle.test.ts` ("aborts in-flight scheduler work…"); `backgroundController/reporting.test.ts` ("route evidence independent of state publication") |
 | Stale discovery, selection and heartbeat work cannot overwrite newer state | `backgroundController/heartbeat.test.ts` ("rejects a stale heartbeat…", "persists discovery after a due heartbeat invalidates a blocked snapshot selection", "does not let a stale … removal …") |
+| Without browser tabs, a heartbeat that lands during the discovery refresh decides nothing that one landing before it would not; with them, failing heartbeats still reach the tab fallback | `backgroundController/stalledWatch.test.ts` |
 | Heartbeat due time is independent of ticks | `backgroundController/heartbeat.test.ts` ("tabless heartbeat cadence", "lets Kick heartbeat and persist while Twitch heartbeat is still pending") |
 | Tabless watchers start, beat and stop with no lock held; a tick commits before its watcher starts, and a reservation that does not commit, or a restart recovery that lost to one, starts nothing it keeps (#586) | `controllerContract.test.ts` ("starts, beats and stops tabless watchers with no lock held", both hosts); `backgroundController/heartbeat.test.ts` ("commits a tick while a restart recovery's watcher start is blocked…", "releases its reservation when the tick does not commit…", "starts nothing when shutdown lands…") |
 | Manual managed-tab closure | `backgroundController/manualWatch.test.ts` ("manual-watch event transitions", "clears manual watch activity when the source tab is closed") |
@@ -3617,7 +3657,7 @@ Every five seconds, and after visibility/focus/player mutations, the content scr
 
 The scheduler treats playback as healthy when recent telemetry shows at least one video and at least one playing video — muted or not, since the browser may keep a background video muted. The browser tab can still be muted; the platform-visible page video state is intentionally separate from browser tab audio output.
 
-Repeated offline, category mismatch, unhealthy playback checks, or unhealthy tabless heartbeats cause the scheduler to switch channels or fall back according to `offlineRetryLimit`. An offline check that a Twitch `stream-down` push agrees with (`ChannelCheck.offlineConfirmed`) switches at once.
+Repeated offline, category mismatch, unhealthy playback checks, or unhealthy tabless heartbeats cause the scheduler to switch channels or fall back according to `offlineRetryLimit`. An offline check that a Twitch `stream-down` push agrees with switches at once (`ChannelCheck.offlineConfirmed`), as does the second in a row on a watched channel the game directory does not name ([Discovery work](#discovery-work)).
 
 ## Toolbar Status
 
@@ -4490,3 +4530,22 @@ it when the result differs from the uploaded add-on. The rules that keep the reb
   it after the release zips are normalized.
 - **No markup injection.** Bundled code builds DOM nodes rather than assigning markup strings, which
   review flags. `noMarkupInjection.test.ts` covers every bundled package.
+
+## Release credential boundaries
+
+Only the trusted checkout selects the package manager and dependencies for the CRX signer.
+The trusted base must pin pnpm in `package.json` before candidate signing is enabled.
+The signing job reads the key from `preview`. Web Store publication reads its service
+account from `production`. Nested reusable workflows declare and pass the CRX and Android Alpha
+secret names, because a called job sees an environment secret only then (#1466). The callers run
+without an environment and hold no values; only the approved signing job resolves them.
+
+After publication, `verify-sync` merges the two branch tips locally and runs `pnpm verify`
+without the synchronization App token. A fresh, production-approved runner reconstructs
+the merge using the workflow commit's tooling. It compares both tips and the Git tree ID
+with the verified values before pushing. A no-op sync also checks both branch tips.
+If `develop` already contains `main`, `verify-sync` records the tips and returns without merging or
+running `pnpm verify`, so a successful job there does not mean the tree was verified.
+Merge timestamps may differ. The push runner
+never installs dependencies or runs scripts from the merged tree. See
+[release recovery](../RELEASING.md#recovery) if either branch advances.
