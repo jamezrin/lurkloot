@@ -18,6 +18,20 @@ import { ActivitySessionTimeline, CompactActivityRow } from "./activitySessions"
 // How long the button stays in its confirmation state after a successful copy.
 const COPY_FEEDBACK_MS = 2500;
 
+// Whether any of these Diagnostics rows is on screen, within a screen of it, or
+// in a text selection.
+export function diagnosticRowsInUse(rows: readonly ActivityHistoryRecord[]): boolean {
+  const ids = new Set(rows.map((row) => row.id));
+  const selection = document.getSelection();
+  for (const element of document.querySelectorAll<HTMLElement>("[data-diagnostic-row]")) {
+    if (!ids.has(element.dataset.diagnosticRow ?? "")) continue;
+    if (selection && !selection.isCollapsed && selection.containsNode(element, true)) return true;
+    const { top, bottom } = element.getBoundingClientRect();
+    if (bottom > -window.innerHeight && top < 2 * window.innerHeight) return true;
+  }
+  return false;
+}
+
 export function ActivityLog({
   activityEvents,
   diagnosticEvents,
@@ -134,6 +148,8 @@ export function ActivityLog({
         userAgent: typeof navigator === "undefined" ? "unknown" : navigator.userAgent,
         locale,
         at: new Date().toISOString(),
+        // The history has more than the list, so say the copy is not all of it.
+        ...(showDiagnostics && hasMore ? { coverage: "recent" as const } : {}),
       },
       t,
     );
@@ -284,7 +300,7 @@ export function ActivityLog({
         ) : (
           <ul className="space-y-1 p-1">
             {visible.map((event) => (
-              <CompactActivityRow key={event.id} event={event} />
+              <CompactActivityRow key={event.id} event={event} data-diagnostic-row={event.id} />
             ))}
           </ul>
         )}
