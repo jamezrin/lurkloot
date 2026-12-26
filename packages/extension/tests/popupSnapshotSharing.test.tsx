@@ -79,6 +79,8 @@ describe("popup snapshot poll", () => {
         if (message.type !== "getSnapshot") return reply as T;
         polls += 1;
         frozen ??= structuredClone(reply);
+        // The tips change on a timer of their own.
+        frozen.settings.showTips = false;
         const fresh = structuredClone(frozen);
         if (changed) fresh.state.campaigns.twitch = fresh.state.campaigns.twitch.slice(1);
         return fresh as T;
@@ -102,8 +104,6 @@ describe("popup snapshot poll", () => {
       });
     }
 
-    // The tips banner rotates on its own timer while visible; hide it.
-    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
     const poll = () =>
       act(async () => {
         vi.advanceTimersByTime(5000);

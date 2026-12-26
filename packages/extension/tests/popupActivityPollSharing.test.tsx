@@ -295,6 +295,8 @@ describe("popup activity poll", () => {
         frozen ??= structuredClone(reply);
         // Diagnostics show only with diagnostic logging on.
         frozen.settings.diagnosticLogging = true;
+        // The tips change on a timer of their own.
+        frozen.settings.showTips = false;
         return structuredClone(frozen) as T;
       },
     };
@@ -324,8 +326,6 @@ describe("popup activity poll", () => {
     expect(container.querySelectorAll("[data-activity-reward-layout]")).toHaveLength(2);
     expect(container.textContent).toContain("+100");
 
-    // The tips banner rotates on its own timer while visible; hide it.
-    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
     const poll = () =>
       act(async () => {
         vi.advanceTimersByTime(5000);

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { AnimatePresence } from "motion/react";
 import { createPollGuard } from "./pollGuard";
+import { isPageHidden, pollWhileVisible } from "./pollWhileVisible";
 import { createQuickPolls, engineWorkOf, type QuickPolls } from "./quickPolls";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
@@ -952,10 +953,10 @@ export function PopupFrame({
       if (!sessionsPoll.waiting()) refreshSessions();
     };
     refresh();
-    const interval = setInterval(refresh, 5000);
+    const stopPolling = pollWhileVisible(refresh);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [
     activityHistory,
@@ -1066,10 +1067,10 @@ export function PopupFrame({
         .catch(() => undefined);
     };
     refresh();
-    const interval = setInterval(refresh, 5000);
+    const stopPolling = pollWhileVisible(refresh);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [
     activityHistory,
@@ -1204,17 +1205,17 @@ export function PopupFrame({
   // background scheduler ticks are reflected without needing a manual refresh.
   useEffect(() => {
     if (preview) return;
-    const interval = setInterval(() => {
+    const stopPolling = pollWhileVisible(() => {
       if (!snapshotPoll.waiting()) pollSnapshot();
-    }, 5000);
+    });
     // The looks after an action are extra, so one is left out while the last
     // request is awaited or nobody sees the popup.
     const quickPolls = createQuickPolls(() => {
-      if (!snapshotPoll.pending() && document.visibilityState !== "hidden") pollSnapshot();
+      if (!snapshotPoll.pending() && !isPageHidden()) pollSnapshot();
     });
     quickPollsRef.current = quickPolls;
     return () => {
-      clearInterval(interval);
+      stopPolling();
       quickPolls.stop();
       quickPollsRef.current = undefined;
     };
