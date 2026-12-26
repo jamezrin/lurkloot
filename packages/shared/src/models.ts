@@ -281,8 +281,9 @@ export interface ChannelCheck {
   // live/category validation path usable.
   campaignMatches?: boolean;
   // An offline check that a second, independent signal agrees with, such as
-  // the platform pushing that the stream ended. One such check ends the watch
-  // instead of waiting for offlineRetryLimit consecutive ones.
+  // the platform pushing that the stream ended, or a listing that does not name
+  // the channel two refreshes in a row. One such check ends the watch instead of
+  // waiting for offlineRetryLimit consecutive ones.
   offlineConfirmed?: boolean;
   // Set when the platform gave no answer at all, so `live: false` is not a
   // reading of the channel.

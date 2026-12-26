@@ -158,6 +158,9 @@ export interface KnownChannelChecks {
   // Streams.checked counts the prefix of attempted probes in request order.
   // A failed probe is included in that count and omitted from observations.
   streams: CandidateChannelSelection;
+  // The platform turned a probe away for too many requests: no more optional
+  // checks this refresh.
+  readonly rateLimited?: boolean;
   checkCampaign(
     campaign: DropCampaign,
     streams: ChannelCheck[],

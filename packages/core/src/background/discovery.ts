@@ -569,6 +569,16 @@ export function createDiscovery<S extends EngineSettings>(
     if (prepared.snapshotRevision !== snapshot.revision) return undefined;
     if (prepared.generation !== discoverySlice.selectionGeneration[platform]) return undefined;
     const session = state.sessions[platform];
+    // The session keeps its counts here, so a new reading would go unchecked,
+    // and a heartbeat that fails in every refresh would hold a dead channel
+    // forever. Where tabs exist, those failures end in the tab fallback, which
+    // moving to another channel first would only put off. Without tabs only the
+    // checks end the watch, so select again and count this one.
+    if (
+      !ports.capabilities.browserTabs
+      && snapshot.observedAt > Date.parse(session.lastCheckedAt ?? "")
+    )
+      return undefined;
     const decision = prepared.result.decision;
     const action =
       session.status === "watching" ? (session.campaignId ? "watch" : "fallback") : "idle";

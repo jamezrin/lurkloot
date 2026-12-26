@@ -142,6 +142,40 @@ observed channels. Campaigns with a channel allow list use that list. Disabling
 the preference skips follow lookup and expansion. Watchlist checks remain
 available.
 
+A game's directory names its busiest channels only, 25 on Twitch, so a smaller
+channel can be live, earning and missing from it on every refresh. The watched
+channel therefore stays a candidate of its campaign whether the directory names
+it or not. Twitch takes directory entries as live without checking them, and the
+session's own copy of the channel looks like one. Taken at its word it would hide
+a stream that ended or changed game with no push about it until the no-progress
+rotation, about five minutes. So a watched channel the directory does not name
+has its stream read once per refresh (`readStreams` in
+`collectDiscoverySnapshot`). It needs no request when the known-channel pool has
+already asked for it, answered or not, and the pool does not ask for it again.
+
+- **Another game** ends the watch at once, as in any stream check.
+- **No stream** ends it at the second refresh in a row (`offlineConfirmed`),
+  because the directory agrees. One such answer can be wrong, and for a small
+  live channel nothing else would contradict it. The row is counted by the
+  session's own `offlineChecks`, so it survives a restart. A lower
+  `offlineRetryLimit`, or a `stream-down` push, still ends the watch sooner. A
+  Watchlist channel or a live follow keeps `offlineRetryLimit`: it is preferred
+  again as soon as it reads live, so leaving it wrongly costs two moves.
+- **No answer** changes nothing. The read is best effort, like the pool's: no
+  single retry and no page read. A 429 on either ends both for the refresh. The
+  session counts as live, also right after a refresh that found no stream, so a
+  refusal never adds to the row. It ends the row instead: two wrong answers with
+  an outage between them could be hours apart. The no-progress rotation remains.
+
+On a host with browser tabs, a heartbeat that lands during the refresh leaves the
+counts as they were (`selectionAlreadyCommitted`), so there a stream that ended
+can still reach the tab fallback before the second reading counts.
+
+A campaign with an allow list, or with an answer from the language lookup below,
+already checks the watched channel by its own rules. So does Kick, which reads
+the current channel on every refresh. `unlistedWatch.test.ts` covers all of this
+and drives four hours of refreshes on a small channel.
+
 `preferredStreamLanguages` (empty by default, at most three) ranks a campaign's
 channels by language after `preferKnownChannels` and before viewer count. The
 one list of languages is `@lurkloot/shared/streamLanguages`. Each adapter maps
@@ -478,6 +512,11 @@ appears inside a lock, and the runtime lock tracker fails any guarded port calle
   no longer matches, the tick re-selects inside the lock with `reselectUnderLock`, which evaluates
   straight over the discovery snapshot: it never joins another tick's selection run or goes
   through the testing selection hook, so it is not locked I/O (#587).
+  When the prepared selection chose the target already watched, the tick keeps that watch and its
+  counts instead (`selectionAlreadyCommitted`). On a host without browser tabs it does so only when
+  the snapshot is no newer than the session's last check: a heartbeat that fails in every refresh
+  changes the session each time, so a new reading would never be checked and a dead channel never
+  left. With browser tabs the same failures end in the tab fallback, which comes first.
 - **Heartbeat lane:** none. Restart recovery reserves the lane, starts its watcher with no lane
   held, and publishes it only if the reservation is still the lane's (#586).
 - **Claims outside the tick:** none. `claimRewardNow` and the drop-claim job (`runDropClaims`, which
@@ -1352,6 +1391,24 @@ settings patch to the controller through the same config store as other settings
 Channels"). Snapshot replies attach the lane's transient provider summaries. Core stays free of
 HTTP.
 
+The app asks each account it shows for a snapshot every five seconds, and more often for a moment after
+an action. Nearly all of those answers repeat the one before. So `getSnapshot` answers are tagged
+(`SnapshotTagHeader`, `x-lurkloot-snapshot-tag`): serve builds the answer as always, and the tag is a
+hash of the bytes it would send. A request that names the same tag gets an empty 204 in their place.
+There is no revision to keep in step, so a new snapshot can never pass for the old one, and a tag
+outlives a restart when the snapshot does. Only `getSnapshot` has this. The answer to a change is always
+the snapshot itself. A client that does not know the header gets every answer whole. It is a header of
+ours because `If-None-Match` does not apply to a POST.
+
+A route says whether its answers may be compressed (`compressed` in `ControlPlaneRoute`): the account
+list and the messages do. They are gzipped on the thread pool, off the event loop, for a client that
+accepts it. The size of a compressed answer can leak a secret in it to somebody who sees the encrypted
+traffic and can choose a part of the answer, so a route that answers with a secret beside something
+the request sent must not be compressed. The sign-in routes are not, nor is any error body, which can
+quote the request. `cache-control: no-store` is on every answer, also a compressed or an empty one.
+`packages/cli/tests/serveSnapshots.test.ts` guards all of this, and the bytes that a minute of the
+app's polls may transfer.
+
 What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the accounts and
 sign-in answers, the message envelope and the error body with its codes. It holds types only. The
 CLI's serializers, the app UI's client and the app UI's fixture are all checked against it, so a
@@ -1980,6 +2037,7 @@ tested too (#598).
 | `ranking_changed` re-selects without rediscovery and loses to any trigger that needs fresh discovery | `controllerContract.test.ts`; `backgroundController/settingsTransitions.test.ts` ("reordering what is farmed") |
 | Cancelled work publishes no state or activity | `controllerContract.test.ts` (shutdown); `backgroundController/lifecycle.test.ts` ("aborts in-flight scheduler work…"); `backgroundController/reporting.test.ts` ("route evidence independent of state publication") |
 | Stale discovery, selection and heartbeat work cannot overwrite newer state | `backgroundController/heartbeat.test.ts` ("rejects a stale heartbeat…", "persists discovery after a due heartbeat invalidates a blocked snapshot selection", "does not let a stale … removal …") |
+| Without browser tabs, a heartbeat that lands during the discovery refresh decides nothing that one landing before it would not; with them, failing heartbeats still reach the tab fallback | `backgroundController/stalledWatch.test.ts` |
 | Heartbeat due time is independent of ticks | `backgroundController/heartbeat.test.ts` ("tabless heartbeat cadence", "lets Kick heartbeat and persist while Twitch heartbeat is still pending") |
 | Tabless watchers start, beat and stop with no lock held; a tick commits before its watcher starts, and a reservation that does not commit, or a restart recovery that lost to one, starts nothing it keeps (#586) | `controllerContract.test.ts` ("starts, beats and stops tabless watchers with no lock held", both hosts); `backgroundController/heartbeat.test.ts` ("commits a tick while a restart recovery's watcher start is blocked…", "releases its reservation when the tick does not commit…", "starts nothing when shutdown lands…") |
 | Manual managed-tab closure | `backgroundController/manualWatch.test.ts` ("manual-watch event transitions", "clears manual watch activity when the source tab is closed") |
@@ -3659,7 +3717,7 @@ Every five seconds, and after visibility/focus/player mutations, the content scr
 
 The scheduler treats playback as healthy when recent telemetry shows at least one video and at least one playing video — muted or not, since the browser may keep a background video muted. The browser tab can still be muted; the platform-visible page video state is intentionally separate from browser tab audio output.
 
-Repeated offline, category mismatch, unhealthy playback checks, or unhealthy tabless heartbeats cause the scheduler to switch channels or fall back according to `offlineRetryLimit`. An offline check that a Twitch `stream-down` push agrees with (`ChannelCheck.offlineConfirmed`) switches at once.
+Repeated offline, category mismatch, unhealthy playback checks, or unhealthy tabless heartbeats cause the scheduler to switch channels or fall back according to `offlineRetryLimit`. An offline check that a Twitch `stream-down` push agrees with switches at once (`ChannelCheck.offlineConfirmed`), as does the second in a row on a watched channel the game directory does not name ([Discovery work](#discovery-work)).
 
 ## Toolbar Status
 
@@ -4170,6 +4228,34 @@ its new account, and so do `tickNow` and a save of shared
 settings alone, which no single account owns. An id is never given to another account, so a first
 sign-in, which keeps the id of the signed-out stand-in, changes nothing here.
 
+The popup asks for a snapshot every five seconds, and for the activity while that is open. Over a slow
+link the requests would pile up, each making the next one slower. So on a host whose reads always end
+(`PopupAdapter.readsAlwaysEnd`, the app alone), a tick asks nothing while the last request of its kind
+is awaited (`createPollGuard` in `packages/ui/src/pollGuard.ts`). Only the tick waits: another account,
+a change or a view just opened asks at once. The extension makes no such promise, so there every tick
+asks, and one lost answer costs one poll. `packages/extension/tests/popupPollGuard.test.tsx` guards
+both.
+
+Most actions are answered as soon as they are saved, and the check that shows their result ends a second
+or three later. So the popup also looks after an action: eight more snapshots within seven seconds
+(`createQuickPolls` in `packages/ui/src/quickPolls.ts`). Every action goes through `sendAction` in
+`Popup.tsx`, and `engineWorkOf` tells from the message alone whether looks follow it. It lists every
+`RuntimeMessage`, so a new one has to say. A save counts when it asks for a check (`tickAfterSave`), so a
+change of the theme has no looks. `tickNow` answers only when both platforms are done, so there the looks
+come before the answer and end with it: they show the platform that is done first.
+
+The looks end at a fixed time, not when the result is there, because a snapshot does not say that it is:
+a check that changes nothing is not stored, and one that began before the action can still store its own.
+One series runs at a time, and the next action starts it over. A look is left out while any snapshot is
+awaited, on the extension too, since the five-second poll makes up for it, and while the popup is hidden.
+None is taken in a preview, after the popup is closed or after another account was chosen.
+
+Looks make it likelier that a snapshot is on its way while the user clicks. None of them may undo what the
+click shows: settings and presses still waiting for their answer are drawn over every snapshot, and a poll
+sent before an action was answered, or before one already shown, is dropped (`snapshotOrderRef`).
+`packages/extension/tests/popupQuickPolls.test.tsx` and `packages/app-ui/tests/quickPolls.test.tsx` guard
+all this, the number of requests included.
+
 The popup keeps its settings through a poll, but not when the keys changed (`showsSameAccounts`): then
 it takes the new account's, without the edits still waiting for the old one, and an armed reset is
 disarmed. An edit of the old account's lists would otherwise overwrite the new one's.
@@ -4182,6 +4268,22 @@ failed save never shows on the other account. Twitch Extensions are Twitch's on 
 router and the views share that rule (`accountSettingOwner`). Without `accountSettings` `settingsOf`
 returns the snapshot's `settings` itself, and no message changes (`accountSettings.test.ts` and
 `popupAccountSettings.test.tsx` in `packages/extension/tests/`).
+
+The app keeps the last snapshot of each account with its tag (`createAccountPost` in
+`src/adapter.ts`, `RepeatedRead` in `src/api.ts`), and sends the tag along with every `getSnapshot`. On a
+204 the client returns the snapshot it held when it sent that request, not the one it holds by the
+time the answer comes. To the router that is an answer like any other, so what follows applies to it.
+`packages/cli/tests/serveSnapshotsDifferential.test.ts` drives two tabs through random changes, account
+switches, restarts, sign-ins and lost or late answers, and compares what they show with a whole answer
+after every step.
+
+The app's reads end because `fetchPatiently` (`src/patientFetch.ts`) sends the list of accounts, a
+snapshot and the activity again when no byte came for 5 seconds. It cancels the silent request first,
+which closes its connection: a browser opens only six to a server, and silent ones would take them all.
+Only silence counts, so a slow download is never cut. The limit doubles up to a minute while the
+silence lasts, and an answer that takes long to begin raises it for the next ones. A change is never
+cancelled or sent twice. An account has one `getSnapshot` open at most: a new one cancels the one
+before, whose caller is given the newer answer.
 
 Requests overlap, and a snapshot that may predate a change answered meanwhile, by any account,
 never replaces what that change answered: a late poll is dropped, and any other late answer is
@@ -4508,3 +4610,22 @@ it when the result differs from the uploaded add-on. The rules that keep the reb
   it after the release zips are normalized.
 - **No markup injection.** Bundled code builds DOM nodes rather than assigning markup strings, which
   review flags. `noMarkupInjection.test.ts` covers every bundled package.
+
+## Release credential boundaries
+
+Only the trusted checkout selects the package manager and dependencies for the CRX signer.
+The trusted base must pin pnpm in `package.json` before candidate signing is enabled.
+The signing job reads the key from `preview`. Web Store publication reads its service
+account from `production`. Nested reusable workflows declare and pass the CRX and Android Alpha
+secret names, because a called job sees an environment secret only then (#1466). The callers run
+without an environment and hold no values; only the approved signing job resolves them.
+
+After publication, `verify-sync` merges the two branch tips locally and runs `pnpm verify`
+without the synchronization App token. A fresh, production-approved runner reconstructs
+the merge using the workflow commit's tooling. It compares both tips and the Git tree ID
+with the verified values before pushing. A no-op sync also checks both branch tips.
+If `develop` already contains `main`, `verify-sync` records the tips and returns without merging or
+running `pnpm verify`, so a successful job there does not mean the tree was verified.
+Merge timestamps may differ. The push runner
+never installs dependencies or runs scripts from the merged tree. See
+[release recovery](../RELEASING.md#recovery) if either branch advances.
