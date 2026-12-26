@@ -270,10 +270,70 @@ the ordinary source. For a sitewide campaign, a stream in an allowed campaign
 category is sufficient because those campaigns are absent from AvailableDrops.
 Optional Twitch batches run sequentially, skip unusable results and single
 retries, and stop admitting optional requests after a 429. Idle entries without
-usable probe evidence still run through ordinary idle selection, including its
-single-channel and page fallbacks. An uncached
+usable probe evidence still run through ordinary idle selection. An uncached
 AvailableDrops probe runs at most once per channel per revision. Snapshots
 keep candidates scoped to their campaign, even when campaigns share a category.
+
+A stream batch Twitch refuses says nothing about its 20 channels, so it is never
+turned into 20 single checks and 20 page reads. HTTP 429 ends the refresh's
+stream batches at once. A 5xx, a lost connection, an answer that is not a batch,
+or a batch of several channels whose every entry failed is repeated once, without
+the language field, unless the stream batches ended meanwhile. If the repeat fails
+in any of these ways, the batch counts as unanswered, and two of those in a row end
+the stream batches as well. The state is `StreamBatchHealth` in the Twitch adapter,
+new for each refresh, so the next one asks again.
+
+The channels of a refused batch, and those whose entry failed in an answered one,
+are read as follows (`checkUnanswered`):
+
+- The watched channel is asked about alone in every refresh. If neither its check
+  nor its page answers (`unanswered`), its last answer stands while its minutes
+  rise, a flat reading or two aside. After that it counts as offline.
+- Up to 10 other channels a refresh are asked about alone for all campaigns
+  together, 4 of them at most for one campaign, and 4 for the Watchlist. Ones last
+  seen live go first, and it stops at the first live one. The channels that said
+  no wait 10 minutes, so the next refresh goes on further down the list. Where
+  each channel is also checked for the campaign (`strictAvailabilityFor`), it
+  stops only at one known to offer it, the watched channel included, and live
+  channels wait 10 minutes too.
+- It does not stop at a channel that is set aside (`setAside`): the one the user
+  asked to leave, or one on hold for the campaign. Apart from the watched channel,
+  these are asked last. They are still reported, so they can be fallen back on.
+- The rest keep their last answer for 10 minutes (`LAST_ANSWER_MAX_AGE_MS`), then
+  they are left out. A channel that ended within that time costs the few checks
+  it costs when a channel goes offline just after it was picked.
+- Once single checks or pages are refused as well, the refresh stops asking them
+  (`singlesRefused`, `pagesRefused`), the watched channel aside.
+- A channel page does not name the broadcast, which tabless watching needs. A
+  channel known to be live only from its page (`broadcastUnknown`) is left out
+  while any campaign has a channel that can start, in the ranked prefix the first
+  tick may start from as well.
+
+`LastStreams` holds these answers. Every answer about a channel is written to it,
+offline and missing channels included, through
+`TwitchDiscoveryState.rememberStream`, which drops one that a stream-up or
+stream-down push overtook. The one exception is a directory listing, which is
+written directly, and only when no stream-down push says that the stream has
+ended since. It is read only when a check fails, so a refresh without failures
+sends and picks the same.
+
+The refresh still completes, because its inventory and progress were read:
+failing it would freeze the watched minutes, which rotates a healthy watch, and
+count as a failing tick. The campaign's observation is marked `unread` instead,
+and an unread campaign is never backed off as having no live channel.
+`twitchStreamRefusal.test.ts` bounds the requests and drives three hours of
+refusals.
+
+The tabless watcher asks for the channel's stream itself every minute, and that
+request is refused too. When it gets no answer (429, 5xx or no connection), the
+watcher starts or goes on with the broadcast the channel was last read live with,
+from a directory, a stream batch or its own check. `LastStreams` keeps it
+for two hours (`KNOWN_BROADCAST_MAX_AGE_MS`) from the last answer that named it,
+which a channel page never does. A stream-down push or an answer that
+says offline drops it. A sign-in or integrity rejection, any other 4xx and an
+error Twitch answered with still fail the heartbeat (`leftUnanswered`). The
+heartbeat itself still has to succeed, and a channel that stopped earning is left
+by the no-progress limit.
 
 Missing Kick inventory or progress, malformed directories, missing required
 channel evidence and cancellation leave the last coherent snapshot in place.
@@ -2772,7 +2832,7 @@ which set their headers directly:
 - Twitch opts into groups of three independent candidate listings per discovery lane. While the startup tick is looking for an early watch, it requests one listing at a time. Once the tick accepts a partial scan, discovery can group the remaining listings even if the watch expires before commit. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. A failed group stops the scan, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
 - Twitch keeps up to 8,192 successful StreamInfo observations per discovery state for allow-listed channels (30 seconds live, up to 150 seconds offline). The first offline observation expires after 30, 90 or 150 seconds by channel ID. Further offline readings last 150 seconds so the three groups stay apart on a one-minute cadence. Each campaign recomputes category and eligibility. Playback notices invalidate that channel and fence outstanding writes. Identity changes replace the cache. Explicit checks and active broadcast observations bypass it.
 - Followed channels come from an inline `FollowedLiveChannels` query (`currentUser.followedLiveUsers`), cached for 5 minutes in `TwitchDiscoveryState` (injected, so the cache survives the extension reconstructing `TwitchAdapter` every tick). A tick never blocks on this: a cached value, even a stale one, is returned immediately and refreshed in the background; only the very first lookup ever (nothing cached yet) awaits the request. A signed-out session or a failed lookup answers with an empty list, and selection falls back to viewer count.
-- Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If `StreamInfo` fails, validation falls back to parsing channel page HTML.
+- Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If a single `StreamInfo` check fails, validation falls back to parsing channel page HTML; a refused batch does not (see [Discovery work](#discovery-work)).
 - Special Events (`509663`) and IRL (`509672`) campaigns with an allow list skip the category match (#784): their participating channels stream their own category. The watch still reports the category the channel is actually streaming. Without an allow list, the streamed category must match as usual.
 - Reward claiming calls `DropsPage_ClaimDropRewards`.
 - The codes of finished reward campaigns are read apart from everything here: see [Reward codes](#reward-codes-1454).

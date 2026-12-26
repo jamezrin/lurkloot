@@ -321,8 +321,9 @@ export function createDiscovery<S extends EngineSettings>(
     const campaignHolds = state.campaignHolds?.[platform];
     return JSON.stringify({
       discovery: {
-        campaigns: snapshot.campaigns.map(({ campaign, candidates }) => ({
+        campaigns: snapshot.campaigns.map(({ campaign, candidates, unread }) => ({
           campaign,
+          unread,
           candidates: candidates.map(({ observedAt: _observedAt, ...candidate }) => candidate),
         })),
         idleCandidates: snapshot.idleCandidates.map(
