@@ -541,10 +541,19 @@ export async function collectDiscoverySnapshot(
               watched: { username: watched.username.toLowerCase(), earning: minutesRise(campaign) },
             }
           : {}),
+        setAside: new Set([...left, ...stalled, ...(switchFrom ? [switchFrom] : [])]),
       });
       unread = selection.unread ?? 0;
-      if (campaign.id === session?.channelSwitch?.campaignId) uncheckedAlternatives += unread;
-      for (const check of recordChecks(selection)) observed.push(observe(check, watchCampaign));
+      const checks = recordChecks(selection);
+      // An alternative that may not start is left out (startable), not ruled out.
+      if (campaign.id === session?.channelSwitch?.campaignId)
+        uncheckedAlternatives +=
+          unread
+          + checks.filter(
+            ({ broadcastUnknown, candidate }) =>
+              broadcastUnknown && candidate.username.toLowerCase() !== switchFrom,
+          ).length;
+      for (const check of checks) observed.push(observe(check, watchCampaign));
     } else {
       for (const [login, candidate] of listed) {
         signal.throwIfAborted();

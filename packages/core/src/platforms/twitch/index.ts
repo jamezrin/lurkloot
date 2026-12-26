@@ -3290,7 +3290,7 @@ export class TwitchAdapter implements PlatformAdapter {
   async selectCandidateChannel(
     candidates: ChannelCandidate[],
     campaign?: DropCampaign,
-    { signal, precheckedStreams, watched }: CandidateSelectionOptions = {},
+    { signal, precheckedStreams, watched, setAside }: CandidateSelectionOptions = {},
   ): Promise<CandidateChannelSelection> {
     if (candidates.length === 0) return { checked: 0 };
     const startedAt = Date.now();
@@ -3363,8 +3363,7 @@ export class TwitchAdapter implements PlatformAdapter {
         .map(({ candidate }) => candidate)
         .filter(({ username }) => !answered.has(username.toLowerCase())),
       campaign,
-      watched,
-      signal,
+      { signal, watched, setAside },
     );
     alone.checks.forEach(recordStream);
     const settled = new Set(alone.checks);
@@ -3901,8 +3900,15 @@ export class TwitchAdapter implements PlatformAdapter {
       failure ??= { message: "it answered for none of the channels" };
     // The request failed, not its channels: asking for each of them again would
     // answer a refusal with twenty times the requests. A rate limit is not even
-    // retried once, and for a single channel its check alone is the retry.
-    if (!retried && candidates.length > 1 && failure && failure.status !== 429)
+    // retried once, nor is anything after one, and for a single channel its check
+    // alone is the retry.
+    if (
+      !retried
+      && candidates.length > 1
+      && failure
+      && failure.status !== 429
+      && !this.streamBatches.refused
+    )
       return this.batchStreamInfoChunk(candidates, campaign, signal, probe, true);
     if (failure) {
       if (this.streamBatches.unanswered(failure.status))
@@ -3943,8 +3949,7 @@ export class TwitchAdapter implements PlatformAdapter {
   private async checkUnanswered(
     candidates: readonly ChannelCandidate[],
     campaign: DropCampaign | undefined,
-    watched: CandidateSelectionOptions["watched"],
-    signal?: AbortSignal,
+    { signal, watched, setAside }: CandidateSelectionOptions,
   ): Promise<{ checks: ChannelCheck[]; asked: number; unread: number }> {
     const { lastStreams } = this.discoveryState;
     // Whether each channel offers the campaign is checked too, once they are all
@@ -3955,10 +3960,13 @@ export class TwitchAdapter implements PlatformAdapter {
       username.toLowerCase() === watched?.username;
     const recent = ({ username }: ChannelCandidate) =>
       lastStreams.get(username, LAST_ANSWER_MAX_AGE_MS);
+    const isSetAside = ({ username }: ChannelCandidate) =>
+      setAside?.has(username.toLowerCase()) === true;
     // Any live channel will do for a campaign, and one last seen live is the
     // likeliest. The Watchlist keeps the user's order.
     const place = (candidate: ChannelCandidate) => {
       if (isWatched(candidate)) return 0;
+      if (isSetAside(candidate)) return 4;
       const stream = campaign && recent(candidate)?.stream;
       return stream ? (stream.id ? 1 : 2) : 3;
     };
@@ -3981,7 +3989,7 @@ export class TwitchAdapter implements PlatformAdapter {
             check.candidate.channelId ?? "",
             campaign?.id ?? "",
           );
-        const willDo = (!watching || earning) && (!strict || offers());
+        const willDo = !isSetAside(candidate) && (!watching || earning) && (!strict || offers());
         found ||= check.live && check.categoryMatches && willDo;
         checks.push(check);
       };

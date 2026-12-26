@@ -200,6 +200,16 @@ describe("a StreamInfo batch Twitch refuses", () => {
     expect(twitch.batches.length).toBeLessThanOrEqual(2);
   });
 
+  it("does not repeat a batch that fails after a rate limit has stopped the others", async () => {
+    const twitch = fakeTwitch();
+    twitch.failBatch = (names) =>
+      names.includes("a-0")
+        ? new Promise((_, reject) => setTimeout(() => reject(new TypeError("terminated")), 20))
+        : REFUSED();
+    await twitch.adapter().selectCandidateChannel(candidates(logins("a", 200)), campaign("a", []));
+    expect(twitch.batches.map(([first]) => first)).toEqual(["a-0", "a-20"]);
+  });
+
   it("asks about no more channels alone once the channel pages fail too", async () => {
     const twitch = fakeTwitch();
     twitch.failBatch = REFUSED;
@@ -339,6 +349,35 @@ describe("a StreamInfo batch Twitch refuses", () => {
     vi.setSystemTime(Date.now() + 60_000);
     await select({ watched: { username: "a-1", earning: false } });
     expect(twitch.pages).toEqual(["a-1", "a-5"]);
+  });
+
+  it("looks for another channel when the watched one is set aside, and still keeps it", async () => {
+    const { twitch, select } = await refusedAfter(1, ["a-1", "a-5"]);
+    const options = {
+      watched: { username: "a-1", earning: true },
+      setAside: new Set(["a-1"]),
+    };
+    await select(options);
+    expect(twitch.pages).toEqual(["a-1", "a-5"]);
+    // Set aside is not offline: with nothing answered, it is still taken as live.
+    twitch.refusePages = true;
+    vi.setSystemTime(Date.now() + 60_000);
+    expect((await select(options)).seen.get("a-1")).toBe(true);
+  });
+
+  it("asks about a channel on hold last, and goes on past it", async () => {
+    const { twitch, select } = await refusedAfter(1, ["a-1"]);
+    twitch.live.add("new-2");
+    const channels = [...candidates(["a-1"]), ...candidates(logins("new", 3))];
+    const { seen } = await select({ setAside: new Set(["a-1"]) }, channels);
+    expect(twitch.pages).toEqual(["new-0", "new-1", "new-2"]);
+    // It is still there to fall back on.
+    expect(seen.get("a-1")).toBe(true);
+    twitch.forget();
+    twitch.live.delete("new-2");
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    await select({ setAside: new Set(["a-1"]) }, channels.slice(0, 3));
+    expect(twitch.pages).toEqual(["new-0", "new-1", "a-1"]);
   });
 });
 
@@ -668,6 +707,62 @@ describe("a refresh while Twitch refuses stream batches", () => {
       vi.setSystemTime(Date.now() + 60_000);
     }
     expect(seen).toEqual([false, true]);
+  });
+
+  const leaving = {
+    ...watching("own"),
+    rewardId: "own-1",
+    lastWatchedMinutes: -1,
+    channelSwitch: { id: "ask", from: "w-4", campaignId: "own", rewardId: "own-1" },
+  };
+
+  it("looks past the channel the user asked to leave", async () => {
+    const twitch = fakeTwitch();
+    twitch.failBatch = REFUSED;
+    twitch.live.add("w-4").add("own-1");
+    const { campaigns, metrics } = await refresh(twitch, leaving);
+    expect(twitch.singles.slice(0, 2)).toEqual(["w-4", "own-1"]);
+    expect(
+      campaigns[0]!.candidates.map(({ candidate, live }) => [candidate.username, live]),
+    ).toEqual([
+      ["w-4", true],
+      ["own-1", true],
+    ]);
+    expect(metrics.uncheckedAlternatives).toBeUndefined();
+  });
+
+  it("looks past a channel on hold for the campaign", async () => {
+    const twitch = fakeTwitch();
+    twitch.failBatch = REFUSED;
+    twitch.live.add("w-4");
+    await refresh(twitch, {
+      ...watching("own"),
+      rewardId: "own-1",
+      lastWatchedMinutes: -1,
+      noProgressChannels: {
+        campaignId: "own",
+        rewardId: "own-1",
+        channels: [
+          { login: "w-4", until: new Date(Date.now() + 3_600_000).toISOString(), stalls: 1 },
+        ],
+      },
+    });
+    expect(twitch.singles.slice(0, 2)).toEqual(["w-4", "own-1"]);
+  });
+
+  // It is left out, because it may not start, so nobody can say there is no other.
+  it("tells a channel switch of an alternative only its page calls live", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const twitch = fakeTwitch();
+    twitch.live.add("w-4");
+    await refresh(twitch, undefined);
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    twitch.live.add("own-1");
+    twitch.failBatch = REFUSED;
+    twitch.refuseSingles = true;
+    const { campaigns, metrics } = await refresh(twitch, leaving);
+    expect(campaigns[0]!.candidates.map(({ candidate }) => candidate.username)).toEqual(["w-4"]);
+    expect(metrics.uncheckedAlternatives).toBe(1);
   });
 
   it("tells a channel switch that alternatives were not checked", async () => {

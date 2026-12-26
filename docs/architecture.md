@@ -262,6 +262,9 @@ are read as follows (`checkUnanswered`):
   each channel is also checked for the campaign (`strictAvailabilityFor`), it
   stops only at one known to offer it, the watched channel included, and live
   channels wait 10 minutes too.
+- It does not stop at a channel that is set aside (`setAside`): the one the user
+  asked to leave, or one on hold for the campaign. Apart from the watched channel,
+  these are asked last. They are still reported, so they can be fallen back on.
 - The rest keep their last answer for 10 minutes (`LAST_ANSWER_MAX_AGE_MS`), then
   they are left out. A channel that ended within that time costs the few checks
   it costs when a channel goes offline just after it was picked.

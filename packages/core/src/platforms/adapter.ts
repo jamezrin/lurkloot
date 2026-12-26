@@ -133,6 +133,10 @@ export interface CandidateSelectionOptions extends AdapterOperationOptions {
   // rise. It is checked even when the platform will not answer for many channels
   // at once.
   watched?: { username: string; earning: boolean };
+  // Channels that do not end the search for one, by lowercase login: the one the
+  // user asked to leave, and those on hold for the campaign. They are the last
+  // resort, but are still reported.
+  setAside?: ReadonlySet<string>;
 }
 
 export interface CandidateChannelSelection {
