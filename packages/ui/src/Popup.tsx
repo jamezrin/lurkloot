@@ -447,11 +447,21 @@ export function PopupFrame({
         | RuntimeSnapshot
         | null
         | ((current: RuntimeSnapshot | null) => RuntimeSnapshot | null),
-    ) =>
+    ) => {
+      // While an earlier update waits in a transition, React runs the later
+      // ones again on every render, from the same snapshot. They must give the
+      // same object back: a new one each time re-runs the effects keyed on the
+      // snapshot, which render again, without end. A drop in a sortable list is
+      // such a transition, because the drag library runs `onDragEnd` in one.
+      let last: { from: RuntimeSnapshot | null; to: RuntimeSnapshot | null } | undefined;
       setSnapshotState((current) => {
-        const next = typeof update === "function" ? update(current) : update;
-        return current && next ? structuralShare(current, next) : next;
-      }),
+        if (!last || last.from !== current) {
+          const next = typeof update === "function" ? update(current) : update;
+          last = { from: current, to: current && next ? structuralShare(current, next) : next };
+        }
+        return last.to;
+      });
+    },
     [],
   );
   const [overrideCatalog, setOverrideCatalog] = useState<MessageCatalog | undefined>();
