@@ -14,6 +14,11 @@ import type {
 } from "@lurkloot/shared/models";
 import { applySettingsPatch, mergeSettings, type SettingsPatch } from "@lurkloot/shared/settings";
 import { campaignStats, campaignTimeline, campaignViewFromCampaign } from "../../ui/src/viewModels";
+import { resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";
+
+vi.mock("@lurkloot/locales", async (importOriginal) =>
+  (await import("./helpers/popupCatalog")).delayedLocales(importOriginal),
+);
 
 const ENDS = "2999-01-01T00:00:00.000Z";
 
@@ -152,6 +157,7 @@ describe("a skipped reward on the campaign card", () => {
 describe("skipping in the popup", () => {
   let root: Root | undefined;
   afterEach(() => {
+    resetCatalogTracking();
     if (root) act(() => root?.unmount());
     root = undefined;
     vi.unstubAllGlobals();
@@ -191,7 +197,7 @@ describe("skipping in the popup", () => {
       root = createRoot(container);
       root.render(<Popup adapter={adapter} />);
     });
-    await settle();
+    await waitForCatalog();
     const find = (selector: string) => {
       const found = container.querySelector<HTMLButtonElement>(selector);
       if (!found) throw new Error(`No ${selector}`);
