@@ -170,9 +170,21 @@ export function createDemoPopupAdapter(options?: {
 }): PopupAdapter {
   const scenario = options?.scenario ?? "default";
   const store: Record<string, unknown> = {};
+  // The channels a viewer added. The popup keeps its own copy of the settings,
+  // so this is all the demo has to remember of them.
+  const added = new Set<string>();
   return {
     version: options?.version ?? "1.0.0",
-    send: async <T>(message: RuntimeMessage) => handleDemoMessage(message, scenario) as T,
+    send: async <T>(message: RuntimeMessage) => {
+      if (message.type === "saveSettings") {
+        for (const { watchlistChannels = [] } of Object.values(
+          message.settingsPatch.platform ?? {},
+        ))
+          for (const login of watchlistChannels) added.add(login);
+      }
+      const answer = handleDemoMessage(message, scenario);
+      return (answer && "state" in answer ? withDemoWatchlistRead(answer, added) : answer) as T;
+    },
     getStorage: async (keys?: string | string[]) => {
       if (typeof keys === "string") return { [keys]: store[keys] };
       if (Array.isArray(keys)) return Object.fromEntries(keys.map((key) => [key, store[key]]));
@@ -188,6 +200,31 @@ export function createDemoPopupAdapter(options?: {
     getUiLanguage: () => options?.locale ?? "en",
     openLink: (url) =>
       openHttpsLink(url, (safeUrl) => window.open(safeUrl, "_blank", "noopener,noreferrer")),
+  };
+}
+
+// No engine reads the demo's Watchlist, so every channel in it counts as read and
+// offline: otherwise its rows would say they are being checked for good.
+function withDemoWatchlistRead(
+  snapshot: RuntimeSnapshot,
+  added: ReadonlySet<string>,
+): RuntimeSnapshot {
+  const checkedAt = new Date().toISOString();
+  const poll = (platform: Platform) => ({
+    lastCheckedAt: checkedAt,
+    channels: Object.fromEntries(
+      [...snapshot.settings.platform[platform].watchlistChannels, ...added].map((login) => [
+        login.toLowerCase(),
+        { checkedAt, status: { live: false }, fetchedAt: checkedAt },
+      ]),
+    ),
+  });
+  return {
+    ...snapshot,
+    state: {
+      ...snapshot.state,
+      watchlistStatus: { twitch: poll("twitch"), kick: poll("kick") },
+    },
   };
 }
 
