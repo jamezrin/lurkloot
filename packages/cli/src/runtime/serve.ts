@@ -242,6 +242,7 @@ export async function startAccountControlPlane(
       await plane.close();
       await flows?.close();
     },
+    settled: plane.settled,
   };
 }
 
