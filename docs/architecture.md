@@ -1318,6 +1318,12 @@ tick still reading state cannot start a save after the drain. It disposes the tr
 teardown finally block gives disposal reports up to five seconds to settle, then closes the
 activity history followed by the diagnostics history even if disposal fails. `--once` and host
 startup failure use the same farming teardown.
+Once the loop has returned, `run` and `serve` call `endProcessWhenDone`
+(`packages/cli/src/endProcess.ts`). Node would otherwise wait in an outage for connections that are
+still being opened, which nothing can cancel. It ends the process only when connections, name
+lookups, timers and idle standard streams are all that is left. File work and unwritten output are
+still waited for, but anything else that has to outlive the loop must be awaited before it returns.
+Short commands end by themselves.
 The host's `ready` hook runs once the loop has taken the host and yielded to I/O for two
 event-loop turns, provided shutdown has yet to begin. `serve --exit-with-stdin` (#1023) aborts the
 stop signal when stdin ends, closes or fails. A launcher can stop `serve` by closing the pipe,
