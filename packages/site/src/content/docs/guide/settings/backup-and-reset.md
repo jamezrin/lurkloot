@@ -31,7 +31,7 @@ lurkloot config export --out lurkloot-settings.json
 lurkloot config import lurkloot-settings.json
 ```
 
-A copy of `config.json` includes your Discord webhook if you set one there, so keep it private. The exported file leaves out your [Discord webhook](/guide/settings/discord-notifications), and an import keeps the one already set. An import replaces the other settings in `config.json` and keeps your comments, except in [an older file](/guide/headless/config#an-older-file). Stop the CLI first. Extension-only settings are refused, so a file exported from the extension may not load as it is.
+A copy of `config.json` includes the addresses and tokens for your [alerts to other apps](/guide/settings/notifications), such as a Discord webhook, if you set them there, so keep it private. The exported file leaves them out, and an import keeps the ones already set. An import replaces the other settings in `config.json` and keeps your comments, except in [an older file](/guide/headless/config#an-older-file). Stop the CLI first. Extension-only settings are refused, so a file exported from the extension may not load as it is.
 
 To save or load the settings of one account only, add `--account` with its ID from `lurkloot auth status`, such as `twitch` or `twitch-2`:
 

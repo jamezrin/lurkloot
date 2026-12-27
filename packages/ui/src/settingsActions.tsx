@@ -1,6 +1,7 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { Download, RotateCcw, Terminal, Upload } from "lucide-react";
+import type { SettingsImportResult } from "@lurkloot/shared/settingsExport";
 import type { ShownScope } from "./accountSettings";
 import { useT } from "./context";
 import { cn } from "./primitives";
@@ -19,9 +20,12 @@ export interface SettingsReset {
   onReset(): Promise<void>;
 }
 
+// What an applied import has to tell the user.
+export type AppliedSettingsImport = Pick<SettingsImportResult, "watchPauseTurnedOff">;
+
 interface SettingsActionHandlers {
   onExportSettings?: () => void | Promise<void>;
-  onImportSettings?: () => Promise<boolean>;
+  onImportSettings?: () => Promise<AppliedSettingsImport | null>;
   onExportCredentials?: () => void | Promise<void>;
   onReset?: () => Promise<void>;
   settingsResets: readonly SettingsReset[];
@@ -82,6 +86,7 @@ export function SettingsActions({
   const [importArmed, setImportArmed] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importFailed, setImportFailed] = useState(false);
+  const [importTurnedPauseOff, setImportTurnedPauseOff] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetFailed, setResetFailed] = useState(false);
@@ -91,6 +96,7 @@ export function SettingsActions({
     setExportSettingsFailed(false);
     setImportArmed(false);
     setImportFailed(false);
+    setImportTurnedPauseOff(false);
     setResetArmed(false);
     setResetFailed(false);
   }, [confirmationResetKey]);
@@ -119,7 +125,10 @@ export function SettingsActions({
     setImportFailed(false);
     try {
       const applied = await onImportSettings();
-      if (applied) setImportArmed(false);
+      if (applied) {
+        setImportArmed(false);
+        setImportTurnedPauseOff(applied.watchPauseTurnedOff);
+      }
     } catch {
       setImportArmed(true);
       setImportFailed(true);
@@ -180,6 +189,11 @@ export function SettingsActions({
               title={t("settingsExportTitle")}
               hint={t("settingsExportHint")}
               stack
+              notice={
+                importTurnedPauseOff
+                  ? t("settingsImportPauseTurnedOff", t("watchPauseTitle"))
+                  : undefined
+              }
               error={exportSettingsFailed ? t("settingsExportFailed") : undefined}
             >
               {onExportSettings ? (
@@ -362,6 +376,7 @@ function ActionRow({
   tone,
   danger = false,
   stack = false,
+  notice,
   error,
   children,
 }: {
@@ -372,6 +387,8 @@ function ActionRow({
   danger?: boolean;
   // Two peer buttons stack, so their labels do not squeeze the hint.
   stack?: boolean;
+  // Something the finished action changed that the user did not ask for.
+  notice?: string;
   error?: string;
   children: React.ReactNode;
 }): React.ReactElement {
@@ -399,6 +416,15 @@ function ActionRow({
           >
             {hint}
           </div>
+        ) : null}
+        {notice ? (
+          <p
+            role="status"
+            data-settings-import-notice
+            className="mt-1 text-body font-medium text-amber-700 dark:text-amber-300"
+          >
+            {notice}
+          </p>
         ) : null}
         {error ? (
           <p role="alert" className="mt-1 text-body font-medium text-red-600 dark:text-red-400">

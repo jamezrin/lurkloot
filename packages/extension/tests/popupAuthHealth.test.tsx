@@ -100,7 +100,7 @@ describe("popup authentication health", () => {
   // it also covers waitForCatalog advancing them instead of waiting on a
   // setTimeout that would never fire.
   it("renders translated copy even when the catalog import resolves late", async () => {
-    catalogDelay.ticks = 5;
+    catalogDelay.ticks = 300;
 
     const { container } = await mountWithSnapshots([
       {

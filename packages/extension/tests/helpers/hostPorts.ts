@@ -183,6 +183,8 @@ export function hostPortsFromMocks<S extends EngineSettings>(
       ? {
           credentials: {
             checkAvailability: (platform: Platform) => m.checkCredentialAvailability!(platform),
+            // With tabs the mocks stand for the browser, whose cookies a platform clears.
+            ...(capabilities.browserTabs ? { platformRemovesCredentials: true as const } : {}),
           },
         }
       : {}),

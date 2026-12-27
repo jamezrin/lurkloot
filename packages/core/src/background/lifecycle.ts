@@ -63,6 +63,7 @@ function pausedStartupSession(session: WatchSession): WatchSession {
     channel: undefined,
     campaignId: undefined,
     rewardId: undefined,
+    channelSwitch: undefined,
     tabId: undefined,
     tabManagedByExtension: undefined,
     playback: undefined,
@@ -86,15 +87,19 @@ export function createLifecycle<S extends EngineSettings>(
     | "abortClaimOnlyOperations"
     | "abortAccountProgressPolls"
     | "abortNotificationDeliveries"
+    | "abortChannelPointsBalanceReads"
     | "abortWatchlistStatusPolls"
     | "abortWatchStreaks"
+    | "abortRewardCodes"
     | "abortKickChallengeClaims"
     | "abortTwitchChannelPointsClaims"
     | "reconcileFarmingSessions"
     | "cancelHeartbeatPublicationLeases"
     | "ensureAccountProgressJob"
+    | "ensureChannelPointsBalanceJob"
     | "ensureWatchlistStatusJob"
     | "ensureWatchStreakJob"
+    | "ensureRewardCodesJob"
     | "ensureHeartbeatJob"
     | "clearHeartbeatOwnership"
     | "clearHeartbeatOwnershipInBackground"
@@ -150,14 +155,18 @@ export function createLifecycle<S extends EngineSettings>(
     abortClaimOnlyOperations,
     abortAccountProgressPolls,
     abortNotificationDeliveries,
+    abortChannelPointsBalanceReads,
     abortWatchlistStatusPolls,
     abortWatchStreaks,
+    abortRewardCodes,
     abortKickChallengeClaims,
     abortTwitchChannelPointsClaims,
     cancelHeartbeatPublicationLeases,
     ensureAccountProgressJob,
+    ensureChannelPointsBalanceJob,
     ensureWatchlistStatusJob,
     ensureWatchStreakJob,
+    ensureRewardCodesJob,
     ensureHeartbeatJob,
     clearHeartbeatOwnership,
     clearHeartbeatOwnershipInBackground,
@@ -229,7 +238,9 @@ export function createLifecycle<S extends EngineSettings>(
     await ensureHeartbeatJob();
     await ensureAccountProgressJob();
     await ensureWatchlistStatusJob();
+    await ensureChannelPointsBalanceJob();
     await ensureWatchStreakJob();
+    await ensureRewardCodesJob();
   }
 
   // Re-anchors the tick jobs after a settings commit, with no lock held.
@@ -260,7 +271,7 @@ export function createLifecycle<S extends EngineSettings>(
   // open come back: a tab id from before a browser restart may now belong to a
   // tab of the user's. A failed save is reported and does not stop the rest of
   // the reconciliation.
-  async function keepOwningStartupTabs(stillOpen: readonly ManagedWatchTab[]): Promise<void> {
+  async function keepOwningLeftoverTabs(stillOpen: readonly ManagedWatchTab[]): Promise<void> {
     await withStateLock(() =>
       withEventCollector(async (emit, events) => {
         try {
@@ -288,8 +299,8 @@ export function createLifecycle<S extends EngineSettings>(
               platform,
               level: "warn",
               message: kept.has(tabId)
-                ? `Could not close watch tab ${tabId} left from before the restart; still managing it`
-                : `Could not close watch tab ${tabId} left from before the restart, and another watch tab is already open`,
+                ? `Could not close watch tab ${tabId}; still managing it`
+                : `Could not close watch tab ${tabId}, and another watch tab is already open`,
             });
           }
         } catch (error) {
@@ -343,7 +354,7 @@ export function createLifecycle<S extends EngineSettings>(
     if (tabs && cleanup.managedTabs.length > 0) {
       // Tabs left over from before the host restarted.
       const stillOpen = await tabs.watch.closeManaged(cleanup.managedTabs, "host-restart");
-      if (stillOpen.length > 0) await keepOwningStartupTabs(stillOpen);
+      if (stillOpen.length > 0) await keepOwningLeftoverTabs(stillOpen);
     }
     if (
       !preservePageContexts
@@ -400,7 +411,9 @@ export function createLifecycle<S extends EngineSettings>(
     abortKickChallengeClaims("Controller shutdown");
     abortAccountProgressPolls("Controller shutdown");
     abortWatchlistStatusPolls("Controller shutdown");
+    abortChannelPointsBalanceReads("Controller shutdown");
     abortWatchStreaks("Controller shutdown");
+    abortRewardCodes("Controller shutdown");
     abortTwitchChannelPointsClaims("Controller shutdown");
     abortNotificationDeliveries("Controller shutdown");
     void clearTwitchIntegrityAlarmBestEffort();
@@ -432,7 +445,9 @@ export function createLifecycle<S extends EngineSettings>(
       abortKickChallengeClaims("Host reset");
       abortAccountProgressPolls("Host reset");
       abortWatchlistStatusPolls("Host reset");
+      abortChannelPointsBalanceReads("Host reset");
       abortWatchStreaks("Host reset");
+      abortRewardCodes("Host reset");
       abortTwitchChannelPointsClaims("Host reset");
       await stopDiscoverySignalControllersAndReport(PLATFORMS);
       await stopTwitchChannelPointsPushAndReport();
@@ -472,24 +487,37 @@ export function createLifecycle<S extends EngineSettings>(
                 emitHostCallbackError(emit, platform, error, message);
             }
           };
-          const managedTabs = Object.values(state.managedWatchTabs ?? {}).filter(
-            (tab): tab is ManagedWatchTab => tab?.ownedByExtension === true,
-          );
-          if (managedTabs.length > 0) {
-            await attempt(
-              [...new Set(managedTabs.map((tab) => tab.platform))],
-              "Could not close managed watch tabs",
-              () => tabs.watch.closeManaged(managedTabs, "extension-cleanup"),
-            );
-          }
+          const stillOpen: ManagedWatchTab[] = [];
           for (const platform of PLATFORMS) {
+            const session = state.sessions[platform];
+            const managed = state.managedWatchTabs?.[platform];
             await attempt([platform], "Could not release ad focus", () =>
-              tabs.watch.applyAdFocus(platform, state.sessions[platform].tabId, false, emit),
+              tabs.watch.applyAdFocus(platform, session.tabId, false, emit),
             );
-            await attempt([platform], "Could not stop watch tab", () =>
-              tabs.watch.stop(state.sessions[platform], { closeManagedTabs: true }, emit),
-            );
+            if (managed && managed.tabId !== session.tabId) {
+              await attempt([platform], "Could not close managed watch tabs", async () => {
+                stillOpen.push(...(await tabs.watch.closeManaged([managed], "extension-cleanup")));
+              });
+            }
+            await attempt([platform], "Could not stop watch tab", async () => {
+              const outcome = await tabs.watch.stop(session, { closeManagedTabs: true }, emit);
+              if (
+                outcome !== "still_open"
+                || !session.tabManagedByExtension
+                || session.tabId === undefined
+              )
+                return;
+              if (managed?.tabId === session.tabId) stillOpen.push(managed);
+              else if (session.channel)
+                stillOpen.push({
+                  platform,
+                  tabId: session.tabId,
+                  channelUrl: session.channel.url,
+                  ownedByExtension: true,
+                });
+            });
           }
+          if (stillOpen.length) await keepOwningLeftoverTabs(stillOpen);
           await attempt(PLATFORMS, "Could not stop page contexts", () =>
             tabs.pageContexts.release(state.managedPageContextTabs ?? {}, {
               platforms: PLATFORMS,

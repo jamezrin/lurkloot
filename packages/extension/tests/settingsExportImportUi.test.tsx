@@ -53,7 +53,7 @@ async function mount(overrides: Partial<PopupAdapter> = {}) {
   const adapter: PopupAdapter = {
     ...demoAdapter,
     send,
-    getMessage: (key) => labels[key] ?? demoAdapter.getMessage(key),
+    getMessage: (key, substitutions) => labels[key] ?? demoAdapter.getMessage(key, substitutions),
     exportSettings: vi.fn(),
     importSettings: vi.fn(),
     ...overrides,
@@ -143,6 +143,51 @@ describe("settings export/import", () => {
       settingsPatch: expect.objectContaining({
         platform: expect.objectContaining({ twitch: expect.objectContaining({ enabled: true }) }),
       }),
+    });
+  });
+
+  describe("when the file's daily pause cannot be used", () => {
+    const notice =
+      "Settings imported, but “Daily watch pause” was turned off because its times or time zone can't be used.";
+    const withPause = (start: string) => {
+      const file = buildSettingsExportPayload(DEFAULT_SETTINGS);
+      return {
+        ...file,
+        settings: {
+          ...file.settings,
+          watchPauseSchedule: { enabled: true, start, end: "06:00", timeZone: "Europe/Madrid" },
+        },
+      };
+    };
+
+    it("applies the import and says the pause was turned off", async () => {
+      const { container, sentMessages } = await mount({
+        importSettings: vi.fn().mockResolvedValue(withPause("24:00")),
+      });
+
+      act(() => byText(container, "Import settings").click());
+      await act(async () => byText(container, "Choose file and import").click());
+
+      expect(saveSettingsCalls(sentMessages)).toHaveLength(1);
+      expect(container.textContent).not.toContain("This replaces your current settings.");
+      expect(
+        container.querySelector("[role=status][data-settings-import-notice]")?.textContent,
+      ).toBe(notice);
+    });
+
+    it("drops the notice once a later import has nothing to report", async () => {
+      const { container } = await mount({
+        importSettings: vi
+          .fn()
+          .mockResolvedValueOnce(withPause("24:00"))
+          .mockResolvedValueOnce(withPause("22:00")),
+      });
+
+      for (const expected of [true, false]) {
+        act(() => byText(container, "Import settings").click());
+        await act(async () => byText(container, "Choose file and import").click());
+        expect(container.textContent?.includes(notice)).toBe(expected);
+      }
     });
   });
 

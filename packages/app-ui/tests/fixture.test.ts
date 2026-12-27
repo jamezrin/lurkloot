@@ -97,6 +97,17 @@ describe("fixture control plane", () => {
     expect(state.campaigns.kick).toEqual([]);
   });
 
+  it("has a channel points balance for each Watchlist channel, one of them old", async () => {
+    for (const id of ["twitch", "kick"] as const) {
+      const { body } = await post(id, { type: "getSnapshot" });
+      const { settings, state } = (body as MessageAnswer<RuntimeSnapshot>).result;
+      const channels = state.channelPointsBalances?.[id]?.channels ?? {};
+      expect(Object.keys(channels)).toEqual(settings.platform[id].watchlistChannels);
+      const old = Object.values(channels).filter((entry) => entry.fetchedAt !== entry.checkedAt);
+      expect(old).toHaveLength(id === "twitch" ? 1 : 0);
+    }
+  });
+
   it("refuses the other platform's messages and settings", async () => {
     expect(
       await refusal(post("twitch", { type: "setAutomation", platform: "kick", enabled: true })),

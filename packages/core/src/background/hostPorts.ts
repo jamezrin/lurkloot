@@ -81,7 +81,7 @@ export interface StoragePort<S extends EngineSettings> {
   // Hosts with a state cache can answer control queries without cloning campaigns.
   loadPlaybackSession?(
     platform: Platform,
-  ): Promise<Pick<SchedulerState["sessions"][Platform], "status" | "tabId">>;
+  ): Promise<Pick<SchedulerState["sessions"][Platform], "status" | "tabId" | "watchMode">>;
   saveState(state: SchedulerState): Promise<void>;
   // Applies a settings patch (from the popup, or the CLI control plane) to the
   // host's full settings. A host that leaves it out cannot change settings.
@@ -114,6 +114,10 @@ export interface CredentialsPort {
   // Whether a platform has a credential before a live probe, so the engine can
   // tell missing_credentials from a rejected or unavailable one.
   checkAvailability(platform: Platform): Promise<CredentialAvailability>;
+  // The credential is the platform's own, such as a browser cookie, so one that
+  // is missing means the platform ended the sign-in. Left out where only the
+  // user's own sign-out removes it.
+  platformRemovesCredentials?: true;
 }
 
 // Adapter construction, compatibility resolution and route diagnostics.
@@ -160,7 +164,7 @@ export interface WatchTabPort {
     emit: EventEmitter,
   ): Promise<PreparedWatchTab>;
   // Closes a managed tab when `closeManagedTabs` says to, and otherwise hands
-  // it back to the user. Reports `still_open` for a managed close that failed.
+  // it back to the user. Reports `still_open` for a failed close or handoff.
   stop(
     session: WatchSession,
     options: Partial<WatchTabOptions>,

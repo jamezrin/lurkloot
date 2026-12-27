@@ -69,7 +69,9 @@ function changedFields(from: Fields, to: Fields): Fields {
 }
 
 // The patch that turns `from` into `to`, in the shape overlaySettingsPatch
-// takes: whole values, except for the blocks it layers group by group.
+// takes: whole values, except for the blocks it layers group by group. A
+// notification channel is a whole value too: its token is only good for the
+// address it was set with (#1450), so one is never written without the other.
 function settingsChanges(from: EngineSettings, to: EngineSettings): SettingsPatch {
   const before = from as unknown as Fields;
   const patch = changedFields(before, to as unknown as Fields);
@@ -80,7 +82,12 @@ function settingsChanges(from: EngineSettings, to: EngineSettings): SettingsPatc
     patch[block] = Object.fromEntries(
       Object.entries(changedFields(oldGroups, groups)).map(([group, value]) => {
         const old = oldGroups[group];
-        return [group, isRecord(value) && isRecord(old) ? changedFields(old, value) : value];
+        return [
+          group,
+          block !== "notifications" && isRecord(value) && isRecord(old)
+            ? changedFields(old, value)
+            : value,
+        ];
       }),
     );
   }

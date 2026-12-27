@@ -97,23 +97,23 @@ export function watchPauseScheduleIssues(
 export function normalizeWatchPauseSchedule(value: unknown): WatchPauseSchedule {
   const raw =
     value !== null && typeof value === "object" ? (value as Partial<WatchPauseSchedule>) : {};
-  const text = (field: unknown, fallback: string) =>
-    typeof field === "string" && field.trim() !== "" ? field.trim() : fallback;
+  // Omitted fields use defaults. Keep supplied invalid values visible to validation.
+  const text = (field: unknown, fallback: string) => {
+    if (field === undefined) return fallback;
+    return typeof field === "string" ? field.trim() : "";
+  };
   const schedule: WatchPauseSchedule = {
     enabled: raw.enabled === true,
     start: text(raw.start, DEFAULT_WATCH_PAUSE_SCHEDULE.start),
     end: text(raw.end, DEFAULT_WATCH_PAUSE_SCHEDULE.end),
     timeZone: text(raw.timeZone, DEFAULT_WATCH_PAUSE_SCHEDULE.timeZone),
   };
-  if (parseWatchPauseTime(schedule.start) === undefined)
-    schedule.start = DEFAULT_WATCH_PAUSE_SCHEDULE.start;
-  if (parseWatchPauseTime(schedule.end) === undefined)
-    schedule.end = DEFAULT_WATCH_PAUSE_SCHEDULE.end;
-  if (!isValidTimeZone(schedule.timeZone)) {
+  const issues = watchPauseScheduleIssues(schedule);
+  if (issues.length > 0) schedule.enabled = false;
+  if (issues.includes("invalid_start")) schedule.start = DEFAULT_WATCH_PAUSE_SCHEDULE.start;
+  if (issues.includes("invalid_end")) schedule.end = DEFAULT_WATCH_PAUSE_SCHEDULE.end;
+  if (issues.includes("invalid_time_zone"))
     schedule.timeZone = DEFAULT_WATCH_PAUSE_SCHEDULE.timeZone;
-    schedule.enabled = false;
-  }
-  if (watchPauseScheduleIssues(schedule).length > 0) schedule.enabled = false;
   return schedule;
 }
 

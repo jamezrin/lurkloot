@@ -208,3 +208,18 @@ describe("engine boundaries (#591)", () => {
     });
   });
 });
+
+describe("problem alerts", () => {
+  // An alert goes out once per problem because one module writes the record
+  // that says so (#1449). The others only declare, merge or normalize the key.
+  it("has one writer of the record", () => {
+    const users = tsFiles(coreSrc)
+      .filter((file) => /\bproblemAlerts\b(?!")/.test(withoutComments(readFileSync(file, "utf8"))))
+      .map((file) => relative(coreSrc, file).replaceAll("\\", "/"));
+    expect(users.sort()).toEqual([
+      "background/platformState.ts",
+      "background/problemAlerts.ts",
+      "core/defaults.ts",
+    ]);
+  });
+});

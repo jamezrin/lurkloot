@@ -1,8 +1,10 @@
 import type {
   CategorySearchResult,
+  ChannelSwitchResult,
   CoreRuntimeMessage,
   NotificationTestResult,
   PlaybackControl,
+  RewardCodeReveal,
   RewardLaneSelection,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
@@ -15,7 +17,9 @@ type MessageResult<S extends EngineSettings> =
   | RuntimeSnapshot<S>
   | PlaybackControl
   | CategorySearchResult
+  | RewardCodeReveal
   | RewardLaneSelection
+  | ChannelSwitchResult
   | NotificationTestResult
   | void;
 type MessageRoutes<S extends EngineSettings> = {
@@ -34,14 +38,17 @@ export function createMessageHandler<S extends EngineSettings>(
     | "dismissCriticalFailure"
     | "getPlaybackControl"
     | "recordPlaybackTelemetry"
+    | "markRewardCodeRedeemed"
     | "removeCompletedCampaigns"
     | "resumeFarmingAfterManualClose"
+    | "revealRewardCode"
     | "saveSettingsFromMessage"
     | "searchCategories"
     | "selectRewardLane"
     | "testNotificationChannel"
     | "setPlatformEnabled"
     | "snapshot"
+    | "switchChannel"
     | "tickInBackground"
     | "tickNow"
     | "updateIdleWatchlist"
@@ -52,14 +59,17 @@ export function createMessageHandler<S extends EngineSettings>(
     dismissCriticalFailure,
     getPlaybackControl,
     recordPlaybackTelemetry,
+    markRewardCodeRedeemed,
     removeCompletedCampaigns,
     resumeFarmingAfterManualClose,
+    revealRewardCode,
     saveSettingsFromMessage,
     searchCategories,
     selectRewardLane,
     testNotificationChannel,
     setPlatformEnabled,
     snapshot,
+    switchChannel,
     tickInBackground,
     tickNow,
     updateIdleWatchlist,
@@ -93,7 +103,11 @@ export function createMessageHandler<S extends EngineSettings>(
       tickInBackground([message.platform], "manual_tick");
       return { selected };
     },
+    switchChannel: (message) => switchChannel(message),
     tickNow: () => tickNow(),
+    // Reward codes (rewardCodes.ts).
+    revealRewardCode: (message) => revealRewardCode(message),
+    markRewardCodeRedeemed: (message) => markRewardCodeRedeemed(message),
     // Notifications (notifications.ts).
     testNotificationChannel: (message) => testNotificationChannel(message.channel),
   };

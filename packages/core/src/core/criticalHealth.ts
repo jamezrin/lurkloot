@@ -303,6 +303,30 @@ export function recordRejectedManagedPageContext(
   );
 }
 
+// Whether the platform can take one tick more than its own without the churn
+// detector reading the tabs that tick opens as a loop (#1456). A tick opens at
+// most a watch tab and a page context, so both must still fit under the limit.
+// It reads the detector's own evidence, so a tab that was already open, another
+// reward and a page context all count.
+export function hasRoomForExtraTick(
+  state: SchedulerState,
+  platform: Platform,
+  at: number,
+): boolean {
+  const health = current(state, platform);
+  const opens = pruneOpens(health.managedTabOpens, at);
+  const rejected = pruneOpens(
+    health.rejectedPageContextOpens ?? [],
+    at,
+    REJECTED_CONTEXT_WINDOW_MS,
+  );
+  return (
+    !health.breakerOpen
+    && opens.length + 2 < TAB_CHURN_LIMIT
+    && rejected.length + 1 < TAB_CHURN_LIMIT
+  );
+}
+
 // Entries can share a timestamp. Subtract occurrences present at the start of
 // the tick so two physical opens at the same time still count twice.
 function newEntries<T>(before: readonly T[], latest: readonly T[], key: (entry: T) => string): T[] {
@@ -318,6 +342,23 @@ function newEntries<T>(before: readonly T[], latest: readonly T[], key: (entry: 
     counts.set(id, count - 1);
     return false;
   });
+}
+
+// A platform tick can open at most one watch tab. If it also closed the tab
+// before publication, the opening registry no longer has it. Preserve only
+// the open, never the discarded decision's health observation.
+export function recordDiscardedWatchOpen(
+  draft: SchedulerState,
+  before: SchedulerState,
+  latest: SchedulerState,
+  platform: Platform,
+): CriticalHealthTransition {
+  const watchOpens = (state: SchedulerState) =>
+    current(state, platform).records.filter(({ kind }) => kind === "watch_tab_open");
+  const [opened] = newEntries(watchOpens(before), watchOpens(draft), ({ at }) => at);
+  return opened
+    ? recordManagedTabOpen(latest, platform, Date.parse(opened.at), { source: "watch_tab" })
+    : { state: latest };
 }
 
 // Keep the tick's observation and add only the new page-context evidence

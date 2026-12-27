@@ -12,7 +12,7 @@ import type {
   UnlinkedCampaignMode,
 } from "@lurkloot/shared/models";
 import { defaultRewardFilter, isRewardFilterNarrowed } from "@lurkloot/shared/rewardFilter";
-import { I18nContext, PopupRuntimeContext, useT } from "./context";
+import { I18nContext, PopupRuntimeContext, SkippedRewardContext, useT } from "./context";
 import { GUIDE_SKIPPED_URL } from "./constants";
 import { openHttpsLink } from "./links";
 import { filterCampaigns } from "./campaignSearch";
@@ -773,6 +773,8 @@ const QueueRow = React.memo(function QueueRow({
   rewardFilter: RewardFilter;
 }): React.ReactElement {
   const t = useT();
+  const skippedRewards = React.useContext(SkippedRewardContext);
+  const onUndoSkips = skippedRewards ? () => skippedRewards.clear(campaign.id) : undefined;
   const queued = campaign.section === "queue";
   const props = {
     campaign,
@@ -835,6 +837,7 @@ const QueueRow = React.memo(function QueueRow({
                   onFarmUnlinkedLast: actions.farmUnlinkedLast,
                   onFarmAll: actions.farmAll,
                   onPin: () => actions.pinLast(campaign.id),
+                  onUndoSkips,
                 },
                 t,
               )
@@ -866,6 +869,7 @@ const QueueRow = React.memo(function QueueRow({
             onFarmUnlinkedLast: actions.farmUnlinkedLast,
             onFarmAll: actions.farmAll,
             onPin: () => actions.pinLast(campaign.id),
+            onUndoSkips,
           },
           t,
         )}
@@ -888,6 +892,7 @@ function skippedFix(
     onFarmUnlinkedLast(): void;
     onFarmAll(): void;
     onPin(): void;
+    onUndoSkips?(): void;
   },
   t: (key: string, substitutions?: string | string[]) => string,
 ): { label: string; onClick(): void } | undefined {
@@ -904,6 +909,8 @@ function skippedFix(
   if (code === "not_pinned") return { label: t("queueFixPin"), onClick: handlers.onPin };
   if (code === "reward_type_filtered" || code === "reward_types_obtained")
     return { label: t("queueFixFarmAll"), onClick: handlers.onFarmAll };
+  if (code === "rewards_skipped" && handlers.onUndoSkips)
+    return { label: t("queueFixUndoSkips"), onClick: handlers.onUndoSkips };
   if (code === "category_blocked" || code === "category_filtered")
     return { label: t("queueFixGames"), onClick: handlers.onOpenGames };
   // "Farm last" queues it without moving it ahead of the linked campaigns.

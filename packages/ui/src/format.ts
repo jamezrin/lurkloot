@@ -75,7 +75,7 @@ const WEEKDAY_CLOCK_TIME: Intl.DateTimeFormatOptions = { ...CLOCK_TIME, weekday:
 
 // A campaign boundary as a reader wants it: weekday, date and time, in the
 // popup's own language rather than the browser's.
-export function formatDateTime(value: string, locale: string): string {
+export function formatDateTime(value: string, locale: string | undefined): string {
   const time = Date.parse(value);
   if (!value || Number.isNaN(time)) return "";
   try {
@@ -85,7 +85,7 @@ export function formatDateTime(value: string, locale: string): string {
     // Catalog codes use an underscore (pt_BR, zh_CN); BCP 47 wants a hyphen.
     const thisYear = date.getFullYear() === new Date().getFullYear();
     return dateTimeFormat(
-      locale.replace(/_/g, "-"),
+      locale?.replace(/_/g, "-"),
       thisYear ? DATE_TIME : DATE_TIME_WITH_YEAR,
     ).format(date);
   } catch {
@@ -94,8 +94,13 @@ export function formatDateTime(value: string, locale: string): string {
 }
 
 // A moment that is coming soon, as short as it can be read: the time alone
-// today, with the weekday this week, as formatDateTime beyond that.
-export function formatClockTime(at: number, locale: string, now: number = Date.now()): string {
+// today, with the weekday this week, as formatDateTime beyond that. Without a
+// locale it uses the browser's, like formatEventTime.
+export function formatClockTime(
+  at: number,
+  locale: string | undefined,
+  now: number = Date.now(),
+): string {
   if (Number.isNaN(at)) return "";
   const date = new Date(at);
   const midnight = new Date(now);
@@ -108,7 +113,7 @@ export function formatClockTime(at: number, locale: string, now: number = Date.n
   if (date >= cutoff) return formatDateTime(date.toISOString(), locale);
   try {
     return dateTimeFormat(
-      locale.replace(/_/g, "-"),
+      locale?.replace(/_/g, "-"),
       date >= midnight && date < tomorrow ? CLOCK_TIME : WEEKDAY_CLOCK_TIME,
     ).format(date);
   } catch {

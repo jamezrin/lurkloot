@@ -10,7 +10,8 @@
 // and one Kick account. Set LURKLOOT_FIXTURE_ACCOUNTS=none to start with none.
 // Set LURKLOOT_FIXTURE_TOKEN to make it require `Authorization: Bearer`, as a
 // non-loopback serve does, to try the access token prompt. Set
-// LURKLOOT_FIXTURE_STOPPED to an account's id to see it not running.
+// LURKLOOT_FIXTURE_STOPPED to an account's id to see it not running, and
+// LURKLOOT_FIXTURE_UPDATE to a version to see the notice that it is out.
 //
 // Whoever signs in is the account's own user, or somebody new when adding one.
 // The token in the pasted address (https://www.twitch.tv/#access_token=…) or in
@@ -40,6 +41,7 @@ import type {
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import {
   type ChannelCandidate,
+  type ChannelPointsBalances,
   type ExtensionSettings,
   type Platform,
   type PlatformAuthHealth,
@@ -51,12 +53,15 @@ import {
   isNotificationChannelId,
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_CHANNELS,
+  type NotificationChannelSpec,
   storedNotificationSecrets,
+  withoutMovedSecrets,
   withoutNotificationSecrets,
 } from "@lurkloot/shared/notificationChannels";
 import { isRecord } from "@lurkloot/shared/records";
 import { pickPlatformState } from "@lurkloot/shared/platformState";
 import { applySettingsPatch, DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
+import { rewardCodeKey } from "@lurkloot/shared/rewardCodes";
 import {
   accountHasSetting,
   accountOwnSettings,
@@ -80,6 +85,9 @@ const SUPPORTED: Partial<Record<RuntimeMessage["type"], { platform: boolean }>> 
   claimReward: { platform: true },
   removeCompletedCampaigns: { platform: true },
   selectRewardLane: { platform: true },
+  switchChannel: { platform: true },
+  revealRewardCode: { platform: true },
+  markRewardCodeRedeemed: { platform: true },
   searchCategories: { platform: true },
   tickNow: { platform: false },
   dismissCriticalFailure: { platform: true },
@@ -124,6 +132,8 @@ interface FixtureAccount extends OwnSettings {
   stopped: boolean;
   activityCleared: boolean;
   removedCampaignIds: string[];
+  // The reward codes marked as redeemed, by campaign and reward.
+  redeemedCodes: Set<string>;
 }
 
 interface FixtureDeviceLogin extends DeviceLoginView {
@@ -181,6 +191,7 @@ function createAccount(platform: Platform, settings: OwnSettings): FixtureAccoun
     stopped: process.env.LURKLOOT_FIXTURE_STOPPED === id,
     activityCleared: false,
     removedCampaignIds: [],
+    redeemedCodes: new Set(),
     ...settings,
   };
   accounts.push(account);
@@ -274,6 +285,7 @@ function error(
 const unknownAccount = () => error(404, "unknown_account", "There is no such account");
 
 function authHealthOf({
+  id,
   signedIn,
   rejected,
   unchecked,
@@ -284,7 +296,7 @@ function authHealthOf({
   const checkedAt = new Date().toISOString();
   return rejected
     ? { status: "invalid_credentials", checkedAt, reasonCode: "credentials_rejected" }
-    : { status: "healthy", checkedAt, ...(login ? { login } : {}) };
+    : { status: "healthy", checkedAt, accountId: id, ...(login ? { login } : {}) };
 }
 
 // A platform's first account watches what the demo watches. Any other one
@@ -309,7 +321,12 @@ function sessionOf(
 function change(account: FixtureAccount, patch: Parameters<typeof applySettingsPatch>[1]): void {
   const { platform } = account;
   const { account: own, all } = splitSettingsPatch(patch);
-  shared = applySettingsPatch(shared, all);
+  shared = applySettingsPatch(shared, {
+    ...all,
+    ...(all.notifications
+      ? { notifications: withoutMovedSecrets(shared.notifications, all.notifications) }
+      : {}),
+  });
   const changed = applySettingsPatch(settingsOf(account), { ...own, platform: patch.platform });
   account.own = accountOwnSettings(changed);
   account.block = changed.platform[platform];
@@ -327,11 +344,23 @@ function settingsOf({ platform, own, block }: FixtureAccount): ExtensionSettings
   };
 }
 
+// So that a balance shown with its age can be seen.
+function withFailedBalanceRead(
+  balances: ChannelPointsBalances | undefined,
+  login: string,
+): ChannelPointsBalances | undefined {
+  const entry = balances?.channels[login];
+  if (!balances || !entry) return balances;
+  const fetchedAt = new Date(Date.parse(entry.checkedAt) - 3 * 60 * 60_000).toISOString();
+  return { ...balances, channels: { ...balances.channels, [login]: { ...entry, fetchedAt } } };
+}
+
 // Unlike serve's, an account that is paused or signed out keeps its campaigns,
 // so there is something to look at.
 async function stateOf(account: FixtureAccount): Promise<SchedulerState> {
   const { platform, removedCampaignIds } = account;
   const { state } = await demo.send<RuntimeSnapshot>({ type: "getSnapshot" });
+  const codes = state.rewardCodes?.[platform];
   return pickPlatformState(
     {
       ...state,
@@ -340,6 +369,25 @@ async function stateOf(account: FixtureAccount): Promise<SchedulerState> {
         [platform]: state.campaigns[platform].filter(({ id }) => !removedCampaignIds.includes(id)),
       },
       sessions: { ...state.sessions, [platform]: sessionOf(account, state.sessions[platform]) },
+      ...(codes
+        ? {
+            rewardCodes: {
+              [platform]: {
+                ...codes,
+                accountId: account.id,
+                records: codes.records.map((record) =>
+                  account.redeemedCodes.has(rewardCodeKey(record))
+                    ? { ...record, redeemedAt: new Date().toISOString() }
+                    : record,
+                ),
+              },
+            },
+          }
+        : {}),
+      channelPointsBalances: {
+        ...state.channelPointsBalances,
+        twitch: withFailedBalanceRead(state.channelPointsBalances?.twitch, "nightrunlive"),
+      },
       lastTickAt: new Date(Date.now() - 42_000).toISOString(),
       authHealth: { ...state.authHealth, [platform]: authHealthOf(account) },
     },
@@ -428,17 +476,28 @@ async function handleMessage(id: string, body: unknown): Promise<Answer> {
     case "removeCompletedCampaigns":
       account.removedCampaignIds.push(...message.campaignIds);
       return { status: 200, body: { result: await snapshot(account) } };
+    case "markRewardCodeRedeemed":
+      // Like serve, only for the account whose list was shown.
+      if (message.accountId === account.id) {
+        if (message.redeemed) account.redeemedCodes.add(rewardCodeKey(message));
+        else account.redeemedCodes.delete(rewardCodeKey(message));
+      }
+      return { status: 200, body: { result: await snapshot(account) } };
+    case "revealRewardCode":
     case "searchCategories":
       return { status: 200, body: { result: await demo.send(message) } };
     case "selectRewardLane":
       return { status: 200, body: { result: { selected: true } } };
+    // The fixture's channels never change.
+    case "switchChannel":
+      return { status: 200, body: { result: await demo.send(message) } };
     // Nothing is sent: the fixture answers as if the channel took the message.
     case "testNotificationChannel": {
       const configured =
         isNotificationChannelId(message.channel)
-        && NOTIFICATION_CHANNELS[message.channel].isConfigured(
-          shared.notifications[message.channel],
-        );
+        && (
+          NOTIFICATION_CHANNELS[message.channel] as NotificationChannelSpec<unknown>
+        ).isConfigured(shared.notifications[message.channel]);
       return {
         status: 200,
         body: { result: configured ? { ok: true } : { ok: false, reason: "not_configured" } },
@@ -539,8 +598,17 @@ async function listAccounts(): Promise<AccountsAnswer> {
     account.lateLogin = undefined;
     account.unchecked = false;
   }
+  const update = process.env.LURKLOOT_FIXTURE_UPDATE;
   return {
     version: demo.version,
+    ...(update
+      ? {
+          update: {
+            version: update,
+            notesUrl: `https://github.com/jamezrin/lurkloot/releases/tag/v${update}`,
+          },
+        }
+      : {}),
     // The fixture has no environment: every field is the app's to change.
     notificationChannels: Object.fromEntries(
       NOTIFICATION_CHANNEL_IDS.map((id) => [id, { environmentFields: [] }]),

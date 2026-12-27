@@ -6,6 +6,7 @@ import { asRecord, isRecord } from "@lurkloot/shared/records";
 import { WATCH_STREAK_SORTS } from "@lurkloot/shared/watchStreaks";
 import { isAccountId } from "../accountRegistry";
 import type { DocumentStore } from "../runtimeStorage";
+import { releaseOfTag } from "../version";
 import { type ControlPlaneRoute, RequestError } from "./controlPlane";
 
 const version = 1;
@@ -40,6 +41,7 @@ const validators: Record<keyof UiPreferences, (value: unknown) => boolean> = {
       ([key, field]) => /^[a-zA-Z0-9.-]{1,128}$/.test(key) && typeof field === "boolean",
     ),
   platformSwitch: (value) => typeof value === "boolean",
+  dismissedUpdate: (value) => typeof value === "string" && releaseOfTag(`v${value}`) !== undefined,
 };
 
 function valid(key: string, value: unknown): boolean {

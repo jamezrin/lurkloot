@@ -167,6 +167,11 @@ main.phone-frame {
 }
 
 @media (max-width: 600px) {
+  /* Above the bar of pages, which a notice that stays would cover. */
+  [data-app-notices] {
+    bottom: calc(62px + 1rem);
+  }
+
   /* The Queue popover is portalled outside the phone frame. Give the
      matrix the full width and let the existing popup scroll vertically. */
   [data-reward-filter-fields] {

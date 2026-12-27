@@ -8,10 +8,14 @@ import type { CookieApi } from "../../core/transport";
 // followed-live lookup, which instead answers anonymously with a clean 401 (no
 // same ambiguity, but the Bearer is still required to identify the account).
 const KICK_BEARER_PATHS = ["/api/v1/user", "/api/v1/user/livestreams"];
+// The one signed-in endpoint under the otherwise public /api/v2: the viewer's
+// channel points on a channel, a clean 401 without the Bearer. The whole
+// pathname is matched, with one path segment for the channel.
+const KICK_CHANNEL_POINTS_PATH = /^\/api\/v2\/channels\/[^/]+\/points$/;
 
 // Kick endpoints that replay the session_token cookie as a Bearer (mirrors the
-// predicate inlined in pageFetchJson). kick.com/api/v2/* and /api/search are public
-// and do not need it.
+// predicate inlined in pageFetchJson). The rest of kick.com/api/v2/* and
+// /api/search are public and do not need it.
 //
 // Matched on the parsed host and pathname rather than by substring: `includes` would
 // also attach the session token to hosts that merely mention a Kick host (e.g.
@@ -34,7 +38,11 @@ export function needsKickSessionBearer(
   }
   if (!protocols.includes(parsed.protocol)) return false;
   if (parsed.host === "web.kick.com" || parsed.host === "websockets.kick.com") return true;
-  return parsed.host === "kick.com" && KICK_BEARER_PATHS.includes(parsed.pathname);
+  return (
+    parsed.host === "kick.com"
+    && (KICK_BEARER_PATHS.includes(parsed.pathname)
+      || KICK_CHANNEL_POINTS_PATH.test(parsed.pathname))
+  );
 }
 
 // Distinguishes "Kick's WAF / origin check rejected the service-worker request"

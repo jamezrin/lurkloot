@@ -36,7 +36,15 @@ describe("Twitch fetchWatchlistStatus", () => {
 
     expect(fetcher.fetchJson).toHaveBeenCalledOnce();
     expect(status).toEqual({
-      onair: { live: true, displayName: "ONAIR", categoryName: "Rust", viewerCount: 42 },
+      onair: {
+        live: true,
+        displayName: "ONAIR",
+        categoryName: "Rust",
+        viewerCount: 42,
+        // What a watch event for the channel needs (#1458), from the same answer.
+        channelId: "onair-id",
+        stream: { broadcastId: "b1", gameId: "1", gameName: "Rust" },
+      },
       offair: { live: false, displayName: "OFFAIR" },
     });
   });

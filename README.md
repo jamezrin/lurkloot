@@ -71,7 +71,7 @@ When no drop, extension, or other reward is eligible, the Watchlist takes over. 
 
 ## Optional extras
 
-Set a [daily watch pause](https://lurkloot.jamezrin.com/guide/settings/daily-pause) to stop watching at the same time each day, while rewards are still claimed. Pick from more than 25 [themes](https://lurkloot.jamezrin.com/guide/settings/themes), with separate choices for light and dark. The desktop app and CLI can also post alerts to a [Discord webhook](https://lurkloot.jamezrin.com/guide/settings/discord-notifications).
+Set a [daily watch pause](https://lurkloot.jamezrin.com/guide/settings/daily-pause) to stop watching at the same time each day, while rewards are still claimed. Pick from more than 25 [themes](https://lurkloot.jamezrin.com/guide/settings/themes), with separate choices for light and dark. The desktop app and CLI can also [send alerts](https://lurkloot.jamezrin.com/guide/settings/notifications) to Discord, ntfy, Telegram or a JSON webhook of your own.
 
 NoPixel earns daily packs and can join giveaways. Alienware Arena earns Arena points, once your Twitch account is linked to it. Each stays off until you enable it in the popup, and enabling it asks the browser for access to that extension's site. Fortnite support is paused because Twitch removed its extension. Drop campaigns are still watched first unless you change the order.
 

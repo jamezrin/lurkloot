@@ -47,6 +47,17 @@ describe("parseCliSettings", () => {
     expect(settings.platform.kick.watchlistChannels).toEqual(["new"]);
   });
 
+  it("takes up to three known stream languages and rejects anything else", () => {
+    expect(parseCliSettings({}).preferredStreamLanguages).toEqual([]);
+    const settings = parseCliSettings({ preferredStreamLanguages: ["fr", "zh-HK"] });
+    expect(toEngineSettings(settings).preferredStreamLanguages).toEqual(["fr", "zh-HK"]);
+    for (const invalid of ["fr", ["french"], ["FR"], ["en", "fr", "es", "de"]]) {
+      expect(() => parseCliSettings({ preferredStreamLanguages: invalid })).toThrow(
+        "preferredStreamLanguages",
+      );
+    }
+  });
+
   it("defaults preferKnownChannels to on and honors an explicit override", () => {
     expect(DEFAULT_CLI_SETTINGS.preferKnownChannels).toBe(true);
     const all = ["item", "badge", "emote"];
@@ -634,5 +645,22 @@ describe("subscription marks in the CLI config", () => {
 
     expect(settings.platform.twitch.subscribedRewardMarks).toEqual(["campaign:sub"]);
     expect(settings.platform.kick.subscribedRewardMarks).toEqual([]);
+  });
+});
+
+describe("skipped rewards in the CLI config", () => {
+  it("accepts and normalizes skippedRewards on both platforms", () => {
+    const skipped = { campaignId: "campaign", rewardId: "reward", endsAt: "2999-01-01T00:00:00Z" };
+    const settings = parseCliSettings({
+      platform: {
+        twitch: { skippedRewards: [skipped, skipped, { campaignId: "campaign" }, "broken"] },
+        kick: { skippedRewards: [{ campaignId: "campaign", rewardId: "reward" }] },
+      },
+    });
+
+    expect(settings.platform.twitch.skippedRewards).toEqual([skipped]);
+    expect(settings.platform.kick.skippedRewards).toEqual([
+      { campaignId: "campaign", rewardId: "reward" },
+    ]);
   });
 });

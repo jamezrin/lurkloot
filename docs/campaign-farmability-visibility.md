@@ -33,7 +33,9 @@ flowchart TD
     G -- yes --> N1
     G -- no --> R{"reward filter misses?<br/>rewardFilter kinds +<br/>subscription mode"}
     R -- yes --> N2["FALSE — reward_type_filtered<br/>(filteredBy: kinds or subscriptions)"]
-    R -- no --> P{"own Queue group<br/>farms no kinds and<br/>campaign not pinned?"}
+    R -- no --> S{"only skipped rewards<br/>left to earn?"}
+    S -- yes --> N5["FALSE — rewards_skipped"]
+    S -- no --> P{"own Queue group<br/>farms no kinds and<br/>campaign not pinned?"}
     P -- yes --> N3["FALSE — not_pinned"]
     P -- no --> I{"any reward<br/>farmable right now?<br/>not claimed, preconditions met,<br/>relevant, deadline feasible"}
     I -- no --> N1
@@ -60,6 +62,10 @@ farming nothing from that group) and a subscription mode (`include`, `skip`,
 passes both is rejected as `reward_type_filtered`, and `filteredBy` says which
 half missed so the Queue can name it. Only the rewards in scope (the matching
 ones plus the preconditions they wait on) are farmed; claiming is never narrowed.
+Rewards the user skipped (`platform.<p>.skippedRewards`) leave that scope the
+same way, unless a wanted reward waits on them. A campaign with nothing else
+left is rejected as `rewards_skipped`, judged with the filter and so before
+`not_pinned` and `not_picked`, and clearing its skips is its fix.
 Farming only pins is the favourite and other groups farming nothing (#932).
 An unpinned campaign whose own group farms nothing is judged by the pinned
 kinds, the group a pin would move it into, and then reported as `not_pinned`:

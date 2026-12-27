@@ -21,11 +21,14 @@ import {
   forgetRemovedPageContextTab,
   isOpeningWatchTab,
   isReleasedTab,
-  openingWatchTabIds,
+  openingWatchTabs,
   syncManagedTabBreakers,
   tabClosureOrigin,
 } from "../core/tabRegistry";
-import { dismissCriticalFailure as dismissedCriticalFailure } from "../core/criticalHealth";
+import {
+  dismissCriticalFailure as dismissedCriticalFailure,
+  recordManagedTabOpen,
+} from "../core/criticalHealth";
 import { emitHostCallbackError } from "./helpers";
 import type { BackgroundHostPorts, WatchTabPort } from "./hostPorts";
 import type { TickEffectExecutor } from "./tickEffects";
@@ -185,6 +188,19 @@ export function createManualWatch<S extends EngineSettings>(
                   level: "debug",
                   message: `Managed watch tab ${tabId} was closed by the extension (${origin}); not pausing farming`,
                 });
+                continue;
+              }
+              if (session.watchMode === "tabless") {
+                const managedWatchTabs = { ...nextState.managedWatchTabs };
+                delete managedWatchTabs[platform];
+                nextState = {
+                  ...nextState,
+                  managedWatchTabs,
+                  sessions: {
+                    ...nextState.sessions,
+                    [platform]: { ...session, tabId: undefined, tabManagedByExtension: undefined },
+                  },
+                };
                 continue;
               }
               closedManagedPlatforms.push(platform);
@@ -529,39 +545,58 @@ export function createManualWatch<S extends EngineSettings>(
     return { ...state, manualWatch, manualWatchTabs };
   }
 
-  // Run once a platform's tick has ended, however it ended. A watch tab it
-  // opened and committed is owned through the state from now on; one it did
-  // not commit (a host reset or shutdown aborted the tick, or its decision
-  // failed) is tracked by nothing, so it is closed whatever auto-close says:
-  // it never was the user's farming tab. A superseded tick has already closed
-  // or released its tab by now.
+  // The next platform tick waits for this cleanup. A discarded decision cannot
+  // hand a new tab to the user, even when auto-close is disabled.
   async function releaseUncommittedWatchTabs(platform: Platform): Promise<void> {
-    const opening = openingWatchTabIds(tabRegistry, platform);
-    if (opening.length === 0) return;
+    const opening = openingWatchTabs(tabRegistry, platform);
+    if (!opening.length || !tabs) return;
     const state = await ports.storage.loadState();
     const session = state.sessions[platform];
     await withEventCollector(async (emit, events) => {
-      for (const tabId of opening) {
-        forgetOpeningWatchTab(tabRegistry, tabId);
-        const committed =
-          state.managedWatchTabs?.[platform]?.tabId === tabId
-          || (session.status === "watching" && session.tabId === tabId);
-        if (committed || !tabs) continue;
-        emit({
-          category: "diagnostic",
-          platform,
-          level: "debug",
-          message: `Closing watch tab ${tabId}: the tick that opened it ended without committing it`,
-        });
+      for (const tab of opening) {
+        const { tabId } = tab;
+        if (state.managedWatchTabs?.[platform]?.tabId === tabId || session.tabId === tabId) {
+          forgetOpeningWatchTab(tabRegistry, tabId);
+          continue;
+        }
+        let stillOpen = true;
         try {
-          await tabs.watch.stop(
-            { ...session, status: "watching", tabId, tabManagedByExtension: true },
-            { closeManagedTabs: true },
-            emit,
-          );
+          stillOpen =
+            (await tabs.watch.stop(
+              { ...session, status: "watching", tabId, tabManagedByExtension: true },
+              { closeManagedTabs: true },
+              emit,
+            )) === "still_open";
         } catch (error) {
           emitHostCallbackError(emit, platform, error, "Could not close an uncommitted watch tab");
         }
+        const settings = await ports.storage.loadSettings();
+        await withStateLock(async () => {
+          await commitState([platform], undefined, (latest) => {
+            let next = latest;
+            if (settings.criticalFailurePromptEnabled) {
+              const opened = recordManagedTabOpen(latest, platform, Date.now(), {
+                source: "watch_tab",
+              });
+              next = opened.state;
+              if (opened.event) emit(opened.event);
+            }
+            if (!stillOpen || removedTabs.has(tabId)) return next === latest ? undefined : next;
+            const current = next.sessions[platform];
+            return {
+              ...next,
+              managedWatchTabs: {
+                ...next.managedWatchTabs,
+                [platform]: { ...tab, pendingClose: true },
+              },
+              sessions: {
+                ...next.sessions,
+                [platform]: { ...current, tabId, tabManagedByExtension: true },
+              },
+            };
+          });
+        });
+        forgetOpeningWatchTab(tabRegistry, tabId);
       }
       await reportBestEffort(events);
     });
@@ -603,7 +638,8 @@ export function createManualWatch<S extends EngineSettings>(
     if (!tabs) return;
     for (const platform of platforms) {
       const session = state.sessions[platform];
-      const watching = session.status === "watching" && session.tabId != null;
+      const watching =
+        session.status === "watching" && session.watchMode !== "tabless" && session.tabId != null;
       try {
         await tabs.watch.applyAdFocus(
           platform,
@@ -628,7 +664,10 @@ export function createManualWatch<S extends EngineSettings>(
     ]);
     return {
       managed:
-        senderTabId != null && session.status === "watching" && session.tabId === senderTabId,
+        senderTabId != null
+        && session.status === "watching"
+        && session.watchMode !== "tabless"
+        && session.tabId === senderTabId,
       keepVideosUnmuted: policy?.keepVideosUnmuted ?? true,
     };
   }

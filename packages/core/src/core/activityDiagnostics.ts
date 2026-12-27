@@ -38,6 +38,8 @@ function describe(event: ActivityEvent): string {
       return `Started farming ${target(event.data)}${event.data.channel ? ` on channel ${event.data.channel}` : ""}`;
     case "farming_stopped":
       return `Stopped farming ${target(event.data)}: reason=${event.data.reason}`;
+    case "campaign_set_aside":
+      return `Set aside ${target(event.data)} until ${event.data.until}: ${event.data.minutes} minutes of watching credited nothing`;
     case "reward_claimed":
       return `Claimed ${target(event.data)} via ${event.data.method} claim`;
     case "interruption":

@@ -105,6 +105,16 @@ export type ActivityEventBody =
     }
   | {
       category: "activity";
+      // Watching the campaign credited nothing for long enough, so every other
+      // campaign goes first until `until` (#1448). Sent once per hold.
+      code: "campaign_set_aside";
+      level: "warn";
+      platform: Platform;
+      message?: never;
+      data: CampaignRewardData & { until: string; minutes: number };
+    }
+  | {
+      category: "activity";
       code: "reward_claimed";
       level: "info";
       platform: Platform;

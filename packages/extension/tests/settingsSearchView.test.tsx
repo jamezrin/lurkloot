@@ -377,7 +377,7 @@ describe("settings search view", () => {
   it("finds import and export actions", () => {
     const { container } = mountSettings(DEFAULT_SETTINGS, {
       onExportSettings: async () => undefined,
-      onImportSettings: async () => false,
+      onImportSettings: async () => null,
     });
     const search = openSearch(container);
 

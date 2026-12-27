@@ -232,6 +232,14 @@ const commands = {
       await appendFile(process.env.GITHUB_OUTPUT, `token=${result.token}\n`);
     else process.stdout.write(`token=${result.token}\n`);
   },
+  async "verify-sync"() {
+    await emit(await syncBranches({ verifyOnly: true }));
+  },
+  async "push-verified-sync"() {
+    const expectedIdentity = process.env.VERIFIED_SYNC;
+    if (!expectedIdentity) throw new Error("missing verified sync identity");
+    await emit(await syncBranches({ expectedIdentity }));
+  },
   async "sync-branches"(values) {
     const result = await syncBranches({ remote: values.remote || "origin" });
     await emit(result);

@@ -1,4 +1,5 @@
 import type { PreferenceStore } from "@lurkloot/shared/preferences";
+import type { ChannelPointsBalanceView } from "@lurkloot/shared/channelPointsBalances";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import type {
   AccountKeys,
@@ -76,12 +77,22 @@ export type StreamerItem = {
   id: string;
   name: string;
   live: boolean;
+  // The platform has no channel with this name.
+  notFound?: boolean;
+  // The channel's page, when it is not the one its name gives.
+  url?: string;
+  // The channel's other names, any of which can be the one that is blocked.
+  aliases?: string[];
   subtitle?: string;
   viewers?: number;
   // The channel's profile picture; the row shows its initials without one.
   imageUrl?: string;
   // The channel has turned channel points off, so watching it earns none.
   pointsOff?: boolean;
+  // The account's channel points there. Unset when there is nothing to say.
+  points?: ChannelPointsBalanceView;
+  // Watched for channel points beside the channel being farmed (#1458).
+  alsoWatched?: boolean;
 };
 // A Streaks row as the popup shows it: what the Watchlist read adds to it.
 export type WatchStreakRowView = WatchStreakRow & {
@@ -115,6 +126,12 @@ export type RewardView = {
   // The reward can be marked (or unmarked): a subscription reward the platform
   // has not released.
   canMarkSubscription?: boolean;
+  // The user skipped this reward and it is not earned (#1459).
+  skipped?: boolean;
+  // Skipped, but farmed all the same: a reward the user wants needs it first.
+  skippedButNeeded?: boolean;
+  // The reward can be skipped, or its skip undone.
+  canSkip?: boolean;
   art: string;
   tint: string;
   imageUrl?: string;
@@ -211,6 +228,9 @@ export type CampaignView = {
   // The rule of the ranking that placed it among the Queue's campaigns
   // (rankRules), for its "why this rank" line. Absent outside the Queue.
   rankRule?: RankRule;
+  // Until when every other campaign goes first, because watching this one
+  // credited nothing (campaignsSetAside).
+  setAsideUntil?: string;
   section: CampaignSection;
   // When Lurkloot saw it finished, for the Completed list's order
   // (campaignCompletedAt). Absent when it is not finished, or finished since
@@ -285,6 +305,10 @@ export interface PopupAdapter extends PreferenceStore {
   // chooses the account (PopupWindowFrame.selection) also gets that one with the
   // messages that read its history.
   send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T>;
+  // Optional: every snapshot and activity read ends by itself, since the host sends
+  // one again that gets no answer. Only then does a poll wait for the last one: on
+  // a host that cannot promise it, one lost answer would end the polling.
+  readsAlwaysEnd?: true;
   // For a host that chooses the account: what it last heard of the accounts shown
   // now, without asking. `accountKeys` leaves out one it heard nothing of yet.
   knownSnapshot?(): RuntimeSnapshot;

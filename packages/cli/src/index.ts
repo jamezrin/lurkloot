@@ -24,6 +24,7 @@ import { createAccountsConfigStore, describeConversion } from "./settingsStore";
 import { exportSettings, importSettings, unknownAccountWarnings } from "./settingsTransfer";
 import {
   type NotificationEnvValue,
+  notificationConfigWarnings,
   NotificationEnvError,
   notificationEnvSecrets,
   resolveNotificationEnv,
@@ -62,6 +63,8 @@ import {
 } from "./runtime/diagnosticsExport";
 import { openRuntimeReader } from "./runtimeStorage";
 import { serveLoop } from "./runtime/serve";
+import { updateCheckEnabled } from "./runtime/updateCheck";
+import { CLI_VERSION } from "./version";
 import {
   DEFAULT_SERVE_HOST,
   DEFAULT_SERVE_PORT,
@@ -74,6 +77,8 @@ import { createIdentifyUser, describeSignIn, type SignInTarget } from "./auth/si
 import { twitchBrowserLogin } from "./auth/twitchBrowserLogin";
 import { twitchDeviceLogin } from "./auth/twitchDeviceFlow";
 import { kickDeviceLogin } from "./auth/kickDeviceFlow";
+import { endProcessWhenDone } from "./endProcess";
+import { androidHttp } from "./transport/kick";
 import { createLogger, tolerateClosedReader, type Logger } from "./logger";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -123,15 +128,36 @@ function notificationEnvOrExit(): NotificationEnvValue[] | null {
   }
 }
 
+function warnAboutNotifications(
+  { shared }: CliSettingsDocument,
+  environment: readonly NotificationEnvValue[],
+  logger: Logger,
+): void {
+  for (const warning of notificationConfigWarnings(shared.notifications, environment))
+    logger.warn(warning, "config");
+}
+
+// What `run` and `serve` check for a newer version with: nothing when that is
+// off, or null after printing why the variable that decides it is not usable.
+function updateCheckOrExit(config: CliConfig): Pick<RunOptions, "updateCheck"> | null {
+  try {
+    return updateCheckEnabled(config) ? { updateCheck: { version: CLI_VERSION } } : {};
+  } catch (error) {
+    refuseToStart(error);
+    return null;
+  }
+}
+
 // The notification secrets a diagnostic must never carry, beside the
-// credentials: the config's and the environment's. A secret saved from the
-// app later is still caught by the shared redaction, which drops any line
-// matching a channel's secret pattern (a webhook path, say).
+// credentials: the config's and the environment's. serveLoop adds the ones
+// saved from the app later.
 function notificationDiagnosticSecrets(
   { shared }: CliSettingsDocument,
   environment: readonly NotificationEnvValue[],
 ): string[] {
-  return [...notificationSecrets(shared.notifications), ...environment.map(({ value }) => value)];
+  return [shared, withNotificationEnv(shared, environment)].flatMap(({ notifications }) =>
+    notificationSecrets(notifications),
+  );
 }
 
 function statePath(stateArg: string | undefined, config: CliConfig): string {
@@ -178,6 +204,13 @@ function failingPlainly(
 
 const accountOption = (describe: string) =>
   ({ account: { type: "string", describe } }) satisfies Record<string, Options>;
+
+// A long option takes a lone "-" as its value only with `requiresArg`. Without
+// it, yargs-parser leaves the "-" as an argument of its own, which strict() refuses.
+const outOption = (describe: string) =>
+  ({
+    out: { type: "string", default: "-", requiresArg: true, describe },
+  }) satisfies Record<string, Options>;
 
 // The account --account names, or undefined without it. Throws when there is no
 // such account, or when it is not one of `platform`: before the command starts
@@ -270,9 +303,12 @@ const validateConfigCommand: CommandModule = {
     if (!notificationEnv) return;
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
+    const checking = updateCheckOrExit(config);
+    if (!checking) return;
     const { document } = config;
     const reading = farmAccounts(config.authDir);
     warnAboutUnknownAccounts(document, reading, logger);
+    warnAboutNotifications(document, notificationEnv, logger);
     // The same shape for both layouts: every account there is, and every entry.
     const ids = new Set([
       ...reading.accounts.filter(({ placeholder }) => !placeholder).map(({ id }) => id),
@@ -286,6 +322,7 @@ const validateConfigCommand: CommandModule = {
       transport: config.transport,
       storage: config.storage ?? "json",
       uiPreferences: config.uiPreferences ?? "browser",
+      updateCheck: checking.updateCheck !== undefined,
       authDir: config.authDir,
       // With every notification secret masked.
       settings: redactCliSettingsForDisplay(withNotificationEnv(document.shared, notificationEnv)),
@@ -304,16 +341,10 @@ const configCommand: CommandModule = {
         command: "export",
         describe: 'Print the current settings as a portable file ("-" or --out - = stdout)',
         builder: (yy) =>
-          yy
-            .option("out", {
-              type: "string",
-              default: "-",
-              describe: 'Output file, or "-" for stdout',
-            })
-            .option("account", {
-              type: "string",
-              describe: "Export this account's own settings only",
-            }),
+          yy.options(outOption('Output file, or "-" for stdout')).option("account", {
+            type: "string",
+            describe: "Export this account's own settings only",
+          }),
         handler: failingPlainly(async (argv) => {
           const logger = loggerOf(argv);
           const config = configOf(argv, logger);
@@ -420,11 +451,7 @@ const diagnosticsCommand: CommandModule = {
         describe: "Generate a diagnostics report for a bug report",
         builder: (yy) =>
           yy
-            .option("out", {
-              type: "string",
-              default: "-",
-              describe: 'New output file, or "-" for stdout',
-            })
+            .options(outOption('New output file, or "-" for stdout'))
             .option("account", {
               type: "string",
               describe: "Report this account only (default: every account)",
@@ -540,10 +567,13 @@ const runCommand: CommandModule = {
     if (!notificationEnv) return;
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
+    const checking = updateCheckOrExit(config);
+    if (!checking) return;
     const transport = resolveTransport(config, argv.transport as string | undefined);
     if (!accountsReadableOrExit(config.authDir)) return;
     if (!(await transportLoadsOrExit(transport))) return;
     const { options, credentialValues } = accountOptions(config, transport, logger);
+    warnAboutNotifications(config.document, notificationEnv, logger);
     await runLoop({
       notificationEnv,
       configPath: config.configPath,
@@ -551,6 +581,7 @@ const runCommand: CommandModule = {
       statePath: statePath(argv.state as string | undefined, config),
       storage: config.storage,
       ...options,
+      ...checking,
       logger,
       once: Boolean(argv.once),
       diagnosticSecrets: () => [
@@ -559,6 +590,7 @@ const runCommand: CommandModule = {
         ...notificationDiagnosticSecrets(config.document, notificationEnv),
       ],
     });
+    endProcessWhenDone();
   },
 };
 
@@ -624,10 +656,13 @@ const serveCommand: CommandModule = {
     if (!notificationEnv) return;
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
+    const checking = updateCheckOrExit(config);
+    if (!checking) return;
     const transport = resolveTransport(config, argv.transport as string | undefined);
     if (!accountsReadableOrExit(config.authDir)) return;
     if (!(await transportLoadsOrExit(transport))) return;
     const { options, credentialValues } = accountOptions(config, transport, logger);
+    warnAboutNotifications(config.document, notificationEnv, logger);
     await serveLoop({
       binding,
       configPath: config.configPath,
@@ -635,6 +670,7 @@ const serveCommand: CommandModule = {
       statePath: statePath(argv.state as string | undefined, config),
       storage: config.storage,
       ...options,
+      ...checking,
       logger,
       diagnosticSecrets: () => [
         ...credentialValues(),
@@ -652,6 +688,9 @@ const serveCommand: CommandModule = {
       ...(argv.readyJson ? { readyOutput: process.stdout } : {}),
       ...(argv.exitWithStdin ? { exitWithInput: process.stdin } : {}),
     });
+    // In the Android app this process also reports why farming stopped, once Node
+    // has returned (EngineService.java).
+    if (!androidHttp) endProcessWhenDone();
   },
 };
 

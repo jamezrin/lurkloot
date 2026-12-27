@@ -5,6 +5,7 @@ import type {
   AccountFarmingView,
   AccountsAnswer,
   AccountView,
+  AvailableUpdate,
   DeviceLoginView,
   MessageAnswer,
   PauseAllAnswer,
@@ -48,6 +49,8 @@ export interface AccountRoutesOptions {
   supervisor: Pick<Supervisor, "accounts" | "send">;
   // Answers the pause-all routes. Without it there are none.
   pauseAll?: Pick<PauseAll, "pause" | "resume" | "switchPending">;
+  // The newer version the update check found (updateCheck.ts), if any.
+  availableUpdate?: () => AvailableUpdate | undefined;
   loadSettings(account: AccountRef): Promise<EngineSettings>;
   // The network-free credential reading `auth status` reports.
   describeCredentials(account: Account): LocalCredentialHealth;
@@ -286,6 +289,7 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
     {
       method: "GET",
       path: "/v1/accounts",
+      compressed: true,
       handle: async () => {
         const accounts = await Promise.all(
           supervisor.accounts().map(async (entry): Promise<AccountView> => {
@@ -308,8 +312,10 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
             };
           }),
         );
+        const update = options.availableUpdate?.();
         const body: AccountsAnswer = {
           version: CLI_VERSION,
+          ...(update ? { update } : {}),
           ...(options.serverPreferences ? { serverPreferences: true } : {}),
           notificationChannels: Object.fromEntries(
             NOTIFICATION_CHANNEL_IDS.map((id) => [
@@ -329,12 +335,16 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
     {
       method: "POST",
       path: "/v1/accounts/:id/messages",
+      compressed: true,
       handle: async (body, { id }) => {
         const found = requireAccount(supervisor, id);
         const message = parseControlPlaneMessage(body, options.settingsWritable);
         refuseOtherPlatform(message, found.account);
         const result = await answer(found, message);
-        return { body: { result: result ?? null } satisfies MessageAnswer<unknown> };
+        return {
+          body: { result: result ?? null } satisfies MessageAnswer<unknown>,
+          ...(message.type === "getSnapshot" ? { tagged: true } : {}),
+        };
       },
     },
   ];

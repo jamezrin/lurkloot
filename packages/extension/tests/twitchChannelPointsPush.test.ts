@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChannelPointsPushController } from "@lurkloot/core/channelPointsPush";
 import { TwitchChannelPointsPushController } from "@lurkloot/core/twitch/channelPointsPush";
 import type { WebSocketLike, WebSocketMessageEventLike } from "@lurkloot/core/webSocket";
@@ -710,6 +710,7 @@ describe("keepalive, reconnect, and stop", () => {
     const sockets = [firstSocket, secondSocket, thirdSocket];
     const keepAlive = keepAliveScheduler();
     const reconnect = reconnectScheduler();
+    let now = 0;
     const controller = createPushController({
       createWebSocket: () => sockets.shift()!,
       getAuthToken: async () => "token",
@@ -717,6 +718,7 @@ describe("keepalive, reconnect, and stop", () => {
       scheduleKeepAlive: keepAlive.scheduleKeepAlive,
       cancelKeepAlive: keepAlive.cancelKeepAlive,
       scheduleReconnect: reconnect.scheduleReconnect,
+      now: () => now,
     });
     await handshake(firstSocket, controller, () => undefined);
     expect(controller.claimsSubscribed).toBe(true);
@@ -735,6 +737,7 @@ describe("keepalive, reconnect, and stop", () => {
     completeHandshake(thirdSocket);
     expect(controller.claimsSubscribed).toBe(true);
 
+    now += 60_000;
     thirdSocket.emit("close");
     expect(controller.claimsSubscribed).toBe(false);
     expect(reconnect.scheduled[2]?.delayMs).toBe(1000);
@@ -807,6 +810,204 @@ describe("keepalive, reconnect, and stop", () => {
     expect(reconnect.scheduled).toHaveLength(1);
     expect(reconnect.scheduled[0]?.delayMs).toBe(1000);
     expect(JSON.stringify(controller.drainEvents())).not.toContain("auth-token-value");
+  });
+});
+
+// A confirmed subscription alone must not reset the backoff: a connection that
+// Hermes confirms and then drops would reconnect every second or two all day.
+describe("Twitch push reconnect pace", () => {
+  const HOUR_MS = 60 * 60_000;
+  const HOSTS = [
+    { host: "extension", extendedReconnectBackoff: false },
+    { host: "CLI", extendedReconnectBackoff: true },
+  ];
+
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  // Every socket is confirmed at once and dropped after `holdMs()`, or refused
+  // while that is undefined.
+  function hermes(holdMs: () => number | undefined, extendedReconnectBackoff = false) {
+    const sockets: Array<{ socket: FakeSocket; openedAt: number; droppedAt?: number }> = [];
+    const resolveUserId = vi.fn(async () => "78020132");
+    const controller = createPushController({
+      createWebSocket: () => {
+        const socket = new FakeSocket();
+        const entry: (typeof sockets)[number] = { socket, openedAt: Date.now() };
+        sockets.push(entry);
+        const drop = () => {
+          if (socket.closed) return;
+          socket.closed = true;
+          entry.droppedAt = Date.now();
+          socket.emit("close");
+        };
+        const hold = holdMs();
+        queueMicrotask(() => {
+          if (hold === undefined) return drop();
+          socket.message(WELCOME);
+          const [authenticate] = parsedSent(socket);
+          socket.message({
+            type: "authenticateResponse",
+            authenticateResponse: { result: "ok" },
+            parentId: authenticate!.id,
+          });
+          for (const frame of parsedSent(socket).slice(1)) {
+            socket.message({
+              type: "subscribeResponse",
+              subscribeResponse: {
+                subscription: { id: (frame.subscribe as { id: string }).id },
+                result: "ok",
+              },
+              parentId: frame.id,
+            });
+          }
+          for (let at = 10_000; at < Math.min(hold, 2 * HOUR_MS); at += 10_000)
+            setTimeout(() => !socket.closed && socket.message({ type: "keepalive" }), at);
+          setTimeout(drop, hold);
+        });
+        return socket;
+      },
+      getAuthToken: async () => "token",
+      resolveUserId,
+      extendedReconnectBackoff,
+    });
+    return { sockets, controller, resolveUserId };
+  }
+
+  it.each(HOSTS.flatMap((host) => [500, 5_000].map((holdMs) => ({ ...host, holdMs }))))(
+    "opens at most two sockets a minute for hours of drops after $holdMs ms ($host)",
+    async ({ holdMs, extendedReconnectBackoff }) => {
+      const { sockets, controller, resolveUserId } = hermes(() => holdMs, extendedReconnectBackoff);
+      await controller.start(() => undefined);
+      await vi.advanceTimersByTimeAsync(6 * HOUR_MS);
+
+      // Every 30 s, plus the first few quick retries.
+      expect(sockets.length).toBeLessThanOrEqual(6 * 120 + 5);
+      expect(sockets.length).toBeGreaterThan(6 * 110);
+      expect(resolveUserId).toHaveBeenCalledTimes(sockets.length);
+      // It delivers while it is up, so it is never written off as unavailable.
+      expect(controller.pointsAvailable).toBe(true);
+    },
+  );
+
+  it.each(HOSTS.flatMap((host) => [45_000, 90_000].map((holdMs) => ({ ...host, holdMs }))))(
+    "is back a second after each drop when connections hold for $holdMs ms ($host)",
+    async ({ holdMs, extendedReconnectBackoff }) => {
+      const { sockets, controller } = hermes(() => holdMs, extendedReconnectBackoff);
+      await controller.start(() => undefined);
+      await vi.advanceTimersByTimeAsync(3 * HOUR_MS);
+
+      expect(sockets.length).toBeGreaterThanOrEqual(Math.floor((3 * HOUR_MS) / (holdMs + 1_000)));
+      for (const [index, { openedAt }] of sockets.entries())
+        if (index > 0) expect(openedAt - sockets[index - 1]!.droppedAt!).toBe(1_000);
+      expect(controller.pointsAvailable).toBe(true);
+    },
+  );
+
+  it.each(HOSTS)(
+    "follows every topic again a second after a drop that ends a stable hour ($host)",
+    async ({ extendedReconnectBackoff }) => {
+      const holds = [500, 500, 500, 500, 500, HOUR_MS, 2 * HOUR_MS];
+      const { sockets, controller } = hermes(() => holds.shift(), extendedReconnectBackoff);
+      await controller.start({
+        onClaimAvailable: () => undefined,
+        playback: { channelId: "123", onNotice: () => undefined },
+        raid: { channelId: "123", onNotice: () => undefined },
+      });
+      await vi.advanceTimersByTimeAsync(HOUR_MS + 5 * 60_000);
+
+      expect(sockets).toHaveLength(7);
+      expect(sockets[6]!.openedAt - sockets[5]!.droppedAt!).toBe(1_000);
+      expect(controller.claimsSubscribed).toBe(true);
+      const followed = parsedSent(sockets[6]!.socket)
+        .filter((frame) => frame.type === "subscribe")
+        .map((frame) => (frame.subscribe as { pubsub: { topic: string } }).pubsub.topic);
+      expect(followed).toEqual([
+        "community-points-user-v1.78020132",
+        "video-playback-by-id.123",
+        "raid.123",
+      ]);
+    },
+  );
+
+  it("still suspends push in the CLI after three refusals in a row that follow drops", async () => {
+    let hold: number | undefined = 500;
+    const { sockets, controller } = hermes(() => hold, true);
+    await controller.start(() => undefined);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(controller.pointsAvailable).toBe(true);
+
+    hold = undefined;
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(controller.pointsAvailable).toBe(false);
+    const refused = sockets.length;
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(sockets).toHaveLength(refused);
+
+    hold = 2 * HOUR_MS;
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(controller.pointsAvailable).toBe(true);
+    expect(controller.claimsSubscribed).toBe(true);
+  });
+
+  it("does not count the end of a confirmed connection towards the CLI's three refusals", async () => {
+    const holds = [HOUR_MS];
+    const { sockets, controller } = hermes(() => holds.shift(), true);
+    await controller.start(() => undefined);
+    // Refused 1 and 3 s after the drop.
+    await vi.advanceTimersByTimeAsync(HOUR_MS + 5_000);
+    expect(sockets).toHaveLength(3);
+    expect(controller.pointsAvailable).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(sockets).toHaveLength(4);
+    expect(controller.pointsAvailable).toBe(false);
+  });
+
+  it("does not wait longer when the clock is set back during a connection", async () => {
+    const { sockets, controller } = hermes(() => 45_000);
+    await controller.start(() => undefined);
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.setSystemTime(Date.now() - HOUR_MS);
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(sockets).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("leaves no timer behind when stopped, and starts the next account afresh", async () => {
+    const socket = new FakeSocket();
+    const sockets = [socket];
+    const controller = createPushController({
+      createWebSocket: () => sockets.shift() ?? new FakeSocket(),
+      getAuthToken: async () => "token",
+      resolveUserId: async () => "78020132",
+    });
+    await handshake(socket, controller, () => undefined);
+    await controller.stop();
+    expect(vi.getTimerCount()).toBe(0);
+
+    for (let drop = 0; drop < 5; drop += 1) {
+      const next = new FakeSocket();
+      sockets.push(next);
+      if (drop === 0) await controller.start(() => undefined);
+      else await vi.advanceTimersByTimeAsync(30_000);
+      completeHandshake(next);
+      next.emit("close");
+    }
+    expect(vi.getTimerCount()).toBe(1);
+    await controller.stop();
+    expect(vi.getTimerCount()).toBe(0);
+
+    const fresh = new FakeSocket();
+    const afterDrop = new FakeSocket();
+    sockets.push(fresh, afterDrop);
+    await handshake(fresh, controller, () => undefined);
+    fresh.emit("close");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sockets).toEqual([]);
+    await controller.stop();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -1079,6 +1280,113 @@ describe("Twitch playback push", () => {
     expect(parsedSent(socket).at(-1)).toMatchObject({ type: "unsubscribe", unsubscribe: { id } });
     socket.message(pubsubNotification(id, { event: "cards.giveaway.started" }));
     expect(onEvent).not.toHaveBeenCalled();
+  });
+
+  // #1457: the watched channel's raids.
+  describe("raid topic", () => {
+    const raidMessage = (type: string, raid: unknown) => ({ type, raid });
+    const raid = { id: "raid-1", source_id: "123", target_id: "456", target_login: "other" };
+
+    it("subscribes no raid topic without a raid owner", async () => {
+      const { socket } = await connected({
+        onClaimAvailable: () => undefined,
+        playback: { channelId: "123", onNotice: () => undefined },
+      });
+      expect(topics(socket).filter((topic) => topic?.startsWith("raid."))).toEqual([]);
+    });
+
+    it("follows the topic on a running connection and leaves it again", async () => {
+      const playback = { channelId: "123", onNotice: () => undefined };
+      const { socket, controller } = await connected({ playback });
+      await controller.start({ playback, raid: { channelId: "123", onNotice: () => undefined } });
+      expect(topics(socket)).toEqual(["video-playback-by-id.123", "raid.123"]);
+      const id = confirm(socket, "raid.123");
+      await controller.start({ playback });
+      expect(parsedSent(socket).at(-1)).toMatchObject({ type: "unsubscribe", unsubscribe: { id } });
+      expect(socket.closed).toBe(false);
+    });
+
+    it("reports every update and the end of a raid", async () => {
+      const onNotice = vi.fn();
+      const { socket } = await connected({ raid: { channelId: "123", onNotice } });
+      const id = confirm(socket, "raid.123");
+      socket.message(pubsubNotification(id, raidMessage("raid_update_v2", raid)));
+      socket.message(pubsubNotification(id, raidMessage("raid_update_v2", raid)));
+      socket.message(pubsubNotification(id, raidMessage("raid_cancel_v2", raid)));
+      socket.message(pubsubNotification(id, raidMessage("raid_go_v2", raid)));
+      expect(onNotice.mock.calls).toEqual([
+        [{ type: "raid-update", raidId: "raid-1", channelId: "123" }],
+        [{ type: "raid-update", raidId: "raid-1", channelId: "123" }],
+        [{ type: "raid-over", raidId: "raid-1", channelId: "123" }],
+        [{ type: "raid-over", raidId: "raid-1", channelId: "123" }],
+      ]);
+    });
+
+    it.each([
+      ["another source channel", raidMessage("raid_update_v2", { ...raid, source_id: "999" })],
+      [
+        "a source that cannot become text",
+        raidMessage("raid_update_v2", { ...raid, source_id: { toString: null } }),
+      ],
+      ["a list as its source", raidMessage("raid_update_v2", { ...raid, source_id: ["123"] })],
+      ["no raid", { type: "raid_update_v2" }],
+      ["no id", raidMessage("raid_update_v2", { source_id: "123" })],
+      ["an empty id", raidMessage("raid_update_v2", { ...raid, id: "" })],
+      ["an id that is not an id", raidMessage("raid_update_v2", { ...raid, id: "a b\n" })],
+      ["a numeric id", raidMessage("raid_update_v2", { ...raid, id: 12 })],
+      ["an unknown type", raidMessage("raid_other", raid)],
+      ["no JSON", "{not json"],
+    ])("ignores a message with %s", async (_name, message) => {
+      const onNotice = vi.fn();
+      const { socket } = await connected({ raid: { channelId: "123", onNotice } });
+      const id = confirm(socket, "raid.123");
+      socket.message(pubsubNotification(id, message));
+      expect(onNotice).not.toHaveBeenCalled();
+      expect(socket.closed).toBe(false);
+    });
+
+    it.each([
+      ["a number", 123],
+      ["left out", undefined],
+    ])("accepts a source that is %s", async (_name, source_id) => {
+      const onNotice = vi.fn();
+      const { socket } = await connected({ raid: { channelId: "123", onNotice } });
+      const id = confirm(socket, "raid.123");
+      socket.message(pubsubNotification(id, raidMessage("raid_update_v2", { ...raid, source_id })));
+      expect(onNotice).toHaveBeenCalledOnce();
+    });
+
+    it("drops a message for a channel it has left", async () => {
+      const onNotice = vi.fn();
+      const { socket, controller } = await connected({ raid: { channelId: "123", onNotice } });
+      const old = confirm(socket, "raid.123");
+      await controller.start({ raid: { channelId: "456", onNotice } });
+      socket.message(pubsubNotification(old, raidMessage("raid_update_v2", raid)));
+      expect(onNotice).not.toHaveBeenCalled();
+    });
+
+    it("keeps the connection when Hermes refuses the topic, and does not retry it", async () => {
+      const owners = {
+        onClaimAvailable: () => undefined,
+        raid: { channelId: "123", onNotice: () => undefined },
+      };
+      const { socket, controller, reconnect } = await connected(owners);
+      confirm(socket, "community-points-user-v1.78020132");
+      confirm(socket, "raid.123", "error");
+      await controller.start(owners);
+      expect(topics(socket).filter((topic) => topic === "raid.123")).toHaveLength(1);
+      // Told once, however many channels are refused.
+      await controller.start({ ...owners, raid: { ...owners.raid, channelId: "456" } });
+      confirm(socket, "raid.456", "error");
+      expect(controller.drainEvents().filter(({ level }) => level === "warn")).toEqual([
+        expect.objectContaining({
+          message: "Twitch refused its raid events, so raids are not joined",
+        }),
+      ]);
+      expect(controller.claimsSubscribed).toBe(true);
+      expect(socket.closed).toBe(false);
+      expect(reconnect.scheduled).toEqual([]);
+    });
   });
 
   it("follows playback when the viewer id lookup fails", async () => {
@@ -1373,5 +1681,94 @@ describe("Twitch points earned", () => {
     socket.message(pubsubNotification(subscriptionId, pointsEvent("WATCH", Number.NaN)));
 
     expect(onPoints).not.toHaveBeenCalled();
+  });
+});
+
+describe("Twitch balances in points events", () => {
+  const VIEWER = "78020132";
+  const balanceEvent = (type: string, balance: unknown, extra: Record<string, unknown> = {}) => ({
+    type,
+    data: { timestamp: "2026-10-30T12:05:00.000Z", balance, ...extra },
+  });
+
+  async function observing(owners: Parameters<TwitchChannelPointsPushController["start"]>[0]) {
+    const socket = new FakeSocket();
+    const controller = createPushController({
+      createWebSocket: () => socket,
+      getAuthToken: async () => "token",
+      resolveUserId: async () => VIEWER,
+    });
+    await controller.start(owners);
+    completeHandshake(socket);
+    return { socket, controller };
+  }
+
+  it("reports the balance of any points event, a streak payout and a spend included", async () => {
+    const onBalance = vi.fn();
+    const onStreak = vi.fn();
+    const { socket } = await observing({ onWatchStreakEarned: onStreak, onBalance });
+    const id = currentSubscriptionId(socket);
+
+    socket.message(
+      pubsubNotification(
+        id,
+        balanceEvent(
+          "points-earned",
+          { user_id: VIEWER, channel_id: "77", balance: 12_450 },
+          {
+            channel_id: "77",
+            point_gain: {
+              user_id: VIEWER,
+              channel_id: "77",
+              reason_code: "WATCH_STREAK",
+              total_points: 450,
+            },
+          },
+        ),
+      ),
+    );
+    socket.message(
+      pubsubNotification(
+        id,
+        balanceEvent("points-spent", { user_id: VIEWER, channel_id: "77", balance: 0 }),
+      ),
+    );
+
+    expect(onStreak).toHaveBeenCalledOnce();
+    expect(onBalance.mock.calls).toEqual([
+      [{ userId: VIEWER, channelId: "77", balance: 12_450 }],
+      [{ userId: VIEWER, channelId: "77", balance: 0 }],
+    ]);
+  });
+
+  it("reports nothing for another viewer's or an unreadable balance", async () => {
+    const onBalance = vi.fn();
+    const { socket } = await observing({ onPointsEarned: vi.fn(), onBalance });
+    const id = currentSubscriptionId(socket);
+
+    for (const balance of [
+      undefined,
+      null,
+      900,
+      { user_id: "1", channel_id: "77", balance: 5 },
+      { user_id: VIEWER, channel_id: "nope", balance: 5 },
+      { user_id: VIEWER, channel_id: "77", balance: "5" },
+      { user_id: VIEWER, channel_id: "77", balance: -5 },
+    ])
+      socket.message(pubsubNotification(id, balanceEvent("points-earned", balance)));
+
+    expect(onBalance).not.toHaveBeenCalled();
+  });
+
+  it("does not follow the points topic for balances alone", async () => {
+    const { socket } = await observing({
+      onBalance: vi.fn(),
+      playback: { channelId: "77", onNotice: vi.fn() },
+    });
+    expect(parsedSent(socket).filter((frame) => frame.type === "subscribe")).toEqual([
+      expect.objectContaining({
+        subscribe: expect.objectContaining({ pubsub: { topic: "video-playback-by-id.77" } }),
+      }),
+    ]);
   });
 });

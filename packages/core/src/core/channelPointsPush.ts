@@ -33,11 +33,37 @@ export interface PointsEarnedNotice {
   at: number;
 }
 
+// The viewer's balance on one channel after a gain or a spend, which the points
+// events carry with them (#1455).
+export interface PointsBalanceNotice {
+  userId: string;
+  channelId: string;
+  balance: number;
+}
+
 export type PlaybackNoticeType = "stream-up" | "stream-down";
 
 export interface PlaybackNotice {
   type: PlaybackNoticeType;
   channelId: string;
+}
+
+// A raid the followed channel started. "raid-update" repeats all through the
+// countdown; "raid-over" says it left or was cancelled.
+export interface RaidNotice {
+  type: "raid-update" | "raid-over";
+  raidId: string;
+  // The channel that raids, never the one it raids.
+  channelId: string;
+}
+
+// The platform no longer knows the request that joins a raid, so no other raid
+// can be joined either.
+export class RaidJoinUnsupportedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RaidJoinUnsupportedError";
+  }
 }
 
 // What the one Hermes connection follows. Each owner is optional; the
@@ -51,8 +77,13 @@ export interface ChannelPointsPushOwners {
   // Every points gain on the same topic, for the activity summary. Subscribes
   // the topic on its own, like streaks.
   onPointsEarned?: (notice: PointsEarnedNotice) => void;
+  // Balances carried by the same topic's events. Never subscribes the topic: a
+  // balance is only shown, and is read on its own job when no event brings it.
+  onBalance?: (notice: PointsBalanceNotice) => void;
   // The watched channel's playback topic (#759).
   playback?: { channelId: string; onNotice: (notice: PlaybackNotice) => void };
+  // The watched channel's raid topic (#1457).
+  raid?: { channelId: string; onNotice: (notice: RaidNotice) => void };
   // A Twitch Extension's broadcast topic on the watched channel (#757). Only
   // the message's event name is passed on, never its payload. Hermes accepts
   // the topic only as an `extension` subscription carrying the extension's own

@@ -121,8 +121,8 @@ test("removes classic protection only after both rulesets read back", async () =
   assert.ok(lastRulesetRead < firstDelete);
 });
 
-test("preview admits every branch that builds a candidate", () => {
-  assert.deepEqual(previewBranchPolicies(), ["main", "release/*", "develop", "hotfix/*"]);
+test("preview permits only trusted workflow branches", () => {
+  assert.deepEqual(previewBranchPolicies(), ["main", "develop"]);
 });
 
 function previewClient(initial) {
@@ -147,9 +147,9 @@ function previewClient(initial) {
 }
 
 test("only the missing preview branch policies are created", async () => {
-  const client = previewClient(["main", "release/*"]);
+  const client = previewClient(["main"]);
   await reconcilePreviewPolicies(client);
-  assert.deepEqual(client.created, ["develop", "hotfix/*"]);
+  assert.deepEqual(client.created, ["develop"]);
 });
 
 test("an already configured preview environment is left untouched", async () => {
@@ -168,6 +168,21 @@ test("a preview policy that does not read back is a failure", async () => {
   };
   await assert.rejects(
     () => reconcilePreviewPolicies(client),
-    /preview is missing the release\/\* deployment branch policy/,
+    /preview is missing the develop deployment branch policy/,
   );
+});
+
+test("preview rejects extra deployment branches even when both trusted branches exist", async () => {
+  const client = previewClient(["main", "develop", "release/*"]);
+  await assert.rejects(reconcilePreviewPolicies(client), /unexpected preview deployment policy/);
+  assert.deepEqual(client.created, []);
+});
+
+test("legacy preview grants stop apply before repository or protection changes", async () => {
+  const client = previewClient(["main", "hotfix/*"]);
+  await assert.rejects(
+    applyRepositoryConfig({ client, syncAppId: 98765 }),
+    /unexpected preview deployment policy/,
+  );
+  assert.deepEqual(client.created, []);
 });

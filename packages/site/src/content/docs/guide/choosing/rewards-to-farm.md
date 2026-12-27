@@ -1,6 +1,6 @@
 ---
 title: Rewards to farm
-description: Choose which kinds of reward Lurkloot farms, separately for pinned campaigns, favourite games and everything else.
+description: Choose which kinds of reward Lurkloot farms, separately for pinned campaigns, favourite games and everything else, and skip single rewards.
 sidebar:
   order: 3
 support:
@@ -53,13 +53,25 @@ Pinned campaigns keep your order, and favourite games keep theirs. See [Campaign
 
 See [Subscription rewards](/guide/farming/subscription-rewards).
 
+## Skip one reward
+
+To leave out a single reward, open its campaign and press **Skip** on the reward. It then says **Skipped**, and **Undo** in the same place brings it back. Only that reward is skipped, whatever its type. The rest of the campaign is farmed as before, and its watch time and reward count no longer include the skipped one. Rewards of a type you don't farm still count there.
+
+You can skip the reward being farmed: Lurkloot moves on to the next one you want, and the progress you have is kept. Rewards that are earned, or of a type you don't farm, have no **Skip** button.
+
+- **It becomes ready anyway:** watch time often counts for several rewards at once. A skipped reward that gets finished this way is still claimed.
+- **Another reward needs it first:** Lurkloot still farms it, and the reward says so.
+- **Only skipped rewards are left:** the campaign leaves the Queue. It moves to **Skipped**, where **Undo skips** brings all its rewards back, or to **Completed** if [you list finished campaigns that way](#campaigns-you-are-done-with).
+
+Lurkloot forgets a skip about a month after its campaign ends, once the campaign is no longer listed.
+
 ## Campaigns without a linked account
 
 **Include**, **Skip** or **Farm last**. See [Linked game accounts](/guide/choosing/linked-accounts).
 
 ## Campaigns you are done with
 
-A campaign moves to **Completed** once every one of its rewards is claimed. If you skip some of its rewards, such as one that needs a subscription, it never gets there: it stays in **Skipped** while it runs, then under **Expired**.
+A campaign moves to **Completed** once every one of its rewards is claimed. If you leave out some of its rewards, such as one that needs a subscription or one you skipped, it never gets there: it stays in **Skipped** while it runs, then under **Expired**.
 
 To list it under **Completed** once you have every reward you chose, turn on **Finish campaigns by Rewards to farm** in Settings, under **Drops**. It only changes where the campaign is listed, not what Lurkloot farms or claims. A campaign with no rewards that match your choices is not listed as finished.
 
@@ -102,6 +114,22 @@ To list campaigns under **Completed** once you have every reward you chose:
 - `kindOrder` turns on **Order by reward type**, in the order listed. Leave it out to keep it off.
 - `subscriptions` is `"include"`, `"skip"` or `"only"`.
 - `unlinkedCampaigns` is `"include"`, `"skip"` or `"last"` (Farm last).
+
+Rewards you skip one by one are saved per account in `skippedRewards`:
+
+```jsonc title="config.json"
+{
+  "accounts": {
+    "twitch": {
+      "skippedRewards": [
+        { "campaignId": "campaign-id", "rewardId": "reward-id", "endsAt": "2027-01-31T18:00:00Z" }
+      ]
+    }
+  }
+}
+```
+
+Twitch and Kick do not show those IDs, so skip from the app rather than by hand. `endsAt` is when the campaign ends. Lurkloot fills it in and updates it if the campaign is extended.
 
 For Kick, use the same keys under `"kick"` instead of `"twitch"`.
 
