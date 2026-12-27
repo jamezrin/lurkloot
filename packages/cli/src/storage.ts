@@ -5,6 +5,7 @@ import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { SchedulerState } from "@lurkloot/shared/models";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
+import { createLogger } from "./logger";
 
 // All backends hand their untrusted scheduler document to the same owner.
 export function schedulerStore(document: DocumentStore): StateStore {
@@ -44,7 +45,11 @@ function fileVersion(info: BigIntStats): string {
 // costs no more than copying a parsed state would (structuredClone of a large
 // state is slower than JSON.parse of it), gives each caller its own objects,
 // and keeps the result identical to a fresh read, errors included.
-export function cachedStateDocument(path: string): DocumentStore {
+//
+// With `recover`, a file that is not JSON (empty or cut off) is renamed aside
+// and reads as missing, so the account starts from the default state instead of
+// failing on every load. A reader that must not change the store leaves it off.
+export function cachedStateDocument(path: string, recover = false): DocumentStore {
   let cached: { version: string; text: string } | undefined;
 
   return {
@@ -59,7 +64,9 @@ export function cachedStateDocument(path: string): DocumentStore {
       } catch (error) {
         cached = undefined;
         if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-        throw error;
+        if (!recover || !(error instanceof SyntaxError)) throw error;
+        await setAside(path, error);
+        return undefined;
       }
     },
     async write(state) {
@@ -67,7 +74,7 @@ export function cachedStateDocument(path: string): DocumentStore {
       // read would: the old file until the rename, the new one after it.
       let written: Awaited<ReturnType<typeof writeJsonAtomically>>;
       try {
-        written = await writeJsonAtomically(path, state);
+        written = await writeJsonAtomically(path, state, undefined, 2, undefined, true);
       } catch (error) {
         // The next load reads the file again.
         cached = undefined;
@@ -78,6 +85,21 @@ export function cachedStateDocument(path: string): DocumentStore {
       cached = { version: fileVersion(written.info), text: written.text };
     },
   };
+}
+
+// Keeps a damaged file under another name, for the user to inspect or repair.
+async function setAside(path: string, cause: Error): Promise<void> {
+  const kept = `${path}.damaged-${Date.now()}`;
+  try {
+    await rename(path, kept);
+  } catch (error) {
+    // Another load of the same file got there first.
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  createLogger().error(
+    `${path} is damaged (${cause.message}). It is kept as ${kept}; starting from the default state.`,
+  );
 }
 
 // Append the sidecar suffix to the full state path for both histories.
@@ -167,5 +189,5 @@ export async function writeJsonAtomically(
 }
 
 export async function saveState(path: string, state: SchedulerState): Promise<void> {
-  await writeJsonAtomically(path, state);
+  await writeJsonAtomically(path, state, undefined, 2, undefined, true);
 }
