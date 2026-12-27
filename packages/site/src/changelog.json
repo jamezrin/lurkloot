@@ -1,5 +1,120 @@
 [
   {
+    "version": "2.1.0",
+    "description": "Lurkloot 2.1 gives you more say in what gets farmed. Switch a drop to another channel, skip a single reward or prefer streams in your language. It also tells you when something needs your attention, and the popup and web app are faster.\n\nThanks to @Song-d-s for improving the Docker guide, @1337maros for reporting the Kick Watchlist problem, and everyone who reported a bug or tested 2.0. Found something that isn’t right? Tell us at https://github.com/jamezrin/lurkloot/issues.",
+    "shortDescription": "Lurkloot 2.1 gives you more say in what gets farmed, and tells you when something needs your attention.\n\n- Switch a drop to another live channel and keep your progress.\n- Skip a single reward in a campaign.\n- Prefer streams in up to three languages.\n- See your channel points in the Watchlist, and optionally earn them on a second Twitch channel.\n- Find the codes from finished Twitch reward campaigns, with a reminder before they expire.\n- Get an alert when an account needs to sign in again or farming keeps failing.\n- A campaign that earns no watch time no longer blocks the ones below it.\n- The panel on Twitch and Kick pages is now off unless you turn it on. If you never changed its switch, turn it back on in Settings.\n- The popup responds faster, and the extension writes far less to disk.\n- A missing Kick channel in the Watchlist no longer stops Kick farming, and Kick channels with hyphens in their address work.\n- Requests no longer go through a tab in a Firefox container or private window, which could be signed in to another account.",
+    "changes": [
+      {
+        "kind": "new",
+        "text": "Choose Switch channel beside the channel being watched to move the current drop to another live channel. Your progress and its place in the Queue are kept. If no other channel is live, Lurkloot stays where it is."
+      },
+      {
+        "kind": "new",
+        "text": "Skip a single reward from its campaign card, and undo it whenever you like. A skipped reward is still farmed if one you want needs it first."
+      },
+      {
+        "kind": "new",
+        "text": "Set up to three Preferred stream languages. When a drop is available on several channels, your Watchlist and followed channels still come first, then streams in your languages. A drop is never left unfarmed because of this."
+      },
+      {
+        "kind": "new",
+        "text": "Each Watchlist row shows your channel points on that channel, on Twitch and Kick."
+      },
+      {
+        "kind": "new",
+        "text": "On Twitch, turn on Earn points on a second channel to also watch the next live Watchlist channel for its channel points. Your drop and watch streaks go first. It’s off by default, and we haven’t confirmed yet how steadily the second channel earns."
+      },
+      {
+        "kind": "new",
+        "text": "Reward codes, above the Completed list, shows the codes from your finished Twitch reward campaigns. Show, copy or redeem them, and get a reminder before one expires. This hasn’t been confirmed on a live account yet, so tell us if a code is missing."
+      },
+      {
+        "kind": "new",
+        "text": "Turn on Join raids to join a raid when the Twitch channel you’re watching raids another one. Lurkloot stays on its channel, and Twitch decides whether you get bonus points. It’s off by default and hasn’t been confirmed on live raids yet."
+      },
+      {
+        "kind": "new",
+        "text": "Lurkloot alerts you when an account needs to sign in again or farming keeps failing. The Problems switch in Settings → Notifications controls these alerts and is on by default."
+      },
+      {
+        "kind": "new",
+        "text": "The CLI and desktop app can also send alerts to ntfy, a Telegram bot or a JSON webhook, next to Discord. Use Send test to check each one."
+      },
+      {
+        "kind": "new",
+        "text": "The CLI and its web app tell you when a new version is out. Nothing is downloaded. Set LURKLOOT_UPDATE_CHECK=0 to turn the check off."
+      },
+      {
+        "kind": "improved",
+        "text": "The Lurkloot button and panel on Twitch and Kick pages are now off unless you turn them on. If you never changed that switch, turn on Show panel on Twitch and Kick in Settings to bring them back."
+      },
+      {
+        "kind": "improved",
+        "text": "A campaign that earns no watch time no longer blocks the ones below it. After about 20 minutes without progress, Lurkloot sets it aside, farms the next one and tries again later. Its card shows until when."
+      },
+      {
+        "kind": "improved",
+        "text": "Twitch drops start earning as soon as a new watch without a tab begins, instead of after the first minute or so."
+      },
+      {
+        "kind": "improved",
+        "text": "The popup shows the result of a click, such as skipping or pinning a campaign, as soon as it’s ready. A channel you add to the Watchlist is checked right away."
+      },
+      {
+        "kind": "improved",
+        "text": "The extension writes far less to disk while it farms, and the daily history cleanup no longer holds up farming. Long Activity and Diagnostics lists stay responsive."
+      },
+      {
+        "kind": "improved",
+        "text": "The web app loads faster and uses much less data on slow connections. The desktop app stops refreshing its window while it’s in the tray."
+      },
+      {
+        "kind": "improved",
+        "text": "The CLI and desktop app close promptly even when the network is down."
+      },
+      {
+        "kind": "fixed",
+        "text": "One Kick Watchlist channel that doesn’t exist no longer stops all Kick farming. The row now shows Not found."
+      },
+      {
+        "kind": "fixed",
+        "text": "Kick channels whose address has hyphens, such as better-voice for better_voice, now work in the Watchlist and in Blocked channels under either name."
+      },
+      {
+        "kind": "fixed",
+        "text": "Lurkloot leaves a Twitch channel sooner when its stream ends or changes game. In the CLI and desktop app, it no longer stays for hours on a channel that earns nothing."
+      },
+      {
+        "kind": "fixed",
+        "text": "If Twitch or Kick rejects farming requests while you still look signed in, Lurkloot now tells you and retries less often."
+      },
+      {
+        "kind": "fixed",
+        "text": "Requests to Twitch and Kick no longer go through a tab in a Firefox container or a private window, which could be signed in to another account."
+      },
+      {
+        "kind": "fixed",
+        "text": "When the browser refuses to close a watch tab, Lurkloot keeps track of it instead of opening another beside it."
+      },
+      {
+        "kind": "fixed",
+        "text": "Reordering pinned campaigns, favourite games or the Watchlist no longer blanks the popup or keeps the CPU busy."
+      },
+      {
+        "kind": "fixed",
+        "text": "Importing settings with an unusable daily watch pause turns the pause off and tells you, instead of pausing at hours you didn’t choose."
+      },
+      {
+        "kind": "fixed",
+        "text": "A Twitch extension whose servers are down no longer holds up farming."
+      },
+      {
+        "kind": "fixed",
+        "text": "In the CLI, config export and diagnostics export accept --out - for standard output, as the help says."
+      }
+    ]
+  },
+  {
     "version": "2.0.0",
     "description": "Lurkloot 2.0 is our biggest release yet. You can now farm from a desktop app or an Android phone, open the extension in a full tab, or run Lurkloot on a server and check in from your phone. The desktop app and CLI can farm several Twitch and Kick accounts at once, even two or more on the same platform.\n\nSpecial thanks to @Nevicar for 20 issues and 19 merged pull requests, from the Queue’s finish-time estimate and switching to preferred channels when they go live to streak sorting and Watchlist profile pictures, and for testing the desktop beta on a Mac.\n\nThanks to @EthanC for Discord alerts, @gyilkoss for fixing idle CLI connections, @mcanalejas for making skipped rewards easier to understand, and @flaviomartil for improving the macOS installation instructions. Thanks, too, to everyone who tested a build, reported a bug or suggested a better way to do something.\n\nWant to help shape the next release? Tell us what tripped you up, test a build, improve a translation or send a pull request. First-time contributors are welcome at https://github.com/jamezrin/lurkloot.",
     "shortDescription": "Lurkloot 2.0 is our biggest release yet, and Firefox is now officially supported, with automatic updates from Firefox Add-ons.\n\n- Open Lurkloot in a full browser tab to see your queue, games and completed campaigns together.\n- Enlarge the popup and the panel on Twitch and Kick up to 150%.\n- Keep Twitch watch streaks going in the background, without interrupting drops or opening extra tabs.\n- See which Twitch channels have turned off watch streaks or channel points.\n- See when the campaign you’re farming should finish, and choose which reward types come first.\n- Set a daily watch pause. Rewards are still claimed while it’s on.\n- Farm Alienware Arena points and single-game Twitch reward campaigns, and follow your Kick daily streak.\n- Choose from more than 25 new themes, with separate picks for light and dark.\n- The Lurkloot button is back in Kick’s redesigned top bar, and busy chats no longer cause high CPU use.\n\nYou can also run Lurkloot without a browser, as a desktop app, on a server or on an Android phone.\n\nThanks to @Nevicar, @EthanC, @gyilkoss, @mcanalejas, @flaviomartil and everyone who tested a build or reported a bug.",
