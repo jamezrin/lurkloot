@@ -112,7 +112,8 @@
         "kind": "fixed",
         "text": "In the CLI, config export and diagnostics export accept --out - for standard output, as the help says."
       }
-    ]
+    ],
+    "date": "2026-12-27"
   },
   {
     "version": "2.0.0",
