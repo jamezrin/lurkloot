@@ -2969,6 +2969,16 @@ The controller updates the live breaker after accounting commits and after the
 tick prunes expired evidence, so standalone probes in the same worker respect
 both transitions. When the breaker or pending tab cleanup blocks Kick's fallback,
 the adapter preserves the original service-worker failure for auth classification.
+A tab opened while the connection is down is not evidence of a loop (#1536). When the
+background request got no answer at all (`isKickRequestUnanswered`) and the new tab cannot
+be inspected, as with the browser's own error page, the owner closes it, reports
+`network_error` and holds that origin in `TabRegistry.unreachablePages`. The open still
+counts toward the shared breaker, but not as a rejection. While held, a request that got no
+answer opens no other tab, so an outage of any length opens one. `observeOriginAnswer`
+lifts the hold on the first background answer from that origin, an error status included.
+The hold is saved as `criticalHealth[platform].unreachablePage`, survives a worker restart
+and a dismissed prompt, and applies with the critical-failure prompt turned off. If the
+background request was answered and only the tab is uninspectable, the tab counts as rejected.
 The tab owner holds the acquisition entry while it closes a temporary or discarded
 context. Releasing a retained context frees the entry immediately.
 

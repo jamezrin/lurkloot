@@ -13,7 +13,7 @@ import type { StreamLanguage } from "@lurkloot/shared/streamLanguages";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import type { TablessWatchController } from "../../core/tablessWatch";
 import type { DiscoverySignalController } from "../../core/discoverySignals";
-import { isKickHttpChallenge, KickWafBlockedError } from "./transport";
+import { isKickHttpChallenge, isKickRequestUnanswered, KickWafBlockedError } from "./transport";
 import {
   authHealthFromError,
   ManagedPageContextBlockedError,
@@ -353,7 +353,13 @@ function isOriginIndependentKickFailure(error: unknown): boolean {
 // counted until the caller flushes the drained logical operation.
 export function createKickFetcher(deps: {
   background: (url: string, init?: RequestInit) => Promise<unknown>;
-  pageFetch?: (url: string, init?: RequestInit) => Promise<unknown>;
+  // `requestUnanswered`: the background request got no answer at all, so the
+  // page may be out of reach too.
+  pageFetch?: (
+    url: string,
+    init: RequestInit | undefined,
+    context: { requestUnanswered: boolean },
+  ) => Promise<unknown>;
   onBackgroundSuccess?: (host: string, emit: EventEmitter) => Promise<void> | void;
   onPageFallback?: (host: string, emit: EventEmitter) => Promise<void> | void;
   routeState?: KickRouteState;
@@ -403,7 +409,9 @@ export function createKickFetcher(deps: {
           if (!pageFetch || isOriginIndependentKickFailure(error)) throw error;
           init?.signal?.throwIfAborted();
           try {
-            result = await pageFetch(url, init);
+            result = await pageFetch(url, init, {
+              requestUnanswered: isKickRequestUnanswered(error),
+            });
           } catch (fallbackError) {
             // Local tab admission and cleanup are separate from the endpoint's verdict.
             if (

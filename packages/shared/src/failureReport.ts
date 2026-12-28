@@ -40,6 +40,7 @@ function detector(health: CriticalHealthState | undefined): string {
     ["managed tab opens in window", health.managedTabOpens.length],
     ["breaker open", health.breakerOpen],
     ["cooldown until", health.cooldownUntil],
+    ["page unreachable since", health.unreachablePage?.since],
   ]);
 }
 
@@ -55,6 +56,14 @@ function records(health: CriticalHealthState | undefined): string {
     .join("\n");
 }
 
+// Status and reason codes only, which tell an outage from a block or a sign-out.
+function authChange(entry: ActivityHistoryRecord): string {
+  if ("legacy" in entry || entry.category === "diagnostic" || entry.code !== "auth_health_changed")
+    return "";
+  const { from, to, reason } = entry.data;
+  return ` — ${from} → ${to}${reason ? ` (${reason})` : ""}`;
+}
+
 function recentEvents(entries: readonly ActivityHistoryRecord[]): string {
   if (entries.length === 0) return "_none recorded_";
   return entries
@@ -62,7 +71,7 @@ function recentEvents(entries: readonly ActivityHistoryRecord[]): string {
     .map((entry) => {
       const label =
         "legacy" in entry || entry.category === "diagnostic" ? entry.message : entry.code;
-      return `- \`${entry.at}\` [${entry.level}] ${label}`;
+      return `- \`${entry.at}\` [${entry.level}] ${label}${authChange(entry)}`;
     })
     .join("\n");
 }

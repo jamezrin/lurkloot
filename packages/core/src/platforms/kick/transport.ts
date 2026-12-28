@@ -58,6 +58,16 @@ export class KickWafBlockedError extends SafeFetchError {
   }
 }
 
+// The request never got an answer: offline, DNS, a refused or dropped
+// connection, or a CORS rejection, which the browser reports the same way.
+export function isKickRequestUnanswered(error: unknown): boolean {
+  return (
+    error instanceof KickWafBlockedError
+    && !error.challenge
+    && error.failure.kind === "network_error"
+  );
+}
+
 export function kickHttpChallenge(status: number): KickWafBlockedError {
   return new KickWafBlockedError(
     {

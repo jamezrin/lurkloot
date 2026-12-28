@@ -3,11 +3,13 @@ import { resolveCompatibility } from "@lurkloot/core";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
 import type { PlatformAuthHealth, SchedulerState } from "@lurkloot/shared/models";
 import { DEFAULT_CRITICAL_HEALTH } from "@lurkloot/shared/criticalHealth";
+import { observeOriginAnswer } from "@lurkloot/core/tabRegistry";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { createKickFetcher } from "@lurkloot/core/kick";
 import { kickAdapter } from "../helpers/adapters";
 import {
   fetchKickInBackgroundWith,
+  isKickRequestUnanswered,
   kickHttpChallenge,
   KickWafBlockedError,
 } from "@lurkloot/core/kick/transport";
@@ -29,15 +31,23 @@ const KICK_PAGE_ORIGIN = "https://kick.com/drops/inventory";
 // `page.works` decides whether the in-page fetch is challenged too.
 function challengedKickPageContext(options: { workerIdentityWorks?: boolean } = {}) {
   vi.useFakeTimers();
+  // `offline` fails the worker's requests; `errorPage` makes tabs show the
+  // browser's error page, where no script can run.
+  const network = {
+    offline: false,
+    errorPage: false,
+    identityWorks: options.workerIdentityWorks === true,
+  };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: RequestInfo | URL) =>
-      options.workerIdentityWorks && String(input) === "https://kick.com/api/v1/user"
+    vi.fn(async (input: RequestInfo | URL) => {
+      if (network.offline) throw new TypeError("Failed to fetch");
+      return network.identityWorks && String(input) === "https://kick.com/api/v1/user"
         ? Response.json({ id: 42 })
         : new Response("<!doctype html><title>Just a moment…</title>private-body", {
             status: 403,
-          }),
-    ),
+          });
+    }),
   );
   vi.stubGlobal("document", { cookie: "", contentType: "text/html" });
   const openTabs = new Set<number>();
@@ -57,6 +67,7 @@ function challengedKickPageContext(options: { workerIdentityWorks?: boolean } = 
   const executeScript = vi.fn<
     NonNullable<NonNullable<BrowserTabApi["scripting"]>["executeScript"]>
   >(async (details) => {
+    if (network.errorPage) throw new Error("Frame with ID 0 is showing error page");
     const { func, args } = details as { func: (...args: never[]) => unknown; args?: never[] };
     return [
       {
@@ -90,9 +101,16 @@ function challengedKickPageContext(options: { workerIdentityWorks?: boolean } = 
       mergeSchedulerState(structuredClone(env.state)),
     );
     const fetcher = createKickFetcher({
-      background: (url, init) => fetchKickInBackgroundWith({}, url, init),
-      pageFetch: (url, init) =>
+      background: (url, init) =>
+        observeOriginAnswer(
+          env.tabRegistry,
+          url,
+          fetchKickInBackgroundWith({}, url, init),
+          isKickRequestUnanswered,
+        ),
+      pageFetch: (url, init, { requestUnanswered }) =>
         fetchJsonInPageWithBrowser(env.tabRegistry, browser, KICK_PAGE_ORIGIN, url, init, {
+          requestUnanswered,
           retainPageContext: { platform: "kick" },
           inspectDocument: page.usable
             ? inspectKickDocument
@@ -116,6 +134,7 @@ function challengedKickPageContext(options: { workerIdentityWorks?: boolean } = 
     create,
     remove,
     page,
+    network,
     pageFetches: () =>
       executeScript.mock.calls.filter(
         ([details]) => (details as { func?: unknown }).func === pageFetchJson,
@@ -158,6 +177,77 @@ describe("background controller", () => {
       }
     },
   );
+
+  // #1536: an outage looked like a reopen loop and parked Kick for good.
+  it.each([false, true])(
+    "opens one tab in an hours-long outage and resumes by itself (worker restarts: %s)",
+    async (restarts) => {
+      const browser = challengedKickPageContext({ workerIdentityWorks: true });
+      Object.assign(browser.network, { offline: true, errorPage: true });
+      let worker = browser.boot();
+      for (let minute = 0; minute < 5 * 60; minute += 1) {
+        await worker.tick();
+        vi.advanceTimersByTime(60_000);
+        if (restarts) worker = browser.boot(structuredClone(worker.env.state));
+      }
+
+      expect(browser.create).toHaveBeenCalledOnce();
+      expect(browser.openTabs.size).toBe(0);
+      expect(worker.env.state.authHealth.kick.reasonCode).toBe("network_unavailable");
+      const health = worker.env.state.criticalHealth?.kick;
+      expect(health).toMatchObject({ status: "ok", breakerOpen: false });
+      expect(health?.rejectedPageContextOpens).toBeUndefined();
+      expect(health?.unreachablePage?.origin).toBe("https://kick.com");
+
+      Object.assign(browser.network, { offline: false, errorPage: false });
+      await worker.tick();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(worker.env.state.authHealth.kick.status).toBe("healthy");
+      expect(worker.env.state.sessions.kick.status).toBe("watching");
+      expect(worker.env.state.criticalHealth?.kick?.unreachablePage).toBeUndefined();
+
+      // The hold is gone, so the next outage may try a tab once more.
+      Object.assign(browser.network, { offline: true, errorPage: true });
+      vi.advanceTimersByTime(60_000);
+      await worker.tick();
+      expect(browser.create).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("keeps the hold when the prompt is dismissed during the outage", async () => {
+    const browser = challengedKickPageContext();
+    Object.assign(browser.network, { offline: true, errorPage: true });
+    await browser.tick();
+    const state = structuredClone(browser.env.state);
+    Object.assign(state.criticalHealth!.kick!, { status: "flagged", reason: "no_progress" });
+    const worker = browser.boot(state);
+
+    await worker.env.controller.handleMessage({
+      type: "dismissCriticalFailure",
+      platform: "kick",
+    });
+    await worker.tick();
+
+    expect(worker.env.state.criticalHealth?.kick?.status).toBe("ok");
+    expect(browser.create).toHaveBeenCalledOnce();
+  });
+
+  it("still treats an uninspectable tab as rejected when Kick answered the worker", async () => {
+    const browser = challengedKickPageContext();
+    browser.network.errorPage = true;
+    for (let minute = 0; minute < 5 * 60; minute += 1) {
+      await browser.tick();
+      vi.advanceTimersByTime(60_000);
+    }
+
+    expect(browser.create).toHaveBeenCalledTimes(5);
+    expect(browser.env.state.criticalHealth?.kick).toMatchObject({
+      reason: "page_context_churn",
+      breakerOpen: true,
+    });
+    expect(browser.env.state.criticalHealth?.kick?.unreachablePage).toBeUndefined();
+  });
 
   it("commits the watch when a Kick effect opens a page context after direct auth succeeds", async () => {
     const browser = challengedKickPageContext({ workerIdentityWorks: true });

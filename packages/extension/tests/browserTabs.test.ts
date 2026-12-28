@@ -1775,6 +1775,7 @@ describe("tab manager", () => {
         prepare: vi.fn(async () => undefined),
         opened: vi.fn(async () => undefined),
         rejected,
+        reachabilityChanged: vi.fn(async () => undefined),
       };
       const browser = pages([], {
         __lurklootPageFetch: true,

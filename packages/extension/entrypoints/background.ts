@@ -297,8 +297,9 @@ function createExtensionAdapter(
           createKickFetcher({
             routeState: kickDiscoveryState.routeDiagnostics,
             background: (url, init) => fetchKickInBackground<unknown>(url, init),
-            pageFetch: (url, init) =>
+            pageFetch: (url, init, { requestUnanswered }) =>
               fetchJsonInPage<unknown>(KICK_PAGE_CONTEXT_URL, url, init, {
+                requestUnanswered,
                 retainPageContext: { platform: "kick" },
                 inspectDocument: inspectKickDocument,
                 challengeError: kickHttpChallenge,

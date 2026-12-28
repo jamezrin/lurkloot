@@ -2,6 +2,7 @@ import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/
 import {
   recordManagedTabOpen,
   recordRejectedManagedPageContext,
+  recordUnreachablePage,
   type CriticalHealthTransition,
 } from "../core/criticalHealth";
 import {
@@ -29,7 +30,7 @@ export function bindManagedPageContexts<S extends EngineSettings>(
   async function persist(
     platform: Platform,
     observe: (state: SchedulerState) => CriticalHealthTransition,
-    captureOwnership: boolean,
+    capture?: "ownership" | "reachability",
     tickContext?: TickDiagnosticContext,
   ): Promise<void> {
     await calls.withEventCollector(async (emit, events) => {
@@ -42,7 +43,14 @@ export function bindManagedPageContexts<S extends EngineSettings>(
           (state) => {
             const transition = settings.criticalFailurePromptEnabled ? observe(state) : { state };
             if (transition.event) emit(transition.event);
-            if (!captureOwnership) return transition.state;
+            // Not gated by the prompt setting: it stops pointless tabs, not a loop.
+            if (capture === "reachability")
+              return recordUnreachablePage(
+                transition.state,
+                platform,
+                registry.unreachablePages.get(platform),
+              );
+            if (capture !== "ownership") return transition.state;
             const managedPageContextTabs = { ...state.managedPageContextTabs };
             const owned = registry.retainedPageContextTabs.get(platform);
             if (owned) managedPageContextTabs[platform] = owned;
@@ -91,6 +99,9 @@ export function bindManagedPageContexts<S extends EngineSettings>(
             break;
         } while (lifecycle.observersOpen);
         syncManagedTabBreakers(registry, promptEnabled ? state : {}, [platform]);
+        const unreachable = state.criticalHealth?.[platform]?.unreachablePage;
+        if (!prepared.has(platform) && unreachable && !registry.unreachablePages.has(platform))
+          registry.unreachablePages.set(platform, unreachable);
         prepared.set(platform, promptEnabled);
       });
     },
@@ -102,10 +113,11 @@ export function bindManagedPageContexts<S extends EngineSettings>(
             source: "page_context",
             reason,
           }),
-        true,
+        "ownership",
         tickContext,
       ),
     rejected: (platform, at) =>
-      persist(platform, (state) => recordRejectedManagedPageContext(state, platform, at), false),
+      persist(platform, (state) => recordRejectedManagedPageContext(state, platform, at)),
+    reachabilityChanged: (platform) => persist(platform, (state) => ({ state }), "reachability"),
   };
 }

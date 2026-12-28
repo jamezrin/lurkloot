@@ -3,6 +3,7 @@ import type {
   CriticalFailureReason,
   CriticalHealthState,
   FailureRecord,
+  UnreachablePage,
 } from "@lurkloot/shared/criticalHealth";
 import {
   CRITICAL_HEALTH_RECORD_LIMIT,
@@ -303,6 +304,18 @@ export function recordRejectedManagedPageContext(
   );
 }
 
+// Mirrors the registry's hold on opening tabs (see noteUnreachablePage). A
+// failed connection says nothing about the platform, so it flags nothing.
+export function recordUnreachablePage(
+  state: SchedulerState,
+  platform: Platform,
+  page: UnreachablePage | undefined,
+): SchedulerState {
+  const { unreachablePage: previous, ...health } = current(state, platform);
+  if (previous?.origin === page?.origin && previous?.since === page?.since) return state;
+  return withHealth(state, platform, { ...health, ...(page ? { unreachablePage: page } : {}) });
+}
+
 // Whether the platform can take one tick more than its own without the churn
 // detector reading the tabs that tick opens as a loop (#1456). A tick opens at
 // most a watch tab and a page context, so both must still fit under the limit.
@@ -370,7 +383,8 @@ export function rebaseCriticalHealth(
   platform: Platform,
   at: number,
 ): CriticalHealthTransition {
-  const health = current(draft, platform);
+  // The tick never writes the unreachable page, so the saved one stands.
+  const { unreachablePage: _stale, ...health } = current(draft, platform);
   const baseline = current(before, platform);
   const mergeOpens = (
     prior: readonly string[],
@@ -414,6 +428,7 @@ export function rebaseCriticalHealth(
       ...(latest.status === "flagged"
         ? { status: latest.status, reason: latest.reason, flaggedAt: latest.flaggedAt }
         : {}),
+      ...(latest.unreachablePage ? { unreachablePage: latest.unreachablePage } : {}),
       managedTabOpens,
       ...(health.rejectedPageContextOpens || latest.rejectedPageContextOpens
         ? { rejectedPageContextOpens }
@@ -461,6 +476,7 @@ export function dismissCriticalFailure(
   const reason = health.reason ?? "no_progress";
   const next: CriticalHealthState = {
     ...DEFAULT_CRITICAL_HEALTH,
+    ...(health.unreachablePage ? { unreachablePage: health.unreachablePage } : {}),
     records: health.records,
     dismissedAt: new Date(at).toISOString(),
     cooldownUntil: new Date(at + COOLDOWN_MS).toISOString(),
