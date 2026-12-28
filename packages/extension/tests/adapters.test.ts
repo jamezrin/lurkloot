@@ -1640,9 +1640,13 @@ describe("createKickFetcher (background-first, tab fallback)", () => {
 
     expect(result).toEqual({ data: "from-tab" });
     expect(background).toHaveBeenCalledTimes(1);
-    expect(pageFetch).toHaveBeenCalledWith("https://web.kick.com/api/v1/drops/campaigns", {
-      method: "GET",
-    });
+    expect(pageFetch).toHaveBeenCalledWith(
+      "https://web.kick.com/api/v1/drops/campaigns",
+      {
+        method: "GET",
+      },
+      { requestUnanswered: false },
+    );
     expect(onPageFallback).toHaveBeenCalledWith("web.kick.com", expect.any(Function));
   });
 

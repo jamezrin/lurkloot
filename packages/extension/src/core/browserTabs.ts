@@ -47,6 +47,7 @@ import {
   noteOpeningWatchTab,
   noteTabClosure,
   noteTwitchIntegrityRejected,
+  noteUnreachablePage,
   observePageContextRecovery,
   resetPlaybackPriming,
   twitchMintHeld,
@@ -478,6 +479,12 @@ async function watchDocumentFailure(
   return await inspectTabDocument(browserApi, tabId, inspect, signal);
 }
 
+// Extensions cannot run scripts in the browser's own error page.
+const UNINSPECTABLE_DOCUMENT: SafeFetchFailure = {
+  kind: "invalid_response",
+  reason: "The page could not be inspected",
+};
+
 // A document the inspector cannot run in counts as unusable.
 async function inspectTabDocument(
   browserApi: BrowserTabApi,
@@ -513,9 +520,7 @@ async function inspectTabDocument(
       ? (verdict as { usable?: unknown; ok?: unknown; failure?: unknown })
       : undefined;
   if (record?.usable === true || record?.ok === true) return undefined;
-  return record?.failure
-    ? safeFetchFailure(record.failure)
-    : { kind: "invalid_response", reason: "The page could not be inspected" };
+  return record?.failure ? safeFetchFailure(record.failure) : UNINSPECTABLE_DOCUMENT;
 }
 
 function watchTabUpdateProperties(
@@ -842,6 +847,10 @@ export interface PageFetchOptions {
   // and what it finds there is no evidence about a managed page.
   // For reads nobody is waiting for, which are not worth a tab.
   existingContextOnly?: boolean;
+  // The caller's own request got no answer. A new tab that cannot be inspected
+  // then shows the browser's error page, so the origin is out of reach: no other
+  // tab opens there for such a request until it answers one (#1536).
+  requestUnanswered?: boolean;
   // Without an inspector every tab on the origin counts as a usable context.
   inspectDocument?: PageDocumentInspector;
   // Maps pageFetchJson's challenge marker (a non-empty, non-JSON 401 or 403) to
@@ -1710,6 +1719,14 @@ async function findOrCreatePageContextTab(
     throw new ManagedPageContextBlockedError();
   }
 
+  if (
+    contextPlatform
+    && options?.requestUnanswered
+    && registry.unreachablePages.get(contextPlatform)?.origin === origin
+  ) {
+    throw new ManagedPageContextBlockedError(`${new URL(origin).host} is still out of reach`);
+  }
+
   const target = await pageContextWindow(browserApi, origin, signal);
   signal?.throwIfAborted();
   const tab = await browserApi.tabs.create({
@@ -1796,6 +1813,16 @@ async function findOrCreatePageContextTab(
       options?.inspectDocument,
       signal,
     );
+    if (failure === UNINSPECTABLE_DOCUMENT && contextPlatform && options?.requestUnanswered) {
+      await noteUnreachablePage(registry, contextPlatform, origin);
+      diagnostic(
+        options.emit ?? ignoreEvent,
+        "warn",
+        `Could not reach ${new URL(origin).host} from the background or a tab; opening no more tabs there until it answers`,
+        contextPlatform,
+      );
+      throw new SafeFetchError({ kind: "network_error", reason: "The page could not be reached" });
+    }
     if (failure) {
       await recordRejection?.();
       throw new SafeFetchError(failure);
