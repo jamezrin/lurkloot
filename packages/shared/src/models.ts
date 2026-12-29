@@ -932,6 +932,9 @@ export interface RewardCodeRecord {
   rewardId: string;
   rewardName: string;
   gameName?: string;
+  // The categories of its campaign, kept because the campaign may be gone by the
+  // reminder. They match the user's category lists; gameName is only to show.
+  categories?: CampaignCategory[];
   // Where the code is redeemed. https only, and never one that holds the code.
   redeemUrl?: string;
   // When the code was found, and when it expires, if it does.

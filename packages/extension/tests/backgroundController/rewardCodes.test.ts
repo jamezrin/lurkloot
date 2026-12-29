@@ -527,6 +527,38 @@ describe("the reminder", () => {
     expect(alerts(env)).toHaveLength(7);
   });
 
+  it.each<[string, Partial<DropCampaign>, Partial<CompletedReward>]>([
+    [
+      "one of several categories, which the inventory does not name",
+      {
+        categories: [
+          { id: "21", name: "Other" },
+          { id: "13", name: "Rust" },
+        ],
+      },
+      { gameName: undefined },
+    ],
+    [
+      "a game the star has under another name",
+      { categoryId: "13", gameName: "Rust 2" },
+      { gameName: "Rust 2" },
+    ],
+  ])("matches a star by the campaign's categories: %s", async (_, game, listed) => {
+    const settings = farming({ ...DEFAULT_SETTINGS, notifyRewardEarnedFavouritesOnly: true });
+    settings.platform.twitch.favouriteCategories = [{ id: "13", name: "Rust" }];
+    const source = fakeSource([reward("a", listed)], expiring(3 * DAY));
+    const env = setup(source, { settings });
+    env.state.campaigns.twitch = [{ ...earned("code"), ...game }];
+    await run(env);
+
+    // The campaign is long gone by the reminder, and the host has restarted.
+    const later = mergeSchedulerState(clone(env.state));
+    later.campaigns.twitch = [];
+    const restarted = setup(source, { settings, initialState: later });
+    await drive(restarted, 2 * DAY + HOUR, HOUR);
+    expect(alerts(restarted)).toHaveLength(1);
+  });
+
   it("raises none for a code without an expiry date, or one that expired unseen", async () => {
     const env = setup(fakeSource([reward("a")], { kind: "code" }));
     await run(env);

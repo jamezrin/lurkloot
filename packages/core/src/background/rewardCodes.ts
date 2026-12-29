@@ -6,6 +6,7 @@ import type {
 } from "@lurkloot/shared/messages";
 import {
   PLATFORMS,
+  type DropCampaign,
   type EngineSettings,
   type Platform,
   type RewardCodeList,
@@ -25,6 +26,7 @@ import {
   rewardCodeKinds,
   rewardCodeReadInterval,
   rewardsToCheck,
+  withCampaignCategories,
   withRewardCodeRecord,
 } from "../core/rewardCodes";
 import type { RewardCodeSource } from "../platforms/adapter";
@@ -285,7 +287,7 @@ export function createRewardCodes<S extends EngineSettings>(
     const history = (state.campaignHistory?.[platform] ?? []).flatMap((entry) =>
       (entry.accountId ?? accountId) === accountId ? [entry.campaign] : [],
     );
-    const kindOf = rewardCodeKinds([...history, ...campaigns]);
+    const known = [...history, ...campaigns];
     const fresh = freshCodeCampaigns(campaigns, stored?.records ?? [], now);
     if (stored && !olderThan(stored.checkedAt, rewardCodeReadInterval(stored, fresh.size > 0), now))
       return;
@@ -313,7 +315,7 @@ export function createRewardCodes<S extends EngineSettings>(
         platform,
         accountId,
         source,
-        kindOf,
+        known,
         fresh,
         freshOnly,
         signal,
@@ -339,7 +341,7 @@ export function createRewardCodes<S extends EngineSettings>(
     platform: Platform,
     accountId: string,
     source: RewardCodeSource,
-    kindOf: ReturnType<typeof rewardCodeKinds>,
+    campaigns: readonly DropCampaign[],
     fresh: ReadonlySet<string>,
     freshOnly: boolean,
     signal: AbortSignal,
@@ -347,14 +349,15 @@ export function createRewardCodes<S extends EngineSettings>(
     const listed = await request(platform, signal, (each) => source.list({ signal: each }));
     // Somebody else's rewards: the sign-in changed and the next auth check says so.
     if (!listed || (listed.accountId && listed.accountId !== accountId)) return false;
+    const rewards = withCampaignCategories(listed.rewards, campaigns);
     let known: RewardCodeList | undefined;
     await commitList(platform, accountId, signal, (list) => {
       if (!list) return undefined;
-      known = listAfterListing(list, listed.rewards, kindOf, Date.now());
+      known = listAfterListing(list, rewards, rewardCodeKinds(campaigns), Date.now());
       return known;
     });
     if (!known) return false;
-    for (const reward of rewardsToCheck(known, listed.rewards, fresh, freshOnly, Date.now())) {
+    for (const reward of rewardsToCheck(known, rewards, fresh, freshOnly, Date.now())) {
       const check = await request(platform, signal, (each) =>
         source.check(reward, { signal: each }),
       );

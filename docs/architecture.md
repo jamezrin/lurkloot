@@ -3255,7 +3255,9 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
   notification under `notifyRewardEarned`, and says the reward, the game and the date. A code without
   an expiry date gets none. A code the user wants no alert about (`wantsRewardAlert`) is passed over
   without being marked and without using up the run's limit, so it is still reminded about if its game
-  is starred in time.
+  is starred in time. Its game is matched by the categories of its campaign, copied onto the record
+  when the inventory is read (`withCampaignCategories`): the inventory gives no category ids, names no
+  game for a campaign that spans several, and the campaign may be gone by the reminder.
 - **Per account.** A list names its account. Another healthy account's first read replaces it, marks
   included, and while nobody or somebody else is signed in the popup shows none of it. While the
   sign-in cannot be checked (`unavailable`) the last list stays and takes marks, but no code is asked
