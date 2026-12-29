@@ -89,6 +89,7 @@ import { createTwitchInventory } from "./inventory/factory";
 import {
   type FarmableRewardCampaign,
   farmableRewardCampaigns,
+  hasGroupLeftToEarn,
   isTwitchRewardGroupClaimAccepted,
   KNOWN_REWARD_GROUP_STATUSES,
   LISTING_FRESH_MS,
@@ -96,8 +97,10 @@ import {
   PROGRESS_FRESH_MS,
   parseTwitchRewardCampaign,
   rewardCampaignCategories,
+  rewardCampaignChannels,
   rewardCampaignTracks,
   rewardGroupProgress,
+  TRAY_FRESH_MS,
   TWITCH_CHANNEL_CAMPAIGN_PROGRESS_QUERY,
   TWITCH_DROPS_CAMPAIGN_QUERY,
   TWITCH_REWARD_CAMPAIGNS_QUERY,
@@ -108,6 +111,7 @@ import {
   type TwitchDropsCampaign,
   type TwitchRewardCampaignListing,
   type TwitchRewardGroupSelf,
+  watchGroupIds,
 } from "./rewardCampaigns";
 import {
   createTwitchRewardCodes,
@@ -1818,7 +1822,9 @@ export class TwitchAdapter implements PlatformAdapter {
   // skipping channels whose recent tray did not list it. A campaign is probed
   // at most once per freshness window, whether or not its probe found it, and
   // each campaign due gets a fair share of the probe limit, so a campaign no
-  // tray lists costs nothing between windows and cannot starve another. A
+  // tray lists costs nothing between windows and cannot starve another. One
+  // that names its channels (#1530) is not searched for: its tray is read when a
+  // named channel is selected, which happens only while that channel is live. A
   // group nobody answered for keeps its last known progress, or none, which
   // leaves it unfarmed (parseTwitchRewardCampaign).
   private async rewardCampaignProgress(
@@ -1857,6 +1863,7 @@ export class TwitchAdapter implements PlatformAdapter {
       (campaign): campaign is TwitchDropsCampaign & { id: string } =>
         Boolean(campaign.id)
         && !listed.has(campaign.id as string)
+        && rewardCampaignChannels(campaign).length === 0
         && !cache.attemptedRecently(`probe:${campaign.id}`, PROGRESS_FRESH_MS),
     );
     const share = Math.max(1, Math.ceil(REWARD_PROGRESS_PROBE_LIMIT / Math.max(due.length, 1)));
@@ -1908,6 +1915,9 @@ export class TwitchAdapter implements PlatformAdapter {
     }
     for (const campaign of campaigns) {
       for (const [id, self] of cache.knownProgress(groupIdsOf(campaign)))
+        if (!progress.has(id)) progress.set(id, self);
+      if (rewardCampaignChannels(campaign).length === 0) continue;
+      for (const [id, self] of cache.lastProgress(watchGroupIds(campaign)))
         if (!progress.has(id)) progress.set(id, self);
     }
     diagnostic(
@@ -3953,6 +3963,11 @@ export class TwitchAdapter implements PlatformAdapter {
   // left unread counts as not running it, so a selection never settles on an
   // unconfirmed channel; the next selection reads the next ones, as the ones
   // read are remembered. A failed read answers `onFailure`.
+  //
+  // A campaign that names its channels (#1530) comes here before its progress is
+  // known, so its tray must also report something left to earn. One of its few
+  // channels not listing it is asked again soon, not in an hour: the stream may
+  // have only just started.
   private async rewardCampaignParticipation(
     channelIds: readonly string[],
     campaignId: string,
@@ -3960,13 +3975,22 @@ export class TwitchAdapter implements PlatformAdapter {
     signal?: AbortSignal,
   ): Promise<{ matches: Map<string, boolean | undefined>; reads: number }> {
     const cache = this.discoveryState.rewardCampaigns;
+    const structure = cache.lastStructure(campaignId);
+    const named = structure && rewardCampaignChannels(structure).length > 0 ? structure : undefined;
+    const earns = (listed: boolean): boolean =>
+      listed && (!named || hasGroupLeftToEarn(named, cache.knownProgress(watchGroupIds(named))));
     const matches = new Map<string, boolean | undefined>();
     let reads = 0;
     for (const channelId of channelIds) {
       if (matches.has(channelId)) continue;
-      const known = cache.participates(channelId, campaignId);
+      const known = cache.participates(
+        channelId,
+        campaignId,
+        Date.now(),
+        named ? TRAY_FRESH_MS : undefined,
+      );
       if (known !== undefined) {
-        matches.set(channelId, known);
+        matches.set(channelId, earns(known));
         continue;
       }
       if (reads >= PARTICIPATION_TRAY_CHECK_LIMIT) {
@@ -3976,7 +4000,7 @@ export class TwitchAdapter implements PlatformAdapter {
       reads += 1;
       try {
         const { listed } = await this.channelCampaignProgress(cache, channelId, signal);
-        matches.set(channelId, listed.has(campaignId));
+        matches.set(channelId, earns(listed.has(campaignId)));
       } catch (error) {
         signal?.throwIfAborted();
         diagnostic(

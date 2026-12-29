@@ -78,7 +78,7 @@ export interface TwitchRewardGroup {
       resetIntervalSeconds?: number;
       shouldCompleteAllRepeatsToEarn?: boolean;
     } | null;
-    channels?: Array<{ id?: string }> | null;
+    channels?: Array<{ id?: string; login?: string | null }> | null;
     categories?: Array<{ id?: string; displayName?: string }> | null;
   } | null;
   rewards?: TwitchRewardItem[] | null;
@@ -107,7 +107,7 @@ const REWARD_GROUP_STRUCTURE = `
         requirementType
         requirements { minutesWatched subs }
         repeatableConfig { repeatableTimes resetIntervalSeconds shouldCompleteAllRepeatsToEarn }
-        channels { id }
+        channels { id login }
         categories { id displayName }
       }
       rewards {
@@ -270,6 +270,56 @@ export function rewardCampaignCategories(
   }
   if (categories.size === 0 && game) return [{ id: game.id, name: game.name }];
   return [...categories.values()];
+}
+
+// The groups earned by watching, whatever their progress.
+function watchGroups(campaign: TwitchDropsCampaign): TwitchRewardGroup[] {
+  return (campaign.rewardGroups ?? []).filter(
+    (group) =>
+      requirementOf(group) === "watch"
+      && (group.progressCriteria?.requirements?.minutesWatched ?? 0) > 0,
+  );
+}
+
+// The channels a campaign counts on, by login, when Twitch names them (#1530):
+// a Minecraft reward earned only on one streamer's channel. A campaign has one
+// allow list, so its watch groups must all name the same channels. Where they
+// differ, or one names none, this is empty and the groups that do name channels
+// are not farmed: watching one group's channel would credit nothing to another.
+export function rewardCampaignChannels(campaign: TwitchDropsCampaign): string[] {
+  const lists = watchGroups(campaign).map((group) => [
+    ...new Set(
+      (group.progressCriteria?.channels ?? [])
+        .map((channel) => channel?.login?.toLowerCase())
+        .filter((login): login is string => Boolean(login)),
+    ),
+  ]);
+  const [first] = lists;
+  if (!first) return [];
+  const key = [...first].sort().join();
+  return lists.every((list) => [...list].sort().join() === key) ? first : [];
+}
+
+// The groups whose progress says what a campaign with named channels has left.
+export function watchGroupIds(campaign: TwitchDropsCampaign): string[] {
+  return watchGroups(campaign)
+    .map((group) => group.id)
+    .filter((id): id is string => Boolean(id));
+}
+
+// Whether watching the campaign now can still earn something, going by progress
+// a drops tray reported. A group no tray reported on counts for nothing.
+export function hasGroupLeftToEarn(
+  campaign: TwitchDropsCampaign,
+  progress: ReadonlyMap<string, TwitchRewardGroupSelf>,
+  now = Date.now(),
+): boolean {
+  return watchGroups(campaign).some((group) => {
+    const self = group.id ? progress.get(group.id) : undefined;
+    if (!self) return false;
+    const state = rewardGroupState(group, self, now);
+    return state.status !== "claimed" && !state.unknownStatus && !state.availableFrom;
+  });
 }
 
 export function rewardCampaignTracks(campaign: TwitchDropsCampaign): string[] {
@@ -448,7 +498,11 @@ function laneChoices(
 
 // A reward campaign as a DropCampaign the engine farms like any other. Each
 // reward group is one reward. A group without known progress cannot be farmed:
-// without it, a finished group would be watched for ever.
+// without it, a finished group would be watched for ever. The one exception is
+// a campaign whose channels Twitch names (#1530). Its progress is read once one
+// of them is live, so until then it waits for its channel like a drop with an
+// allow list. The adapter reads the channel's tray before it selects it, and
+// passes over a campaign with nothing left to earn (hasGroupLeftToEarn).
 export function parseTwitchRewardCampaign({
   campaign,
   progress,
@@ -462,6 +516,9 @@ export function parseTwitchRewardCampaign({
   const campaignId = campaign.id;
   const rewards: DropReward[] = [];
   const tracks = laneTracks(campaign);
+  const channels = rewardCampaignChannels(campaign);
+  const awaitsChannel =
+    channels.length > 0 && !watchGroupIds(campaign).some((id) => progress.has(id));
   for (const group of campaign.rewardGroups ?? []) {
     if (!group.id) continue;
     const benefits = rewardBenefits(group);
@@ -470,17 +527,22 @@ export function parseTwitchRewardCampaign({
     const self = progress.get(group.id);
     let requirement = requirementOf(group);
     // Watching earns a lane only while it is equipped, and a group limited to
-    // channels by id cannot be matched to the channels the engine watches.
+    // channels is farmed only when they are the campaign's allow list.
     const onLane = Boolean(group.track && group.lane != null && tracks.has(group.track));
     if (onLane && equippedLanes.get(group.track as string) !== group.lane) requirement = "action";
-    if (group.progressCriteria?.channels?.length) requirement = "action";
+    if (
+      group.progressCriteria?.channels?.length
+      && !(requirement === "watch" && channels.length > 0)
+    )
+      requirement = "action";
     if (requirement === "watch" && required <= 0) requirement = "action";
     const state: RewardGroupState = self
       ? rewardGroupState(group, self, now)
       : { status: "locked", watchedMinutes: 0, grantCount: 0 };
     // Unknown progress, or a status this code does not know: treated as an
     // action reward, so it is shown but never farmed.
-    if ((!self || state.unknownStatus) && requirement === "watch") requirement = "action";
+    if (((!self && !awaitsChannel) || state.unknownStatus) && requirement === "watch")
+      requirement = "action";
     const isWatchBased = requirement === "watch";
     const claimId = userId ? `${userId}#${campaignId}#${group.id}` : undefined;
     rewards.push({
@@ -501,8 +563,14 @@ export function parseTwitchRewardCampaign({
         ? {
             claimId,
             // One key per grant: claiming today's grant must not mark
-            // tomorrow's claimed (preserveClaimedRewards).
-            claimKey: repeatTimes > 1 ? `${claimId}#${state.grantCount}` : claimId,
+            // tomorrow's claimed (preserveClaimedRewards). While nobody has read
+            // which grant is next, there is none: the first grant's key would
+            // read as claimed, and the campaign would never be looked at again.
+            ...(repeatTimes === 1
+              ? { claimKey: claimId }
+              : awaitsChannel
+                ? {}
+                : { claimKey: `${claimId}#${state.grantCount}` }),
           }
         : {}),
       ...(state.availableFrom ? { availableFrom: state.availableFrom } : {}),
@@ -541,17 +609,18 @@ export function parseTwitchRewardCampaign({
         : {}),
       categories: rewardCampaignCategories(campaign, game),
       // A campaign that is not sitewide earns only on participating channels,
-      // which the adapter confirms through each channel's drops tray.
-      sitewide,
+      // which the adapter confirms through each channel's drops tray. One that
+      // names its channels never is.
+      sitewide: sitewide && channels.length === 0,
       ...(choices.length > 0 ? { laneChoices: choices } : {}),
       ...(campaign.startAt ? { startsAt: campaign.startAt } : {}),
       ...(campaign.endAt ? { endsAt: campaign.endAt } : {}),
       status,
       accountLinked: true,
       ...(campaign.detailsURL ? { url: campaign.detailsURL } : {}),
-      allowedChannels: [],
-      connectionUrls: [],
-      isGeneralDrop: true,
+      allowedChannels: channels,
+      connectionUrls: channels.map((login) => `https://www.twitch.tv/${login}`),
+      isGeneralDrop: channels.length === 0,
       rewards,
     },
     status,
@@ -739,6 +808,22 @@ export class TwitchRewardCampaignCache {
     return result;
   }
 
+  // The last progress read for these groups, however old, once every one of
+  // them has some this code understands. It stands in for a campaign that names
+  // its channels while they are offline: nothing is watched on it, because the
+  // tray is read again before a channel is selected. With a group missing,
+  // nothing is returned, so the campaign counts as unread once the rest goes
+  // stale, and its tray is read again rather than never.
+  lastProgress(groupIds: readonly string[]): Map<string, TwitchRewardGroupSelf> {
+    const result = new Map<string, TwitchRewardGroupSelf>();
+    for (const id of groupIds) {
+      const self = this.progress.get(id)?.self;
+      if (!self || (self.status && !KNOWN_REWARD_GROUP_STATUSES.has(self.status))) return new Map();
+      result.set(id, self);
+    }
+    return result;
+  }
+
   retain(campaigns: DropCampaign[]): void {
     this.retained = campaigns;
     for (const campaign of campaigns) {
@@ -768,12 +853,17 @@ export class TwitchRewardCampaignCache {
 
   // Whether the channel's drops tray, read recently, lists the campaign;
   // undefined when it was not read recently (TRAY_FRESH_MS for a listing,
-  // TRAY_ABSENT_FRESH_MS for its absence).
-  participates(channelId: string, campaignId: string, now = Date.now()): boolean | undefined {
+  // `absentFreshMs` for its absence).
+  participates(
+    channelId: string,
+    campaignId: string,
+    now = Date.now(),
+    absentFreshMs = TRAY_ABSENT_FRESH_MS,
+  ): boolean | undefined {
     const tray = this.trays.get(channelId);
     if (!tray) return undefined;
     const listed = tray.listed.has(campaignId);
-    return now - tray.at < (listed ? TRAY_FRESH_MS : TRAY_ABSENT_FRESH_MS) ? listed : undefined;
+    return now - tray.at < (listed ? TRAY_FRESH_MS : absentFreshMs) ? listed : undefined;
   }
 
   // The channels whose recent trays list the campaign.
