@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Уведомлять, когда награду drop можно получить."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Только любимые игры"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Ограничить оповещения «Награда получена» играми, которые вы отметили звёздочкой во вкладке «Игры». Если ни одна игра не отмечена, оповещения о наградах не отправляются."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Включите «Награда получена», чтобы изменить эту настройку."
+  },
   "noDropsLeftTitle": {
     "message": "Drops закончились"
   },

@@ -30,7 +30,7 @@ import {
 import type { RewardCodeSource } from "../platforms/adapter";
 import { REWARD_CODES_ALARM_NAME } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
-import { olderThan, signedInAccount } from "./helpers";
+import { olderThan, signedInAccount, wantsRewardAlert } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type { BackgroundJob } from "./jobs";
 import type { ControllerCalls } from "./types";
@@ -208,13 +208,17 @@ export function createRewardCodes<S extends EngineSettings>(
   ): Promise<void> {
     const list = state.rewardCodes?.[platform];
     if (!list || !mayRemind(state, platform, list)) return;
-    const due = list.records
-      .filter((record) => isRewardCodeReminderDue(record, Date.now()))
-      .slice(0, REMINDERS_PER_RUN);
-    for (const record of due) {
+    const due = list.records.filter((record) => isRewardCodeReminderDue(record, Date.now()));
+    let taken = 0;
+    while (taken < REMINDERS_PER_RUN && due.length > 0) {
       // As they are now: there is one reminder, so it follows the latest choice.
       const settings = await ports.storage.loadSettings();
-      if (!settings.notifyRewardEarned) break;
+      // The next one the user wants. The others are neither counted nor marked:
+      // they hold up none that is wanted, and stay due if the choice changes.
+      const index = due.findIndex((record) => wantsRewardAlert(settings, platform, record));
+      if (index === -1) break;
+      const record = due.splice(index, 1)[0]!;
+      taken += 1;
       const result = await withStateLock(
         () =>
           commitState(
@@ -238,7 +242,7 @@ export function createRewardCodes<S extends EngineSettings>(
       );
       if (result.status === "accepted") await notifyExpiring(platform, settings, record);
     }
-    if (due.length > 0) flushNotifications();
+    if (taken > 0) flushNotifications();
   }
 
   async function notifyExpiring(

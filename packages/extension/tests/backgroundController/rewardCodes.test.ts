@@ -472,6 +472,12 @@ describe("the reminder", () => {
         env.settings.notifyRewardEarned = false;
       },
     ],
+    [
+      "a game that is not starred while only favourites alert",
+      async (env: ReturnType<typeof harness>) => {
+        env.settings.notifyRewardEarnedFavouritesOnly = true;
+      },
+    ],
   ])("is not raised for %s", async (_, change) => {
     const env = setup(fakeSource([reward("a")], expiring(3 * DAY)));
     await run(env);
@@ -493,6 +499,32 @@ describe("the reminder", () => {
     env.deps.loadSettings.mockResolvedValue(began);
     await run(env);
     expect(alerts(env)).toHaveLength(1);
+  });
+
+  it("passes over codes of games not starred, and keeps them for when they are", async () => {
+    // More than one run raises, all found before the starred one.
+    const others = ["b", "c", "d", "e", "f", "g"];
+    const env = setup(
+      fakeSource(
+        [...others.map((id) => reward(id, { gameName: "Other" })), reward("a")],
+        expiring(3 * DAY),
+      ),
+      { settings: { notifyRewardEarnedFavouritesOnly: true } },
+    );
+    const star = (...names: string[]) => {
+      env.settings.platform.twitch.favouriteCategories = names.map((name) => ({ id: name, name }));
+    };
+    star("Game");
+    await drive(env, 2 * DAY + 2 * HOUR, HOUR);
+    expect(records(env.state)).toHaveLength(7);
+    expect(alerts(env)).toEqual([
+      expect.objectContaining({ message: expect.stringContaining("Reward a") }),
+    ]);
+    for (const id of others) expect(record(env, id)).not.toHaveProperty("remindedAt");
+
+    star("Game", "Other");
+    await drive(env, 3 * HOUR, HOUR);
+    expect(alerts(env)).toHaveLength(7);
   });
 
   it("raises none for a code without an expiry date, or one that expired unseen", async () => {

@@ -100,6 +100,8 @@ export function defaultConfigJsonc(): string {
     // as broken and stops farming. Thresholds are fixed constants.
     "criticalFailurePromptEnabled": ${json(defaults.criticalFailurePromptEnabled)},
     "notifyRewardEarned": ${json(defaults.notifyRewardEarned)},
+    // Only alert about rewards of games in favouriteCategories.
+    "notifyRewardEarnedFavouritesOnly": ${json(defaults.notifyRewardEarnedFavouritesOnly)},
     "notifyNoDropsLeft": ${json(defaults.notifyNoDropsLeft)},
     // An account has to sign in again, or the detector above flags a platform.
     "notifyProblems": ${json(defaults.notifyProblems)},

@@ -759,6 +759,10 @@ export interface EngineSettings {
   tablessMode: boolean;
   pauseOnManualWatch: boolean;
   notifyRewardEarned: boolean;
+  // Limits every alert notifyRewardEarned controls to favourite (starred) games,
+  // by the same rule that ranks them (favouriteCategoryIndex). Pins do not count.
+  // An alert about no game at all, such as a Kick challenge, is left out.
+  notifyRewardEarnedFavouritesOnly: boolean;
   notifyNoDropsLeft: boolean;
   // An account that has to sign in again, and a platform whose farming the
   // critical failure detector flagged.

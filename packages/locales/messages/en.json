@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Notify when a drop reward is claimable."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Only favourite games"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Limit Reward earned alerts to games you starred in Games. With none starred, no reward alerts are sent."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Turn on Reward earned to change this setting."
+  },
   "noDropsLeftTitle": {
     "message": "No drops left"
   },

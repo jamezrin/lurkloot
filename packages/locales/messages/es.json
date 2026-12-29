@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Notifica cuando una recompensa de drop se puede reclamar."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Solo juegos favoritos"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Limita las alertas de «Recompensa obtenida» a los juegos que hayas marcado con la estrella en «Juegos». Si no hay ningún juego marcado, no se envían alertas de recompensas."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Activa «Recompensa obtenida» para cambiar este ajuste."
+  },
   "noDropsLeftTitle": {
     "message": "No quedan drops"
   },
