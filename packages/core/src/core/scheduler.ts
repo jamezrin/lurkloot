@@ -1682,6 +1682,7 @@ function authoritativeUnavailableCampaign(
     );
     return (
       observation !== undefined
+      && !observation.unread
       && observation.candidates.length > 0
       && observation.candidates.every(
         (candidate) =>

@@ -6149,7 +6149,7 @@ describe("TwitchAdapter", () => {
     expect(availabilityBatchSizes).toEqual([20, 5]);
   });
 
-  it("bounds single StreamInfo fallbacks when Twitch rejects channel batches", async () => {
+  it("bounds single StreamInfo fallbacks when Twitch fails the entries of channel batches", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     onTestFinished(() => void vi.useRealTimers());
     const candidates = Array.from({ length: 25 }, (_, index) => ({
@@ -6168,7 +6168,7 @@ describe("TwitchAdapter", () => {
         | Array<Record<string, unknown>>;
       if (Array.isArray(body)) {
         vi.setSystemTime(Date.now() + 1_000);
-        throw new Error("batch unavailable");
+        return body.map(() => ({ errors: [{ message: "service error" }] }));
       }
       if (body.operationName === "StreamInfo") {
         singleCalls += 1;
@@ -6197,11 +6197,13 @@ describe("TwitchAdapter", () => {
       categoryId: "game",
     } as DropCampaign);
 
-    expect(singleCalls).toBe(25);
+    expect(singleCalls).toBe(4);
     expect(maxActiveSingles).toBeLessThanOrEqual(2);
-    expect(diagnostics.some((message) => message.includes("25 StreamInfo single fallbacks"))).toBe(
-      true,
-    );
+    expect(
+      diagnostics.some((message) =>
+        message.includes("4 StreamInfo single fallbacks, 21 channels Twitch did not answer for"),
+      ),
+    ).toBe(true);
   });
 
   it("checks the next batched candidate after Twitch rejects campaign availability", async () => {

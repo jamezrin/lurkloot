@@ -46,12 +46,16 @@ export interface DiscoveryCandidateObservation {
   // ChannelCheck.offlineConfirmed, kept so retention reads it from the snapshot.
   offlineConfirmed?: true;
   eligible: ChannelEligibility;
+  broadcastUnknown?: true;
   observedAt: number;
 }
 
 export interface DiscoveryCampaignObservation {
   campaign: DropCampaign;
   candidates: DiscoveryCandidateObservation[];
+  // The platform would not answer for some of its channels, so the candidates
+  // cannot show that none of them is live.
+  unread?: true;
 }
 
 export interface DiscoveryRefreshMetrics {
@@ -257,11 +261,31 @@ export async function collectDiscoverySnapshot(
     live: check.live,
     categoryMatches: check.categoryMatches,
     ...(check.offlineConfirmed ? { offlineConfirmed: true as const } : {}),
+    ...(check.broadcastUnknown ? { broadcastUnknown: true as const } : {}),
     eligible: campaign ? (check.campaignMatches ?? "unknown") : "unknown",
     observedAt: now(),
   });
   const passes = (check: ChannelCheck) =>
     check.live && check.categoryMatches && check.campaignMatches !== false;
+  const canStart = (candidate: DiscoveryCandidateObservation) =>
+    candidate.live
+    && candidate.categoryMatches
+    && candidate.eligible !== false
+    && !candidate.broadcastUnknown;
+  // A channel whose broadcast is not known is for when no campaign has another:
+  // moving a watch that earns to one that may not start would stop it.
+  const startable = (found: DiscoveryCampaignObservation[]): DiscoveryCampaignObservation[] => {
+    if (!found.some(({ candidates }) => candidates.some(canStart))) return found;
+    return found.map((observation) => {
+      const candidates = observation.candidates.filter(
+        ({ broadcastUnknown, candidate }) =>
+          !broadcastUnknown || candidate.username === session?.channel?.username,
+      );
+      return candidates.length < observation.candidates.length
+        ? { ...observation, candidates, unread: true }
+        : observation;
+    });
+  };
   // Whether an ordinary candidate leaves its campaign with nothing more to
   // check. A check can be the first to say another name of the channel. Blocked
   // under that one, it is still observed, for the selection to leave it.
@@ -284,6 +308,15 @@ export async function collectDiscoverySnapshot(
   // The current channel, once a progress reading came back flat.
   const stallingFor = (campaign: DropCampaign) =>
     (session?.noProgressChecks ?? 0) > 0 ? currentFor(campaign)?.username.toLowerCase() : undefined;
+  // Whether the watched reward's minutes rise, one flat reading or so aside: the
+  // scheduler gives up on the channel after offlineRetryLimit of them.
+  const minutesRise = (campaign: DropCampaign) =>
+    campaign.rewards.some(
+      ({ id, watchedMinutes }) =>
+        id === session?.rewardId
+        && (watchedMinutes > (session.lastWatchedMinutes ?? -1)
+          || (session.noProgressChecks ?? 0) + 1 < (settings?.offlineRetryLimit ?? 1)),
+    );
   const languages = settings?.preferredStreamLanguages ?? [];
   // A stall in progress counts too, so the refresh before the rotation already
   // has the channels it would pick without the languages. Once the inventory
@@ -504,6 +537,7 @@ export async function collectDiscoverySnapshot(
       ? [...knownChannels].filter(([login]) => !listed.has(login))
       : [];
     const observed: DiscoveryCandidateObservation[] = [];
+    let unread = 0;
     if (adapter.checkChannels) {
       for (const [login, candidate] of listed) {
         batchRequestsToCheck.push({
@@ -572,8 +606,24 @@ export async function collectDiscoverySnapshot(
       const selection = await adapter.selectCandidateChannel([...listed.values()], watchCampaign, {
         signal,
         precheckedStreams,
+        ...(watched
+          ? {
+              watched: { username: watched.username.toLowerCase(), earning: minutesRise(campaign) },
+            }
+          : {}),
+        setAside: new Set([...left, ...stalled, ...(switchFrom ? [switchFrom] : [])]),
       });
-      for (const check of recordChecks(selection)) observed.push(observe(check, watchCampaign));
+      unread = selection.unread ?? 0;
+      const checks = recordChecks(selection);
+      // An alternative that may not start is left out (startable), not ruled out.
+      if (campaign.id === session?.channelSwitch?.campaignId)
+        uncheckedAlternatives +=
+          unread
+          + checks.filter(
+            ({ broadcastUnknown, candidate }) =>
+              broadcastUnknown && candidate.username.toLowerCase() !== switchFrom,
+          ).length;
+      for (const check of checks) observed.push(observe(check, watchCampaign));
     } else {
       for (const [login, candidate] of listed) {
         signal.throwIfAborted();
@@ -590,18 +640,16 @@ export async function collectDiscoverySnapshot(
           break;
       }
     }
-    observations.push({ campaign, candidates: observed });
-    if (
-      offer
-      && observations.length < campaigns.length
-      && observed.some(
-        (candidate) => candidate.live && candidate.categoryMatches && candidate.eligible !== false,
-      )
-    ) {
+    observations.push({
+      campaign,
+      candidates: observed,
+      ...(unread > 0 ? { unread: true } : {}),
+    });
+    if (offer && observations.length < campaigns.length && observed.some(canStart)) {
       signal.throwIfAborted();
       // Keep the entire inventory for progress and claims. Only the startup
       // tick may select from this prefix; the lane publishes the full scan.
-      const checked = new Map(observations.map((entry) => [entry.campaign, entry]));
+      const checked = new Map(startable(observations).map((entry) => [entry.campaign, entry]));
       // A repeat window can open while a directory request is in flight.
       // Only offer a prefix if it still covers the highest ranked campaigns.
       const observedAt = now();
@@ -679,9 +727,11 @@ export async function collectDiscoverySnapshot(
       batchRecorders[index]!(check);
     }
   } else if (adapter.selectCandidateChannel) {
+    const watched = session?.campaignId ? undefined : session?.channel;
     const selection = await adapter.selectCandidateChannel(idleCandidates, undefined, {
       signal,
       precheckedStreams,
+      ...(watched ? { watched: { username: watched.username.toLowerCase(), earning: false } } : {}),
     });
     observedIdleCandidates.push(...recordChecks(selection).map((check) => observe(check)));
   } else {
@@ -701,7 +751,7 @@ export async function collectDiscoverySnapshot(
     return farmable(campaign) ? [{ campaign, live: live.length, checked: candidates.length }] : [];
   });
   return {
-    campaigns: observations,
+    campaigns: startable(observations),
     idleCandidates: observedIdleCandidates,
     followedChannels,
     ...(session?.channelSwitch ? { switchId: session.channelSwitch.id } : {}),

@@ -288,6 +288,12 @@ export interface ChannelCheck {
   // the channel two refreshes in a row. One such check ends the watch instead of
   // waiting for offlineRetryLimit consecutive ones.
   offlineConfirmed?: boolean;
+  // Set when the platform gave no answer at all, so `live: false` is not a
+  // reading of the channel.
+  unanswered?: true;
+  // Set for a live channel whose broadcast the platform did not name, so a
+  // tabless watch may not be able to start on it.
+  broadcastUnknown?: true;
   // The platform confirmed that no channel has this name. Unset when it did not
   // say, which is no evidence that there is one.
   notFound?: true;
