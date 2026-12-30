@@ -72,14 +72,16 @@ export function freshCodeCampaigns(
   return new Set(fresh.map(({ id }) => id));
 }
 
-// What the stored campaigns say of a completed reward: that it gives a code, that
-// it cannot, or nothing. A reward the campaign does not name by the same id is
-// judged by all of the campaign's rewards.
+// What is known of a completed reward: that it gives a code, that it cannot, or
+// nothing. The inventory's own word goes first, then what the stored campaigns
+// say. A reward the campaign does not name by the same id is judged by all of the
+// campaign's rewards.
 export function rewardCodeKinds(
   campaigns: readonly DropCampaign[],
 ): (reward: CompletedReward) => "code" | "never" | undefined {
   const known = new Map(campaigns.map(({ id, rewards }) => [id, rewards]));
-  return ({ campaignId, rewardId }) => {
+  return ({ campaignId, rewardId, hasCode }) => {
+    if (hasCode) return "code";
     const all = known.get(campaignId) ?? [];
     const own = all.filter(({ id }) => id === rewardId);
     const rewards = own.length > 0 ? own : all;
@@ -92,6 +94,15 @@ export function rewardCodeKinds(
     return never ? "never" : undefined;
   };
 }
+
+// What a record takes from the inventory. Its redeem link is not among them: only
+// a check knows whether the link holds the code.
+const namesOf = ({ campaignId, rewardId, rewardName, gameName }: CompletedReward) => ({
+  campaignId,
+  rewardId,
+  rewardName,
+  ...(gameName ? { gameName } : {}),
+});
 
 // How old the last read may be before the inventory is read again.
 export function rewardCodeReadInterval(list: RewardCodeList, hasFresh: boolean): number {
@@ -129,8 +140,7 @@ export function listAfterListing(
     }
     const { missingSince, ...rest } = record;
     if (reward) {
-      const { redeemUrl: _unchecked, ...names } = reward;
-      return [{ ...rest, ...names }];
+      return [{ ...rest, ...namesOf(reward) }];
     }
     const since = missingSince ?? new Date(now).toISOString();
     if (now - time(since) < MISSING_RETENTION_MS) return [{ ...record, missingSince: since }];
@@ -212,6 +222,8 @@ export function rewardsToCheck(
       const record = found.get(key);
       const isFresh = fresh.has(reward.campaignId);
       if (entry?.done || record?.expiresAt || record?.redeemedAt) return [];
+      // Expired by the inventory's own date: nothing left to show.
+      if (time(reward.expiresAt) <= now) return [];
       if (!isFresh && (freshOnly || !isDue(entry, now) || (full && !entry))) return [];
       const rank = entry?.refused ? 3 : isFresh ? 0 : entry?.coded ? 1 : 2;
       const askedAt = time(entry?.askedAt) || 0;
@@ -252,9 +264,8 @@ export function listAfterCheck(
     next = { ...entry, attempts, askedAt, ...(done ? { done: true as const } : {}) };
   }
   if (check.kind === "code") {
-    const { redeemUrl: _unchecked, ...names } = reward;
     const { kind: _kind, ...details } = check;
-    const record = { ...names, foundAt: askedAt, ...found, ...details };
+    const record = { ...namesOf(reward), foundAt: askedAt, ...found, ...details };
     records = found
       ? records.map((each) => (each === found ? record : each))
       : [...records, record];

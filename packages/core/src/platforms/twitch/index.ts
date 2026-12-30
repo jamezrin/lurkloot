@@ -111,8 +111,9 @@ import {
 } from "./rewardCampaigns";
 import {
   createTwitchRewardCodes,
+  TWITCH_EARNED_REWARDS_QUERY,
   TWITCH_REWARD_CODE_QUERY,
-  type TwitchCompletedRewardsData,
+  type TwitchEarnedRewardsData,
   type TwitchRewardValueData,
 } from "./rewardCodes";
 import {
@@ -2958,12 +2959,12 @@ export class TwitchAdapter implements PlatformAdapter {
   // twitch.tv tab. The transport's own diagnostics are dropped, because an
   // error from a request that answers with a code could quote the answer.
   readonly rewardCodes: RewardCodeSource = createTwitchRewardCodes({
-    inventory: ({ signal } = {}) =>
-      this.gql<TwitchCompletedRewardsData>(
-        "Inventory",
-        this.inventoryCapability.hash,
-        { ...this.inventoryCapability.variables, fetchRewardCampaigns: true },
-        undefined,
+    earned: (after, { signal } = {}) =>
+      this.gql<TwitchEarnedRewardsData>(
+        "EarnedRewardCodes",
+        "",
+        after ? { after } : {},
+        TWITCH_EARNED_REWARDS_QUERY,
         undefined,
         ignoreEvent,
         signal,

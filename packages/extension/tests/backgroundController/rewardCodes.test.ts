@@ -14,7 +14,7 @@ import type { DropCampaign, ExtensionSettings, SchedulerState } from "@lurkloot/
 import { rewardCodeReminderAt, signedInRewardCodes } from "@lurkloot/shared/rewardCodes";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { buildSettingsExportPayload } from "@lurkloot/shared/settingsExport";
-import { mergeSchedulerState } from "@lurkloot/core/defaults";
+import { DEFAULT_STATE, mergeSchedulerState } from "@lurkloot/core/defaults";
 import {
   allDiagnostics,
   asSnapshot,
@@ -85,6 +85,10 @@ function setup(
     farming({ ...DEFAULT_SETTINGS, notifyRewardEarned: true, ...settings }),
     rest,
   );
+  // The harness starts from DEFAULT_STATE itself, whose campaigns every test here
+  // would share.
+  if (env.state.campaigns === DEFAULT_STATE.campaigns)
+    env.state.campaigns = { twitch: [], kick: [] };
   if (source) {
     current = source;
     Object.assign(env.twitch, { rewardCodes: source });
@@ -214,6 +218,29 @@ describe("reading reward codes", () => {
     const asked = source.check.mock.calls.length;
     await drive(env, 30 * DAY, HOUR);
     expect(source.check).toHaveBeenCalledTimes(asked);
+  });
+
+  it("keeps asking for a reward the inventory itself says is a code (#1543)", async () => {
+    // Nothing stored knows the campaign, as after an install.
+    const source = fakeSource([reward("a", { hasCode: true }), reward("b")], { kind: "none" });
+    const env = setup(source);
+    await drive(env, 40 * DAY, HOUR);
+    source.answer = { kind: "code", expiresAt: at(90 * DAY) };
+    await drive(env, 1.5 * DAY, HOUR);
+    // A record takes neither the flag nor anything else a check did not confirm.
+    expect(records(env.state)).toEqual([
+      { ...reward("a"), foundAt: expect.any(String), expiresAt: at(90 * DAY) },
+    ]);
+  });
+
+  it("does not ask for a code the inventory says has expired", async () => {
+    const source = fakeSource([
+      reward("old", { hasCode: true, expiresAt: at(-DAY) }),
+      reward("new", { hasCode: true, expiresAt: at(DAY) }),
+    ]);
+    const env = setup(source);
+    await run(env);
+    expect(source.check.mock.calls.map(([{ rewardId }]) => rewardId)).toEqual(["new"]);
   });
 
   it("never asks about a badge", async () => {
@@ -708,27 +735,29 @@ describe("a code stays out of everything but the answer to Show code", () => {
         const { operationName } = JSON.parse(String(init?.body)) as { operationName: string };
         operations.push(operationName);
         if (fail) throw new Error(`HTTP 500 near ${SECRET}`);
-        if (operationName === "Inventory")
+        if (operationName === "EarnedRewardCodes")
           return {
             data: {
               currentUser: {
                 id: "me",
                 inventory: {
-                  completedRewardCampaigns: [
-                    {
-                      id: "camp",
-                      name: "Campaign",
-                      game: { displayName: "Game" },
-                      rewards: [
-                        {
-                          id: "a",
-                          name: "Reward a",
-                          // The code as a form would write it.
-                          redemptionURL: "https://game.example/redeem?code=SECRET+CODE%2B12345",
+                  earnedDropRewards: {
+                    edges: [
+                      {
+                        node: {
+                          status: "CLAIMED",
+                          item: {
+                            id: "a",
+                            name: "Reward a",
+                            distributionType: "CODE",
+                            // The code as a form would write it.
+                            redemptionURL: "https://game.example/redeem?code=SECRET+CODE%2B12345",
+                          },
+                          campaign: { id: "camp", brandName: "Game" },
                         },
-                      ],
-                    },
-                  ],
+                      },
+                    ],
+                  },
                 },
               },
             },
@@ -791,7 +820,7 @@ describe("a code stays out of everything but the answer to Show code", () => {
     await drive(env, 2.5 * DAY, HOUR);
     await env.controller.settleBackgroundWork();
     // Both reads, the reminder and its post really happened.
-    expect(operations).toEqual(expect.arrayContaining(["Inventory", "RewardCodeModal"]));
+    expect(operations).toEqual(expect.arrayContaining(["EarnedRewardCodes", "RewardCodeModal"]));
     expect(env.deps.createNotification).toHaveBeenCalledTimes(1);
     expect(posted).toHaveLength(1);
     expect(posted[0]).toContain("Reward a");

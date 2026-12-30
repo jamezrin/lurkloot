@@ -267,7 +267,7 @@ export interface WatchStreakSource {
 }
 
 // A reward the platform's inventory says the account completed. It may come with
-// a code or not: only a check tells.
+// a code or not: where the platform does not say, only a check tells.
 export interface CompletedReward {
   campaignId: string;
   rewardId: string;
@@ -275,6 +275,10 @@ export interface CompletedReward {
   gameName?: string;
   // Where the platform says to redeem it. A reward with one likely has a code.
   redeemUrl?: string;
+  // The platform says it comes with a code.
+  hasCode?: true;
+  // When the inventory says the code expires. What a check finds goes first.
+  expiresAt?: string;
 }
 
 // What a check of one reward found. It never carries the code.
