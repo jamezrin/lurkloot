@@ -154,12 +154,23 @@ export interface CandidateSelectionOptions extends AdapterOperationOptions {
   // Stream checks from the same discovery refresh, collected without a
   // campaign. Apply the current campaign's validation before selecting.
   precheckedStreams?: ReadonlyMap<string, ChannelCheck>;
+  // The channel being watched, by lowercase login, and whether its minutes still
+  // rise. It is checked even when the platform will not answer for many channels
+  // at once.
+  watched?: { username: string; earning: boolean };
+  // Channels that do not end the search for one, by lowercase login: the one the
+  // user asked to leave, and those on hold for the campaign. They are the last
+  // resort, but are still reported.
+  setAside?: ReadonlySet<string>;
 }
 
 export interface CandidateChannelSelection {
   channel?: ChannelCandidate;
   checked: number;
   observations?: ChannelCheck[];
+  // How many candidates the platform would not answer for. Their observation is
+  // the last one it gave, or missing.
+  unread?: number;
   metrics?: {
     cacheHits: number;
     cacheMisses: number;
@@ -281,7 +292,7 @@ export interface WatchStreakSource {
 }
 
 // A reward the platform's inventory says the account completed. It may come with
-// a code or not: only a check tells.
+// a code or not: where the platform does not say, only a check tells.
 export interface CompletedReward {
   campaignId: string;
   rewardId: string;
@@ -291,6 +302,10 @@ export interface CompletedReward {
   categories?: CampaignCategory[];
   // Where the platform says to redeem it. A reward with one likely has a code.
   redeemUrl?: string;
+  // The platform says it comes with a code.
+  hasCode?: true;
+  // When the inventory says the code expires. What a check finds goes first.
+  expiresAt?: string;
 }
 
 // What a check of one reward found. It never carries the code.

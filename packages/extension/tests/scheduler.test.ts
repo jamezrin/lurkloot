@@ -166,6 +166,20 @@ describe("scheduler campaign selection", () => {
     return { higher, current, snapshot, previous };
   }
 
+  it("does not back off a Twitch campaign with channels Twitch would not answer for", async () => {
+    const { higher, current, snapshot, previous } = negativeSearchFixture();
+    const [first, second] = snapshot.campaigns;
+    const result = await selectWatchTargetFromSnapshot({
+      snapshot: { ...snapshot, campaigns: [{ ...first!, unread: true }, second!] },
+      previous,
+      previousCampaigns: [higher, current],
+      settings: settings({ platform: { twitch: { campaignPins: ["higher"] } } }),
+    } as Parameters<typeof selectWatchTargetFromSnapshot>[0]);
+
+    expect(result.decision.campaign?.id).toBe("current");
+    expect(result.backoff).toBeUndefined();
+  });
+
   it("records and reuses a bounded authoritative Twitch higher-priority miss", async () => {
     vi.useFakeTimers();
     vi.setSystemTime("2026-09-08T04:00:00.000Z");

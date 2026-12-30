@@ -9,7 +9,7 @@ support:
   note: In the CLI, pick lanes and see your codes from its app.
 ---
 
-Besides game drops, Twitch runs reward campaigns, which its drops page lists under *Open Reward Campaigns*. Some are sitewide, such as badge events: watching any channel in the campaign's categories counts. Others belong to one game, such as a game's code rewards: only that game's channels taking part in the campaign count, so Lurkloot watches one Twitch confirms is taking part. Lurkloot puts both in the same [Queue](/guide/popup/queue) as drops and farms them the same way. Campaigns that need a subscription are left out.
+Besides game drops, Twitch runs reward campaigns, which its drops page lists under *Open Reward Campaigns*. Some are sitewide, such as badge events: watching any channel in the campaign's categories counts. Others belong to one game, such as a game's code rewards: only that game's channels taking part in the campaign count, so Lurkloot watches one Twitch confirms is taking part. A campaign can also count on one streamer's channel only. Its card then names the channel, and Lurkloot farms it when that streamer is live. Lurkloot puts them all in the same [Queue](/guide/popup/queue) as drops and farms them the same way. Campaigns that need a subscription are left out.
 
 ## Code rewards
 
@@ -55,5 +55,6 @@ The [CLI's app](/guide/headless/app) and the desktop app list your codes the sam
 
 ## Things to know
 
+- A campaign that counts on certain channels waits in the Queue until one of them is live. Lurkloot farms your other campaigns in the meantime.
 - A campaign whose progress Twitch never reports is left alone. Lurkloot cannot tell when it is finished, so it does not risk watching it forever.
 - These campaigns follow your [Games](/guide/choosing/games) settings like any other. One is only blocked if every category it counts in is blocked.

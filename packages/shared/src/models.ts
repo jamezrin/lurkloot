@@ -208,7 +208,8 @@ export interface DropCampaign {
   // Runs on every channel in its categories, not on channels that advertise it,
   // so no per-channel availability lookup can confirm it. A Twitch reward
   // campaign tied to one game is not sitewide: it runs only on the channels
-  // whose drops tray lists it (#1073).
+  // whose drops tray lists it (#1073), or on its allowedChannels when Twitch
+  // names them (#1530).
   sitewide?: boolean;
   // Who runs the campaign, shown where a game name would be. Never a category.
   brand?: string;
@@ -288,6 +289,12 @@ export interface ChannelCheck {
   // the channel two refreshes in a row. One such check ends the watch instead of
   // waiting for offlineRetryLimit consecutive ones.
   offlineConfirmed?: boolean;
+  // Set when the platform gave no answer at all, so `live: false` is not a
+  // reading of the channel.
+  unanswered?: true;
+  // Set for a live channel whose broadcast the platform did not name, so a
+  // tabless watch may not be able to start on it.
+  broadcastUnknown?: true;
   // The platform confirmed that no channel has this name. Unset when it did not
   // say, which is no evidence that there is one.
   notFound?: true;
