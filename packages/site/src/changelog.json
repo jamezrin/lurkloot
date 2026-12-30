@@ -13,6 +13,10 @@
       },
       {
         "kind": "improved",
+        "text": "If Twitch refuses a batch of channel checks, Lurkloot limits retries and keeps track of recently live channels. A failed check no longer makes a campaign wait as if all its channels were offline."
+      },
+      {
+        "kind": "improved",
         "text": "When you choose Copy logs & open issue, the GitHub form now shows where to paste the report and which keyboard shortcut to use."
       },
       {
