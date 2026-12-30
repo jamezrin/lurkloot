@@ -17,6 +17,10 @@
       },
       {
         "kind": "fixed",
+        "text": "Fixed an issue where Reward codes could be empty even when your Twitch inventory showed codes you’d earned."
+      },
+      {
+        "kind": "fixed",
         "text": "When Kick is unreachable, Lurkloot stops reopening tabs and tries again automatically once Kick responds. You no longer have to dismiss a tab loop warning after an outage."
       }
     ]
