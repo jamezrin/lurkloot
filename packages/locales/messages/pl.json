@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Powiadom, gdy nagrodę dropu można odebrać."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Tylko ulubione gry"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Ogranicz alerty „Nagroda zdobyta” do gier oznaczonych gwiazdką w „Gry”. Gdy żadna gra nie jest oznaczona, nie wysyła się alertów o nagrodach."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Włącz „Nagroda zdobyta”, aby zmienić to ustawienie."
+  },
   "noDropsLeftTitle": {
     "message": "Brak dropów"
   },

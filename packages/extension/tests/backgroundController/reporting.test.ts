@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveCompatibility } from "@lurkloot/core";
-import type { SchedulerState } from "@lurkloot/shared/models";
+import type {
+  DropCampaign,
+  ExtensionSettings,
+  PlatformSettings,
+  SchedulerState,
+} from "@lurkloot/shared/models";
 import type { DiagnosticEvent, EventEmitter } from "@lurkloot/shared/events";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { DEFAULT_STATE } from "../../src/core/storage";
@@ -1222,6 +1227,128 @@ describe("background controller", () => {
     expect(env.deps.createNotification).not.toHaveBeenCalledWith(
       expect.objectContaining({ title: "Challenge reward claimed" }),
     );
+  });
+
+  describe("for favourite games only", () => {
+    const rust = { id: "13", name: "Rust" };
+    const inRust = (source: DropCampaign): DropCampaign => ({
+      ...source,
+      categoryId: rust.id,
+      gameName: rust.name,
+    });
+    const favouritesOnly = (
+      twitch: Partial<PlatformSettings> = {},
+      patch: Partial<ExtensionSettings> = {},
+    ): ExtensionSettings => {
+      const settings = farming({
+        ...DEFAULT_SETTINGS,
+        notifyRewardEarnedFavouritesOnly: true,
+        ...patch,
+      });
+      return {
+        ...settings,
+        platform: { ...settings.platform, twitch: { ...settings.platform.twitch, ...twitch } },
+      };
+    };
+    const titles = (env: ReturnType<typeof harness>) =>
+      env.deps.createNotification.mock.calls.map(([{ title }]) => title);
+
+    it.each<[string, ExtensionSettings, boolean]>([
+      ["alerts for a starred game", favouritesOnly({ favouriteCategories: [rust] }), true],
+      [
+        "stays silent for a game that is not starred",
+        favouritesOnly({ favouriteCategories: [{ id: "21", name: "Other" }] }),
+        false,
+      ],
+      ["stays silent when no game is starred", favouritesOnly(), false],
+      [
+        "stays silent for a pinned campaign of a game that is not starred",
+        favouritesOnly({ campaignPins: ["twitch-campaign"] }),
+        false,
+      ],
+      [
+        "stays silent for a starred game that is blocked",
+        favouritesOnly({ favouriteCategories: [rust], blockedCategories: [rust] }),
+        false,
+      ],
+      [
+        "stays silent for a starred game with reward alerts off",
+        favouritesOnly({ favouriteCategories: [rust] }, { notifyRewardEarned: false }),
+        false,
+      ],
+      [
+        "alerts for any game while the option is off",
+        favouritesOnly({}, { notifyRewardEarnedFavouritesOnly: false }),
+        true,
+      ],
+    ])("%s", async (_, settings, alerted) => {
+      const env = harness(settings);
+      env.state.campaigns.twitch = [inRust(campaign("twitch", "in_progress"))];
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([
+        inRust(campaign("twitch", "claimable")),
+      ]);
+
+      await env.controller.tick();
+
+      expect(titles(env).includes("Reward earned")).toBe(alerted);
+    });
+
+    it("judges each platform by its own stars", async () => {
+      const env = harness(favouritesOnly({ favouriteCategories: [rust] }));
+      env.state.campaigns.kick = [inRust(campaign("kick", "in_progress"))];
+      vi.mocked(env.kick.refreshCampaigns).mockResolvedValue([
+        inRust(campaign("kick", "claimable")),
+      ]);
+
+      await env.controller.tick();
+
+      expect(titles(env)).not.toContain("Reward earned");
+    });
+
+    it.each([
+      ["alerts", [rust], true],
+      ["stays silent", [], false],
+    ])("%s for a manual claim by the game's star", async (_, favouriteCategories, alerted) => {
+      const env = harness(favouritesOnly({ favouriteCategories }, { autoClaim: false }));
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([
+        inRust(campaign("twitch", "claimable")),
+      ]);
+      await env.controller.tick();
+
+      await env.controller.handleMessage({
+        type: "claimReward",
+        platform: "twitch",
+        campaignId: "twitch-campaign",
+        rewardId: "reward",
+      });
+
+      expect(env.twitch.claimReward).toHaveBeenCalledOnce();
+      expect(titles(env).includes("Reward claimed")).toBe(alerted);
+    });
+
+    it("stays silent for a Kick challenge, which has no game", async () => {
+      const env = harness(favouritesOnly({ favouriteCategories: [rust] }));
+      env.kick.claimChallenges = vi.fn(async () => [
+        { id: "daily", rarity: "mythic", recurrence: "daily" },
+      ]);
+
+      await env.controller.tick();
+
+      expect(env.kick.claimChallenges).toHaveBeenCalled();
+      expect(titles(env)).not.toContain("Challenge reward claimed");
+    });
+
+    it("leaves the no-drops-left alert alone", async () => {
+      const env = harness(favouritesOnly({}, { autoClaim: false }));
+      env.state.campaigns.twitch = [inRust(campaign("twitch", "in_progress"))];
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([
+        inRust(campaign("twitch", "claimed")),
+      ]);
+
+      await env.controller.tick();
+
+      expect(titles(env)).toEqual(["No drops left"]);
+    });
   });
 
   it("does not emit disabled reward notifications", async () => {

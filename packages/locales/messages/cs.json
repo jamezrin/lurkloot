@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Upozornit, když lze vyzvednout odměnu z dropu."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Pouze oblíbené hry"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Omezit upozornění „Odměna získána“ na hry, které jste označili hvězdičkou v záložce „Hry“. Pokud není označena žádná hra, neposílají se žádná upozornění na odměny."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Pro změnu tohoto nastavení zapněte „Odměna získána“."
+  },
   "noDropsLeftTitle": {
     "message": "Žádné drops nezbývají"
   },

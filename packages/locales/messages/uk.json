@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Сповіщати, коли нагороду drop можна забрати."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Лише улюблені ігри"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Обмежити сповіщення «Нагороду отримано» іграми, які ви позначили зіркою у вкладці «Ігри». Якщо жодну гру не позначено, сповіщення про нагороди не надсилаються."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Увімкніть «Нагороду отримано», щоб змінити це налаштування."
+  },
   "noDropsLeftTitle": {
     "message": "Drops закінчилися"
   },

@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Benachrichtigen, wenn eine Drop-Belohnung beanspruchbar ist."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Nur Lieblingsspiele"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Benachrichtigungen zu „Belohnung verdient“ auf Spiele beschränken, die du unter „Spiele“ mit einem Stern markiert hast. Ist kein Spiel mit einem Stern markiert, werden keine Belohnungsbenachrichtigungen gesendet."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Aktiviere „Belohnung verdient“, um diese Einstellung zu ändern."
+  },
   "noDropsLeftTitle": {
     "message": "Keine Drops übrig"
   },

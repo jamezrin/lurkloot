@@ -102,6 +102,8 @@ export interface CliSettings {
   // Gate the controller's reward, no-drops and problem notifications, which the CLI renders
   // as log lines (see runtime/run.ts createNotification).
   notifyRewardEarned: boolean;
+  // Only for favourite games. See EngineSettings.notifyRewardEarnedFavouritesOnly.
+  notifyRewardEarnedFavouritesOnly: boolean;
   notifyNoDropsLeft: boolean;
   notifyProblems: boolean;
   // The daily watch pause window (#1162), run by the shared engine.
@@ -136,6 +138,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   deadlineSafetyMarginMinutes: DEFAULT_SETTINGS.deadlineSafetyMarginMinutes,
   criticalFailurePromptEnabled: DEFAULT_SETTINGS.criticalFailurePromptEnabled,
   notifyRewardEarned: DEFAULT_SETTINGS.notifyRewardEarned,
+  notifyRewardEarnedFavouritesOnly: DEFAULT_SETTINGS.notifyRewardEarnedFavouritesOnly,
   notifyNoDropsLeft: DEFAULT_SETTINGS.notifyNoDropsLeft,
   notifyProblems: DEFAULT_SETTINGS.notifyProblems,
   watchPauseSchedule: { ...DEFAULT_WATCH_PAUSE_SCHEDULE },
@@ -175,6 +178,7 @@ const CLI_SETTING_KEYS = new Set<string>([
   // Runtime log filtering belongs to the global --log option and process logger.
   "enabledLogLevels",
   "notifyRewardEarned",
+  "notifyRewardEarnedFavouritesOnly",
   "notifyNoDropsLeft",
   "notifyProblems",
   "watchPauseSchedule",
@@ -723,6 +727,10 @@ function parseMigratedCliSettings(
       DEFAULT_CLI_SETTINGS.criticalFailurePromptEnabled,
     ),
     notifyRewardEarned: booleanOr(v.notifyRewardEarned, DEFAULT_CLI_SETTINGS.notifyRewardEarned),
+    notifyRewardEarnedFavouritesOnly: booleanOr(
+      v.notifyRewardEarnedFavouritesOnly,
+      DEFAULT_CLI_SETTINGS.notifyRewardEarnedFavouritesOnly,
+    ),
     notifyNoDropsLeft: booleanOr(v.notifyNoDropsLeft, DEFAULT_CLI_SETTINGS.notifyNoDropsLeft),
     notifyProblems: booleanOr(v.notifyProblems, DEFAULT_CLI_SETTINGS.notifyProblems),
     watchPauseSchedule: normalizeWatchPauseSchedule(v.watchPauseSchedule),

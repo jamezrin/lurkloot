@@ -2361,7 +2361,7 @@ watch, not when the platform was idle already.
 Claiming is not narrowed by either. Only a pin counts as an explicit override for keep-watching — a
 favourite ranks what is picked next but never abandons earned progress.
 - Tab/playback behavior: `tablessMode`, `muteFarmingTabs`, `keepFarmingVideosUnmuted`, `pauseOnManualWatch`, `autoCloseFinishedDrops`, `offlineRetryLimit`.
-- Notifications: `notifyRewardEarned`, `notifyNoDropsLeft`, `notifyProblems`, and the `notifications` channel block (CLI hosts only; see "Notification Channels").
+- Notifications: `notifyRewardEarned`, `notifyRewardEarnedFavouritesOnly`, `notifyNoDropsLeft`, `notifyProblems`, and the `notifications` channel block (CLI hosts only; see "Notification Channels").
 
 The popup normalizes snapshots before rendering and normalizes patches before saving, so older stored settings get current defaults before they drive UI toggles.
 
@@ -3253,7 +3253,11 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
   back; a signed-out account does. `remindedAt` is committed before `notify`, so a restart can lose a
   reminder but not repeat it. The settings are read right before each one. It is a `code_expiring`
   notification under `notifyRewardEarned`, and says the reward, the game and the date. A code without
-  an expiry date gets none.
+  an expiry date gets none. A code the user wants no alert about (`wantsRewardAlert`) is passed over
+  without being marked and without using up the run's limit, so it is still reminded about if its game
+  is starred in time. Its game is matched by the categories of its campaign, copied onto the record
+  when the inventory is read (`withCampaignCategories`): the inventory gives no category ids, names no
+  game for a campaign that spans several, and the campaign may be gone by the reminder.
 - **Per account.** A list names its account. Another healthy account's first read replaces it, marks
   included, and while nobody or somebody else is signed in the popup shows none of it. While the
   sign-in cannot be checked (`unavailable`) the last list stays and takes marks, but no code is asked
@@ -3336,12 +3340,19 @@ engine, the popup and the CLI read the same answer.
 The CLI hosts (`run`, `serve` and its app, Docker, the desktop app) can send the alerts
 `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` emit to notification channels besides
 the host's own notification port: Discord (a channel webhook), ntfy, Telegram (a bot) and a JSON
-webhook (#1450). There are no separate toggles: reward earned, a manual claim, a Kick challenge
-reward, a [reward code about to expire](#reward-codes-1454), no drops left and the problem alerts (see "Problem alerts") reach every configured channel
+webhook (#1450). There are no separate toggles per channel: reward earned, a manual claim, a Kick
+challenge reward, a [reward code about to expire](#reward-codes-1454), no drops left and the problem alerts (see "Problem alerts") reach every configured channel
 exactly when they reach the host's own notification port. The extensions
 declare no `notificationChannels` capability and pass no `notifications` port, show no channel
 settings, and their manifests and store listings are unchanged; a configured channel stored there
 is reported once as unsupported (`notifications.<id>`).
+
+`notifyRewardEarnedFavouritesOnly` (off by default) narrows every alert under `notifyRewardEarned`,
+on the host's own port and on the channels alike. `wantsRewardAlert` (`background/helpers.ts`)
+decides, and each place that raises such an alert asks it: an earned reward, a manual claim, a Kick
+challenge and a reward code's reminder. A favourite is what
+`favouriteCategoryIndex` ranks as one: a starred game that is not blocked, never a pin. A challenge
+has no game, so it is never one.
 
 A channel has two halves, a spec (config) and an adapter (sending), joined by its id:
 

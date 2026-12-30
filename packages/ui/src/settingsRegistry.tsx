@@ -342,6 +342,22 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             ),
           },
           {
+            id: "general.notifications.rewardEarnedFavouritesOnly",
+            scope: scopeOf("notifyRewardEarnedFavouritesOnly"),
+            titleKey: "rewardEarnedFavouritesOnlyTitle",
+            descriptionKey: "rewardEarnedFavouritesOnlyDescription",
+            render: () => (
+              <SettingRow
+                title={t("rewardEarnedFavouritesOnlyTitle")}
+                description={t("rewardEarnedFavouritesOnlyDescription")}
+                checked={settings.notifyRewardEarnedFavouritesOnly}
+                disabled={!settings.notifyRewardEarned}
+                disabledReason={t("rewardEarnedFavouritesOnlyDisabledReason")}
+                onChange={setFlag("notifyRewardEarnedFavouritesOnly")}
+              />
+            ),
+          },
+          {
             id: "general.notifications.noDropsLeft",
             scope: scopeOf("notifyNoDropsLeft"),
             titleKey: "noDropsLeftTitle",
