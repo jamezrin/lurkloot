@@ -59,6 +59,10 @@ describe("critical failure panel", () => {
     expect(opened).toContain("https://github.com/jamezrin/lurkloot/issues/new");
     expect(opened).toContain("title=");
     expect(decodeURIComponent(opened)).toContain("page_context_churn");
+    // An HTML comment is hidden in the preview and reports got filed empty.
+    const body = new URL(opened).searchParams.get("body");
+    expect(body).toContain("Ctrl+V");
+    expect(body).not.toContain("<!--");
   });
 
   it("shows the report for manual copying and does not open an issue when the clipboard fails", async () => {
