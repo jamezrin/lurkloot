@@ -318,7 +318,12 @@ export function hasGroupLeftToEarn(
     const self = group.id ? progress.get(group.id) : undefined;
     if (!self) return false;
     const state = rewardGroupState(group, self, now);
-    return state.status !== "claimed" && !state.unknownStatus && !state.availableFrom;
+    return (
+      state.status !== "claimed"
+      && state.status !== "claimable"
+      && !state.unknownStatus
+      && !state.availableFrom
+    );
   });
 }
 
@@ -671,7 +676,14 @@ export class TwitchRewardCampaignCache {
   private readonly rewardIds = new Set<string>();
   private readonly participationIds = new Set<string>();
   // The reward campaigns each channel's drops tray listed, and when.
-  private readonly trays = new Map<string, { listed: ReadonlySet<string>; at: number }>();
+  private readonly trays = new Map<
+    string,
+    {
+      listed: ReadonlySet<string>;
+      progress: ReadonlyMap<string, TwitchRewardGroupSelf>;
+      at: number;
+    }
+  >();
   private listing?: { campaigns: FarmableRewardCampaign[]; at: number };
   // When a read was last tried, whatever came of it: a read that keeps failing
   // or answering nothing is tried again only after its freshness window, not
@@ -844,11 +856,29 @@ export class TwitchRewardCampaignCache {
     return this.participationIds.has(campaignId);
   }
 
-  rememberTray(channelId: string, listed: ReadonlySet<string>, now = Date.now()): void {
+  private readonly laneChannels = new Map<string, number>();
+
+  nextLaneChannel(id: string, channels: readonly string[]): string {
+    const index = (this.laneChannels.get(id) ?? 0) % channels.length;
+    this.laneChannels.set(id, index + 1);
+    return channels[index]!;
+  }
+
+  rememberTray(
+    channelId: string,
+    listed: ReadonlySet<string>,
+    progress: ReadonlyMap<string, TwitchRewardGroupSelf>,
+    now = Date.now(),
+  ): void {
     // Stale trays answer nothing, so they are dropped rather than kept for ever.
     for (const [id, tray] of this.trays)
       if (now - tray.at >= TRAY_ABSENT_FRESH_MS) this.trays.delete(id);
-    this.trays.set(channelId, { listed, at: now });
+    this.trays.set(channelId, { listed, progress, at: now });
+  }
+
+  // Only the same tray that confirmed participation can confirm watch progress.
+  trayProgress(channelId: string): ReadonlyMap<string, TwitchRewardGroupSelf> {
+    return this.trays.get(channelId)?.progress ?? new Map();
   }
 
   // Whether the channel's drops tray, read recently, lists the campaign;

@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Avvisa quando una ricompensa drop è riscattabile."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Solo giochi preferiti"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Limita gli avvisi «Ricompensa ottenuta» ai giochi che hai contrassegnato con la stella in «Giochi». Se non ne è contrassegnato nessuno, non viene inviato alcun avviso di ricompensa."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Attiva «Ricompensa ottenuta» per modificare questa impostazione."
+  },
   "noDropsLeftTitle": {
     "message": "Nessun drop rimasto"
   },

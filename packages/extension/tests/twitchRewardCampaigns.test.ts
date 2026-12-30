@@ -1050,7 +1050,7 @@ describe("twitch adapter reward campaigns (#904)", () => {
   // One streamer's campaign (#1530), beside a game campaign any participating
   // channel runs. `state` is what Twitch would answer at each moment.
   const STREAMER = { login: "philza", id: "philza-id" };
-  function namedChannelTwitch() {
+  function namedChannelTwitch(lanes = false) {
     const state = {
       live: false,
       // The streamer's tray: whether it lists the campaign, and its progress.
@@ -1074,6 +1074,15 @@ describe("twitch adapter reward campaigns (#904)", () => {
         }),
       ],
     };
+    if (lanes) {
+      const first = brainFreeze.rewardGroups![0]!;
+      brainFreeze.rewardGroups = ["bf1", "bf2"].map((id) => ({
+        ...first,
+        id,
+        track: "track",
+        lane: id,
+      }));
+    }
     const twitch = rewardFetcher({
       campaigns: [brainFreeze],
       listing: () => ({
@@ -1106,7 +1115,15 @@ describe("twitch adapter reward campaigns (#904)", () => {
       progress: () => ({
         data: {
           channelDropCampaignsProgress: state.lists
-            ? [{ id: "brain-freeze", rewardGroups: [{ id: "bf1", self: state.self }] }]
+            ? [
+                {
+                  id: "brain-freeze",
+                  rewardGroups: brainFreeze.rewardGroups!.map(({ id }) => ({
+                    id,
+                    self: state.self,
+                  })),
+                },
+              ]
             : [],
         },
       }),
@@ -1151,6 +1168,37 @@ describe("twitch adapter reward campaigns (#904)", () => {
       picked = (await tick(NAMED_START + minute * 60_000)).picked;
     expect(picked).toBe("philza");
     expect(trayReads()).toBe(1);
+  });
+
+  it("discovers the lane picker on a live named channel before selection", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { state, tick, trayReads } = namedChannelTwitch(true);
+    await tick(NAMED_START);
+    expect(trayReads()).toBe(0);
+    state.live = true;
+    const { campaign, picked } = await tick(NAMED_START + 4 * 60_000);
+    expect(campaign.laneChoices?.[0]?.lanes).toHaveLength(2);
+    expect(picked).toBeUndefined();
+    expect(trayReads()).toBe(1);
+  });
+
+  it("does not watch an already claimable group on its named channel", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { state, tick } = namedChannelTwitch();
+    state.live = true;
+    state.self = inProgress(15, { status: "CLAIMABLE" });
+    expect((await tick(NAMED_START)).picked).toBeUndefined();
+  });
+
+  it("requires progress from the latest named channel tray even on a cache hit", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { state, tick, trayReads } = namedChannelTwitch();
+    state.live = true;
+    expect((await tick(NAMED_START)).picked).toBe("philza");
+    state.self = null;
+    for (const minute of [6, 7])
+      expect((await tick(NAMED_START + minute * 60_000)).picked).toBeUndefined();
+    expect(trayReads()).toBe(2);
   });
 
   it("never watches a finished campaign on its named channel (#1530)", async () => {

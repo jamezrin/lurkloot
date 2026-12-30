@@ -53,6 +53,10 @@ const labels: Record<string, string> = {
   hideTipsDescription: "Remove helpful tips from the main popup.",
   rewardEarnedTitle: "Reward earned",
   rewardEarnedDescription: "Notify when a drop reward is claimable.",
+  rewardEarnedFavouritesOnlyTitle: "Only favourite games",
+  rewardEarnedFavouritesOnlyDescription:
+    "Limit Reward earned alerts to games you starred in Games. With none starred, no reward alerts are sent.",
+  rewardEarnedFavouritesOnlyDisabledReason: "Turn on Reward earned to change this setting.",
   noDropsLeftTitle: "No drops left",
   noDropsLeftDescription: "Notify when all active campaigns are exhausted.",
   autoClaimTitle: "Auto-claim drops",

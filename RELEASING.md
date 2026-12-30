@@ -244,8 +244,9 @@ and before publishing that no open or merged release PR has claimed the version.
 
 `retry-macos.yml` uses the default branch's policy and an Actions write token to request failed-job
 reruns. It waits one minute after the first attempt and two minutes if GitHub delivers another
-completion event for the second attempt. It only retries unassigned `macos-latest` jobs with
-GitHub's hosted-runner acquisition error. Any other failure except the dependent candidate gate
+completion event for the second attempt. It retries unassigned `macos-latest` and
+`macos-15-intel` jobs together or separately. Each must have GitHub's hosted-runner
+acquisition error. Any other failure except the dependent candidate gate
 stops retries. It checks the open PR head again after the delay. A candidate needs the same single release
 label and version recorded by its gate under current release policy, and a failed status pointing to that run. GitHub does not atomically
 check the head when accepting a retry, so a push immediately after the final check can still

@@ -142,6 +142,7 @@ const BACKING: Record<string, Backing> = {
       "settings.enabledLogLevels is deprecated and ignored; use --log debug|info|warn|error",
   },
   notifyRewardEarned: engine("controller notifications, logged by the CLI"),
+  notifyRewardEarnedFavouritesOnly: engine("controller notifications, logged by the CLI"),
   notifyNoDropsLeft: engine("controller notifications, logged by the CLI"),
   notifyProblems: engine("controller notifications, logged by the CLI"),
   watchPauseSchedule: engine("scheduler watch pause and its boundary job"),

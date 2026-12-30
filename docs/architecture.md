@@ -174,6 +174,45 @@ infeasible and statically disallowed campaigns stay in the inventory with empty
 channel observations. Claimable rewards and uncertain channel eligibility retain
 their existing behavior. This gate uses the same evaluator as selection.
 
+An adapter may offer `prepareCampaignChannels`. The collector calls it once per
+refresh, with every campaign it is about to look up, and hands the result back
+to `listCandidateChannels`, so campaigns that share a listing or a channel do
+not ask for it one by one. It goes after the early start: while the startup tick
+still looks for a first watch, the ranked campaigns are read one at a time and
+nothing is read ahead. It is only an optimisation. What it could not read is
+left for each campaign's own lookup, with that lookup's requests and failure
+handling, so it rejects only for an abort. Twitch implements it:
+
+- Each game directory is read once per refresh, 20 to a request
+  (`fetchGameDirectories`). A game without a usable answer gets its own request,
+  once for all its campaigns, which also renews a rejected integrity token.
+- The allow-listed channels of all campaigns are read once per refresh, 100 to a
+  request, with one `users(logins:)` operation (`readStreamsAhead`). The answers
+  go to the per-stream cache described under "Twitch Integration", where each
+  campaign finds them, so the refresh's `cache hits` count them. Nothing else
+  uses that query: a channel it leaves out, the early start, the known-channel
+  probe and single checks use `StreamInfo`.
+
+`GroupedReads`, one on `TwitchDiscoveryState` for each of the two, decides when
+they may be sent, so that no refresh pays for both ways again and again:
+
+- A game or channel that was left out (no answer, a field missing, an error about
+  it) is asked for on its own for ten minutes.
+- A refusal (an error that names no channel, a rate limit, any other 4xx status,
+  an answer in another shape) stops that kind of request for ten minutes, doubling
+  up to an hour with each further refusal, and warns once until it works again. A
+  request lost on the way, a server error or a rejected integrity token does the
+  same only from the third in a row.
+- `users(logins:)` answers are used only once one of them proved right: a batch of
+  `StreamInfo` operations has to say the same about up to 20 of its channels, at
+  least one of them live, since with every channel offline a wrong answer looks
+  right. That holds for six hours. Without a live channel the campaigns ask as
+  before, and it is tried again after ten minutes.
+
+`twitchChannelLookupEquivalence.test.ts` refreshes random accounts with and
+without the read-ahead, against a Twitch that also refuses, reorders, omits or
+misstates grouped answers, and expects the same channels and the same choice.
+
 General campaigns start with directory candidates. With `preferKnownChannels`
 enabled, discovery also considers the platform's Watchlist and live follows.
 It filters drop exclusions, deduplicates by login, and fills a per-refresh probe
@@ -2361,7 +2400,7 @@ watch, not when the platform was idle already.
 Claiming is not narrowed by either. Only a pin counts as an explicit override for keep-watching — a
 favourite ranks what is picked next but never abandons earned progress.
 - Tab/playback behavior: `tablessMode`, `muteFarmingTabs`, `keepFarmingVideosUnmuted`, `pauseOnManualWatch`, `autoCloseFinishedDrops`, `offlineRetryLimit`.
-- Notifications: `notifyRewardEarned`, `notifyNoDropsLeft`, `notifyProblems`, and the `notifications` channel block (CLI hosts only; see "Notification Channels").
+- Notifications: `notifyRewardEarned`, `notifyRewardEarnedFavouritesOnly`, `notifyNoDropsLeft`, `notifyProblems`, and the `notifications` channel block (CLI hosts only; see "Notification Channels").
 
 The popup normalizes snapshots before rendering and normalizes patches before saving, so older stored settings get current defaults before they drive UI toggles.
 
@@ -2867,8 +2906,8 @@ which set their headers directly:
 - Progress refresh re-reads `Inventory`; while watching, it also queries `DropCurrentSessionContext` to update the current reward's watched minutes.
 - Reward order: Twitch sends a campaign's `timeBasedDrops` in no fixed order, but the popup's reward list, its "Next reward" and the scheduler's watch target (`activeReward`) all read `campaign.rewards` in order. The Twitch parser uses `orderRewardsByRequirement` in `shared/src/rewards.ts` on parse and after merging progress into cached details. Applying or removing a subscription mark runs the same ordering when it changes a reward’s watch requirement. The order is watch tiers by the minute of watching at which each can be claimed (its own minutes after its preconditions'), then subscription and action tiers by `requiredSubs`. Ties keep Twitch's order. Circular prerequisites sort after reachable watch tiers and keep their order across refreshes. `parsers.test.ts` ("Twitch reward order") enforces it.
 - Candidate discovery prefers campaign allowed-channel data. If none exists, it queries `GameDirectory` with the DropsEnabled tag and sorts by viewer count. An allow list Twitch reports with `allow.isEnabled: false` counts as none.
-- Twitch opts into groups of three independent candidate listings per discovery lane. While the startup tick is looking for an early watch, it requests one listing at a time. Once the tick accepts a partial scan, discovery can group the remaining listings even if the watch expires before commit. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. A failed group stops the scan, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
-- Twitch keeps up to 8,192 successful StreamInfo observations per discovery state for allow-listed channels (30 seconds live, up to 150 seconds offline). The first offline observation expires after 30, 90 or 150 seconds by channel ID. Further offline readings last 150 seconds so the three groups stay apart on a one-minute cadence. Each campaign recomputes category and eligibility. Playback notices invalidate that channel and fence outstanding writes. Identity changes replace the cache. Explicit checks and active broadcast observations bypass it.
+- Twitch opts into groups of three independent candidate listings per discovery lane. While the startup tick is looking for an early watch, it requests one listing at a time. Once the tick accepts a partial scan, discovery can group the remaining listings even if the watch expires before commit. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. Most of those listings come from `prepareCampaignChannels` ("Discovery work"), which reads two batches at a time, first the directories and then the streams. A failed group stops the scan, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
+- Twitch keeps up to 8,192 successful stream observations per discovery state for allow-listed channels (30 seconds live, up to 150 seconds offline). A login Twitch answers with a null user (deleted or renamed) is kept until the next refresh starts, so campaigns that share it ask once, on a slow connection too, and the next refresh notices if it is back. The first offline observation expires after 30, 90 or 150 seconds by channel ID. Further offline readings last 150 seconds so the three groups stay apart on a one-minute cadence. Each campaign recomputes category and eligibility. Playback notices invalidate that channel and fence outstanding writes. Identity changes replace the cache. Explicit checks and active broadcast observations bypass it.
 - Followed channels come from an inline `FollowedLiveChannels` query (`currentUser.followedLiveUsers`), cached for 5 minutes in `TwitchDiscoveryState` (injected, so the cache survives the extension reconstructing `TwitchAdapter` every tick). A tick never blocks on this: a cached value, even a stale one, is returned immediately and refreshed in the background; only the very first lookup ever (nothing cached yet) awaits the request. A signed-out session or a failed lookup answers with an empty list, and selection falls back to viewer count.
 - Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If `StreamInfo` fails, validation falls back to parsing channel page HTML.
 - Special Events (`509663`) and IRL (`509672`) campaigns with an allow list skip the category match (#784): their participating channels stream their own category. The watch still reports the category the channel is actually streaming. Without an allow list, the streamed category must match as usual.
@@ -2879,8 +2918,8 @@ which set their headers directly:
   - Progress: per-user progress (`self`) comes only from a channel's drops tray (`channelDropCampaignsProgress`). The farmed campaign's progress is read from the watched channel on every refresh. Every other campaign is read from live channels in its categories, at most every few minutes. A sitewide campaign is listed by any channel's tray, so one channel per category is read. Each campaign due gets a fair share of the per-refresh probe limit, so a campaign with many categories, or one no tray ever lists, cannot starve another.
   - Participating channels (#1073): a reward campaign that is not sitewide, such as a game's code reward, runs only on channels whose tray lists it; the top Drops-enabled stream of its game may run a different drop. Every tray read records which reward campaigns it listed (`rememberTray`): a listing counts for five minutes, its absence for an hour, so the search for a participating channel works down the game's directory instead of re-reading its top streams. Discovery reads channels known to list the campaign first, then the game's top 30 Drops-enabled streams, skipping channels whose recent tray did not list it. Channel selection and the watched channel's re-check treat the tray as the campaign's availability check, in place of `AvailableDrops`, which never lists reward campaigns, whatever the strict-availability setting: at most four unread trays per selection, and a channel left unread is not selected. A failed tray read rejects a candidate but leaves an existing watch alone (#400).
   - Named channels (#1530): a reward group can name the channels it counts on (`progressCriteria.channels`), such as one streamer's Minecraft reward. When every watch group of a campaign names the same ones, they become its `allowedChannels`, and it is farmed on those channels only, like a drop with an allow list. It is never treated as sitewide, so the tray is always its availability check. Groups that name different channels, or a mix of named and unnamed, do not fit one allow list: those that name channels stay action rewards.
-    - Nothing is searched for or probed. A named channel's tray is read when that channel is selected, which happens only while it is live, so an offline streamer costs no tray reads. A tray that does not list the campaign is asked again after five minutes, not an hour, as the stream may have only just started.
-    - While its progress is unread, the campaign is farmable and waits for its channel. Before a channel is selected, its tray must report a group with something left to earn (`hasGroupLeftToEarn`), so a finished campaign is never watched.
+    - Normally selection reads the live channel’s tray. When a lane needs choosing first, discovery checks one named channel per probe window, rotating through them within the shared probe budget. Only live channels cost a tray read. A tray that does not list the campaign is asked again after five minutes, not an hour, as the stream may have only just started.
+    - While its progress is unread, the campaign is farmable and waits for its channel. Before a channel is selected, its latest tray must report a group with something left to earn, excluding claimable groups (`hasGroupLeftToEarn`), so a finished campaign is never watched.
     - Once every watch group has been read, the last progress stands in however old it is, so a finished campaign stays finished while the streamer is offline. A repeating reward has no `claimKey` while its progress is unread: the first grant's key would mark it claimed.
   - Fail-closed rule: a group whose progress nobody has reported is never watched, so a finished group cannot be watched for ever. It is an action reward, except in a campaign that waits for a named channel, where the check above comes before the watch.
   - Caching: the listing, structures, progress, equipped lanes and category slugs are cached on `TwitchDiscoveryState.rewardCampaigns`, which an account switch replaces.
@@ -3257,7 +3296,11 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
   back; a signed-out account does. `remindedAt` is committed before `notify`, so a restart can lose a
   reminder but not repeat it. The settings are read right before each one. It is a `code_expiring`
   notification under `notifyRewardEarned`, and says the reward, the game and the date. A code without
-  an expiry date gets none.
+  an expiry date gets none. A code the user wants no alert about (`wantsRewardAlert`) is passed over
+  without being marked and without using up the run's limit, so it is still reminded about if its game
+  is starred in time. Its game is matched by the categories of its campaign, copied onto the record
+  when the inventory is read (`withCampaignCategories`): the inventory gives no category ids, names no
+  game for a campaign that spans several, and the campaign may be gone by the reminder.
 - **Per account.** A list names its account. Another healthy account's first read replaces it, marks
   included, and while nobody or somebody else is signed in the popup shows none of it. While the
   sign-in cannot be checked (`unavailable`) the last list stays and takes marks, but no code is asked
@@ -3340,12 +3383,19 @@ engine, the popup and the CLI read the same answer.
 The CLI hosts (`run`, `serve` and its app, Docker, the desktop app) can send the alerts
 `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` emit to notification channels besides
 the host's own notification port: Discord (a channel webhook), ntfy, Telegram (a bot) and a JSON
-webhook (#1450). There are no separate toggles: reward earned, a manual claim, a Kick challenge
-reward, a [reward code about to expire](#reward-codes-1454), no drops left and the problem alerts (see "Problem alerts") reach every configured channel
+webhook (#1450). There are no separate toggles per channel: reward earned, a manual claim, a Kick
+challenge reward, a [reward code about to expire](#reward-codes-1454), no drops left and the problem alerts (see "Problem alerts") reach every configured channel
 exactly when they reach the host's own notification port. The extensions
 declare no `notificationChannels` capability and pass no `notifications` port, show no channel
 settings, and their manifests and store listings are unchanged; a configured channel stored there
 is reported once as unsupported (`notifications.<id>`).
+
+`notifyRewardEarnedFavouritesOnly` (off by default) narrows every alert under `notifyRewardEarned`,
+on the host's own port and on the channels alike. `wantsRewardAlert` (`background/helpers.ts`)
+decides, and each place that raises such an alert asks it: an earned reward, a manual claim, a Kick
+challenge and a reward code's reminder. A favourite is what
+`favouriteCategoryIndex` ranks as one: a starred game that is not blocked, never a pin. A challenge
+has no game, so it is never one.
 
 A channel has two halves, a spec (config) and an adapter (sending), joined by its id:
 

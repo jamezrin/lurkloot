@@ -1,5 +1,6 @@
 import {
   PLATFORMS,
+  type CampaignCategory,
   type DropCampaign,
   type RewardBenefitType,
   type RewardCodeList,
@@ -38,6 +39,7 @@ const CODED_MAX_ATTEMPTS = 60;
 const MAX_REWARD_CODE_RECORDS = 200;
 export const MAX_REWARD_CODE_PROGRESS = 500;
 const MAX_REDEEM_URL_LENGTH = 2048;
+const MAX_REWARD_CODE_CATEGORIES = 50;
 // How long the marks of a reward the inventory stopped listing are kept.
 const MISSING_RETENTION_MS = 30 * DAY_MS;
 // What the platform delivers itself. An item or a pool may still be a code.
@@ -91,6 +93,27 @@ export function rewardCodeKinds(
       );
     return never ? "never" : undefined;
   };
+}
+
+// The completed rewards with the categories of their stored campaign. The
+// inventory gives no category ids, and no game at all for a campaign that spans
+// several, so a code could not be matched as its campaign is.
+export function withCampaignCategories(
+  rewards: readonly CompletedReward[],
+  campaigns: readonly DropCampaign[],
+): CompletedReward[] {
+  const known = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
+  return rewards.map((reward) => {
+    const { categories, categoryId, gameName } = known.get(reward.campaignId) ?? {};
+    const own = categories?.length
+      ? categories
+      : categoryId
+        ? [{ id: categoryId, name: gameName ?? categoryId }]
+        : [];
+    return own.length > 0
+      ? { ...reward, categories: own.slice(0, MAX_REWARD_CODE_CATEGORIES) }
+      : reward;
+  });
 }
 
 // How old the last read may be before the inventory is read again.
@@ -315,6 +338,15 @@ function normalizeProgress(value: unknown): RewardCodeList["progress"] {
   );
 }
 
+function normalizeCategories(value: unknown): CampaignCategory[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const categories = value.slice(0, MAX_REWARD_CODE_CATEGORIES).flatMap((entry) => {
+    const id = isRecord(entry) ? text(entry.id) : undefined;
+    return id && isRecord(entry) ? [{ id, name: text(entry.name) ?? id }] : [];
+  });
+  return categories.length > 0 ? categories : undefined;
+}
+
 function normalizeRecord(value: unknown): RewardCodeRecord[] {
   if (!isRecord(value)) return [];
   const campaignId = text(value.campaignId);
@@ -322,6 +354,7 @@ function normalizeRecord(value: unknown): RewardCodeRecord[] {
   if (!campaignId || !rewardId) return [];
   const optional = {
     gameName: text(value.gameName),
+    categories: normalizeCategories(value.categories),
     redeemUrl: redeemLink(value.redeemUrl),
     foundAt: stamp(value.foundAt),
     expiresAt: stamp(value.expiresAt),

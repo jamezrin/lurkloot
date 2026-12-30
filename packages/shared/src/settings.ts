@@ -90,6 +90,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   tablessMode: true,
   pauseOnManualWatch: true,
   notifyRewardEarned: true,
+  notifyRewardEarnedFavouritesOnly: false,
   notifyNoDropsLeft: true,
   notifyProblems: true,
   autoStartDropFarming: true,
@@ -224,6 +225,10 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
     notifyRewardEarned: booleanOr(
       value?.notifyRewardEarned,
       DEFAULT_ENGINE_SETTINGS.notifyRewardEarned,
+    ),
+    notifyRewardEarnedFavouritesOnly: booleanOr(
+      value?.notifyRewardEarnedFavouritesOnly,
+      DEFAULT_ENGINE_SETTINGS.notifyRewardEarnedFavouritesOnly,
     ),
     notifyNoDropsLeft: booleanOr(
       value?.notifyNoDropsLeft,

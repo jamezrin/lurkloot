@@ -21,7 +21,9 @@ export interface CriticalFailurePanelProps {
 // with the most to report are exactly the ones who would lose it.
 function issueUrl(platform: Platform, reason: CriticalFailureReason): string {
   const title = `Critical failure: ${reason} on ${platform}`;
-  const body = "<!-- Paste the copied report below. -->\n\n";
+  // Visible text, not an HTML comment: the report is only on the clipboard, and a
+  // comment vanishes from the preview, so the issue gets filed empty (#1544).
+  const body = "Replace this line with the copied report: press Ctrl+V (Cmd+V on a Mac).";
   return `${GITHUB_NEW_ISSUE_URL_BASE}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
 }
 

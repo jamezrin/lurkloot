@@ -188,8 +188,8 @@ account:
 ```
 
 - In `settings`: `offlineRetryLimit`, `pollIntervalMinutes`, `postClaimHandoff` and its two timings,
-  `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyNoDropsLeft`, `notifyProblems`,
-  `notifications`, `watchPauseSchedule` and `compatibility`.
+  `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyRewardEarnedFavouritesOnly`,
+  `notifyNoDropsLeft`, `notifyProblems`, `notifications`, `watchPauseSchedule` and `compatibility`.
 - In an account's entry: `enabled`, `autoClaim`, `priorityMode`, `preferKnownChannels`,
   `preferredStreamLanguages`,
   `completedByRewardFilter`, `keepFinishedCampaigns`, `skipUnfinishableRewards`,
@@ -1151,6 +1151,9 @@ The CLI has no desktop notifications, but it can send the alerts that
 or claimed, Kick challenge rewards, a reward code about to
 expire, no drops left, an account that needs to sign in
 again, farming that keeps failing) to Discord, ntfy, Telegram and a JSON webhook.
+`notifyRewardEarnedFavouritesOnly` (off by default) limits the `notifyRewardEarned` alerts to
+games in the account's `favouriteCategories`, which leaves out Kick challenge rewards: they have
+no game.
 Anyone who can read them there can see the account username when it is known. Each
 channel is off while its settings are empty. Set them in `config.json`, in the app,
 or with environment variables:

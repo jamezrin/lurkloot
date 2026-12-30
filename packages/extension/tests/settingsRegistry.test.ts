@@ -156,6 +156,7 @@ describe("settings registry", () => {
         "general.appearance.hideTips",
         "general.appearance.inPagePanel",
         "general.notifications.rewardEarned",
+        "general.notifications.rewardEarnedFavouritesOnly",
         "general.notifications.noDropsLeft",
         "general.notifications.problems",
         "general.drops.strategy",

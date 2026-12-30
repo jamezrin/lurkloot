@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Beritahu saat hadiah drop bisa diklaim."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Hanya game favorit"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Batasi peringatan \"Hadiah diperoleh\" hanya untuk game yang Anda beri bintang di \"Game\". Jika tidak ada game yang diberi bintang, tidak ada peringatan hadiah yang dikirim."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Aktifkan \"Hadiah diperoleh\" untuk mengubah pengaturan ini."
+  },
   "noDropsLeftTitle": {
     "message": "Tidak ada drop tersisa"
   },

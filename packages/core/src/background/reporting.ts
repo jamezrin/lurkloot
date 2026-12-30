@@ -25,7 +25,7 @@ import {
 import type { RewardNotificationDetails } from "../notifications/types";
 import { inertAdapterSettings } from "./adapterSettings";
 import { type ControllerSlices, lateBound } from "./context";
-import { platformLabel } from "./helpers";
+import { platformLabel, wantsRewardAlert } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type { ControllerCalls, TickAdapterHandle, TickDiagnosticContext } from "./types";
 
@@ -502,7 +502,7 @@ export function createReporting<S extends EngineSettings>(
     campaign: DropCampaign,
     reward: DropReward,
   ): Promise<void> {
-    if (!settings.notifyRewardEarned) return;
+    if (!wantsRewardAlert(settings, platform, campaign)) return;
     await notify(settings, {
       type: "reward_claimed",
       key: `claimed:${platform}:${campaign.id}:${reward.id}`,
@@ -606,6 +606,7 @@ export function createReporting<S extends EngineSettings>(
   ): Promise<void> {
     if (settings.notifyRewardEarned) {
       for (const { platform, campaign, reward } of newlyEarnedRewards(previous, next)) {
+        if (!wantsRewardAlert(settings, platform, campaign)) continue;
         // A code waits in the platform's inventory until the user redeems it,
         // so the alert says where to find it (#1073).
         const code = isCodeReward(reward);
@@ -629,8 +630,9 @@ export function createReporting<S extends EngineSettings>(
           || event.data.kind !== "challenge_card"
         )
           continue;
-        const recurrence = event.data.details?.find((detail) => detail.key === "recurrence");
         const { platform } = event;
+        if (!wantsRewardAlert(settings, platform, undefined)) continue;
+        const recurrence = event.data.details?.find((detail) => detail.key === "recurrence");
         // No key: a claim happens once, so no tick raises it again, and the
         // event names the card won, which two challenges can share.
         await notify(settings, {
