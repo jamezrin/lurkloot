@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "ドロップ報酬を受け取れるようになったら通知します。"
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "お気に入りゲームのみ"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "「ゲーム」でスターを付けたゲームの「報酬を獲得」通知だけに限定します。スターを付けたゲームがない場合、報酬の通知は送られません。"
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "この設定を変更するには「報酬を獲得」をオンにしてください。"
+  },
   "noDropsLeftTitle": {
     "message": "ドロップなし"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 はすでにリストにあります。"
+  },
+  "watchlistNotFound": {
+    "message": "見つかりません"
+  },
+  "watchlistNotFoundHint": {
+    "message": "この名前のチャンネルはありません。綴りを確認するか、リストから削除してください。"
   },
   "watchlistOrderTitle": {
     "message": "視聴順序"

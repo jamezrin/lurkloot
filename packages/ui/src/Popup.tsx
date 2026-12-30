@@ -11,6 +11,7 @@ import {
 } from "react";
 import { AnimatePresence } from "motion/react";
 import { createPollGuard } from "./pollGuard";
+import { isPageHidden, pollWhileVisible } from "./pollWhileVisible";
 import { createQuickPolls, engineWorkOf, type QuickPolls } from "./quickPolls";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
@@ -148,23 +149,33 @@ import {
   withWatchlistPictures,
 } from "./viewModels";
 import { IconButton, cn, scrollIntoPanel } from "./primitives";
-import { ActivityLog } from "./activity";
+import { ActivityLog, diagnosticRowsInUse } from "./activity";
 import { ActivityHostSummary } from "./activitySummary";
 import {
   advanceActivityRequestScope,
   applyActivityMutationForRequest,
+  applyActivityPageForRequest,
   beginActivityMutation,
   beginDiagnosticsExport,
   buildDiagnosticsExportFilename,
   createActivityMutationSequence,
   createActivityRequestScope,
   createActivityStream,
+  createDiagnosticStream,
   createDiagnosticsExportRequest,
+  holdActivityRows,
   isActivityRequestCurrent,
   isDiagnosticsExportCurrent,
+  isLatestActivityMutation,
   type ActivityRequestScope,
   type ActivityStream,
 } from "./activity.logic";
+import {
+  historyPage,
+  readHistoryPage,
+  startDiagnosticReader,
+  useSettledSearch,
+} from "./diagnosticReader";
 import {
   installedForDays,
   KofiNudge,
@@ -236,6 +247,8 @@ type AccountVisits = Readonly<Record<Platform, { key?: string }>>;
 type CombinedDropSection = "games" | "completed";
 const isCombinedDropSection = (view: PopupView): view is CombinedDropSection =>
   view === "games" || view === "completed";
+
+const NO_DIAGNOSTICS: ActivityHistoryRecord[] = [];
 
 /** The popup. A host that can say whether onboarding is pending (only the
  * extension's toolbar popup) gets the onboarding tour on top of it; previews
@@ -445,11 +458,21 @@ export function PopupFrame({
         | RuntimeSnapshot
         | null
         | ((current: RuntimeSnapshot | null) => RuntimeSnapshot | null),
-    ) =>
+    ) => {
+      // While an earlier update waits in a transition, React runs the later
+      // ones again on every render, from the same snapshot. They must give the
+      // same object back: a new one each time re-runs the effects keyed on the
+      // snapshot, which render again, without end. A drop in a sortable list is
+      // such a transition, because the drag library runs `onDragEnd` in one.
+      let last: { from: RuntimeSnapshot | null; to: RuntimeSnapshot | null } | undefined;
       setSnapshotState((current) => {
-        const next = typeof update === "function" ? update(current) : update;
-        return current && next ? structuralShare(current, next) : next;
-      }),
+        if (!last || last.from !== current) {
+          const next = typeof update === "function" ? update(current) : update;
+          last = { from: current, to: current && next ? structuralShare(current, next) : next };
+        }
+        return last.to;
+      });
+    },
     [],
   );
   const [overrideCatalog, setOverrideCatalog] = useState<MessageCatalog | undefined>();
@@ -530,7 +553,7 @@ export function PopupFrame({
     hostCapabilities.extensionPreferences && Boolean(snapshot?.settings.diagnosticLogging);
   const [activityStream, setActivityStream] = useState<ActivityStream>(createActivityStream);
   const [activitySessions, setActivitySessions] = useState<FarmingSessionSummary[]>([]);
-  const [diagnosticStream, setDiagnosticStream] = useState<ActivityStream>(createActivityStream);
+  const [diagnosticStream, setDiagnosticStream] = useState<ActivityStream>(createDiagnosticStream);
   const [reportEvents, setReportEvents] = useState<ActivityHistoryRecord[]>([]);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [diagnosticSearchQuery, setDiagnosticSearchQuery] = useState("");
@@ -599,7 +622,22 @@ export function PopupFrame({
   const activityClearInFlightRef = useRef(false);
   const activityClearSequenceRef = useRef(0);
   const [activityRequestGeneration, setActivityRequestGeneration] = useState(0);
-  const trimmedDiagnosticSearchQuery = diagnosticSearchQuery.trim();
+  const typedDiagnosticSearch = diagnosticSearchQuery.trim();
+  const trimmedDiagnosticSearchQuery = useSettledSearch(typedDiagnosticSearch);
+  // The last list of diagnostics whose first page is complete.
+  const [completeDiagnostics, setCompleteDiagnostics] = useState<ActivityRequestScope>();
+  const loadingMoreActivityRef = useRef(loadingMoreActivity);
+  loadingMoreActivityRef.current = loadingMoreActivity;
+  const diagnosticsUnfinished =
+    showDiagnostics
+    && !preview
+    && (!completeDiagnostics
+      || !isActivityRequestCurrent(completeDiagnostics, {
+        generation: activityRequestGeneration,
+        platform,
+        query: typedDiagnosticSearch,
+      })
+      || (loadingMoreActivity && typedDiagnosticSearch !== ""));
   const languageOverride =
     initialState?.locale
     ?? snapshot?.settings.languageOverride
@@ -851,7 +889,7 @@ export function PopupFrame({
     settingsOutdatedRef.current = true;
     setActivityStream(createActivityStream());
     setActivitySessions([]);
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
     setShowDiagnostics(false);
     setSettingsFocus(undefined);
     const known = adapter.knownSnapshot?.();
@@ -952,10 +990,10 @@ export function PopupFrame({
       if (!sessionsPoll.waiting()) refreshSessions();
     };
     refresh();
-    const interval = setInterval(refresh, 5000);
+    const stopPolling = pollWhileVisible(refresh);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [
     activityHistory,
@@ -976,17 +1014,18 @@ export function PopupFrame({
     }
     setActivityStream(createActivityStream());
     setActivitySessions([]);
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
     setDiagnosticSearchQuery("");
     setShowDiagnostics(false);
     setClearActivityArmed(false);
     setClearActivityFailed(false);
   }, [platform]);
 
-  useEffect(() => {
+  // Before paint, so that no frame has the rows of one search under another.
+  useLayoutEffect(() => {
     if (activityRequestScopeRef.current.query === trimmedDiagnosticSearchQuery) return;
     invalidateActivityRequests(platform, trimmedDiagnosticSearchQuery);
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
   }, [platform, trimmedDiagnosticSearchQuery]);
 
   useEffect(() => {
@@ -1026,51 +1065,31 @@ export function PopupFrame({
       || !showDiagnostics
       || !diagnosticLogging
     )
-      return;
-    let cancelled = false;
+      return undefined;
     const requestScope = activityRequestScopeRef.current;
-    const diagnosticsPoll = createPollGuard(adapter.readsAlwaysEnd === true);
-    const refresh = () => {
-      if (
-        activityClearInFlightRef.current
-        || diagnosticsPoll.waiting()
-        || !isActivityRequestCurrent(requestScope, activityRequestScopeRef.current)
-      )
-        return;
-      const refreshRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
-      void diagnosticsPoll
-        .follow(
-          sendRead<ActivityPage>({
-            type: "getActivity",
-            platform: requestScope.platform,
-            category: "diagnostic",
-            query: requestScope.query || undefined,
-            limit: 80,
-          }),
-        )
-        .then((page) => {
-          if (!cancelled) {
-            setDiagnosticStream((current) =>
-              applyActivityMutationForRequest(
-                current,
-                page,
-                "refresh",
-                requestScope,
-                activityRequestScopeRef.current,
-                diagnosticMutationSequenceRef.current,
-                refreshRequest,
-              ),
-            );
-          }
-        })
-        .catch(() => undefined);
-    };
-    refresh();
-    const interval = setInterval(refresh, 5000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
+    return startDiagnosticReader({
+      read: (part) =>
+        sendRead<ActivityPage>({
+          type: "getActivity",
+          platform: requestScope.platform,
+          category: "diagnostic",
+          query: requestScope.query || undefined,
+          ...part,
+        }),
+      show: (page, kind) =>
+        setDiagnosticStream((current) =>
+          applyActivityPageForRequest(
+            current,
+            page,
+            kind,
+            requestScope,
+            activityRequestScopeRef.current,
+            diagnosticRowsInUse,
+          ),
+        ),
+      onComplete: () => setCompleteDiagnostics(requestScope),
+      isPaused: () => activityClearInFlightRef.current || loadingMoreActivityRef.current,
+    });
   }, [
     activityHistory,
     activityOpen,
@@ -1085,7 +1104,7 @@ export function PopupFrame({
   function loadMoreActivity(): void {
     if (activityClearInFlightRef.current || clearingActivity || loadingMoreActivity) return;
     const requestScope = activityRequestScopeRef.current;
-    const requests: Promise<void>[] = [];
+    const requests: Promise<unknown>[] = [];
     // Only the visible view pages: the toggle switches between the streams
     // instead of merging them, so paging the hidden one just burns requests.
     if (!showDiagnostics && activityStream.nextCursor) {
@@ -1116,27 +1135,32 @@ export function PopupFrame({
     if (showDiagnostics && diagnosticLogging && diagnosticStream.nextCursor) {
       const cursor = diagnosticStream.nextCursor;
       const pageRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
+      setDiagnosticStream(holdActivityRows);
       requests.push(
-        sendRead<ActivityPage>({
-          type: "getActivity",
-          platform: requestScope.platform,
-          category: "diagnostic",
-          query: requestScope.query || undefined,
-          cursor,
-          limit: 80,
-        }).then((page) => {
-          setDiagnosticStream((current) =>
-            applyActivityMutationForRequest(
-              current,
-              page,
-              "page",
-              requestScope,
-              activityRequestScopeRef.current,
-              diagnosticMutationSequenceRef.current,
-              pageRequest,
+        readHistoryPage(
+          (part) =>
+            sendRead<ActivityPage>({
+              type: "getActivity",
+              platform: requestScope.platform,
+              category: "diagnostic",
+              query: requestScope.query || undefined,
+              ...part,
+            }),
+          (page) =>
+            setDiagnosticStream((current) =>
+              applyActivityPageForRequest(
+                current,
+                page,
+                "page",
+                requestScope,
+                activityRequestScopeRef.current,
+              ),
             ),
-          );
-        }),
+          () =>
+            isActivityRequestCurrent(requestScope, activityRequestScopeRef.current)
+            && isLatestActivityMutation(diagnosticMutationSequenceRef.current, pageRequest),
+          historyPage(cursor),
+        ),
       );
     }
     if (requests.length === 0) return;
@@ -1174,7 +1198,7 @@ export function PopupFrame({
         invalidateActivityRequests();
         setActivityStream(createActivityStream());
         setActivitySessions([]);
-        setDiagnosticStream(createActivityStream());
+        setDiagnosticStream(createDiagnosticStream());
         setDiagnosticSearchQuery("");
         invalidateActivityRequests(platform, "");
         setClearActivityArmed(false);
@@ -1204,17 +1228,17 @@ export function PopupFrame({
   // background scheduler ticks are reflected without needing a manual refresh.
   useEffect(() => {
     if (preview) return;
-    const interval = setInterval(() => {
+    const stopPolling = pollWhileVisible(() => {
       if (!snapshotPoll.waiting()) pollSnapshot();
-    }, 5000);
+    });
     // The looks after an action are extra, so one is left out while the last
     // request is awaited or nobody sees the popup.
     const quickPolls = createQuickPolls(() => {
-      if (!snapshotPoll.pending() && document.visibilityState !== "hidden") pollSnapshot();
+      if (!snapshotPoll.pending() && !isPageHidden()) pollSnapshot();
     });
     quickPollsRef.current = quickPolls;
     return () => {
-      clearInterval(interval);
+      stopPolling();
       quickPolls.stop();
       quickPollsRef.current = undefined;
     };
@@ -1306,7 +1330,7 @@ export function PopupFrame({
     setClearActivityArmed(false);
     setClearActivityFailed(false);
     setDiagnosticSearchQuery("");
-    setDiagnosticStream(createActivityStream());
+    setDiagnosticStream(createDiagnosticStream());
   }
 
   function handleShowDiagnosticsChange(nextShowDiagnostics: boolean): void {
@@ -1317,7 +1341,7 @@ export function PopupFrame({
         platform,
       );
       setDiagnosticSearchQuery("");
-      setDiagnosticStream(createActivityStream());
+      setDiagnosticStream(createDiagnosticStream());
     }
     setShowDiagnostics(nextShowDiagnostics);
   }
@@ -1646,7 +1670,7 @@ export function PopupFrame({
         invalidateActivityRequests("twitch");
         setActivityStream(createActivityStream());
         setActivitySessions([]);
-        setDiagnosticStream(createActivityStream());
+        setDiagnosticStream(createDiagnosticStream());
         setShowDiagnostics(false);
         setPlatform("twitch");
         setPendingChangelogVersion(undefined);
@@ -1997,6 +2021,7 @@ export function PopupFrame({
         username,
         watchlistStatusNow,
       ),
+      settings.platform[platform].enabled,
     ),
   );
   const screenshotWatchlist = watchlistShot
@@ -2477,7 +2502,11 @@ export function PopupFrame({
           <ActivityLog
             activityEvents={activityStream.events}
             sessions={activitySessions}
-            diagnosticEvents={diagnosticStream.events}
+            diagnosticEvents={
+              typedDiagnosticSearch === trimmedDiagnosticSearchQuery
+                ? diagnosticStream.events
+                : NO_DIAGNOSTICS
+            }
             platform={platform}
             lastTickAt={snapshot.state.lastTickAt}
             refresh={refreshButton}
@@ -2494,7 +2523,8 @@ export function PopupFrame({
             locale={locale}
             searchQuery={diagnosticSearchQuery}
             onSearchQueryChange={setDiagnosticSearchQuery}
-            searchingDiagnostics={Boolean(trimmedDiagnosticSearchQuery)}
+            searchingDiagnostics={Boolean(typedDiagnosticSearch)}
+            diagnosticsUnfinished={diagnosticsUnfinished}
             onShowDiagnosticsChange={handleShowDiagnosticsChange}
             onLoadMore={loadMoreActivity}
             onClear={clearActivityHistory}

@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "जब drop इनाम क्लेम किया जा सके तो सूचित करें।"
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "केवल पसंदीदा गेम"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "“गेम्स” में आपने जिन गेम को स्टार किया है, केवल उन्हीं के “इनाम मिला” अलर्ट तक सीमित करें। कोई भी गेम स्टार न होने पर कोई इनाम अलर्ट नहीं भेजा जाएगा।"
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "इस सेटिंग को बदलने के लिए “इनाम मिला” चालू करें।"
+  },
   "noDropsLeftTitle": {
     "message": "कोई Drops बाकी नहीं"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 पहले से सूची में है।"
+  },
+  "watchlistNotFound": {
+    "message": "नहीं मिला"
+  },
+  "watchlistNotFoundHint": {
+    "message": "इस नाम का कोई चैनल नहीं है। वर्तनी जाँचें, या इसे सूची से हटा दें।"
   },
   "watchlistOrderTitle": {
     "message": "देखने का क्रम"

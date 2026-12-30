@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Avertir lorsqu’une récompense de drop peut être réclamée."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Jeux favoris uniquement"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Limiter les alertes « Récompense obtenue » aux jeux que vous avez mis en favori avec l’étoile dans « Jeux ». Si aucun jeu n’est marqué d’une étoile, aucune alerte de récompense n’est envoyée."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Activez « Récompense obtenue » pour modifier ce réglage."
+  },
   "noDropsLeftTitle": {
     "message": "Plus aucun drop"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 est déjà dans la liste."
+  },
+  "watchlistNotFound": {
+    "message": "Introuvable"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Aucune chaîne ne porte ce nom. Vérifiez l’orthographe ou retirez-la de la liste."
   },
   "watchlistOrderTitle": {
     "message": "Ordre de visionnage"

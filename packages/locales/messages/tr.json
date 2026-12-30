@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Bir ödül toplanmaya hazır olduğunda haber ver."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Yalnızca favori oyunlar"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "\"Ödül kazanıldığında\" uyarılarını yalnızca \"Oyunlar\" bölümünde yıldızladığın oyunlarla sınırla. Hiç yıldızlı oyun yoksa hiçbir ödül uyarısı gönderilmez."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Bu ayarı değiştirmek için \"Ödül kazanıldığında\" seçeneğini etkinleştirin."
+  },
   "noDropsLeftTitle": {
     "message": "Drop kalmadığında"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 zaten listede."
+  },
+  "watchlistNotFound": {
+    "message": "Bulunamadı"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Bu adda bir kanal yok. Yazımını kontrol edin ya da listeden kaldırın."
   },
   "watchlistOrderTitle": {
     "message": "İzleme sırası"

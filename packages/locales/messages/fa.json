@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "وقتی پاداش دراپ آمادهٔ دریافت است، اعلان بده."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "فقط بازی‌های محبوب"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "اعلان‌های «پاداش دریافت شد» را فقط به بازی‌هایی محدود کن که در «بازی‌ها» ستاره زده‌ای. اگر هیچ بازی‌ای ستاره نزده باشی، هیچ اعلان پاداشی فرستاده نمی‌شود."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "برای تغییر این تنظیم، «پاداش دریافت شد» را روشن کنید."
+  },
   "noDropsLeftTitle": {
     "message": "دراپی نمانده"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 از قبل در فهرست است."
+  },
+  "watchlistNotFound": {
+    "message": "پیدا نشد"
+  },
+  "watchlistNotFoundHint": {
+    "message": "کانالی با این نام وجود ندارد. املای آن را بررسی کنید یا آن را از فهرست حذف کنید."
   },
   "watchlistOrderTitle": {
     "message": "ترتیب تماشا"

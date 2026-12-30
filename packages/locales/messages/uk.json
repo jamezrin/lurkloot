@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Сповіщати, коли нагороду drop можна забрати."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Лише улюблені ігри"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Обмежити сповіщення «Нагороду отримано» іграми, які ви позначили зіркою у вкладці «Ігри». Якщо жодну гру не позначено, сповіщення про нагороди не надсилаються."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Увімкніть «Нагороду отримано», щоб змінити це налаштування."
+  },
   "noDropsLeftTitle": {
     "message": "Drops закінчилися"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 уже в списку."
+  },
+  "watchlistNotFound": {
+    "message": "Не знайдено"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Каналу з такою назвою немає. Перевірте написання або видаліть його зі списку."
   },
   "watchlistOrderTitle": {
     "message": "Порядок перегляду"

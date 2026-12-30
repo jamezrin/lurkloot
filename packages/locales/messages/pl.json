@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Powiadom, gdy nagrodę dropu można odebrać."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Tylko ulubione gry"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Ogranicz alerty „Nagroda zdobyta” do gier oznaczonych gwiazdką w „Gry”. Gdy żadna gra nie jest oznaczona, nie wysyła się alertów o nagrodach."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Włącz „Nagroda zdobyta”, aby zmienić to ustawienie."
+  },
   "noDropsLeftTitle": {
     "message": "Brak dropów"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 jest już na liście."
+  },
+  "watchlistNotFound": {
+    "message": "Nie znaleziono"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Nie ma kanału o tej nazwie. Sprawdź pisownię albo usuń go z listy."
   },
   "watchlistOrderTitle": {
     "message": "Kolejność oglądania"

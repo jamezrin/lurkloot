@@ -13,6 +13,7 @@ export const SETTING_SCOPES = {
   tablessMode: "extension",
   pauseOnManualWatch: "extension",
   notifyRewardEarned: "all",
+  notifyRewardEarnedFavouritesOnly: "all",
   notifyNoDropsLeft: "all",
   notifyProblems: "all",
   autoStartDropFarming: "extension",

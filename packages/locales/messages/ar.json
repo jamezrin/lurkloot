@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "إشعار عندما تصبح مكافأة Drop قابلة للاستلام."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "الألعاب المفضلة فقط"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "قصر تنبيهات «تم الحصول على مكافأة» على الألعاب التي وضعت عليها نجمة في «الألعاب». وإذا لم توضع نجمة على أي لعبة، فلن تُرسل أي تنبيهات مكافآت."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "فعّل «تم الحصول على مكافأة» لتغيير هذا الإعداد."
+  },
   "noDropsLeftTitle": {
     "message": "لا توجد Drops متبقية"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 موجودة في القائمة بالفعل."
+  },
+  "watchlistNotFound": {
+    "message": "غير موجودة"
+  },
+  "watchlistNotFoundHint": {
+    "message": "لا توجد قناة بهذا الاسم. تحقّق من الإملاء، أو أزلها من القائمة."
   },
   "watchlistOrderTitle": {
     "message": "ترتيب المشاهدة"

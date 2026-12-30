@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Upozornit, když lze vyzvednout odměnu z dropu."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Pouze oblíbené hry"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Omezit upozornění „Odměna získána“ na hry, které jste označili hvězdičkou v záložce „Hry“. Pokud není označena žádná hra, neposílají se žádná upozornění na odměny."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Pro změnu tohoto nastavení zapněte „Odměna získána“."
+  },
   "noDropsLeftTitle": {
     "message": "Žádné drops nezbývají"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 už je na seznamu."
+  },
+  "watchlistNotFound": {
+    "message": "Nenalezen"
+  },
+  "watchlistNotFoundHint": {
+    "message": "Kanál s tímto názvem neexistuje. Zkontrolujte pravopis, nebo ho odeberte ze seznamu."
   },
   "watchlistOrderTitle": {
     "message": "Pořadí sledování"

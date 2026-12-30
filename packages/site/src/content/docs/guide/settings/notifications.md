@@ -22,6 +22,10 @@ They send the same alerts the **Notifications** settings turn on:
 
 Each alert names the platform and, when known, the username of the account it is about. For a reward, Discord, ntfy and Telegram also show the game and when the campaign ends, when they are known. Discord adds the reward's picture, or the game's box art when the reward has none. So does ntfy, but only its Android app shows it, and only when it is a JPEG or PNG. An alert about a reward code shows the game and when the code expires, never the code itself. Turning an alert off under **Notifications** stops it everywhere.
 
+## Only your favourite games
+
+To hear only about the games you care about, turn on **Only favourite games** under **Reward earned**. Reward alerts, reward code reminders included, are then limited to [games you starred](/guide/choosing/games#star-a-game) and have not blocked. Pinning a campaign does not count as starring its game. Kick daily challenge rewards belong to no game, so they send no alert while it is on. If you have not starred any game, you get no reward alerts at all. **No drops left** and **Problems** are sent as before.
+
 ## When something needs you
 
 Problem alerts are useful where nobody has the app open, such as a server:
@@ -107,12 +111,13 @@ With `http://`, anyone on the way can read the alerts and the token. Use it only
 
 ## In the CLI
 
-The settings are under `notifications` in [`config.json`](/guide/headless/config), and the alerts are `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems`. Fill in only the services you use:
+The settings are under `notifications` in [`config.json`](/guide/headless/config), and the alerts are `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems`. `notifyRewardEarnedFavouritesOnly` limits the first to each account's [`favouriteCategories`](/guide/choosing/games#in-the-cli). Fill in only the services you use:
 
 ```jsonc title="config.json"
 {
   "settings": {
     "notifyRewardEarned": true,
+    "notifyRewardEarnedFavouritesOnly": false,
     "notifyNoDropsLeft": true,
     "notifyProblems": true,
     "notifications": {

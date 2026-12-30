@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "掉宝奖励可领取时通知你。"
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "仅限收藏的游戏"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "仅对你在“游戏”中收藏（加星标）的游戏发送“已获得奖励”提醒。如果没有收藏任何游戏，则不会发送奖励提醒。"
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "开启“已获得奖励”以更改此设置。"
+  },
   "noDropsLeftTitle": {
     "message": "没有剩余掉宝"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 已在列表中。"
+  },
+  "watchlistNotFound": {
+    "message": "未找到"
+  },
+  "watchlistNotFoundHint": {
+    "message": "没有此名称的频道。请检查拼写，或将其从列表中移除。"
   },
   "watchlistOrderTitle": {
     "message": "观看顺序"

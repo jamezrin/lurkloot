@@ -97,7 +97,48 @@ each account's documents, and the old ones only for an account that was never se
 names to take out. `runtimeStorage.test.ts`, `accountSeed.test.ts` and the extension's
 `platformState.test.ts` guard this.
 
-State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's JSON adapter reads each account's `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
+State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The extension stores the scheduler state in parts, described in [Scheduler state in browser storage](#scheduler-state-in-browser-storage). The CLI's JSON adapter reads each account's `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
+
+### Scheduler state in browser storage
+
+A steady farm saves the scheduler state about six times a minute, and most saves change some fifty
+bytes of it: an auth check, a heartbeat, a viewer count. The campaigns and the kept finished ones make
+the whole state hundreds of kilobytes, and megabytes on a large account. So the extension stores it in
+parts, and a save writes only the parts whose value changed.
+`packages/extension/src/core/schedulerStateLayout.ts` splits and joins them and touches no storage;
+`storage.ts` is its only user.
+
+| `storage.local` key | Holds | Written |
+| --- | --- | --- |
+| `schedulerState` | The kept document: what is lost for good when it is missing, such as `campaignHistory`, `obtainedRewardTimes`, `removedCampaigns` and `watchStreaks`, and the managed tabs | When one of those changes, a few times a day |
+| `schedulerState:live` | What farming writes all the time and restores by itself, such as `sessions` and `authHealth`, the managed tabs again, and `campaignSlots`, each platform's campaigns in order | On nearly every save |
+| `schedulerState:campaign:<platform>:<slot>` | One campaign, by id. A repeated id gets a suffix | When that campaign changes |
+
+- **A rollback publishes the version before the split, and it reads only `schedulerState`.** So
+  everything that cannot be fetched again is there, always current, and nothing that would mislead it is:
+  it finds no sessions and no campaigns, as on a new install, and fetches them. It does find the managed
+  tabs, which it closes or reuses. `FIELD_HOMES` places every `SchedulerState` key and is exhaustive, so
+  a new one fails to compile until it is placed.
+- **A campaign the account earned from can end while nothing runs**, and an older version cannot see the
+  campaign keys to keep it. So the kept document's history also has, last, the campaigns that emptying
+  the lists would add to it, as a pause does (`recordCampaignHistory`). An older version takes them out
+  again as the platform lists them, and this one leaves them out as it loads. They are as of the
+  document's last write, and never push a kept campaign over the cap.
+- **A document that holds `campaigns` is a whole state**, as every older version writes. It wins over
+  the parts, and the first save splits it, in that same single write.
+- **A save is one `storage.local.set`**, so it lands whole or not at all. It holds the keys that differ
+  from what storage is known to hold: the cached copy, or a fresh read when there is none. What cannot
+  be fetched again is all in one document, so no failure can mix it from two saves.
+- **Leftover campaign keys are harmless.** Keys a state no longer uses are removed after the write, best
+  effort. One that `campaignSlots` does not name is never read, and the next save removes it. A campaign
+  that is named but missing is left out, the rest of the state loads, and the next discovery brings it
+  back.
+- **A state over 4.5 MB stays whole** (`staysWhole`). The extension has no `unlimitedStorage`, so Chrome
+  gives it 10 MB. After a rollback the older version writes a whole state and never removes the campaign
+  keys, so both have to fit, or Chrome refuses its every save. Firefox has no such limit.
+- **The in-page panel reads `schedulerState:live`** for the managed tabs, on every Twitch and Kick page
+  load and on each change, so nothing large may go there. While there is none, it reads
+  `schedulerState`, which names them too.
 
 ### Scheduler admission
 
@@ -132,6 +173,45 @@ and one timestamp before listing channels. Completed, expired, excluded,
 infeasible and statically disallowed campaigns stay in the inventory with empty
 channel observations. Claimable rewards and uncertain channel eligibility retain
 their existing behavior. This gate uses the same evaluator as selection.
+
+An adapter may offer `prepareCampaignChannels`. The collector calls it once per
+refresh, with every campaign it is about to look up, and hands the result back
+to `listCandidateChannels`, so campaigns that share a listing or a channel do
+not ask for it one by one. It goes after the early start: while the startup tick
+still looks for a first watch, the ranked campaigns are read one at a time and
+nothing is read ahead. It is only an optimisation. What it could not read is
+left for each campaign's own lookup, with that lookup's requests and failure
+handling, so it rejects only for an abort. Twitch implements it:
+
+- Each game directory is read once per refresh, 20 to a request
+  (`fetchGameDirectories`). A game without a usable answer gets its own request,
+  once for all its campaigns, which also renews a rejected integrity token.
+- The allow-listed channels of all campaigns are read once per refresh, 100 to a
+  request, with one `users(logins:)` operation (`readStreamsAhead`). The answers
+  go to the per-stream cache described under "Twitch Integration", where each
+  campaign finds them, so the refresh's `cache hits` count them. Nothing else
+  uses that query: a channel it leaves out, the early start, the known-channel
+  probe and single checks use `StreamInfo`.
+
+`GroupedReads`, one on `TwitchDiscoveryState` for each of the two, decides when
+they may be sent, so that no refresh pays for both ways again and again:
+
+- A game or channel that was left out (no answer, a field missing, an error about
+  it) is asked for on its own for ten minutes.
+- A refusal (an error that names no channel, a rate limit, any other 4xx status,
+  an answer in another shape) stops that kind of request for ten minutes, doubling
+  up to an hour with each further refusal, and warns once until it works again. A
+  request lost on the way, a server error or a rejected integrity token does the
+  same only from the third in a row.
+- `users(logins:)` answers are used only once one of them proved right: a batch of
+  `StreamInfo` operations has to say the same about up to 20 of its channels, at
+  least one of them live, since with every channel offline a wrong answer looks
+  right. That holds for six hours. Without a live channel the campaigns ask as
+  before, and it is tried again after ten minutes.
+
+`twitchChannelLookupEquivalence.test.ts` refreshes random accounts with and
+without the read-ahead, against a Twitch that also refuses, reorders, omits or
+misstates grouped answers, and expects the same channels and the same choice.
 
 General campaigns start with directory candidates. With `preferKnownChannels`
 enabled, discovery also considers the platform's Watchlist and live follows.
@@ -261,6 +341,31 @@ the channel API and the channel page return 404, it is observed as offline. The
 API's 404 alone is not enough, because Kick sends the same body for a channel
 route it does not have.
 
+A Kick account name can also differ from its channel's address: `better_voice`
+is at `kick.com/better-voice`, while `liquid_esports` keeps its underscore, and
+nothing in the name says which (#1509). So when a name with underscores has no
+channel, the adapter asks once more with hyphens, and takes that channel only if
+its `user.username` is the name asked for: another account can own the hyphenated
+name. Any failure of that extra request leaves the channel offline and never
+fails the refresh. `KickChannelAddresses` (`platforms/kick/channelAddress.ts`, on
+the shared `KickDiscoveryState`) remembers a confirmed address, so later checks
+go straight there; a 404 there forgets it. The address is used only for requests
+and links. The candidate keeps the name it was asked by as its `username`, so
+the scheduler, the Watchlist and its stored answers still match it, and gets the
+address as its `url`, which `channelFromCheck` carries into the watch. The
+settings are never rewritten: the engine does not write settings on its own.
+
+Its other names go into the candidate's `aliases` (`kickChannelAliases`): the
+address for a name the user typed, the account's name for a channel known by its
+address. The directory and every channel check say them, so nothing is guessed
+from the spelling. They exist for the blocked list, where the user can have
+either name (#1527). `isChannelBlocked` takes the whole candidate and matches any
+of its names, with no Kick rule in shared code. Campaign allow lists and followed
+channels come with addresses only, so there the check is the first to say the
+account's name. That is why a check is compared with the blocked list too:
+`firstValidCandidate` passes over such a channel, and `ruledOut` keeps
+`checkChannels` from ending a campaign's checks at it.
+
 Twitch batches public stream checks for the known pool once per revision and
 reuses them for category checks and idle Watchlist selection. For a regular
 Drops campaign, a channel outside the directory or current watch needs a
@@ -355,6 +460,16 @@ rather than reporting zero work. The attribution fields contain only counts;
 strict missing-evidence failures use fixed messages. Both extension and CLI run
 this collector and the same Kick adapter.
 
+One count is the farmable campaigns left without a channel to watch. "No channel to
+watch for" lines name them with their live and checked channels, when the set changes
+and every ten minutes, so that the CLI's 500 diagnostics always hold it. The set last
+written lives in `createDiscovery`, one per platform, and starts empty with the engine.
+Nothing else is written per campaign and refresh, which used to be nine tenths of the
+stored log: a Twitch channel selection has its own line, without the counters that are
+zero, only when it took two seconds, rejected a channel or had to check its pick again.
+AvailableDrops answers that list the campaign share one line per request; every other
+answer has its own.
+
 Failed followed-channel lookups on either platform remain best effort and cache
 an empty list for the existing five-minute window. The followed-list cache in
 each platform's discovery state also records whether it has warned for the
@@ -421,7 +536,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `supplementalSources.ts` | the supplemental target effect handler (#591) | none | 1 |
 | `problemAlerts.ts` | the persisted `problemAlerts` (#1449), `lifecycleSlice` (read), a commit hook | `notifications`, `reporting`, `stateCommit` | 0 |
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
-| `watchlistStatus.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
+| `watchlistStatus.ts` | its own in-flight reads and the platforms to read again after them, `lifecycleSlice` (read), a commit hook | `reporting`, `stateCommit`, `tickAdmission` | 3 |
 | `channelPointsBalances.ts` | its own in-flight runs, the platforms without balances, the count that tells which balance is newest and the hold after a run that could not be stored (#1455), `lifecycleSlice` (read) | `reporting`, `stateCommit`, `tickAdmission` | 4 |
 | `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels, the channels the user is playing (#1272) and the second channel's failures (#1458), `lifecycleSlice` (read) | `channelPoints`, `reporting`, `stateCommit` | 6 |
 | `rewardCodes.ts` | its own request queue per platform and the codes being shown (#1454), `lifecycleSlice` (read) | `lifecycle`, `reporting`, `stateCommit` | 5 |
@@ -928,6 +1043,13 @@ or sends a heartbeat.
   While a published watcher has a `sustain` poll (Twitch HLS) it runs every 30 seconds, so a
   suspended service worker still polls between commits; a wake that is not due for a commit runs
   only that poll. The period is re-ensured only when it changes, because ensuring restarts it.
+- **A new watch polls once at once.** The first heartbeat of a new context is due a minute after the
+  tick that chose it, and the watch job adds up to 30 seconds. So after publishing a watch whose
+  session had no matching cadence, the coordinator calls the watcher's `prime` in the background.
+  The tick does not wait for it. A context restored with its cadence, by a tick or by restart
+  recovery, is not primed, so a worker that keeps dying adds no requests. The poll commits no
+  health, sends no minute event and claims no points credit. If it fails, the watcher returns to
+  the state `start` left it in, and the first heartbeat runs as if there had been no early poll.
 
 - **Ticks reserve, then publish.** Inside its platform lock, a tick calls `reserveTablessWatchers`.
   That only does in-memory work: it allocates a new context's generation, stamps the cadence on the
@@ -1430,6 +1552,15 @@ tick still reading state cannot start a save after the drain. It disposes the tr
 teardown finally block gives disposal reports up to five seconds to settle, then closes the
 activity history followed by the diagnostics history even if disposal fails. `--once` and host
 startup failure use the same farming teardown.
+Once the loop has returned, `run` and `serve` call `endProcessWhenDone`
+(`packages/cli/src/endProcess.ts`). Node would otherwise wait in an outage for connections that are
+still being opened, which nothing can cancel. It ends the process only when connections, name
+lookups, timers and idle standard streams are all that is left. Unwritten output is still waited
+for. Anything else that has to outlive the loop must be awaited before it returns, because Node does
+not list all of it: not a password being hashed, nor since version 26 a whole file being written.
+That is why the loop waits up to five seconds for the requests the closed control plane was still
+answering (`settled`), after the engines have stopped and before the storage closes. Short commands
+end by themselves, and so does `serve` in the Android app, whose process has to report the stop first.
 The host's `ready` hook runs once the loop has taken the host and yielded to I/O for two
 event-loop turns, provided shutdown has yet to begin. `serve --exit-with-stdin` (#1023) aborts the
 stop signal when stdin ends, closes or fails. A launcher can stop `serve` by closing the pipe,
@@ -2039,6 +2170,7 @@ tested too (#598).
 | Stale discovery, selection and heartbeat work cannot overwrite newer state | `backgroundController/heartbeat.test.ts` ("rejects a stale heartbeat…", "persists discovery after a due heartbeat invalidates a blocked snapshot selection", "does not let a stale … removal …") |
 | Without browser tabs, a heartbeat that lands during the discovery refresh decides nothing that one landing before it would not; with them, failing heartbeats still reach the tab fallback | `backgroundController/stalledWatch.test.ts` |
 | Heartbeat due time is independent of ticks | `backgroundController/heartbeat.test.ts` ("tabless heartbeat cadence", "lets Kick heartbeat and persist while Twitch heartbeat is still pending") |
+| A new watch is polled once at once, without a heartbeat, a minute event or a trace when it fails; a restored one is not | `backgroundController/heartbeat.test.ts` and `twitchHlsHeartbeat.test.ts` ("the early poll of a new watch") |
 | Tabless watchers start, beat and stop with no lock held; a tick commits before its watcher starts, and a reservation that does not commit, or a restart recovery that lost to one, starts nothing it keeps (#586) | `controllerContract.test.ts` ("starts, beats and stops tabless watchers with no lock held", both hosts); `backgroundController/heartbeat.test.ts` ("commits a tick while a restart recovery's watcher start is blocked…", "releases its reservation when the tick does not commit…", "starts nothing when shutdown lands…") |
 | Manual managed-tab closure | `backgroundController/manualWatch.test.ts` ("manual-watch event transitions", "clears manual watch activity when the source tab is closed") |
 | Service-worker restart | `backgroundController/lifecycle.test.ts` (the startup cleanup cases); `backgroundController/heartbeat.test.ts` ("serializes service-worker restart recovery…"); `controllerContract.test.ts` (extension host) |
@@ -2054,9 +2186,11 @@ tested too (#598).
 | Runtime backends isolate documents, replace them atomically, distinguish missing data from errors and survive reopening | `packages/cli/tests/runtimeStorage.test.ts`, `packages/cli/scripts/smokeExecutable.mjs` |
 | The preference API preserves unknown stored keys and serializes object patches across clients | `packages/cli/tests/preferences.test.ts`, `packages/app-ui/tests/app.test.tsx` |
 | Extension surfaces order sidebar migration and saves under one lock | `preferenceStore.test.ts` |
+| The Diagnostics list, with a search word or without, reads the history once (a search once per pause in typing), then only the newest rows, stops within a slice, goes on after a lost answer, never says “no match” or “no diagnostics” early, and lists what a scan of everything lists | `diagnosticReader.test.ts`, `popupActivitySearchRequests.test.tsx`; `activityStorage.test.ts` (`scanLimit`) |
 | Activity recovered after a storage outage keeps full session totals, and an invalid snapshot is replaced | `packages/cli/tests/activityStore.test.ts` |
 | The CLI's `state.json` save is atomic | `packages/cli/tests/storage.test.ts` |
 | The CLI's activity history is bounded, survives a restart, clears, keeps no diagnostics, and is answered over `serve` | `packages/cli/tests/activityStore.test.ts`, `packages/cli/tests/serveActivity.test.ts`, `packages/cli/tests/serve.test.ts` ("control plane message allow-list") |
+| An open Diagnostics list stays bounded over thousands of polls, never drops a row the user loaded, sees or has selected, marks the gap it leaves, and reads dropped rows back without a gap or a duplicate | `diagnosticList.test.ts`; `popupActivityPollSharing.test.tsx` |
 | The popup reads the stored settings and state verbatim | `controllerContract.test.ts` ("runtime snapshot") |
 | Campaign ranking and #571's selection rules (mid-reward takeover, favourites, discarded refresh hold, just-armed watch) | `ranking.test.ts`, `rankingSettings.test.ts`, `scheduler.test.ts`, `watchSourceScheduler.test.ts` |
 | `updateIdleWatchlist` keeps a concurrent popup change | `backgroundController/settingsTransitions.test.ts` ("Watchlist changes from the page") |
@@ -2068,6 +2202,8 @@ tested too (#598).
 | No import cycles between engine modules, no Twitch/Kick branches in the facade, no browser-tab code outside the extension (#591) | `engineBoundary.test.ts` |
 | Lock order, nested commits, commit results, hooks and settings effects | `stateTransaction.test.ts`; `backgroundController/stateCommit.test.ts` ("calls after-commit hooks…") |
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
+| The extension's state saves write only the changed parts (bytes bounded on a 200-campaign state), and storage holds the last saved state through failed writes and removals, restarts, foreign changes and an older version | `storageCache.test.ts` ("scheduler state in parts"), `storageMigration.test.ts` ("whole scheduler state") |
+| A rollback loses nothing: an older version that starts from `schedulerState` alone ends with the same kept campaigns, reward times and removals as from a whole state, over random histories, and so does the version that comes back after it | `storageMigration.test.ts` ("after a rollback") |
 | Channel points balances: at most one read per channel an hour, one at a time and five a run, on both platforms and for a Watchlist past its limit; hours of refused or failed reads end in one request per hold; no tab is opened, closed or navigated for one; an older answer never replaces a newer balance; another account's balances are never kept (#1455) | `backgroundController/channelPointsBalances.test.ts`; `browserTabs.test.ts` ("existing page context only"); `backgroundEntrypoint.test.ts`; `coreBoundary.test.ts` (one writer, no platform names) |
 | Raids: one join per raid across repeats, reconnects and restarts, only for the watched channel, and a refusal that never retries, opens a page or reaches a session through hours of ticks (#1457) | `twitchRaidIntegrity.test.ts`; `backgroundController/channelPoints.test.ts` ("raids"); `twitchChannelPointsPush.test.ts` ("raid topic"); `coreBoundary.test.ts` (one writer) |
 | Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
@@ -2324,7 +2460,7 @@ watch, not when the platform was idle already.
 Claiming is not narrowed by either. Only a pin counts as an explicit override for keep-watching — a
 favourite ranks what is picked next but never abandons earned progress.
 - Tab/playback behavior: `tablessMode`, `muteFarmingTabs`, `keepFarmingVideosUnmuted`, `pauseOnManualWatch`, `autoCloseFinishedDrops`, `offlineRetryLimit`.
-- Notifications: `notifyRewardEarned`, `notifyNoDropsLeft`, `notifyProblems`, and the `notifications` channel block (CLI hosts only; see "Notification Channels").
+- Notifications: `notifyRewardEarned`, `notifyRewardEarnedFavouritesOnly`, `notifyNoDropsLeft`, `notifyProblems`, and the `notifications` channel block (CLI hosts only; see "Notification Channels").
 
 The popup normalizes snapshots before rendering and normalizes patches before saving, so older stored settings get current defaults before they drive UI toggles.
 
@@ -2543,7 +2679,8 @@ other channels. `preferredStreamLanguages` breaks ties, then viewer count. Per-p
 provider and idle Watchlist candidates, stop a watch already on one, and keep
 watch streaks off them. The streak job reloads settings after fetching the list
 so a channel blocked during discovery receives no watch event. `isChannelBlocked` in `@lurkloot/shared/blockedChannels`
-is the one check; only a watch the user starts ignores it. The per-platform
+is the one check, by any name the channel has (`ChannelCandidate.aliases`), so a
+caller that has the channel passes it whole; only a watch the user starts ignores it. The per-platform
 `unlinkedCampaigns` (`skip` only), `rewardFilter`, and `blockedCategories`
 narrow eligibility before ranking.
 
@@ -2829,8 +2966,8 @@ which set their headers directly:
 - Progress refresh re-reads `Inventory`; while watching, it also queries `DropCurrentSessionContext` to update the current reward's watched minutes.
 - Reward order: Twitch sends a campaign's `timeBasedDrops` in no fixed order, but the popup's reward list, its "Next reward" and the scheduler's watch target (`activeReward`) all read `campaign.rewards` in order. The Twitch parser uses `orderRewardsByRequirement` in `shared/src/rewards.ts` on parse and after merging progress into cached details. Applying or removing a subscription mark runs the same ordering when it changes a reward’s watch requirement. The order is watch tiers by the minute of watching at which each can be claimed (its own minutes after its preconditions'), then subscription and action tiers by `requiredSubs`. Ties keep Twitch's order. Circular prerequisites sort after reachable watch tiers and keep their order across refreshes. `parsers.test.ts` ("Twitch reward order") enforces it.
 - Candidate discovery prefers campaign allowed-channel data. If none exists, it queries `GameDirectory` with the DropsEnabled tag and sorts by viewer count. An allow list Twitch reports with `allow.isEnabled: false` counts as none.
-- Twitch opts into groups of three independent candidate listings per discovery lane. While the startup tick is looking for an early watch, it requests one listing at a time. Once the tick accepts a partial scan, discovery can group the remaining listings even if the watch expires before commit. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. A failed group stops the scan, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
-- Twitch keeps up to 8,192 successful StreamInfo observations per discovery state for allow-listed channels (30 seconds live, up to 150 seconds offline). The first offline observation expires after 30, 90 or 150 seconds by channel ID. Further offline readings last 150 seconds so the three groups stay apart on a one-minute cadence. Each campaign recomputes category and eligibility. Playback notices invalidate that channel and fence outstanding writes. Identity changes replace the cache. Explicit checks and active broadcast observations bypass it.
+- Twitch opts into groups of three independent candidate listings per discovery lane. While the startup tick is looking for an early watch, it requests one listing at a time. Once the tick accepts a partial scan, discovery can group the remaining listings even if the watch expires before commit. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. Most of those listings come from `prepareCampaignChannels` ("Discovery work"), which reads two batches at a time, first the directories and then the streams. A failed group stops the scan, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
+- Twitch keeps up to 8,192 successful stream observations per discovery state for allow-listed channels (30 seconds live, up to 150 seconds offline). A login Twitch answers with a null user (deleted or renamed) is kept until the next refresh starts, so campaigns that share it ask once, on a slow connection too, and the next refresh notices if it is back. The first offline observation expires after 30, 90 or 150 seconds by channel ID. Further offline readings last 150 seconds so the three groups stay apart on a one-minute cadence. Each campaign recomputes category and eligibility. Playback notices invalidate that channel and fence outstanding writes. Identity changes replace the cache. Explicit checks and active broadcast observations bypass it.
 - Followed channels come from an inline `FollowedLiveChannels` query (`currentUser.followedLiveUsers`), cached for 5 minutes in `TwitchDiscoveryState` (injected, so the cache survives the extension reconstructing `TwitchAdapter` every tick). A tick never blocks on this: a cached value, even a stale one, is returned immediately and refreshed in the background; only the very first lookup ever (nothing cached yet) awaits the request. A signed-out session or a failed lookup answers with an empty list, and selection falls back to viewer count.
 - Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If a single `StreamInfo` check fails, validation falls back to parsing channel page HTML; a refused batch does not (see [Discovery work](#discovery-work)).
 - Special Events (`509663`) and IRL (`509672`) campaigns with an allow list skip the category match (#784): their participating channels stream their own category. The watch still reports the category the channel is actually streaming. Without an allow list, the streamed category must match as usual.
@@ -2853,7 +2990,8 @@ which set their headers directly:
   - Categories: a campaign with `categories` matches a stream in any of them. It is blocked only when every one of them is blocked. The scheduler and the discovery lane pass `campaignForWatching` (the allowed categories only) to every channel lookup and check. The per-channel `AvailableDrops` confirmation is skipped, because a sitewide campaign is never listed there.
   - Claims and lanes: a reward group is claimed with `dropInstanceID = user#campaign#group`, and success follows the drops tray's statuses. Groups on a track's lanes earn only on the equipped lane (`trackSelections`). The popup's lane picker sends `selectRewardLane`, which calls `setTrackSelection`. The background answers `{ selected }` as soon as the platform has, then ticks only that platform in the background with `manual_tick`, which forces its re-selection and bypasses backoff; the refresh starts only after the lane changed. The popup shows the pick from the click until the campaign reports the lane equipped (or, once taken, for at most two minutes), and on `selected: false` or a failed request goes back to the equipped lane and says the pick failed. Like Twitch's own Swap list, the picker offers only lanes with a group the drops tray reports `IN_PROGRESS`, and a campaign with none waits on nothing. An account with no badge to evolve gets no progress on any evolution group, so it is offered no lane. Lane ids are opaque and nothing names the badge a lane evolves, so the picker also says a line needs that badge.
 - Channel points claiming uses live Hermes `claim-available` when the advanced setting is on; `ChannelPointsContext` remains the alarm fallback.
-- Every CLI Twitch sign-in attempts Hermes (#1084, #1101) with its effective Client-ID and OAuth token through the shared Origin-only socket factory. Each CLI adapter carries an opaque in-memory credential revision, stable across builds for the same login. The observer slot revokes old callbacks and drains the previous socket before replacing it on a revision change. The push controller suspends itself after three consecutive upgrade, authentication or points-topic failures and retries after 5, 10, 20 and then every 30 minutes; a confirmed points subscription clears the suspension. The channel-points service owns the diagnostic: debug level by default, and one warning per observer when an active push-claim setting differs from its default. The one-minute claim job takes over while push claiming is inactive, and watch streaks go on without payouts. This signal never writes auth health, and the extension uses its existing retry policy. `runHermes.test.ts` exercises credential reload, three hours of timed refusals, diagnostic levels, claim polling, and payouts after recovery. Live acceptance per sign-in is unverified: while watching a Twitch channel, the debug line `Twitch channel-points push subscribed to community-points-user-v1.<id>` confirms it.
+- Every CLI Twitch sign-in attempts Hermes (#1084, #1101) with its effective Client-ID and OAuth token through the shared Origin-only socket factory. Each CLI adapter carries an opaque in-memory credential revision, stable across builds for the same login. The observer slot revokes old callbacks and drains the previous socket before replacing it on a revision change. The push controller suspends itself after three consecutive upgrade, authentication or points-topic failures and retries after 5, 10, 20 and then every 30 minutes; a confirmed points subscription clears the suspension. The channel-points service owns the diagnostic: debug level by default, and one warning per observer when an active push-claim setting differs from its default. The one-minute claim job takes over while push claiming is inactive, and watch streaks go on without payouts. This signal never writes auth health, and the extension has no suspension: it retries after 1, 2, 4 and then up to every 30 seconds. `runHermes.test.ts` exercises credential reload, three hours of timed refusals, diagnostic levels, claim polling, and payouts after recovery. Live acceptance per sign-in is unverified: while watching a Twitch channel, the debug line `Twitch channel-points push subscribed to community-points-user-v1.<id>` confirms it.
+- A confirmed Hermes subscription does not reset that backoff by itself. As for Twitch chat and Kick realtime, the connection must hold for 60 seconds (`STABLE_CONNECTION_MS` in `core/webSocket.ts`); without this, one that is confirmed and then dropped reconnects every second or two for as long as that lasts. Here the time the connection held also counts towards the wait, down to one second. So repeated short connections open at most about two sockets a minute, while one that a proxy cuts every 45 seconds is still back a second later. A connection whose points subscription was confirmed never counts towards the CLI's suspension, however short it was, because it delivers events while it is up. While the points topic is wanted, a confirmed playback or raid topic alone does not exempt it.
 - The points topic is followed while live-event claiming is on or any watch streak is kept. `claimsSubscribed` is true only when a claim owner's topic is confirmed, so a streak-only subscription never suppresses claim polling. Its events also carry the account's balance on the channel, which goes to the balance service (see "Channel Points Balances"); a balance alone never follows the topic.
 - The same Hermes connection follows the watched channel's `video-playback-by-id.<channelId>` topic while LurkLoot watches a Twitch channel, whether or not live-event claiming is on (#759). Only `stream-down` and `stream-up` are read. A `stream-down` schedules a Twitch tick 60 s later, because Twitch's stream query still reports a just-ended stream as live for several seconds. Its offline check then carries `offlineConfirmed`, and the watch ends without waiting for `offlineRetryLimit`. A `stream-up` cancels both the scheduled tick and the confirmation.
 - With `joinRaids` on (off by default, #1457), the same connection follows the watched channel's `raid.<channelId>` topic. That makes at most four topics: the account's channel points and the watched channel's playback, raid and extension topics. With the setting off, nothing is subscribed and no request is sent. A settings save adds or drops the topic on the open connection.
@@ -2866,7 +3004,7 @@ which set their headers directly:
   - The watch: joining never moves it. When the source goes offline, the playback topic and the offline checks end the watch as usual. In tab mode Twitch's own page may follow the raid by itself. LurkLoot reads the managed tab's address only on a tick, and a tick that still watches the source sends the same tab back to it (`openPinnedMutedTabWithBrowser`).
   - Unverified: whether Twitch pays the bonus to a viewer without a player on the raided channel, whether Hermes accepts the topic, the payload, the query hash, and the shape of a `JoinRaid` refusal.
 - While a Twitch Extension provider with `broadcastRefreshEvents` is the tabless watch source (NoPixelV), the same connection follows that extension's `channel-ext-v1.<channelId>-<extensionId>-broadcast` topic (#757). It subscribes as an `extension` subscription carrying the provider session's JWT (`supplementalSources.broadcastToken`), because Hermes refuses the topic as plain `pubsub`. Only message event names are read. One of the provider's refresh events (`cards.giveaway.started`, `cards.giveaway.ended`) calls the host's `supplementalSources.refreshNow`, which refreshes the provider's live session on that channel at once. A refused broadcast topic, like a refused playback topic, leaves the connection and the claims topic up.
-- Tabless watching requests Twitch HLS playlist and media-segment headers while the selected stream is live. The watch alarm records health once a minute. Between those checks the watcher polls every 10 seconds with the broadcast and viewer the last check resolved, so the polls add no `StreamInfo` lookups. A failed `PlaybackAccessToken` request is retried after a minute, doubling up to ten minutes while it keeps failing, so neither the polls nor an integrity rejection can loop. Once a minute the watcher also sends a `minute-watched` event through GraphQL `sendSpadeEvents`, as twitch.tv does. That event earns passive channel points, but it does not credit drops; only the segment requests do (`docs/spikes/twitch-watch-crediting.md`). The July 2026 profile and the Spade or GraphQL heartbeat remain selectable and send only their own minute-watched beacon.
+- Tabless watching requests Twitch HLS playlist and media-segment headers while the selected stream is live. The watch alarm records health once a minute. Between those checks the watcher polls every 10 seconds with the broadcast and viewer the last check resolved, so the polls add no `StreamInfo` lookups. A new watch gets one early poll with a lookup of its own (`prime`), so it requests segments within seconds instead of after its first health check; the 10-second polls then reuse that lookup. A failed early poll is not repeated: it leaves no token retry behind, never forces an integrity refresh, and the first health check starts clean. A failed `PlaybackAccessToken` request is retried after a minute, doubling up to ten minutes while it keeps failing, so neither the polls nor an integrity rejection can loop. Once a minute the watcher also sends a `minute-watched` event through GraphQL `sendSpadeEvents`, as twitch.tv does. That event earns passive channel points, but it does not credit drops; only the segment requests do (`docs/spikes/twitch-watch-crediting.md`). The July 2026 profile and the Spade or GraphQL heartbeat remain selectable and send only their own minute-watched beacon.
 - The video CDN (`https://*.ttvnw.net/*`) is a required host permission, granted at install like Twitch and Kick, so turning Twitch on never prompts for it.
 - Further platform hosts outside `*.twitch.tv` / `*.kick.com` are also required at install: Twitch's static CDN (`https://*.jtvnw.net/*`), Twitch CDN (`https://*.twitchcdn.net/*`, including Kasada for CLI credential export), Amazon IVS (`https://*.live-video.net/*`, Kick livestream playback and Twitch player device-config), and Twitch Extensions (`https://*.ext-twitch.tv/*`). They avoid a later privilege escalation when farming or UI paths need them.
 
@@ -2930,6 +3068,16 @@ The controller updates the live breaker after accounting commits and after the
 tick prunes expired evidence, so standalone probes in the same worker respect
 both transitions. When the breaker or pending tab cleanup blocks Kick's fallback,
 the adapter preserves the original service-worker failure for auth classification.
+A tab opened while the connection is down is not evidence of a loop (#1536). When the
+background request got no answer at all (`isKickRequestUnanswered`) and the new tab cannot
+be inspected, as with the browser's own error page, the owner closes it, reports
+`network_error` and holds that origin in `TabRegistry.unreachablePages`. The open still
+counts toward the shared breaker, but not as a rejection. While held, a request that got no
+answer opens no other tab, so an outage of any length opens one. `observeOriginAnswer`
+lifts the hold on the first background answer from that origin, an error status included.
+The hold is saved as `criticalHealth[platform].unreachablePage`, survives a worker restart
+and a dismissed prompt, and applies with the critical-failure prompt turned off. If the
+background request was answered and only the tab is uninspectable, the tab counts as rejected.
 The tab owner holds the acquisition entry while it closes a temporary or discarded
 context. Releasing a retained context frees the entry immediately.
 
@@ -3204,7 +3352,11 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
   back; a signed-out account does. `remindedAt` is committed before `notify`, so a restart can lose a
   reminder but not repeat it. The settings are read right before each one. It is a `code_expiring`
   notification under `notifyRewardEarned`, and says the reward, the game and the date. A code without
-  an expiry date gets none.
+  an expiry date gets none. A code the user wants no alert about (`wantsRewardAlert`) is passed over
+  without being marked and without using up the run's limit, so it is still reminded about if its game
+  is starred in time. Its game is matched by the categories of its campaign, copied onto the record
+  when the inventory is read (`withCampaignCategories`): the inventory gives no category ids, names no
+  game for a campaign that spans several, and the campaign may be gone by the reminder.
 - **Per account.** A list names its account. Another healthy account's first read replaces it, marks
   included, and while nobody or somebody else is signed in the popup shows none of it. While the
   sign-in cannot be checked (`unavailable`) the last list stays and takes marks, but no code is asked
@@ -3287,12 +3439,19 @@ engine, the popup and the CLI read the same answer.
 The CLI hosts (`run`, `serve` and its app, Docker, the desktop app) can send the alerts
 `notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` emit to notification channels besides
 the host's own notification port: Discord (a channel webhook), ntfy, Telegram (a bot) and a JSON
-webhook (#1450). There are no separate toggles: reward earned, a manual claim, a Kick challenge
-reward, a [reward code about to expire](#reward-codes-1454), no drops left and the problem alerts (see "Problem alerts") reach every configured channel
+webhook (#1450). There are no separate toggles per channel: reward earned, a manual claim, a Kick
+challenge reward, a [reward code about to expire](#reward-codes-1454), no drops left and the problem alerts (see "Problem alerts") reach every configured channel
 exactly when they reach the host's own notification port. The extensions
 declare no `notificationChannels` capability and pass no `notifications` port, show no channel
 settings, and their manifests and store listings are unchanged; a configured channel stored there
 is reported once as unsupported (`notifications.<id>`).
+
+`notifyRewardEarnedFavouritesOnly` (off by default) narrows every alert under `notifyRewardEarned`,
+on the host's own port and on the channels alike. `wantsRewardAlert` (`background/helpers.ts`)
+decides, and each place that raises such an alert asks it: an earned reward, a manual claim, a Kick
+challenge and a reward code's reminder. A favourite is what
+`favouriteCategoryIndex` ranks as one: a starred game that is not blocked, never a pin. A challenge
+has no game, so it is never one.
 
 A channel has two halves, a spec (config) and an adapter (sending), joined by its id:
 
@@ -3575,14 +3734,28 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   each, three at a time, stopped by a 429. Both answers carry the channel's profile picture at no
   extra cost: Twitch's `StreamInfo` asks for `profileImageURL(width: 70)`, the same size as the
   watch-streak avatars, and Kick's channel response names its owner's `user.profile_pic`. Only an
-  https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`.
+  https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`. Kick also says `notFound` when it
+  confirmed that no channel has the name, and gives the channel's page (`url`) when its address is not
+  the name in the Watchlist (`KickChannelAddresses`). Its `aliases` let the row show **Blocked** when
+  the blocked list has the channel under another name. Twitch says none of these.
 - **Job, never the tick** (`background/watchlistStatus.ts`): `lurkloot.watchlist-status` wakes every
   minute on every host. A platform is read when it is enabled, has Watchlist channels, and either its
-  5-minute stamp is due or a Watchlist channel has no entry yet (just added). Every channel gets an
-  entry on every attempt, answered or not, so a failing channel waits for the interval like the rest.
-  `nextWatchlistStatusPoll` keeps an unanswered channel's last answer while it is under 10 minutes
-  old and then drops it, so the row shows no badge rather than a stale one, and prunes channels no
-  longer in the Watchlist. The picture is kept apart from the answer, on the entry: it never goes
+  5-minute stamp is due or a Watchlist channel has no entry yet. A due read asks about every channel;
+  between them only the channels without an entry are asked about, and the stamp stays where it was,
+  so adding a channel neither repeats nor postpones the read of the rest. Every channel asked about
+  gets an entry on every attempt, answered or not, so a failing channel waits for the interval like
+  the rest.
+- **At once after a save**: a settings commit that adds a channel to an enabled platform's Watchlist,
+  or turns on a platform that has one, starts the same read from the service's own commit hook, for
+  that platform only. The save and the other hooks never wait for it (`trackBackgroundWork`), and a
+  failure is only a debug diagnostic. There is still one read per platform at a time: a commit that
+  finds one out marks the platform (`readAgain`), and one more read follows for every channel still
+  without an entry. Only a commit marks it, so an answer that cannot be stored never starts a loop.
+  An import is one commit, so it costs one read. The job's fire covers what the hook could not, such
+  as a service worker stopped in between.
+- **Storing a read**: `nextWatchlistStatusPoll` keeps an unanswered channel's last answer while it
+  is under 10 minutes old and then drops it, so the row shows no badge rather than a stale one, and
+  prunes channels no longer in the Watchlist. The picture is kept apart from the answer, on the entry: it never goes
   stale, so it stays until a newer answer brings another or the channel leaves the Watchlist. The age limit and its check live in `@lurkloot/shared/watchlistStatus`.
   Like account progress, it holds no lock while reading, commits under the platform lock, and a
   failure is only a debug diagnostic. Every abort (shutdown, host reset) moves an abort
@@ -3592,9 +3765,13 @@ The Watchlist shows a live badge on every live channel, not only the one being w
 - **Popup**: `streamerItemFromFallback` (`packages/ui/src/viewModels.ts`) prefers the watched session's
   own numbers for the channel being watched, and otherwise the stored answer while
   `freshWatchlistStatus` still accepts it, so a platform turned off does not leave its last answers
-  up as live. An unchanged snapshot keeps its identity and does not re-render the popup, so
-  `useWatchlistStatusNow` (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
-  live answer expires (`nextWatchlistStatusExpiry`). The row's avatar is the entry's picture whatever
+  up as live. A channel without an entry, which nobody has asked about, reads **Checking** rather
+  than **Offline**, or nothing while its platform is off. An unchanged snapshot keeps its identity
+  and does not re-render the popup, so `useWatchlistStatusNow`
+  (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest answer with a badge expires
+  (`nextWatchlistStatusExpiry`). A fresh `notFound` answer shows **Not found**, expires the same way,
+  and leaves the row's name without a link; otherwise the name links to the answer's `url`, or to the
+  page its name gives. The row's avatar is the entry's picture whatever
   the answer's age, then the watched channel's own `profileImageUrl`, then the initials; the popup
   checks it is https again. A Streaks row the platform's streak list sent no picture for, such as a
   Watchlist channel without a streak, takes the entry's picture too (`withWatchlistPictures`).
@@ -4228,9 +4405,25 @@ its new account, and so do `tickNow` and a save of shared
 settings alone, which no single account owns. An id is never given to another account, so a first
 sign-in, which keeps the id of the signed-out stand-in, changes nothing here.
 
-The popup asks for a snapshot every five seconds, and for the activity while that is open. Over a slow
-link the requests would pile up, each making the next one slower. So on a host whose reads always end
-(`PopupAdapter.readsAlwaysEnd`, the app alone), a tick asks nothing while the last request of its kind
+The popup asks for a snapshot every five seconds, and for the activity while that is open. The app reads
+its list of accounts as often. All of these polls run through `pollWhileVisible`
+(`packages/ui/src/pollWhileVisible.ts`). While nobody can see the page they ask for nothing: the desktop
+app's window waits in the tray for days, and a web view need not slow its timers there. A page shown again
+after a turn was left out asks at once, so what was on screen when it was hidden stays only until that
+answer comes. Two turns are never closer than five seconds, however often the page is hidden and shown.
+Nothing else may depend on a poll of a hidden page: alerts, the tray and farming belong to the host. What
+a page loads when it opens it loads hidden too, because Chromium's toolbar popup opens as hidden for a
+moment and the desktop app can start in the tray. The app's reads of a waiting sign-in
+(`useDeviceLogin.ts`) go on while it is hidden, as the user approves that somewhere else.
+`packages/extension/tests/popupHiddenPolls.test.tsx` and `packages/app-ui/tests/hiddenPage.test.tsx` hide
+every view for an hour and fail on any request, so a new poll has to go through `pollWhileVisible` too.
+
+Whether a page is hidden is up to the system (`document.visibilityState`). Hiding the desktop window hides
+the page on Linux and macOS. On Windows, wry leaves the web view's `IsVisible` on when the window is hidden,
+so the page may count as visible in the tray and then polls as before.
+
+Over a slow link the requests would pile up, each making the next one slower. So on a host whose reads
+always end (`PopupAdapter.readsAlwaysEnd`, the app alone), a tick asks nothing while the last request of its kind
 is awaited (`createPollGuard` in `packages/ui/src/pollGuard.ts`). Only the tick waits: another account,
 a change or a view just opened asks at once. The extension makes no such promise, so there every tick
 asks, and one lost answer costs one poll. `packages/extension/tests/popupPollGuard.test.tsx` guards
@@ -4329,8 +4522,19 @@ listed: an extensionless path that names no file gets `index.html` (the SPA fall
 file is a 404. The app's files need no bearer token, because the page has to load before it can
 ask for one, but they keep the loopback Host check against DNS rebinding. `/v1` stays the API's,
 so an unknown endpoint is still a JSON 404. A CLI built without the bundle serves the control plane
-alone. `packages/cli/tests/serveApp.test.ts` covers the fallback, the traversal refusals and the
-token split.
+alone. `packages/cli/tests/serveApp.test.ts` covers the fallback, the traversal refusals, the
+token split and the compressed copies below.
+
+Its text files (scripts, styles, SVG) are compressed by the build, never per request.
+`scripts/copyAppUi.mjs`, which fills `dist/app`, writes a `.br` (brotli) and a `.gz` beside each one
+of 1 KB or more. The Docker image, the standalone executable's `app/` and the desktop sidecar all
+come from that folder, so all of them carry the copies, about 2 MB in total. `acceptedCodings` reads `Accept-Encoding`, and serve streams the copy the client
+prefers from disk with the original's type, caching and security headers, `Content-Encoding` and
+that copy's `Content-Length`. The original goes out when the client takes neither, or a copy is
+missing. Every text answer carries `Vary: Accept-Encoding`. A request for a `.br` or `.gz` path is a
+404: the copies are a way to send a file, not files of their own. Both formats earn their place.
+Chromium and Firefox offer brotli over https (a reverse proxy, Tailscale Serve) and on localhost,
+but only gzip over plain http on a LAN.
 
 ### Onboarding tour
 
@@ -4392,7 +4596,11 @@ Every activity event therefore also emits a diagnostic mirror. `packages/core/sr
 
 Each host keeps activity in a bounded store it owns and answers the popup's `getActivity`, `getActivitySessions` and `clearActivity` from it. What a history is lives once, in `packages/shared/src/activityHistory.ts`: the retention (30 days of activity, 7 of diagnostics), the per-category record budget, the stored record format, `foldActivityBatch` (the session fold, including ending a session left open when the platform starts its next one), page selection and its cursor, the message handler and the reporter that filters a batch. The backends only map that onto their storage: IndexedDB in the extension (`packages/extension/src/core/activityStorage.ts`), one JSON file in the CLI. Core never owns the history (`coreBoundary.test.ts`). Normal activity is always retained. The extension stores diagnostics and their mirrors in IndexedDB when diagnostic logging is enabled. The CLI retains diagnostic rows in a separate ring for export. Each category has its own record budget, so mirrors never evict activity history. Activity store failures are isolated from farming state mutations.
 
+The Diagnostics list can have to read the whole history, which on the extension is up to a day of rows, tens of thousands of them: a search for a word that few rows have, and also the plain list of a platform that few rows belong to. So the popup asks for it in slices (`packages/ui/src/diagnosticReader.ts`, the only reader of that list): `getActivity` with a `scanLimit` reads that many records at most and answers `partial` with a cursor at the last one it read, and the popup sends the next request from there until the page is full or the history ends. A platform with many rows fills its page with the first request. Nothing about the list is kept in the background. A page that nobody waits for any more (another word, view or platform, a closed popup) therefore ends with the slice it is at, and one whose worker was stopped goes on from the last slice. A search is asked for once typing pauses. The popup shows rows as they come, and says that it searches or loads until the page is complete, so “no match” and “no diagnostics” always mean that the whole history was read. After that a poll reads one slice from the top: rows are only ever added there, apart from those a long check stores late. It reads further when the slice does not reach back to ten minutes before the last poll, as after a while in a frozen tab, and when a check stored more than a page of rows: then it reads on to a row it has, or to as many rows as an open list keeps. So no row is missed in between, and “Load more” goes on below the list instead of through it. “Load more” reads in slices too. A host with a short history may ignore `scanLimit` and answer with the whole page, as the CLI does. The Activity category has at most 2,000 records and a day's more, so its list still reads them all.
+
 The popup shows one category at a time. The activity/diagnostics switch selects a view rather than interleaving both, since the mirror means a merged list would state everything twice.
+
+An open Diagnostics list is bounded, because diagnostics arrive by the thousand an hour and every shown row stays in the page. `applyActivityPage` (`packages/ui/src/activity.logic.ts`) keeps the newest 2,000 rows that polls brought and drops the oldest above that. "Load more" holds every row then on the list, so what the user loaded never leaves; only rows polled after it count towards the limit. The list is held the same way when a row about to leave is within a screen of the visible part or in a text selection (`diagnosticRowsInUse` in `activity.tsx`), so a reader never sees one go. Where rows are missing above held ones, an English line in the list says so, and "Copy loaded" copies it. Dropped rows stay in the history. The stream's cursor always sits above every row the list lacks, so "Load more" reads them back, which is why the list sorts with the history's own `compareActivityRecords` and makes its cursor with the history's codec. The Activity timeline has no limit.
 
 The CLI's output is already English, so it logs mirrored diagnostics at `debug` — their ids and reason codes stay available under `--log debug` without repeating each activity line at its own level. It formats each activity variant directly, passes diagnostic messages through, and routes each batch in its original order through the existing `--log`-filtered stderr logger. Log retention belongs to Docker, systemd, Loki, or another external collector; `state.json` never contains event data, and legacy event fields disappear after the state is loaded and saved.
 
@@ -4473,6 +4681,8 @@ A new reward type or Twitch Extension provider emits `reward_obtained` with a ne
 
 The extension's activity database (version 3) adds a `sessions` store. `append` folds every stamped event into its session summary with the pure `foldSessionEvent` reducer inside the same readwrite transaction that stores the rows, so concurrent batches each fold onto the latest record. Summaries keep tallies and per-kind reward counters, so a collapsed past session shows correct totals before its rows are paged in. Sessions ended more than 30 days ago are pruned with the rest of the activity; an open session never is. The popup reads them with `getActivitySessions` and groups rows by local day, then by `sessionId`: each day lists its sessions (under the day they started), an "Outside a session" block for rows stamped `null`, and the rows stored before sessions existed, all drawn through the same reward rows. Kick reports no card name, so the Kick adapter reads one from the card art's file name (`<Name>_<Rarity>_card_<hash>`) when it matches exactly; art stored under a bare UUID gets the rarity title instead. Tab open and close (`page_context_*`) activity is stored only as its diagnostic mirror (`isActivityTimelineEvent`).
 
+Once a day, the first `append` that finds the prune due waits for it. An account can hold 260,000 diagnostic rows by then, and farming waits for the append, so the prune deletes by key range: it reads the ids of the rows that stay (at most the record budget per category, plus every row of a category this version does not know) and deletes the gaps between them, in one readwrite transaction on the event store. An append is therefore stored before the prune reads or after it commits, never in a gap that is being deleted, and a prune that fails or is cut off when the browser stops the worker leaves every row in place. The attempt is recorded in the `meta` store first, so the next try waits an hour instead of starting with every append or every worker start (`activityStoragePrune.test.ts`).
+
 Kick fetch diagnostics keep individual initial-route, fallback, recovery, and
 lifecycle-update-failure evidence. Unchanged successes use fixed counters for
 `kick.com`, `web.kick.com`, `websockets.kick.com`, and one unknown-host bucket,
@@ -4540,9 +4750,16 @@ restart, refusal across hours of ticks, socket admission and shutdown.
 
 NoPixelV uses its normal REST watchtime/giveaway protocol. Fortnite uses its normal socket handshake, versioned state reads and sprite capture commands; authoritative participant increments confirm captures, and actual server reward state determines completion. Optional takeovers require separate opt-in, server eligibility and ownership confirmation. Alienware Arena (#1075) sends the Arena Rewards Tracker's one request, a `GET /twitch/extensions/track` a minute with the extension JWT and channel id in headers and no cookies, and reports the `state` it answers. See [provider details and live acceptance](twitch-extensions/foundation.md).
 
-**Discovery beyond categories.** A provider is found through up to three sources, each declared in its registry entry: `discoveryCategoryIds` (Twitch categories, NoPixelV and Fortnite), `discoveryTeams` (live members of Twitch teams, through GQL) and `discoveryDirectoryUrl` (a public page of the provider's own, read through the host's injected `fetch` port, without cookies). Alienware Arena's streamers play every game, so it has no category: it reads the `alienwarehive` and `alienwarenexus` teams and Arena's `/twitch/live` page. From that page `twitchLoginsInText` takes only `twitch.tv/<login>` links, wherever they appear, and nothing about the layout. Every login from a team or the page goes through one Twitch check (`ExtensionLoginCandidates`): the channel must be live and have the provider's extension installed and active. So a changed page can only find fewer channels, never a wrong one, and the site's own nav link to its offline channel drops out. Each source fails on its own; discovery fails only when every source failed. The page may redirect to a regional host (`www.` to `eu.`), which is followed only within the provider's own site, and the backend grant (`https://*.alienwarearena.com/*`) covers it. Team members are tried first, since Arena's teams are its 2x streamers. `alienwareDiscovery.test.ts` covers this.
+**Discovery beyond categories.** A provider is found through up to three sources, each declared in its registry entry: `discoveryCategoryIds` (Twitch categories, NoPixelV and Fortnite), `discoveryTeams` (live members of Twitch teams, through GQL) and `discoveryDirectoryUrl` (a public page of the provider's own, read through the host's injected `fetch` port, without cookies). Alienware Arena's streamers play every game, so it has no category: it reads the `alienwarehive` and `alienwarenexus` teams and Arena's `/twitch/live` page. From that page `twitchLoginsInText` takes only `twitch.tv/<login>` links, wherever they appear, and nothing about the layout. Every login from a team or the page goes through one Twitch check (`ExtensionLoginCandidates`): the channel must be live and have the provider's extension installed and active. So a changed page can only find fewer channels, never a wrong one, and the site's own nav link to its offline channel drops out. Each source fails on its own; discovery fails only when every source failed (see "When a provider is down"). The page may redirect to a regional host (`www.` to `eu.`), which is followed only within the provider's own site, and the backend grant (`https://*.alienwarearena.com/*`) covers it. Team members are tried first, since Arena's teams are its 2x streamers. `alienwareDiscovery.test.ts` covers this.
 
 **Daily caps.** A provider with `dailyCompletion` (Alienware Arena) resets its cap once a day. When the lane watches it go from farming to complete, the completion holds until the next UTC midnight (at least half an hour), instead of reprobing every half hour all day. Arena does not say when its day resets, so a cap seen at first look, after midnight or after a restart, keeps the usual half-hour reprobe: a later reset costs at most half an hour rather than a day. `alienwareHost.test.ts` covers this.
+
+**When a provider is down.** Two rules keep a failing provider from holding the tick or the watch. `twitchExtensionOutage.test.ts` covers both.
+
+- *Channel lookups end.* The tick waits for a provider's lookup, so every request in it has a time limit. The Twitch queries (`host/transport.ts`) and the provider's own page (`discovery.ts`) each get the 15 seconds of `withHeartbeatTimeout`, body included; the drivers' own requests get 20 seconds and never run inside a tick. A failed lookup waits five minutes like a finished one, and the next provider or source gets its turn in the same tick. Only a channel that is earning at that moment is kept, since it needs no list. A page that keeps failing is left alone for 5 and then 10 minutes while Twitch's lists are still read every time. Ten minutes is a trade: a page that hangs all day makes about five ticks an hour 15 seconds longer, and a longer pause would hide the channels only the page lists for that much longer after it recovers. While nothing else uses the watch there is nothing to protect, so the page is asked at every lookup.
+- *A provider that fails everywhere rests.* A report of `error` or `unavailable` cools the channel for five minutes. That alone does not free the watch: with enough live channels the lane would walk round them for ever. `host/providerRest.ts` remembers which channels failed for the service's own reasons (`transport-error`, `provider-error`, `auth-required`, `compatibility-error`) since the provider last worked. Channels that have not failed are tried first, then the one that failed longest ago. When every live channel has failed, at least three of them, the provider rests for five minutes and the watch goes to the sources below it. After a rest two channels are probed: the best guess, and the one that failed longest ago, so every channel gets its turn. The best guess is the channel that last worked or, when that one is offline, any that did not already fail while the service worked. If both fail it rests again, for ten minutes, and so on until the service is back. A failed probe asks for the next tick at once (`requestTick`, at most twice per rest), because the next poll can be an hour away. So a recovered provider is noticed at most about ten minutes later than without rests, however long the outage was. It can take a few rests only when Lurkloot started during the outage, so nothing is known about the channels, and many of them are broken in their own right. A channel that has not failed is tried even during a rest, so a provider with one working channel never rests, however many of its channels are broken. While nothing uses the watch, a rest would leave it to nobody: the lane then goes on trying the channels in turn, and leaves every other tick to the sources below, so a recovery is noticed as fast as without rests. A farming or complete report, or an answer about the channel that only a working service gives (`channel-ineligible`, `channel-not-connected`, `phase-closed`), clears all of it. `not-installed` and `identity-required` say nothing about the service and do not count.
+
+During a rest the provider runs only on a channel the lane chose for it, its popup status stays "Temporarily unavailable", and a diagnostic marks the start and the end. The rest is kept in memory only: an outage is a guess about now, unlike a reached cap, which is a fact about the account. A restart therefore costs one round of the live channels and never holds back a provider that recovered meanwhile. Switching the provider off, and a change of account or sign-in client, clear it. Ordinary invalidations do not.
 
 ## Store listing tooling
 
@@ -4587,6 +4804,11 @@ change runtime state or normal popup layout. The opening story shows the whole p
 actual size; the others crop it with scoped camera styles or use editorial artwork.
 Localized headings fit after bundled fonts load; the screenshot generator waits for that fit,
 and rejects overflowing copy, clipped subjects or an out-of-canvas focus region.
+
+`storeArtwork.tsx` imports that stylesheet itself, so it loads with the lazy artwork chunk and
+before the artwork is drawn. Keep it out of the shared `styles.css`: its `:has()` rules match
+nothing in an ordinary popup, but while they shipped there Chromium restyled the whole popup each
+time a node was added or removed. `popupStoreArtworkSplit.test.ts` guards that.
 
 ## Firefox Add-ons sources
 

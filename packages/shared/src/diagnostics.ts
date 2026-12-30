@@ -20,7 +20,8 @@ const SENSITIVE_TEXT =
   /\b(?:authorization|(?:set[-_ ]?)?cookie|kp[_-]uidz[-_]ssn|client[-_ ]integrity)\b|\b(?:(?:bearer|oauth|auth-token)\s+\S+|pass\s+oauth:\s*\S+|(?:[\w-]*(?:token|cookie)|password|secret)["']?\s*[:=])|\bv4\.local\.[\w-]+|\b[a-z][a-z\d+.-]*:\/\/[^\s"'<>]*(?:[@?#][^\s"'<>]*)/i;
 const JWT = /\beyJ[\w-]+\.[\w-]+\.[\w-]+\b/;
 const REDACTED = "[redacted]";
-const MESSAGE_LIMIT = 1024;
+// The CLI and every export cut a longer message.
+export const DIAGNOSTIC_MESSAGE_LIMIT = 1024;
 
 function safeText(value: string, secrets: DiagnosticSecrets): string {
   if (
@@ -37,7 +38,7 @@ function safeText(value: string, secrets: DiagnosticSecrets): string {
 }
 
 export function redactDiagnosticText(value: string, secrets: DiagnosticSecrets = []): string {
-  return safeText(value, secrets).slice(0, MESSAGE_LIMIT);
+  return safeText(value, secrets).slice(0, DIAGNOSTIC_MESSAGE_LIMIT);
 }
 
 // Project before sharing or persisting. Diagnostic data and other arbitrary

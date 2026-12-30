@@ -41,6 +41,7 @@ describe("setting scopes", () => {
         "notifyNoDropsLeft",
         "notifyProblems",
         "notifyRewardEarned",
+        "notifyRewardEarnedFavouritesOnly",
         "offlineRetryLimit",
         "pollIntervalMinutes",
         "postClaimHandoff",

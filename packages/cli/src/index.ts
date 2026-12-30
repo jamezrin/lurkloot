@@ -77,6 +77,8 @@ import { createIdentifyUser, describeSignIn, type SignInTarget } from "./auth/si
 import { twitchBrowserLogin } from "./auth/twitchBrowserLogin";
 import { twitchDeviceLogin } from "./auth/twitchDeviceFlow";
 import { kickDeviceLogin } from "./auth/kickDeviceFlow";
+import { endProcessWhenDone } from "./endProcess";
+import { androidHttp } from "./transport/kick";
 import { createLogger, tolerateClosedReader, type Logger } from "./logger";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -202,6 +204,13 @@ function failingPlainly(
 
 const accountOption = (describe: string) =>
   ({ account: { type: "string", describe } }) satisfies Record<string, Options>;
+
+// A long option takes a lone "-" as its value only with `requiresArg`. Without
+// it, yargs-parser leaves the "-" as an argument of its own, which strict() refuses.
+const outOption = (describe: string) =>
+  ({
+    out: { type: "string", default: "-", requiresArg: true, describe },
+  }) satisfies Record<string, Options>;
 
 // The account --account names, or undefined without it. Throws when there is no
 // such account, or when it is not one of `platform`: before the command starts
@@ -332,16 +341,10 @@ const configCommand: CommandModule = {
         command: "export",
         describe: 'Print the current settings as a portable file ("-" or --out - = stdout)',
         builder: (yy) =>
-          yy
-            .option("out", {
-              type: "string",
-              default: "-",
-              describe: 'Output file, or "-" for stdout',
-            })
-            .option("account", {
-              type: "string",
-              describe: "Export this account's own settings only",
-            }),
+          yy.options(outOption('Output file, or "-" for stdout')).option("account", {
+            type: "string",
+            describe: "Export this account's own settings only",
+          }),
         handler: failingPlainly(async (argv) => {
           const logger = loggerOf(argv);
           const config = configOf(argv, logger);
@@ -448,11 +451,7 @@ const diagnosticsCommand: CommandModule = {
         describe: "Generate a diagnostics report for a bug report",
         builder: (yy) =>
           yy
-            .option("out", {
-              type: "string",
-              default: "-",
-              describe: 'New output file, or "-" for stdout',
-            })
+            .options(outOption('New output file, or "-" for stdout'))
             .option("account", {
               type: "string",
               describe: "Report this account only (default: every account)",
@@ -591,6 +590,7 @@ const runCommand: CommandModule = {
         ...notificationDiagnosticSecrets(config.document, notificationEnv),
       ],
     });
+    endProcessWhenDone();
   },
 };
 
@@ -688,6 +688,9 @@ const serveCommand: CommandModule = {
       ...(argv.readyJson ? { readyOutput: process.stdout } : {}),
       ...(argv.exitWithStdin ? { exitWithInput: process.stdin } : {}),
     });
+    // In the Android app this process also reports why farming stopped, once Node
+    // has returned (EngineService.java).
+    if (!androidHttp) endProcessWhenDone();
   },
 };
 

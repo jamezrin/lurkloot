@@ -6,6 +6,7 @@ import type {
 } from "@lurkloot/shared/messages";
 import {
   PLATFORMS,
+  type DropCampaign,
   type EngineSettings,
   type Platform,
   type RewardCodeList,
@@ -25,12 +26,13 @@ import {
   rewardCodeKinds,
   rewardCodeReadInterval,
   rewardsToCheck,
+  withCampaignCategories,
   withRewardCodeRecord,
 } from "../core/rewardCodes";
 import type { RewardCodeSource } from "../platforms/adapter";
 import { REWARD_CODES_ALARM_NAME } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
-import { olderThan, signedInAccount } from "./helpers";
+import { olderThan, signedInAccount, wantsRewardAlert } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type { BackgroundJob } from "./jobs";
 import type { ControllerCalls } from "./types";
@@ -208,13 +210,17 @@ export function createRewardCodes<S extends EngineSettings>(
   ): Promise<void> {
     const list = state.rewardCodes?.[platform];
     if (!list || !mayRemind(state, platform, list)) return;
-    const due = list.records
-      .filter((record) => isRewardCodeReminderDue(record, Date.now()))
-      .slice(0, REMINDERS_PER_RUN);
-    for (const record of due) {
+    const due = list.records.filter((record) => isRewardCodeReminderDue(record, Date.now()));
+    let taken = 0;
+    while (taken < REMINDERS_PER_RUN && due.length > 0) {
       // As they are now: there is one reminder, so it follows the latest choice.
       const settings = await ports.storage.loadSettings();
-      if (!settings.notifyRewardEarned) break;
+      // The next one the user wants. The others are neither counted nor marked:
+      // they hold up none that is wanted, and stay due if the choice changes.
+      const index = due.findIndex((record) => wantsRewardAlert(settings, platform, record));
+      if (index === -1) break;
+      const record = due.splice(index, 1)[0]!;
+      taken += 1;
       const result = await withStateLock(
         () =>
           commitState(
@@ -238,7 +244,7 @@ export function createRewardCodes<S extends EngineSettings>(
       );
       if (result.status === "accepted") await notifyExpiring(platform, settings, record);
     }
-    if (due.length > 0) flushNotifications();
+    if (taken > 0) flushNotifications();
   }
 
   async function notifyExpiring(
@@ -281,7 +287,7 @@ export function createRewardCodes<S extends EngineSettings>(
     const history = (state.campaignHistory?.[platform] ?? []).flatMap((entry) =>
       (entry.accountId ?? accountId) === accountId ? [entry.campaign] : [],
     );
-    const kindOf = rewardCodeKinds([...history, ...campaigns]);
+    const known = [...history, ...campaigns];
     const fresh = freshCodeCampaigns(campaigns, stored?.records ?? [], now);
     if (stored && !olderThan(stored.checkedAt, rewardCodeReadInterval(stored, fresh.size > 0), now))
       return;
@@ -309,7 +315,7 @@ export function createRewardCodes<S extends EngineSettings>(
         platform,
         accountId,
         source,
-        kindOf,
+        known,
         fresh,
         freshOnly,
         signal,
@@ -335,7 +341,7 @@ export function createRewardCodes<S extends EngineSettings>(
     platform: Platform,
     accountId: string,
     source: RewardCodeSource,
-    kindOf: ReturnType<typeof rewardCodeKinds>,
+    campaigns: readonly DropCampaign[],
     fresh: ReadonlySet<string>,
     freshOnly: boolean,
     signal: AbortSignal,
@@ -343,14 +349,15 @@ export function createRewardCodes<S extends EngineSettings>(
     const listed = await request(platform, signal, (each) => source.list({ signal: each }));
     // Somebody else's rewards: the sign-in changed and the next auth check says so.
     if (!listed || (listed.accountId && listed.accountId !== accountId)) return false;
+    const rewards = withCampaignCategories(listed.rewards, campaigns);
     let known: RewardCodeList | undefined;
     await commitList(platform, accountId, signal, (list) => {
       if (!list) return undefined;
-      known = listAfterListing(list, listed.rewards, kindOf, Date.now());
+      known = listAfterListing(list, rewards, rewardCodeKinds(campaigns), Date.now());
       return known;
     });
     if (!known) return false;
-    for (const reward of rewardsToCheck(known, listed.rewards, fresh, freshOnly, Date.now())) {
+    for (const reward of rewardsToCheck(known, rewards, fresh, freshOnly, Date.now())) {
       const check = await request(platform, signal, (each) =>
         source.check(reward, { signal: each }),
       );

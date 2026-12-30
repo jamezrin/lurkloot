@@ -162,7 +162,7 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createAccountProgress(ports, { lifecycleSlice }, calls),
     ...createWatchPause(ports, { lifecycleSlice }, calls),
     ...createNotifications(ports, { lifecycleSlice }, calls),
-    ...createWatchlistStatus(ports, { lifecycleSlice }, calls),
+    ...createWatchlistStatus(ports, transaction, { lifecycleSlice }, calls),
     ...createChannelPointsBalances(ports, { lifecycleSlice }, calls),
     ...createWatchStreakLane(ports, { lifecycleSlice }, calls),
     ...createRewardCodes(ports, { lifecycleSlice }, calls),

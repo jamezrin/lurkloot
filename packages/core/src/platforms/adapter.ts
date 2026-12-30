@@ -1,6 +1,7 @@
 import type { ChannelPointsPushController } from "../core/channelPointsPush";
 import type { ChatPresenceClient } from "../core/chatPresence";
 import type {
+  CampaignCategory,
   CategorySelection,
   ChannelCandidate,
   ChannelIdentity,
@@ -37,11 +38,14 @@ export function watchlistStatusFromCheck(check: ChannelCheck): WatchlistChannelS
   if (!check.live)
     return {
       live: false,
+      ...(check.notFound ? { notFound: true as const } : {}),
+      ...(candidate.aliases ? { aliases: candidate.aliases } : {}),
       ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
       ...(imageUrl ? { imageUrl } : {}),
     };
   return {
     live: true,
+    ...(candidate.aliases ? { aliases: candidate.aliases } : {}),
     ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
     ...(candidate.categoryName ? { categoryName: candidate.categoryName } : {}),
     ...(candidate.viewerCount != null ? { viewerCount: candidate.viewerCount } : {}),
@@ -118,11 +122,32 @@ export interface ChannelCheckRequest {
   bestEffort?: true;
 }
 
+export interface ChannelCheckBatchOptions extends AdapterOperationOptions {
+  // Whether the user's settings rule a checked channel out. A check can learn a
+  // name of the channel that the request did not have, so a live match that is
+  // ruled out does not end the ordinary checks of its campaign.
+  ruledOut?: (channel: ChannelCandidate) => boolean;
+}
+
 export interface ChannelCheckBatch {
   // Request order. Best-effort checks may be omitted, as may ordinary campaign
-  // checks after an earlier ordinary candidate passed for that campaign.
+  // checks after an earlier ordinary candidate passed for that campaign and was
+  // not ruled out.
   checks: Array<ChannelCheck | undefined>;
   uniqueChannelChecks: number;
+}
+
+// What one discovery refresh read for several campaigns at once.
+export interface PreparedCampaignChannels {
+  // Live channels by the adapter's own key for a listing, without the campaign
+  // they are listed for. The adapter adds the listings it reads later.
+  readonly listings: Map<string, Promise<ChannelCandidate[]>>;
+  readonly batchRequests: number;
+}
+
+export interface CandidateListingOptions extends AdapterOperationOptions {
+  // From prepareCampaignChannels in the same refresh.
+  prepared?: PreparedCampaignChannels;
 }
 
 export interface CandidateSelectionOptions extends AdapterOperationOptions {
@@ -273,6 +298,8 @@ export interface CompletedReward {
   rewardId: string;
   rewardName: string;
   gameName?: string;
+  // Added by the engine from the stored campaign; a source leaves it out.
+  categories?: CampaignCategory[];
   // Where the platform says to redeem it. A reward with one likely has a code.
   redeemUrl?: string;
 }
@@ -326,9 +353,17 @@ export interface PlatformAdapter {
   ): Promise<DropCampaign[]>;
   // Independent directory reads allowed at once in a discovery pass. Defaults to one.
   readonly candidateLookupConcurrency?: 1 | 2 | 3;
+  // Reads together what these campaigns' lookups need, so campaigns that share
+  // a listing or a channel do not ask for it one by one. Only an optimisation:
+  // what it could not read is left for those lookups. It rejects only for an
+  // abort.
+  prepareCampaignChannels?(
+    campaigns: readonly DropCampaign[],
+    options?: AdapterOperationOptions,
+  ): Promise<PreparedCampaignChannels>;
   listCandidateChannels(
     campaign: DropCampaign,
-    options?: AdapterOperationOptions,
+    options?: CandidateListingOptions,
   ): Promise<ChannelCandidate[]>;
   // Snapshot entries are already scoped and validated per campaign.
   campaignScopedCandidates?: true;
@@ -365,7 +400,7 @@ export interface PlatformAdapter {
   // but must preserve campaign-specific decisions and drain all work on failure.
   checkChannels?(
     requests: ChannelCheckRequest[],
-    options?: AdapterOperationOptions,
+    options?: ChannelCheckBatchOptions,
   ): Promise<ChannelCheckBatch>;
   // False when the reward was not claimed. A refusal the adapter has already
   // explained to the user leaves `reward.claimGuidance` set, and the claim loop

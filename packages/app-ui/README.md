@@ -22,7 +22,8 @@ Every request goes to the same origin, under `/v1`
   it is about and joins the answers into one snapshot. A setting that each
   account has for itself goes to the account it was changed for, and a shared
   one is sent once. The snapshot is polled every five seconds, and more often
-  just after an action, as the popup does. Start and stop farming is the status
+  just after an action, as the popup does, and not at all while the page is
+  hidden. Start and stop farming is the status
   strip's switch (`setAutomation`). Settings changes are saved to the CLI's
   `config.json`.
 - `/v1/accounts/<id>/sign-in/...` for an account, `/v1/accounts/sign-in/...`
@@ -106,7 +107,8 @@ pnpm build:app                # packages/app-ui/dist
 
 The bundle uses relative asset paths. `pnpm build:cli` builds it and copies it
 to `packages/cli/dist/app`, where `lurkloot serve` serves it at `/` (see the
-[CLI README](../cli/README.md#the-app)). The Docker image ships it the same way.
+[CLI README](../cli/README.md#the-app)). The Docker image ships it the same way. That copy step
+also compresses each text file, and serve sends the compressed copy.
 
 ## Tests
 

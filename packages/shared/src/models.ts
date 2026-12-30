@@ -250,6 +250,9 @@ export interface ChannelIdentity {
 export interface ChannelCandidate {
   platform: Platform;
   username: string;
+  // The channel's other names, lowercase. On Kick an account's name and its
+  // channel's address can differ, and either one can be the `username`.
+  aliases?: string[];
   displayName?: string;
   url: string;
   campaignId?: string;
@@ -291,6 +294,9 @@ export interface ChannelCheck {
   // Set for a live channel whose broadcast the platform did not name, so a
   // tabless watch may not be able to start on it.
   broadcastUnknown?: true;
+  // The platform confirmed that no channel has this name. Unset when it did not
+  // say, which is no evidence that there is one.
+  notFound?: true;
   reason?: string;
   candidate: ChannelCandidate;
 }
@@ -759,6 +765,10 @@ export interface EngineSettings {
   tablessMode: boolean;
   pauseOnManualWatch: boolean;
   notifyRewardEarned: boolean;
+  // Limits every alert notifyRewardEarned controls to favourite (starred) games,
+  // by the same rule that ranks them (favouriteCategoryIndex). Pins do not count.
+  // An alert about no game at all, such as a Kick challenge, is left out.
+  notifyRewardEarnedFavouritesOnly: boolean;
   notifyNoDropsLeft: boolean;
   // An account that has to sign in again, and a platform whose farming the
   // critical failure detector flagged.
@@ -928,6 +938,9 @@ export interface RewardCodeRecord {
   rewardId: string;
   rewardName: string;
   gameName?: string;
+  // The categories of its campaign, kept because the campaign may be gone by the
+  // reminder. They match the user's category lists; gameName is only to show.
+  categories?: CampaignCategory[];
   // Where the code is redeemed. https only, and never one that holds the code.
   redeemUrl?: string;
   // When the code was found, and when it expires, if it does.
@@ -1109,6 +1122,12 @@ export type PlatformAccountProgress = KickAccountProgress;
 // One Watchlist channel's stream, as the platform reported it.
 export interface WatchlistChannelStatus {
   live: boolean;
+  // The platform confirmed that no channel has this name. Only Kick says so.
+  notFound?: true;
+  // The channel's page (https), when it is not the one its name gives.
+  url?: string;
+  // The channel's other names (`ChannelCandidate.aliases`).
+  aliases?: string[];
   displayName?: string;
   categoryName?: string;
   viewerCount?: number;

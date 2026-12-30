@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "Notify when a drop reward is claimable."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "Only favourite games"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "Limit Reward earned alerts to games you starred in Games. With none starred, no reward alerts are sent."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "Turn on Reward earned to change this setting."
+  },
   "noDropsLeftTitle": {
     "message": "No drops left"
   },
@@ -2683,6 +2692,12 @@
   },
   "watchlistDuplicate": {
     "message": "$1 is already on the list."
+  },
+  "watchlistNotFound": {
+    "message": "Not found"
+  },
+  "watchlistNotFoundHint": {
+    "message": "There is no channel with this name. Check the spelling, or remove it from the list."
   },
   "watchlistOrderTitle": {
     "message": "Watch order"

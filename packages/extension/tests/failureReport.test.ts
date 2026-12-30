@@ -98,6 +98,33 @@ describe("failure report", () => {
     ).toBeLessThanOrEqual(40);
   });
 
+  it("says why the sign-in status changed", () => {
+    const change = {
+      category: "activity",
+      code: "auth_health_changed",
+      level: "warn",
+      platform: "kick",
+    } as const;
+    const events: ActivityHistoryRecord[] = [
+      {
+        ...change,
+        id: "event-1",
+        at: "2026-07-25T11:00:00.000Z",
+        data: { from: "healthy", to: "unavailable", reason: "network_unavailable" } as const,
+      },
+      {
+        ...change,
+        id: "event-2",
+        at: "2026-07-25T11:05:00.000Z",
+        data: { from: "unavailable", to: "healthy" } as const,
+      },
+    ];
+    const report = buildFailureReport(input({ events }));
+
+    expect(report).toContain("auth_health_changed — healthy → unavailable (network_unavailable)\n");
+    expect(report).toContain("auth_health_changed — unavailable → healthy\n");
+  });
+
   it("never leaks credentials or tokens", () => {
     const report = buildFailureReport(input());
 

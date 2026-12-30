@@ -18,6 +18,20 @@ import { ActivitySessionTimeline, CompactActivityRow } from "./activitySessions"
 // How long the button stays in its confirmation state after a successful copy.
 const COPY_FEEDBACK_MS = 2500;
 
+// Whether any of these Diagnostics rows is on screen, within a screen of it, or
+// in a text selection.
+export function diagnosticRowsInUse(rows: readonly ActivityHistoryRecord[]): boolean {
+  const ids = new Set(rows.map((row) => row.id));
+  const selection = document.getSelection();
+  for (const element of document.querySelectorAll<HTMLElement>("[data-diagnostic-row]")) {
+    if (!ids.has(element.dataset.diagnosticRow ?? "")) continue;
+    if (selection && !selection.isCollapsed && selection.containsNode(element, true)) return true;
+    const { top, bottom } = element.getBoundingClientRect();
+    if (bottom > -window.innerHeight && top < 2 * window.innerHeight) return true;
+  }
+  return false;
+}
+
 export function ActivityLog({
   activityEvents,
   diagnosticEvents,
@@ -36,6 +50,7 @@ export function ActivityLog({
   searchQuery = "",
   onSearchQueryChange = () => undefined,
   searchingDiagnostics = false,
+  diagnosticsUnfinished = false,
   onShowDiagnosticsChange,
   onLoadMore,
   onClear,
@@ -61,6 +76,8 @@ export function ActivityLog({
   searchQuery?: string;
   onSearchQueryChange?(query: string): void;
   searchingDiagnostics?: boolean;
+  // The history is still being read for the list, so it may have more rows.
+  diagnosticsUnfinished?: boolean;
   onShowDiagnosticsChange(show: boolean): void;
   onLoadMore(): void;
   onClear(): void;
@@ -91,6 +108,7 @@ export function ActivityLog({
   // same thing twice and buried the high-level story in plumbing detail.
   const visible = showDiagnostics ? diagnosticsForPlatform : forPlatform;
   const trimmedSearchQuery = searchQuery.trim();
+  const unfinishedLabel = t(trimmedSearchQuery ? "searching" : "loading");
   const errorCount = visible.filter((event) => event.level === "error").length;
   // The session timeline draws its own cards, so it sits without the list's frame.
   const showTimeline = !showDiagnostics && (visible.length > 0 || sessions.length > 0);
@@ -134,6 +152,8 @@ export function ActivityLog({
         userAgent: typeof navigator === "undefined" ? "unknown" : navigator.userAgent,
         locale,
         at: new Date().toISOString(),
+        // The history has more than the list, so say the copy is not all of it.
+        ...(showDiagnostics && hasMore ? { coverage: "recent" as const } : {}),
       },
       t,
     );
@@ -277,19 +297,27 @@ export function ActivityLog({
           <ActivitySessionTimeline sessions={sessions} events={visible} platform={platform} />
         ) : visible.length === 0 ? (
           <p className="px-2.5 py-6 text-center text-body text-zinc-400">
-            {showDiagnostics && searchingDiagnostics && trimmedSearchQuery
-              ? t("noDiagnosticsMatch", trimmedSearchQuery)
-              : t(showDiagnostics ? "noDiagnostics" : "noActivity")}
+            {diagnosticsUnfinished
+              ? unfinishedLabel
+              : showDiagnostics && searchingDiagnostics && trimmedSearchQuery
+                ? t("noDiagnosticsMatch", trimmedSearchQuery)
+                : t(showDiagnostics ? "noDiagnostics" : "noActivity")}
           </p>
         ) : (
           <ul className="space-y-1 p-1">
             {visible.map((event) => (
-              <CompactActivityRow key={event.id} event={event} />
+              <CompactActivityRow key={event.id} event={event} data-diagnostic-row={event.id} />
             ))}
           </ul>
         )}
       </div>
-      {hasMore ? (
+      {diagnosticsUnfinished ? (
+        visible.length > 0 ? (
+          <p role="status" className="px-2 py-1.5 text-center text-meta text-zinc-400">
+            {unfinishedLabel}
+          </p>
+        ) : null
+      ) : hasMore ? (
         <button
           type="button"
           onClick={onLoadMore}

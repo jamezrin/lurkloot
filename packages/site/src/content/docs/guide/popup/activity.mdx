@@ -21,17 +21,19 @@ import GuidePopup from "../../../../components/guide/GuidePopup.astro";
 
 ### Diagnostics
 
-**Include diagnostic logs**, in Settings, keeps extra technical detail that helps find problems. It is on by default and the history is kept for a week. While it is on, Activity has a second tab, **Diagnostics**, with an **Export all** button. See [Report a problem](/guide/troubleshooting/report-a-problem).
+**Include diagnostic logs**, in Settings, keeps extra technical detail that helps find problems. It is on by default. The history keeps entries for up to a week, and once a day it drops all but the newest 2,000. While it is on, Activity has a second tab, **Diagnostics**, with an **Export all** button. **Copy loaded** copies the entries that are on the list, and **Export all** saves the whole history. If you leave the tab open for a long time, the list keeps at least the newest 2,000 entries and older ones leave it. **Load more** brings them back, as long as the history still has them. See [Report a problem](/guide/troubleshooting/report-a-problem).
 
 ## Notifications
 
-Lurkloot can show desktop notifications through your browser. All are on by default. Turn them on or off under **Notifications** in Settings:
+Lurkloot can show desktop notifications through your browser. All of these are on by default. Turn them on or off under **Notifications** in Settings:
 
 | Notification | When |
 | --- | --- |
 | **Reward earned** | A drop reward is ready, or has been claimed for you. Kick daily challenge rewards notify too, and so does a [reward code](/guide/farming/twitch-reward-campaigns#code-rewards) about to expire. The code itself is never in the notification. |
 | **No drops left** | Every active campaign on a platform is used up, so there is nothing left to farm there. When you farm [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick), only those count. |
 | **Problems** | An account needs to sign in again, or farming on a platform keeps failing. |
+
+To hear only about the games you care about, turn on **Only favourite games** under **Reward earned**. Reward alerts, reward code reminders included, are then limited to [games you starred](/guide/choosing/games#star-a-game) and have not blocked. Pinning a campaign does not count as starring its game. Kick daily challenge rewards belong to no game, so they send no alert while it is on. If you have not starred any game, you get no reward alerts at all. **No drops left** and **Problems** are not affected.
 
 A problem is notified once, not on every check, and names the platform and, when known, the account. *Sign-in needed* comes about ten minutes after Twitch or Kick stops accepting the sign-in, so a short hiccup or an outage does not raise it. Sign in on the site again and farming goes on by itself. *Farming stopped working* means Lurkloot kept failing for a long time: open the popup to see what went wrong. If both happen together you only get the first. Accounts you never signed in and platforms you turned off do not notify.
 
