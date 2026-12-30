@@ -21,6 +21,10 @@
       },
       {
         "kind": "fixed",
+        "text": "Twitch reward campaigns that count only on specific channels can now be queued and pinned. Lurkloot farms other campaigns while it waits for an eligible streamer to go live."
+      },
+      {
+        "kind": "fixed",
         "text": "Fixed an issue where Reward codes could be empty even when your Twitch inventory showed codes you’d earned."
       },
       {
