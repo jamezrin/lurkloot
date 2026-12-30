@@ -208,7 +208,8 @@ export interface DropCampaign {
   // Runs on every channel in its categories, not on channels that advertise it,
   // so no per-channel availability lookup can confirm it. A Twitch reward
   // campaign tied to one game is not sitewide: it runs only on the channels
-  // whose drops tray lists it (#1073).
+  // whose drops tray lists it (#1073), or on its allowedChannels when Twitch
+  // names them (#1530).
   sitewide?: boolean;
   // Who runs the campaign, shown where a game name would be. Never a category.
   brand?: string;
