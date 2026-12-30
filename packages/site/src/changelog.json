@@ -1,5 +1,27 @@
 [
   {
+    "version": "2.2.0",
+    "description": "You can now limit reward alerts to your favourite games. Lurkloot also checks Twitch channels faster and recovers automatically when Kick comes back online.\n\nThanks to @EthanC for adding the notification option.",
+    "changes": [
+      {
+        "kind": "new",
+        "text": "Turn on Only favourite games under Settings → Notifications → Reward earned to get alerts and reward code reminders only for games you’ve starred and haven’t blocked. With no games starred, you’ll get no reward alerts. Kick daily challenges are also silent while this is on."
+      },
+      {
+        "kind": "improved",
+        "text": "Twitch campaigns that share a game or channel now share the same lookup. This speeds up Queue refreshes, especially when you have lots of campaigns or a slow connection."
+      },
+      {
+        "kind": "improved",
+        "text": "When you choose Copy logs & open issue, the GitHub form now shows where to paste the report and which keyboard shortcut to use."
+      },
+      {
+        "kind": "fixed",
+        "text": "When Kick is unreachable, Lurkloot stops reopening tabs and tries again automatically once Kick responds. You no longer have to dismiss a tab loop warning after an outage."
+      }
+    ]
+  },
+  {
     "version": "2.1.0",
     "description": "Lurkloot 2.1 gives you more say in what gets farmed. Switch a drop to another channel, skip a single reward or prefer streams in your language. It also tells you when something needs your attention, and the popup and web app are faster.\n\nThanks to @Song-d-s for improving the Docker guide, @1337maros for reporting the Kick Watchlist problem, and everyone who reported a bug or tested 2.0. Found something that isn’t right? Tell us at https://github.com/jamezrin/lurkloot/issues.",
     "shortDescription": "Lurkloot 2.1 gives you more say in what gets farmed, and tells you when something needs your attention.\n\n- Switch a drop to another live channel and keep your progress.\n- Skip a single reward in a campaign.\n- Prefer streams in up to three languages.\n- See your channel points in the Watchlist, and optionally earn them on a second Twitch channel.\n- Find the codes from finished Twitch reward campaigns, with a reminder before they expire.\n- Get an alert when an account needs to sign in again or farming keeps failing.\n- A campaign that earns no watch time no longer blocks the ones below it.\n- The panel on Twitch and Kick pages is now off unless you turn it on. If you never changed its switch, turn it back on in Settings.\n- The popup responds faster, and the extension writes far less to disk.\n- A missing Kick channel in the Watchlist no longer stops Kick farming, and Kick channels with hyphens in their address work.\n- Requests no longer go through a tab in a Firefox container or private window, which could be signed in to another account.",
