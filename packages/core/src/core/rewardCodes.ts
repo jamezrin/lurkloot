@@ -134,13 +134,16 @@ export function listAfterListing(
   const kept = list.records.flatMap((record): RewardCodeRecord[] => {
     const key = rewardCodeKey(record);
     const reward = listed.get(key);
-    if (time(record.expiresAt) <= now) {
+    // The date found with the code goes first. Without one the inventory's counts,
+    // which may come later than the code.
+    const expiresAt = record.expiresAt ?? reward?.expiresAt;
+    if (time(expiresAt) <= now) {
       if (reward) progress[key] = { ...progress[key], attempts: 0, done: true };
       return [];
     }
     const { missingSince, ...rest } = record;
     if (reward) {
-      return [{ ...rest, ...namesOf(reward) }];
+      return [{ ...rest, ...namesOf(reward), ...(expiresAt ? { expiresAt } : {}) }];
     }
     const since = missingSince ?? new Date(now).toISOString();
     if (now - time(since) < MISSING_RETENTION_MS) return [{ ...record, missingSince: since }];

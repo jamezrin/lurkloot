@@ -243,6 +243,27 @@ describe("reading reward codes", () => {
     expect(source.check.mock.calls.map(([{ rewardId }]) => rewardId)).toEqual(["new"]);
   });
 
+  it("takes an expiry date the inventory gives later, but not over the code's own", async () => {
+    const later = async (check: RewardCodeCheck, expiresAt: string) => {
+      vi.setSystemTime(START);
+      const source = fakeSource([reward("a", { hasCode: true })], check);
+      const env = setup(source);
+      await run(env);
+      expect(record(env, "a")).toBeDefined();
+      source.rewards = [reward("a", { hasCode: true, expiresAt })];
+      await drive(env, DAY, HOUR);
+      // The date is known now, so there is nothing left to ask.
+      expect(source.check).toHaveBeenCalledTimes(1);
+      return record(env, "a");
+    };
+    expect(await later({ kind: "code" }, at(5 * DAY))).toMatchObject({ expiresAt: at(5 * DAY) });
+    expect(await later({ kind: "code" }, at(-HOUR))).toBeUndefined();
+    for (const listed of [at(5 * DAY), at(-HOUR)])
+      expect(await later({ kind: "code", expiresAt: at(30 * DAY) }, listed)).toMatchObject({
+        expiresAt: at(30 * DAY),
+      });
+  });
+
   it("never asks about a badge", async () => {
     const source = fakeSource([reward("a")]);
     const env = setup(source);

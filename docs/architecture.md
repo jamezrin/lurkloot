@@ -3226,13 +3226,14 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
   with an inline query, as Twitch's own drops inventory page does (#1543); the older
   `completedRewardCampaigns` is no longer read by that page, nor here. Every drop the account claimed
   is in it, so only entries of the `CODE` type that are `CLAIMED` or `FULFILLED` are listed, each
-  marked `hasCode`. It is read 100 at a time, up to five pages, and a refused page fails the whole
-  list, since a list cut short would hide the codes missing from it. `check` and `reveal` ask the
-  persisted `RewardCodeModal`, by the campaign's id and the item's, not the entry's own. An expiry date
-  that answer lacks comes from the list. Twitch answers `server error` for a reward that has no code,
-  so that exact message counts as no code, and so does an empty value. Anything else, an integrity
-  rejection, a dropped query or an answer without a usable value included, is `unavailable`. All are
-  plain requests, not `gqlWithIntegrityRetry`: none may open a tab or refresh a token.
+  marked `hasCode`. It is read 100 at a time, up to five pages, and a page that is refused, or that
+  names no way to the next one, fails the whole list, since a list cut short would hide the codes
+  missing from it. `check` and `reveal` ask the persisted `RewardCodeModal`, by the campaign's id and
+  the item's, not the entry's own. An expiry date that answer lacks comes from the list, also when the
+  list gives it only after the code was found. Twitch answers `server error` for a reward that has no
+  code, so that exact message counts as no code, and so does an empty value. Anything else, an
+  integrity rejection, a dropped query or an answer without a usable value included, is `unavailable`.
+  All are plain requests, not `gqlWithIntegrityRetry`: none may open a tab or refresh a token.
 - **The job.** `lurkloot.reward-codes` wakes every minute on every host, never inside a tick, and
   mostly only compares stamps. The inventory is read every 6 hours, and every 15 minutes for an hour
   after code rewards were obtained, until the campaign has as many codes found since. A read asks about at most 10 rewards,

@@ -133,14 +133,27 @@ describe("Twitch reward codes", () => {
     expect(fetchJson).toHaveBeenCalledTimes(3);
   });
 
-  it("stops after five pages, and on a page that repeats", async () => {
+  it("stops after five pages", async () => {
     let page = 0;
-    const endless = twitch(() => listing([code(`r${page}`)], `cursor-${(page += 1)}`));
-    expect((await endless.codes.list())?.rewards).toHaveLength(5);
-    expect(endless.fetchJson).toHaveBeenCalledTimes(5);
+    const { codes, fetchJson } = twitch(() => listing([code(`r${page}`)], `cursor-${(page += 1)}`));
+    expect((await codes.list())?.rewards).toHaveLength(5);
+    expect(fetchJson).toHaveBeenCalledTimes(5);
+  });
+
+  it("gives no list when the next page cannot be reached, so no code looks gone", async () => {
     const stuck = twitch(() => listing([code("a")], "same"));
-    expect((await stuck.codes.list())?.rewards).toHaveLength(1);
+    await expect(stuck.codes.list()).resolves.toBeUndefined();
     expect(stuck.fetchJson).toHaveBeenCalledTimes(2);
+    for (const endCursor of [undefined, null, ""]) {
+      const answer = listing([code("a")]);
+      Object.assign(answer.data.currentUser.inventory.earnedDropRewards.pageInfo, {
+        hasNextPage: true,
+        endCursor,
+      });
+      const lost = twitch(() => answer);
+      await expect(lost.codes.list()).resolves.toBeUndefined();
+      expect(lost.fetchJson).toHaveBeenCalledTimes(1);
+    }
   });
 
   it("gives no list when a later page is refused, so no code looks gone", async () => {

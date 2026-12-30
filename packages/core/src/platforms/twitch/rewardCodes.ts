@@ -183,8 +183,8 @@ export function createTwitchRewardCodes(requests: TwitchRewardCodeRequests): Rew
 
   return {
     // Undefined when an answer has no list of earned rewards, which is not the
-    // same as an empty one, and when a later page is refused: a list cut short
-    // would hide the codes that are missing from it.
+    // same as an empty one, and when a later page is refused or cannot be reached:
+    // a list cut short would hide the codes that are missing from it.
     async list(options) {
       // By campaign and item: an item earned twice has one code to ask for.
       const rewards = new Map<string, CompletedReward>();
@@ -201,8 +201,9 @@ export function createTwitchRewardCodes(requests: TwitchRewardCodeRequests): Rew
             const key = reward && rewardCodeKey(reward);
             if (reward && key && !rewards.has(key)) rewards.set(key, reward);
           }
-          const next = earned.pageInfo?.hasNextPage ? earned.pageInfo.endCursor : undefined;
-          if (!next || next === after) break;
+          if (!earned.pageInfo?.hasNextPage) break;
+          const next = earned.pageInfo.endCursor;
+          if (!next || next === after) return undefined;
           after = next;
         }
       } catch {
