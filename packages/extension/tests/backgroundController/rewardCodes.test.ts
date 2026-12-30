@@ -520,6 +520,12 @@ describe("the reminder", () => {
         env.settings.notifyRewardEarned = false;
       },
     ],
+    [
+      "a game that is not starred while only favourites alert",
+      async (env: ReturnType<typeof harness>) => {
+        env.settings.notifyRewardEarnedFavouritesOnly = true;
+      },
+    ],
   ])("is not raised for %s", async (_, change) => {
     const env = setup(fakeSource([reward("a")], expiring(3 * DAY)));
     await run(env);
@@ -541,6 +547,64 @@ describe("the reminder", () => {
     env.deps.loadSettings.mockResolvedValue(began);
     await run(env);
     expect(alerts(env)).toHaveLength(1);
+  });
+
+  it("passes over codes of games not starred, and keeps them for when they are", async () => {
+    // More than one run raises, all found before the starred one.
+    const others = ["b", "c", "d", "e", "f", "g"];
+    const env = setup(
+      fakeSource(
+        [...others.map((id) => reward(id, { gameName: "Other" })), reward("a")],
+        expiring(3 * DAY),
+      ),
+      { settings: { notifyRewardEarnedFavouritesOnly: true } },
+    );
+    const star = (...names: string[]) => {
+      env.settings.platform.twitch.favouriteCategories = names.map((name) => ({ id: name, name }));
+    };
+    star("Game");
+    await drive(env, 2 * DAY + 2 * HOUR, HOUR);
+    expect(records(env.state)).toHaveLength(7);
+    expect(alerts(env)).toEqual([
+      expect.objectContaining({ message: expect.stringContaining("Reward a") }),
+    ]);
+    for (const id of others) expect(record(env, id)).not.toHaveProperty("remindedAt");
+
+    star("Game", "Other");
+    await drive(env, 3 * HOUR, HOUR);
+    expect(alerts(env)).toHaveLength(7);
+  });
+
+  it.each<[string, Partial<DropCampaign>, Partial<CompletedReward>]>([
+    [
+      "one of several categories, which the inventory does not name",
+      {
+        categories: [
+          { id: "21", name: "Other" },
+          { id: "13", name: "Rust" },
+        ],
+      },
+      { gameName: undefined },
+    ],
+    [
+      "a game the star has under another name",
+      { categoryId: "13", gameName: "Rust 2" },
+      { gameName: "Rust 2" },
+    ],
+  ])("matches a star by the campaign's categories: %s", async (_, game, listed) => {
+    const settings = farming({ ...DEFAULT_SETTINGS, notifyRewardEarnedFavouritesOnly: true });
+    settings.platform.twitch.favouriteCategories = [{ id: "13", name: "Rust" }];
+    const source = fakeSource([reward("a", listed)], expiring(3 * DAY));
+    const env = setup(source, { settings });
+    env.state.campaigns.twitch = [{ ...earned("code"), ...game }];
+    await run(env);
+
+    // The campaign is long gone by the reminder, and the host has restarted.
+    const later = mergeSchedulerState(clone(env.state));
+    later.campaigns.twitch = [];
+    const restarted = setup(source, { settings, initialState: later });
+    await drive(restarted, 2 * DAY + HOUR, HOUR);
+    expect(alerts(restarted)).toHaveLength(1);
   });
 
   it("raises none for a code without an expiry date, or one that expired unseen", async () => {

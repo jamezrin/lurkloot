@@ -1,4 +1,5 @@
 import { campaignRewardData } from "../core/rewardClaims";
+import { type CampaignGame, favouriteCategoryIndex } from "@lurkloot/shared/categories";
 import {
   PLATFORMS,
   type DropCampaign,
@@ -182,6 +183,19 @@ function farmingStopReason(session: WatchSession): FarmingStopReason {
 
 function isFarmingStopReason(code: WatchReasonCode): code is FarmingStopReason {
   return Object.prototype.hasOwnProperty.call(FARMING_STOP_REASON_CODES, code);
+}
+
+// Whether the user wants an alert about a reward of this game: the one check for
+// every alert notifyRewardEarned controls. `game` is undefined for a reward that
+// belongs to no game, which is never a favourite.
+export function wantsRewardAlert(
+  settings: EngineSettings,
+  platform: Platform,
+  game: CampaignGame | undefined,
+): boolean {
+  if (!settings.notifyRewardEarned) return false;
+  if (!settings.notifyRewardEarnedFavouritesOnly) return true;
+  return game !== undefined && favouriteCategoryIndex(game, settings.platform[platform]) !== -1;
 }
 
 export function platformLabel(platform: Platform): string {

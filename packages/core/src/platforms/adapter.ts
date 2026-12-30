@@ -1,6 +1,7 @@
 import type { ChannelPointsPushController } from "../core/channelPointsPush";
 import type { ChatPresenceClient } from "../core/chatPresence";
 import type {
+  CampaignCategory,
   CategorySelection,
   ChannelCandidate,
   ChannelIdentity,
@@ -273,6 +274,8 @@ export interface CompletedReward {
   rewardId: string;
   rewardName: string;
   gameName?: string;
+  // Added by the engine from the stored campaign; a source leaves it out.
+  categories?: CampaignCategory[];
   // Where the platform says to redeem it. A reward with one likely has a code.
   redeemUrl?: string;
   // The platform says it comes with a code.

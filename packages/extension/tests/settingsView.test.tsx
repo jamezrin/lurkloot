@@ -44,6 +44,10 @@ const labels: Record<string, string> = {
   hideTipsDescription: "Remove helpful tips from the main popup.",
   rewardEarnedTitle: "Reward earned",
   rewardEarnedDescription: "Notify when a drop reward is claimable.",
+  rewardEarnedFavouritesOnlyTitle: "Only favourite games",
+  rewardEarnedFavouritesOnlyDescription:
+    "Limit Reward earned alerts to games you starred in Games. With none starred, no reward alerts are sent.",
+  rewardEarnedFavouritesOnlyDisabledReason: "Turn on Reward earned to change this setting.",
   noDropsLeftTitle: "No drops left",
   noDropsLeftDescription: "Notify when all active campaigns are exhausted.",
   autoClaimTitle: "Auto-claim drops",
@@ -479,6 +483,20 @@ describe("deadline feasibility setting", () => {
     act(() => toggle.click());
 
     expect(onSettingsChange).toHaveBeenCalledWith({ notifyRewardEarned: false });
+  });
+
+  it("offers favourites-only reward alerts only while reward alerts are on", () => {
+    const toggleIn = (container: HTMLElement) =>
+      container.querySelector(
+        '[role="switch"][aria-label="Only favourite games"]',
+      ) as HTMLButtonElement;
+    const on = mountSettings();
+    expect(toggleIn(on.container).getAttribute("aria-checked")).toBe("false");
+    act(() => toggleIn(on.container).click());
+    expect(on.onSettingsChange).toHaveBeenCalledWith({ notifyRewardEarnedFavouritesOnly: true });
+
+    const off = mountSettings({ ...DEFAULT_SETTINGS, notifyRewardEarned: false });
+    expect(toggleIn(off.container).disabled).toBe(true);
   });
 });
 

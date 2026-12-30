@@ -201,6 +201,7 @@ describe("settings", () => {
       pauseOnManualWatch: true,
       autoCloseFinishedDrops: true,
       notifyRewardEarned: true,
+      notifyRewardEarnedFavouritesOnly: false,
       notifyNoDropsLeft: true,
       autoStartDropFarming: true,
       showTips: true,

@@ -72,6 +72,7 @@ const MUTATIONS: Record<string, unknown> = {
   deadlineSafetyMarginMinutes: 30,
   criticalFailurePromptEnabled: false,
   notifyRewardEarned: false,
+  notifyRewardEarnedFavouritesOnly: true,
   notifyNoDropsLeft: false,
   notifyProblems: false,
   watchPauseSchedule: {

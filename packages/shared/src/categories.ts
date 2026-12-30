@@ -12,11 +12,13 @@ export function twitchCategoryDropsUrl(slug: string): string {
   return `https://www.twitch.tv/directory/category/${encodeURIComponent(slug)}?filter=drops&sort=VIEWER_COUNT`;
 }
 
+// The game a campaign is for. Everything here that matches a campaign against a
+// category list reads only this, so a saved reward code can be matched too.
+export type CampaignGame = Pick<DropCampaign, "categoryId" | "gameName" | "categories">;
+
 // A campaign has no category when it carries neither a category id nor a game
 // name. Such a campaign only ever matches the "No category" selection.
-export function isUncategorizedCampaign(
-  campaign: Pick<DropCampaign, "categoryId" | "gameName" | "categories">,
-): boolean {
+export function isUncategorizedCampaign(campaign: CampaignGame): boolean {
   return !campaign.categoryId && !campaign.gameName && !campaign.categories?.length;
 }
 
@@ -37,7 +39,7 @@ function selectionIndex(names: readonly (string | undefined)[], list: CategorySe
 // (case-insensitive); -1 when absent. Campaigns sometimes carry only a gameName.
 // An uncategorized campaign matches only the synthetic NO_CATEGORY_ID entry. A
 // campaign that spans several categories takes the best place any of them has.
-export function categoryListIndex(campaign: DropCampaign, list: CategorySelection[]): number {
+export function categoryListIndex(campaign: CampaignGame, list: CategorySelection[]): number {
   if (list.length === 0) return -1;
   if (campaign.categories?.length) {
     const indexes = campaign.categories
@@ -109,7 +111,7 @@ export function campaignPassesCategoryFilter(
 // denylist: it replaced the old "exclude" category mode, so one campaign can no
 // longer be both allowed by the mode and refused by the list it is stored in.
 export function isCampaignCategoryBlocked(
-  campaign: DropCampaign,
+  campaign: CampaignGame,
   platformSettings: Partial<Pick<PlatformSettings, "blockedCategories">>,
 ): boolean {
   const blocked = platformSettings.blockedCategories;
@@ -140,7 +142,7 @@ export function rankedFavouriteCategories(
 // the only way a category can affect ranking: the allowlist filters, favourites
 // rank, and a blocked category ranks nowhere because it is never farmed.
 export function favouriteCategoryIndex(
-  campaign: DropCampaign,
+  campaign: CampaignGame,
   platformSettings: Partial<Pick<PlatformSettings, "favouriteCategories" | "blockedCategories">>,
 ): number {
   if (!platformSettings.favouriteCategories?.length) return -1;

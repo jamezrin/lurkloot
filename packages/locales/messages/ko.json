@@ -818,6 +818,15 @@
   "rewardEarnedDescription": {
     "message": "드롭 보상을 받을 수 있을 때 알립니다."
   },
+  "rewardEarnedFavouritesOnlyTitle": {
+    "message": "즐겨찾는 게임만"
+  },
+  "rewardEarnedFavouritesOnlyDescription": {
+    "message": "\"게임\"에서 별표를 표시한 게임의 \"보상 획득\" 알림으로만 제한합니다. 별표를 표시한 게임이 없으면 보상 알림이 전송되지 않습니다."
+  },
+  "rewardEarnedFavouritesOnlyDisabledReason": {
+    "message": "이 설정을 바꾸려면 \"보상 획득\"을 켜세요."
+  },
   "noDropsLeftTitle": {
     "message": "남은 드롭 없음"
   },
