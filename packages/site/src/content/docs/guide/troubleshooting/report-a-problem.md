@@ -25,7 +25,7 @@ For a problem that is hard to pin down, also attach the diagnostics:
 2. In **Activity**, switch to the **Diagnostics** tab and click **Export all**.
 3. Attach the file to the report.
 
-If Lurkloot shows *Lurkloot has stopped working*, its **Copy logs & open issue** button copies the log and opens the report form for you.
+If Lurkloot shows *Lurkloot has stopped working*, its **Copy logs & open issue** button copies the log and opens the report form for you. The log is not filled in: paste it into the form before you submit it.
 
 ## From the desktop app
 
