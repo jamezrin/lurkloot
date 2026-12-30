@@ -3261,13 +3261,18 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
   code is dropped: it is decoded until it no longer changes and compared by its letters and digits, and
   one that cannot be decoded is dropped too. `backgroundController/rewardCodes.test.ts` runs the real Twitch adapter against
   answers and errors that carry a code and looks for it in every one of these.
-- **Twitch's source** (`platforms/twitch/rewardCodes.ts`). `list` reads the persisted `Inventory` with
-  `fetchRewardCampaigns: true` for `completedRewardCampaigns`; `check` and `reveal` ask the persisted
-  `RewardCodeModal`. The inventory does not say which rewards have a code, and Twitch answers
-  `server error` for one that has none, so that exact message counts as no code, and so does an empty
-  value. Anything else, an integrity rejection, a dropped query or an answer without a usable value
-  included, is `unavailable`. All are plain requests, not
-  `gqlWithIntegrityRetry`: none may open a tab or refresh a token.
+- **Twitch's source** (`platforms/twitch/rewardCodes.ts`). `list` reads `inventory.earnedDropRewards`
+  with an inline query, as Twitch's own drops inventory page does (#1543); the older
+  `completedRewardCampaigns` is no longer read by that page, nor here. Every drop the account claimed
+  is in it, so only entries of the `CODE` type that are `CLAIMED` or `FULFILLED` are listed, each
+  marked `hasCode`. It is read 100 at a time, up to five pages, and a page that is refused, or that
+  names no way to the next one, fails the whole list, since a list cut short would hide the codes
+  missing from it. `check` and `reveal` ask the persisted `RewardCodeModal`, by the campaign's id and
+  the item's, not the entry's own. An expiry date that answer lacks comes from the list, also when the
+  list gives it only after the code was found. Twitch answers `server error` for a reward that has no
+  code, so that exact message counts as no code, and so does an empty value. Anything else, an
+  integrity rejection, a dropped query or an answer without a usable value included, is `unavailable`.
+  All are plain requests, not `gqlWithIntegrityRetry`: none may open a tab or refresh a token.
 - **The job.** `lurkloot.reward-codes` wakes every minute on every host, never inside a tick, and
   mostly only compares stamps. The inventory is read every 6 hours, and every 15 minutes for an hour
   after code rewards were obtained, until the campaign has as many codes found since. A read asks about at most 10 rewards,
@@ -3276,13 +3281,15 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
 - **Which rewards are asked about.** `list.records` holds only the codes found; `list.progress` holds
   a small entry for every reward asked about or ruled out, so giving up on one is remembered without
   a record. A "no code" answer may only be early, or a platform in trouble, so the questions spread
-  out: a reward nothing is known of gets five over at least 11 days. One whose stored campaign says it
-  gives a code is asked about for the first reads and then daily, for about two months, and answers in
-  its first hour do not count. One that gives only badges or emotes is never asked about. Rewards just
+  out: a reward nothing is known of gets five over at least 11 days. One that the inventory
+  (`hasCode`) or its stored campaign says gives a code is asked about for the first reads and then
+  daily, for about two months, and answers in its first hour do not count. One that gives only badges
+  or emotes is never asked about, nor is a code whose date in the inventory has passed. Rewards just
   earned go first, then those known to give a code, then the others, the least recently asked first,
   and last those the platform refused, since a refusal ends the read. Progress is bounded at 500
   rewards: when it is full, only rewards just earned or known to give a code are added, so a long
-  inventory still settles. A code without an expiry date is asked about a few times more, for its date.
+  inventory still settles. A code without an expiry date is asked about a few times more, for its
+  date.
 - **A refusal is quiet.** A read that is not answered ends there and is tried again after 30 minutes,
   doubling to 6 hours. It is a debug line, never an auth status, a platform error, a backoff or an
   entry for the critical-failure detector. The popup says so only when a finished reward came with a

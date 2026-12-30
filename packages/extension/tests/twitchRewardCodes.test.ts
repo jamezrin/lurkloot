@@ -6,9 +6,9 @@ import { TwitchAdapter } from "@lurkloot/core/twitch";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 
-// How Twitch lists the rewards an account completed and answers for their codes
-// (#1454). The answers here follow Twitch's own web client; none was read with a
-// real account.
+// How Twitch lists the rewards an account earned and answers for their codes
+// (#1454, #1543). The answers here follow the queries of Twitch's own drops
+// inventory page; none was read with a real account.
 
 const CODE = "SECRET-CODE-12345";
 const reward: CompletedReward = { campaignId: "camp", rewardId: "rew", rewardName: "Mount" };
@@ -36,33 +36,36 @@ function twitch(answer: (body: { operationName: string; variables: object }) => 
 const value = (rewardValue: unknown) => ({
   data: { currentUser: { inventory: { rewardValue } } },
 });
-const listing = (campaigns: unknown) => ({
-  data: { currentUser: { id: "42", inventory: { completedRewardCampaigns: campaigns } } },
+const code = (id: string, over: { item?: object; campaign?: object } & object = {}) => ({
+  node: {
+    status: "CLAIMED",
+    ...over,
+    item: { id, name: `Reward ${id}`, distributionType: "CODE", ...over.item },
+    campaign: { id: "camp", brandName: "Minecraft", ...over.campaign },
+  },
+});
+const listing = (edges: unknown, endCursor?: string) => ({
+  data: {
+    currentUser: {
+      id: "42",
+      inventory: {
+        earnedDropRewards: { edges, pageInfo: { hasNextPage: Boolean(endCursor), endCursor } },
+      },
+    },
+  },
 });
 
 describe("Twitch reward codes", () => {
-  it("lists the rewards of completed campaigns, with a link only when it is https", async () => {
+  it("lists the codes the account earned, with a link only when it is https", async () => {
     const { codes, fetchJson } = twitch(() =>
       listing([
-        {
-          id: "camp",
-          name: "Campaign",
-          externalURL: "https://game.example/info",
-          game: { displayName: "Game" },
-          rewards: [
-            { id: "a", name: "Mount", redemptionURL: "https://game.example/redeem" },
-            { id: "b", name: "Hat", redemptionURL: "javascript:alert(1)" },
-            { name: "no id" },
-            null,
-          ],
-        },
-        {
-          id: "plain",
-          name: "No game",
-          externalURL: "http://game.example",
-          rewards: [{ id: "c" }],
-        },
-        null,
+        code("a", {
+          // The entry's own id is not what Twitch wants for the code.
+          ...{ id: "entry", expiresAt: "2027-01-05T10:00:00Z" },
+          item: { redemptionURL: "https://www.minecraft.net/redeem" },
+        }),
+        code("b", { item: { redemptionURL: "javascript:alert(1)" } }),
+        code("c", { item: { name: " " }, campaign: { id: "other", brandName: null } }),
       ]),
     );
     await expect(codes.list()).resolves.toEqual({
@@ -71,34 +74,101 @@ describe("Twitch reward codes", () => {
         {
           campaignId: "camp",
           rewardId: "a",
-          rewardName: "Mount",
-          gameName: "Game",
-          redeemUrl: "https://game.example/redeem",
+          rewardName: "Reward a",
+          gameName: "Minecraft",
+          redeemUrl: "https://www.minecraft.net/redeem",
+          hasCode: true,
+          expiresAt: "2027-01-05T10:00:00.000Z",
         },
         {
           campaignId: "camp",
           rewardId: "b",
-          rewardName: "Hat",
-          gameName: "Game",
-          redeemUrl: "https://game.example/info",
+          rewardName: "Reward b",
+          gameName: "Minecraft",
+          hasCode: true,
         },
-        { campaignId: "plain", rewardId: "c", rewardName: "No game" },
+        { campaignId: "other", rewardId: "c", rewardName: "c", hasCode: true },
       ],
     });
-    expect(JSON.parse(String(fetchJson.mock.calls[0]?.[1]?.body))).toMatchObject({
-      operationName: "Inventory",
-      variables: { fetchRewardCampaigns: true },
+    expect(fetchJson).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchJson.mock.calls[0]?.[1]?.body))).toEqual({
+      operationName: "EarnedRewardCodes",
+      variables: {},
+      query: expect.stringContaining("earnedDropRewards(first: 100, after: $after)"),
     });
+  });
+
+  it("leaves out every earned reward that has no code to show", async () => {
+    const { codes } = twitch(() =>
+      listing([
+        ...["BADGE", "EMOTE", "DIRECT_ENTITLEMENT", "POOL", undefined].map((distributionType) =>
+          code("other", { item: { distributionType } }),
+        ),
+        // Still to claim, gone, or a status nobody knows.
+        ...["CLAIMABLE", "EXPIRED", "SOMETHING_NEW", undefined].map((status) =>
+          code("status", { status } as object),
+        ),
+        code("no-campaign", { campaign: { id: undefined } }),
+        { node: { status: "CLAIMED", item: null, campaign: null } },
+        { node: null },
+        null,
+        code("fulfilled", { status: "FULFILLED" } as object),
+      ]),
+    );
+    expect((await codes.list())?.rewards.map(({ rewardId }) => rewardId)).toEqual(["fulfilled"]);
+  });
+
+  it("reads page after page, and lists an item earned twice once", async () => {
+    const pages: Record<string, unknown> = {
+      first: listing([code("a"), code("b")], "second"),
+      second: listing([code("a"), code("a", { campaign: { id: "other" } })], "third"),
+      third: listing([code("c")]),
+    };
+    const { codes, fetchJson } = twitch(
+      ({ variables }) => pages[(variables as { after?: string }).after ?? "first"],
+    );
+    expect(
+      (await codes.list())?.rewards.map(({ campaignId, rewardId }) => `${campaignId}/${rewardId}`),
+    ).toEqual(["camp/a", "camp/b", "other/a", "camp/c"]);
+    expect(fetchJson).toHaveBeenCalledTimes(3);
+  });
+
+  it("stops after five pages", async () => {
+    let page = 0;
+    const { codes, fetchJson } = twitch(() => listing([code(`r${page}`)], `cursor-${(page += 1)}`));
+    expect((await codes.list())?.rewards).toHaveLength(5);
+    expect(fetchJson).toHaveBeenCalledTimes(5);
+  });
+
+  it("gives no list when the next page cannot be reached, so no code looks gone", async () => {
+    const stuck = twitch(() => listing([code("a")], "same"));
+    await expect(stuck.codes.list()).resolves.toBeUndefined();
+    expect(stuck.fetchJson).toHaveBeenCalledTimes(2);
+    for (const endCursor of [undefined, null, ""]) {
+      const answer = listing([code("a")]);
+      Object.assign(answer.data.currentUser.inventory.earnedDropRewards.pageInfo, {
+        hasNextPage: true,
+        endCursor,
+      });
+      const lost = twitch(() => answer);
+      await expect(lost.codes.list()).resolves.toBeUndefined();
+      expect(lost.fetchJson).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("gives no list when a later page is refused, so no code looks gone", async () => {
+    const { codes } = twitch(({ variables }) =>
+      (variables as { after?: string }).after
+        ? { errors: [{ message: "service timeout" }] }
+        : listing([code("a")], "second"),
+    );
+    await expect(codes.list()).resolves.toBeUndefined();
   });
 
   it("drops a redeem link too long to keep", async () => {
     const redemptionURL = `https://game.example/${"a".repeat(100_000)}`;
-    const { codes } = twitch(() =>
-      listing([{ id: "camp", rewards: [{ id: "a", redemptionURL }] }]),
-    );
-    expect((await codes.list())?.rewards).toEqual([
-      { campaignId: "camp", rewardId: "a", rewardName: "a" },
-    ]);
+    const { codes } = twitch(() => listing([code("a", { item: { redemptionURL } })]));
+    expect((await codes.list())?.rewards[0]).not.toHaveProperty("redeemUrl");
   });
 
   it("tells a list Twitch left out from an empty one", async () => {
@@ -106,6 +176,19 @@ describe("Twitch reward codes", () => {
     await expect(twitch(() => listing([])).codes.list()).resolves.toEqual({
       accountId: "42",
       rewards: [],
+    });
+  });
+
+  it("takes the inventory's expiry date when the code comes without one", async () => {
+    const listed = { ...reward, expiresAt: "2027-01-05T10:00:00.000Z" };
+    await expect(twitch(() => value({ value: CODE })).codes.check(listed)).resolves.toEqual({
+      kind: "code",
+      expiresAt: "2027-01-05T10:00:00.000Z",
+    });
+    const own = twitch(() => value({ value: CODE, expiresAt: "2027-02-01T00:00:00Z" }));
+    await expect(own.codes.check(listed)).resolves.toEqual({
+      kind: "code",
+      expiresAt: "2027-02-01T00:00:00.000Z",
     });
   });
 
