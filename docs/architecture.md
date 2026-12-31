@@ -569,11 +569,12 @@ or settings, loaded and saved through the host's storage port (`storage.local` o
 each account's `state.json` in its folder on the CLI).
 
 The CLI's JSON backend syncs each file it saves through `writeJsonAtomically` (`state.json`, the
-other account documents, the sidecars and `web-login.json`) before renaming it into place, so a power
-cut cannot leave the name with an empty file. Most of these saves do not sync the folder, so the
-latest one can still be lost and the previous version remain: for `web-login.json`, the previous
+other account documents, the sidecars and `web-login.json`) before renaming it into place, so a
+power cut cannot leave the name with an empty file. Most of these saves do not sync the folder, so
+the latest one can still be lost and the previous version remain: for `web-login.json`, the previous
 password or choice, or none after a first setup. Within one process, saves of a `state.json` and the
-recovery below take turns across all handles. Separate processes are not coordinated. If an account's file is still not JSON, a writable store renames it to
+recovery below take turns across all handles. Separate processes are not coordinated. If an
+account's file is still not JSON, a writable store renames it to
 `state.json.damaged-<milliseconds>`, logs an error and reads it as missing, so the account starts
 from the default state. Other read errors are still errors. A read-only store (reports) and the old
 `state.json` from before accounts, which is only copied from, are left as they are.
@@ -2199,7 +2200,7 @@ tested too (#598).
 | The Diagnostics list, with a search word or without, reads the history once (a search once per pause in typing), then only the newest rows, stops within a slice, goes on after a lost answer, never says “no match” or “no diagnostics” early, and lists what a scan of everything lists | `diagnosticReader.test.ts`, `popupActivitySearchRequests.test.tsx`; `activityStorage.test.ts` (`scanLimit`) |
 | Activity recovered after a storage outage keeps full session totals, and an invalid snapshot is replaced | `packages/cli/tests/activityStore.test.ts` |
 | The CLI's `state.json` save is atomic | `packages/cli/tests/storage.test.ts` |
-| The CLI's `state.json` is synced before the rename, and a damaged one is kept aside without stopping the account | `packages/cli/tests/stateDurability.test.ts` |
+| The CLI's `state.json` is synced before the rename, a damaged one is kept aside without stopping the account, and recovery never moves aside a save made by another handle in the process | `packages/cli/tests/stateDurability.test.ts` |
 | The CLI's activity history is bounded, survives a restart, clears, keeps no diagnostics, and is answered over `serve` | `packages/cli/tests/activityStore.test.ts`, `packages/cli/tests/serveActivity.test.ts`, `packages/cli/tests/serve.test.ts` ("control plane message allow-list") |
 | An open Diagnostics list stays bounded over thousands of polls, never drops a row the user loaded, sees or has selected, marks the gap it leaves, and reads dropped rows back without a gap or a duplicate | `diagnosticList.test.ts`; `popupActivityPollSharing.test.tsx` |
 | The popup reads the stored settings and state verbatim | `controllerContract.test.ts` ("runtime snapshot") |
