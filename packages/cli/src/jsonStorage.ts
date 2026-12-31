@@ -65,7 +65,7 @@ function durableDocument(path: string): DocumentStore {
   return {
     ...jsonDocument(path),
     async write(value) {
-      await writeJsonAtomically(path, value, 0o600, 0, undefined, true);
+      await writeJsonAtomically(path, value, 0o600, 0);
       await syncFolder(dirname(path));
     },
   };
@@ -82,7 +82,11 @@ async function flushAccount(folder: string): Promise<void> {
     await syncFolder(directory);
 }
 
-export function openJsonStorage(path: string, configPath: string): RuntimeDocuments {
+export function openJsonStorage(
+  path: string,
+  configPath: string,
+  readOnly = false,
+): RuntimeDocuments {
   const accounts = `${path}.accounts`;
   return {
     diagnosticSource: "saved sidecar",
@@ -96,7 +100,7 @@ export function openJsonStorage(path: string, configPath: string): RuntimeDocume
     account(id) {
       const file = (name: string) => join(accounts, id, `${name}.json`);
       return {
-        state: cachedStateDocument(file("state")),
+        state: cachedStateDocument(file("state"), !readOnly),
         activity: jsonDocument(file("activity")),
         diagnostics: jsonDocument(file("diagnostics")),
         lane: jsonDocument(file("lane"), LANE_BYTES),

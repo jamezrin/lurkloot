@@ -2,9 +2,10 @@ import type { StateStore, DocumentStore } from "./runtimeStorage";
 import { randomUUID } from "node:crypto";
 import { constants, type BigIntStats } from "node:fs";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type { SchedulerState } from "@lurkloot/shared/models";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
+import { createLogger } from "./logger";
 
 // All backends hand their untrusted scheduler document to the same owner.
 export function schedulerStore(document: DocumentStore): StateStore {
@@ -31,6 +32,23 @@ function fileVersion(info: BigIntStats): string {
   return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}`;
 }
 
+// The last queued task for each state file, shared by every handle in this
+// process. Saves and damaged-file recovery take turns, so recovery never moves
+// aside a file that a save has just replaced.
+const queues = new Map<string, Promise<unknown>>();
+
+function exclusive<T>(path: string, task: () => Promise<T>): Promise<T> {
+  const key = resolve(path);
+  const run = (queues.get(key) ?? Promise.resolve()).then(task);
+  const tail: Promise<unknown> = run
+    .catch(() => undefined)
+    .then(() => {
+      if (queues.get(key) === tail) queues.delete(key);
+    });
+  queues.set(key, tail);
+  return run;
+}
+
 // The state file the run loop reads and writes, with the text of the version it
 // last read or wrote kept in memory. One tick loads the state about a dozen
 // times, and each load used to read the whole file. Now a load stats the file
@@ -44,40 +62,77 @@ function fileVersion(info: BigIntStats): string {
 // costs no more than copying a parsed state would (structuredClone of a large
 // state is slower than JSON.parse of it), gives each caller its own objects,
 // and keeps the result identical to a fresh read, errors included.
-export function cachedStateDocument(path: string): DocumentStore {
+//
+// With `recover`, a file that is not JSON (empty or cut off) is renamed aside
+// and reads as missing, so the account starts from the default state instead of
+// failing on every load. A reader that must not change the store leaves it off.
+export function cachedStateDocument(path: string, recover = false): DocumentStore {
   let cached: { version: string; text: string } | undefined;
+
+  async function readCurrent() {
+    // Stat first so a racing rename forces a fresh read on the next tick.
+    try {
+      const info = await stat(path, { bigint: true });
+      const version = fileVersion(info);
+      if (cached?.version !== version) cached = { version, text: await readFile(path, "utf8") };
+      return { value: JSON.parse(cached.text) as unknown, savedAt: info.mtime.toISOString() };
+    } catch (error) {
+      cached = undefined;
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw error;
+    }
+  }
 
   return {
     location: path,
     async read() {
-      // Stat first so a racing rename forces a fresh read on the next tick.
       try {
-        const info = await stat(path, { bigint: true });
-        const version = fileVersion(info);
-        if (cached?.version !== version) cached = { version, text: await readFile(path, "utf8") };
-        return { value: JSON.parse(cached.text) as unknown, savedAt: info.mtime.toISOString() };
+        return await readCurrent();
       } catch (error) {
-        cached = undefined;
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-        throw error;
+        if (!recover || !(error instanceof SyntaxError)) throw error;
       }
+      // The text read may be out of date by now. Read again while no save can
+      // run, and move the file only if it is still damaged.
+      return exclusive(path, async () => {
+        try {
+          return await readCurrent();
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) throw error;
+          await setAside(path, error);
+          return undefined;
+        }
+      });
     },
-    async write(state) {
-      // A load while the save is in flight sees the version it stats, as a
-      // read would: the old file until the rename, the new one after it.
-      let written: Awaited<ReturnType<typeof writeJsonAtomically>>;
-      try {
-        written = await writeJsonAtomically(path, state);
-      } catch (error) {
-        // The next load reads the file again.
-        cached = undefined;
-        throw error;
-      }
-      // Concurrent saves may record theirs out of rename order; the version
-      // then does not match the file and the next load reads it.
-      cached = { version: fileVersion(written.info), text: written.text };
-    },
+    write: (state) =>
+      exclusive(path, async () => {
+        // A load while the save is in flight sees the version it stats, as a
+        // read would: the old file until the rename, the new one after it.
+        let written: Awaited<ReturnType<typeof writeJsonAtomically>>;
+        try {
+          written = await writeJsonAtomically(path, state);
+        } catch (error) {
+          // The next load reads the file again.
+          cached = undefined;
+          throw error;
+        }
+        cached = { version: fileVersion(written.info), text: written.text };
+      }),
   };
+}
+
+// Keeps a damaged file under another name, for the user to inspect or repair.
+async function setAside(path: string, cause: Error): Promise<void> {
+  const kept = `${path}.damaged-${Date.now()}`;
+  try {
+    await rename(path, kept);
+  } catch (error) {
+    // Another process moved or removed it first.
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  createLogger().error(
+    `${path} is damaged (${cause.message}). It is kept as ${kept}; starting from the default state.`,
+  );
 }
 
 // Append the sidecar suffix to the full state path for both histories.
@@ -131,16 +186,15 @@ export async function readJsonSidecar(
 // previous file intact instead of a truncated one. Each write uses its own
 // temporary file, so concurrent writes never interleave; the last rename wins.
 // Resolves with the text written and the written file's stats, taken before
-// the rename, which keeps the inode, size and modification time. With `synced`
-// the text is on the disk before the rename, so a power cut cannot leave the
-// name with an empty file. The folder is the caller's to sync.
+// the rename, which keeps the inode, size and modification time. The text is
+// synced before the rename, so a power cut cannot leave the name with an empty
+// file. The folder is the caller's to sync.
 export async function writeJsonAtomically(
   path: string,
   value: unknown,
   mode?: number,
   indent = 2,
   maxBytes?: number,
-  synced = false,
 ): Promise<{ text: string; info: BigIntStats }> {
   const directory = dirname(path);
   await mkdir(directory, { recursive: true });
@@ -153,7 +207,7 @@ export async function writeJsonAtomically(
     let info: BigIntStats;
     try {
       await file.writeFile(text, "utf8");
-      if (synced) await file.sync();
+      await file.sync();
       info = await file.stat({ bigint: true });
     } finally {
       await file.close();
@@ -167,5 +221,5 @@ export async function writeJsonAtomically(
 }
 
 export async function saveState(path: string, state: SchedulerState): Promise<void> {
-  await writeJsonAtomically(path, state);
+  await cachedStateDocument(path).write(state);
 }
