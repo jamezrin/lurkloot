@@ -65,7 +65,7 @@ function durableDocument(path: string): DocumentStore {
   return {
     ...jsonDocument(path),
     async write(value) {
-      await writeJsonAtomically(path, value, 0o600, 0, undefined, true);
+      await writeJsonAtomically(path, value, 0o600, 0);
       await syncFolder(dirname(path));
     },
   };

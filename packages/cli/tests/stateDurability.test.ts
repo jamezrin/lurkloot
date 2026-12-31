@@ -6,6 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openRuntimeReader, openRuntimeStorage } from "../src/runtimeStorage";
 
 const calls = vi.hoisted(() => [] as string[]);
+// Lets a test hold a read or a rename at a chosen point.
+const hooks = vi.hoisted(() => ({
+  afterRead: async (_path: string) => {},
+  beforeRename: async (_to: string) => {},
+}));
 
 // Records the order of syncs and renames.
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -21,7 +26,13 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       };
       return file;
     },
-    rename: (...args: Parameters<typeof actual.rename>) => {
+    readFile: async (...args: Parameters<typeof actual.readFile>) => {
+      const data = await actual.readFile(...args);
+      await hooks.afterRead(String(args[0]));
+      return data;
+    },
+    rename: async (...args: Parameters<typeof actual.rename>) => {
+      await hooks.beforeRename(String(args[1]));
       calls.push("rename");
       return actual.rename(...args);
     },
@@ -38,8 +49,16 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   vi.restoreAllMocks();
+  hooks.afterRead = async () => {};
+  hooks.beforeRename = async () => {};
   await rm(dir, { recursive: true, force: true });
 });
+
+function gate() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => (resolve = done));
+  return { promise, resolve };
+}
 
 const open = () => openRuntimeStorage("json", join(dir, "state.json"), join(dir, "config.json"));
 
@@ -67,6 +86,55 @@ describe("CLI state.json after a power cut", () => {
     expect(kept).toMatch(/^state\.json\.damaged-\d+$/);
     expect(await readFile(join(folder, kept), "utf8")).toBe(text);
     expect(String(stderr.mock.calls[0]?.[0])).toContain("is damaged");
+  });
+
+  it("keeps a save made after another handle read the damaged file", async () => {
+    vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    await mkdir(folder, { recursive: true });
+    await writeFile(path, "{");
+    const stale = (await open()).account("twitch").state;
+    const other = (await open()).account("twitch").state;
+    const captured = gate();
+    const resume = gate();
+    hooks.afterRead = async (read) => {
+      if (read !== path) return;
+      hooks.afterRead = async () => {};
+      captured.resolve();
+      await resume.promise;
+    };
+
+    const staleLoad = stale.load();
+    await captured.promise;
+    await other.save({ ...(await other.load()), lastTickAt: "2026-01-02T03:04:05.000Z" });
+    resume.resolve();
+
+    expect((await staleLoad).lastTickAt).toBe("2026-01-02T03:04:05.000Z");
+    expect((await (await open()).account("twitch").state.load()).lastTickAt).toBe(
+      "2026-01-02T03:04:05.000Z",
+    );
+    const damaged = (await readdir(folder)).filter((name) => name !== "state.json");
+    expect(damaged).toHaveLength(1);
+    expect(await readFile(join(folder, damaged[0]), "utf8")).toBe("{");
+  });
+
+  it("holds a save until the damaged file has been moved", async () => {
+    vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    await mkdir(folder, { recursive: true });
+    await writeFile(path, "{");
+    const recovering = (await open()).account("twitch").state;
+    const other = (await open()).account("twitch").state;
+    let saving: Promise<void> | undefined;
+    hooks.beforeRename = async (to) => {
+      if (!to.includes(".damaged-")) return;
+      saving = other.save({ lastTickAt: "2026-01-02T03:04:05.000Z" } as never);
+      // Without the queue the save finishes here and is then moved aside.
+      await Promise.race([saving, new Promise((done) => setTimeout(done, 200))]);
+    };
+
+    await recovering.load();
+    await saving;
+
+    expect(JSON.parse(await readFile(path, "utf8")).lastTickAt).toBe("2026-01-02T03:04:05.000Z");
   });
 
   it("leaves a damaged file alone for a read-only reader", async () => {
