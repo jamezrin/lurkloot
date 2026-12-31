@@ -38,7 +38,15 @@ On Windows, unzip it, then open PowerShell in that folder:
 ## Things to know
 
 - **Keep the folder together.** The `impit` and `cycletls` folders next to `lurkloot` are what let it reach Kick. Do not move `lurkloot` out on its own.
-- **Your data goes where you run it from.** `config.json`, the sign-in and the progress files are created in the current folder, not beside the program. To upgrade, unpack the new version and run it from the same place.
+- **Your data goes where you run it from.** `config.json`, the sign-in and the progress files are created in the current folder, not beside the program.
 - **macOS** blocks the first start of a downloaded program that is not notarized. Allow `lurkloot`, the `.node` file in `impit` and `cycletls/cycletls` in System Settings → Privacy & Security, or run `xattr -dr com.apple.quarantine` on the unpacked folder.
 - **Windows** SmartScreen may warn on first start. Click **More info** → **Run anyway**.
 - **Linux** builds need a reasonably recent glibc. On Alpine or other musl systems, [use Docker](/guide/headless/docker).
+
+## Updating
+
+Lurkloot [tells you when a newer version is out](/guide/headless/overview#new-versions). To get it, stop Lurkloot, then download and unpack the new version. Start the new program from the folder you used before, because your settings and sign-in are there. For example, if you ran the old version inside its own folder, stay in that folder and run:
+
+```bash
+../lurkloot-cli-<version>-linux-x64/lurkloot serve
+```

@@ -51,8 +51,8 @@ export function useCombinedDropsViewport(): boolean {
  * never drops it back to two columns.
  *
  * Each card body is its own `@container`, so a card lays its rows out for its
- * own width. Games and Completed put their toolbars (All/Selected,
- * Finished/Expired) in their card's header, not the page's title row. It is
+ * own width. Each view puts its toolbar (All campaigns/Only ones I pick,
+ * All/Selected, Finished/Expired) in its card's header, not the page's title row. It is
  * only shown from `COMBINED_DROPS_MEDIA_QUERY` up. */
 export function CombinedDropsPage({
   queue,
@@ -80,6 +80,7 @@ export function CombinedDropsPage({
           section="queue"
           labelKey="navQueue"
           count={queueCount}
+          toolbar
           footer={
             // The end of the queue stays in view below its list. Empty, it
             // takes no room.

@@ -1,7 +1,7 @@
 import type React from "react";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { I18nContext } from "./context";
-import { cn, scrollIntoPanel } from "./primitives";
+import { cn, pageZoom, scrollIntoPanel } from "./primitives";
 import type { OnboardingAudience } from "./types";
 import {
   clampTarget,
@@ -59,11 +59,12 @@ function findTargets(main: HTMLElement, step: TourStep): Element[] {
 function relativeRect(main: HTMLElement, element: Element): Rect {
   const origin = main.getBoundingClientRect();
   const rect = element.getBoundingClientRect();
+  const zoom = pageZoom(getComputedStyle(main));
   return {
-    top: rect.top - origin.top,
-    left: rect.left - origin.left,
-    width: rect.width,
-    height: rect.height,
+    top: (rect.top - origin.top) / zoom,
+    left: (rect.left - origin.left) / zoom,
+    width: rect.width / zoom,
+    height: rect.height / zoom,
   };
 }
 
@@ -179,6 +180,11 @@ function useSpotlight(
           return;
         }
         scrollIntoPanel(found[0]);
+        // At a larger popup size the rail's entries scroll too.
+        if (step.railView)
+          scrollIntoPanel(
+            main.querySelector(`[data-tour="rail"] button[data-view="${step.railView}"]`),
+          );
         measure();
         settle(0, 0);
       });

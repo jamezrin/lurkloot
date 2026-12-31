@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Campaign opt-in mockup</title>
+<style>
+:root{color-scheme:light dark;--card:#fff;--line:#e4e4e7;--ink:#0a0a0a;--dim:#71717a;--faint:#71717a;--soft:#0a0a0a0f}
+@media(prefers-color-scheme:dark){:root{--card:#18181b;--line:#27272a;--ink:#fafafa;--dim:#a1a1aa;--faint:#8b8b94;--soft:#ffffff14}}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:12px/1.35 system-ui,sans-serif}
+main{width:100%;max-width:400px;margin:auto}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.mode{display:flex;border:1px solid var(--line);border-radius:8px;padding:2px;margin:4px 0 10px;background:var(--card)}
+.mode button{flex:1;padding:5px;border-radius:6px;font-weight:600;color:var(--dim)}.mode [aria-pressed=true]{background:var(--ink);color:var(--card)}
+h2{display:flex;align-items:center;gap:8px;margin:12px 0 5px;font-size:12px;color:var(--dim)}h2:after{content:"";flex:1;height:1px;background:var(--line)}
+.row{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px;margin-bottom:4px}
+.row.out{border-style:dashed;background:none}.art{width:36px;height:36px;border-radius:8px;flex:none;display:grid;place-items:center;color:#fff;font-weight:900}
+.txt{flex:1;min-width:0}.txt b,.txt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.txt b{font-size:13px}.txt span{color:var(--dim)}
+.act{display:flex;gap:3px;align-items:center;flex:none}.i{width:24px;height:24px;padding:0;border-radius:6px;display:grid;place-items:center;color:var(--faint)}
+.i:hover,.t:hover{background:var(--soft)}.i[aria-pressed=true]{color:var(--ink);background:var(--soft)}
+.t{border:1px solid var(--faint);border-radius:6px;padding:2px 9px;font-weight:600}
+svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:16px;text-align:center;color:var(--dim)}
+</style>
+<main><b>Campaigns to farm</b><div class="mode" id="mode"></div><div id="list"></div></main>
+<script>
+const C=[["Rust Winter Drops","Rust","2d left","R","#b45309","picked"],["Holiday Cup","VALORANT","5d left","V","#be123c","picked"],
+["Frost Festival","Sea of Thieves","3d left","S","#0f766e",""],["Season 9 Launch","Apex Legends","6d left","A","#b91c1c",""],
+["Creator Week","Warframe","8d left","W","#4338ca",""],["Anniversary Drops","World of Tanks","1d left","T","#4d7c0f","excluded"]]
+.map(([title,game,end,art,color,state])=>({title,game,end,art,color,state}));
+let mode="picked";
+const I={ban:'<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',check:'<path d="m5 12 5 5 9-10"/>',pin:'<path d="M12 17v5M8 3h8l-1 7 3 4H6l3-4z"/>'};
+const icon=(n,label,on,a,i)=>`<button class="i" title="${label}" aria-label="${label}" ${on===null?"":`aria-pressed="${on}"`} data-a="${a}" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg></button>`;
+function row(c){const i=C.indexOf(c),ex=c.state==="excluded",pk=c.state==="picked",farmed=!ex&&(mode==="all"||pk);let b="";
+if(mode==="picked")b+=pk?icon("check","Picked. Click to stop farming it",true,"farm",i):`<button class="t" data-a="farm" data-i="${i}">Farm</button>`;
+else if(ex)b+=`<button class="t" data-a="exclude" data-i="${i}">Include</button>`;
+if(mode==="picked"||!ex)b+=icon("ban",ex?"Excluded. Click to undo":"Exclude this campaign",ex,"exclude",i);
+if(farmed)b+=icon("pin","Pin",null,"",i);
+return `<div class="row ${farmed?"":"out"}"><div class="art" style="background:${c.color}">${c.art}</div><div class="txt"><b>${c.title}</b><span>${c.game} · ${c.end}</span></div><div class="act">${b}</div></div>`}
+function draw(){document.getElementById("mode").innerHTML=[["all","All campaigns"],["picked","Only ones I pick"]].map(([v,l])=>`<button data-m="${v}" aria-pressed="${mode===v}">${l}</button>`).join("");
+const g=f=>C.filter(f),q=g(c=>c.state!=="excluded"&&(mode==="all"||c.state==="picked")),n=g(c=>!c.state&&mode==="picked"),s=g(c=>c.state==="excluded");
+let h="<h2>Then by · Ending soonest</h2>"+(q.map(row).join("")||'<div class="empty">Nothing picked yet. Press Farm on a campaign below.</div>');
+if(n.length)h+=`<h2>Not picked · ${n.length}</h2>`+n.map(row).join("");if(s.length)h+=`<h2>Skipped · ${s.length}</h2>`+s.map(row).join("");
+document.getElementById("list").innerHTML=h}
+document.onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.m)mode=b.dataset.m;const c=C[b.dataset.i];
+if(b.dataset.a==="farm")c.state=c.state==="picked"?"":"picked";if(b.dataset.a==="exclude")c.state=c.state==="excluded"?"":"excluded";draw()};draw();
+</script></html>

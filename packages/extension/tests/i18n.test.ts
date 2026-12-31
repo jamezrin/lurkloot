@@ -349,9 +349,11 @@ describe("i18n", () => {
       "chromeWebStoreAttributionShort",
       "githubAttributionShort",
       "siteAttributionShort",
-      // A brand name and the loanword "webhook", kept as written in several
-      // catalogs.
+      // Brand names and the loanwords "webhook" and "bot", kept as written in
+      // several catalogs.
       "notificationChannelDiscordTitle",
+      "notificationChannelTelegramTitle",
+      "notificationChannelWebhookTitle",
       // "Diagnostics" is spelled the same in French.
       "diagnosticsViewTab",
       // "Extensions" is spelled the same in French.
@@ -416,7 +418,13 @@ describe("i18n", () => {
         "rewardCaptureTitle",
         "rewardEditionNormal",
       ]),
-      id: new Set(["rewardEditionNormal", "pointsReasonWatchStreak", "rewardKindEmoteOne"]),
+      id: new Set([
+        "rewardEditionNormal",
+        "pointsReasonWatchStreak",
+        "rewardKindEmoteOne",
+        // "Farm", the gaming verb the whole Indonesian catalog uses.
+        "campaignFarm",
+      ]),
       // "Emote", as the plural "Emote'ler".
       tr: new Set(["rewardEditionNormal", "rewardKindEmoteOne"]),
       // Czech keeps Twitch's "Extensions" product name, as navExtensions does.

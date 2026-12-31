@@ -1,9 +1,12 @@
 import { campaignAccountId } from "@lurkloot/shared/campaignFilters";
+import { campaignsSetAside } from "@lurkloot/shared/campaignHolds";
+import { DIAGNOSTIC_MESSAGE_LIMIT, redactDiagnosticText } from "@lurkloot/shared/diagnostics";
 import {
   PLATFORMS,
   type EngineSettings,
   type Platform,
   type SchedulerState,
+  type WatchSession,
 } from "@lurkloot/shared/models";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import type { CategorySearchResult, CoreRuntimeMessage } from "@lurkloot/shared/messages";
@@ -11,6 +14,7 @@ import { channelCandidateForLogin, type PlatformAdapter } from "../platforms/ada
 import {
   campaignSearchBackoffApplies,
   isPlaybackTelemetryHealthy,
+  nextRetryAfter,
   reconcileRefreshedCampaigns,
   selectWatchTargetFromSnapshot,
   type SnapshotSelectionResult,
@@ -18,9 +22,12 @@ import {
 import {
   collectDiscoverySnapshot,
   DiscoverySnapshotLane,
+  type DiscoveryRefreshMetrics,
   type DiscoverySnapshot,
   type DiscoverySnapshotState,
 } from "../core/discoverySnapshot";
+import { currentCampaignHolds, triedChannels } from "../core/campaignHolds";
+import { authHealthFromError } from "../core/fetchError";
 import { rememberedClaims } from "../core/removedCampaigns";
 import { type ControllerSlices, type DiscoverySlice, lateBound } from "./context";
 import type { BackgroundHostPorts } from "./hostPorts";
@@ -33,6 +40,30 @@ import type {
 } from "./types";
 import { errorMessage } from "@lurkloot/shared/errors";
 
+// How soon an unchanged list of campaigns without a channel is written again. The
+// CLI keeps only its latest 500 diagnostics, some twenty minutes of a large
+// account, and a log someone cleared starts empty.
+const WITHOUT_CHANNEL_REPEAT_MS = 10 * 60_000;
+
+// As few diagnostics as hold every campaign without being cut.
+function withoutChannelLines(
+  found: NonNullable<DiscoveryRefreshMetrics["withoutChannel"]>,
+): string[] {
+  const lines: string[] = [];
+  for (const { campaign, live, checked } of found) {
+    const details = `(${campaign.id}, ${live} of ${checked} channels live)`;
+    const named = `${campaign.name} ${details}`;
+    // A name that reads like a secret, such as "Cookie Run", would get the whole
+    // line redacted, with every other campaign on it.
+    const entry = redactDiagnosticText(named) === named ? named : `[redacted] ${details}`;
+    const longer = `${lines.at(-1)}; ${entry}`;
+    if (lines.length > 0 && longer.length <= DIAGNOSTIC_MESSAGE_LIMIT)
+      lines[lines.length - 1] = longer;
+    else lines.push(`No channel to watch for ${entry}`);
+  }
+  return lines;
+}
+
 // Discovery lanes and snapshot selection.
 export function createDiscovery<S extends EngineSettings>(
   ports: BackgroundHostPorts<S>,
@@ -44,11 +75,13 @@ export function createDiscovery<S extends EngineSettings>(
     | "readSettingsAndState"
     | "createAdapters"
     | "reportBestEffort"
+    | "runningSwitchId"
   >,
 ): Pick<
   ControllerCalls<S>,
   | "selectionFingerprint"
   | "refreshDiscovery"
+  | "discoveryRejectionWait"
   | "discoverySnapshot"
   | "selectionKey"
   | "selectionIsForced"
@@ -72,6 +105,7 @@ export function createDiscovery<S extends EngineSettings>(
     withEventCollector,
     createAdapters,
     reportBestEffort,
+    runningSwitchId,
   } = lateBound(calls);
 
   // Created here rather than in context.ts: each lane refreshes through this
@@ -89,6 +123,62 @@ export function createDiscovery<S extends EngineSettings>(
     selectionGeneration: { twitch: 0, kick: 0 },
   };
 
+  // Refreshes in a row the platform refused as signed out or blocked, and when to
+  // try again (#1482). The sign-in check passes meanwhile, or there would be no
+  // refresh, so nothing else slows them down.
+  const rejections: Partial<Record<Platform, { count: number; retryAt: string }>> = {};
+
+  // The campaigns without a channel last written to the diagnostics, and when.
+  const reportedWithoutChannel: Partial<Record<Platform, { key: string; at: number }>> = {};
+
+  function reportWithoutChannel(
+    platform: Platform,
+    found: NonNullable<DiscoveryRefreshMetrics["withoutChannel"]>,
+  ): void {
+    const key = found
+      .map(({ campaign }) => campaign.id)
+      .sort()
+      .join();
+    const last = reportedWithoutChannel[platform];
+    if (last?.key === key && Date.now() - last.at < WITHOUT_CHANNEL_REPEAT_MS) return;
+    reportedWithoutChannel[platform] = { key, at: Date.now() };
+    for (const message of withoutChannelLines(found)) {
+      discoverySlice.discoveryEvents[platform].push({
+        category: "diagnostic",
+        platform,
+        level: "debug",
+        message,
+      });
+    }
+  }
+
+  function noteRefreshRejection(
+    platform: Platform,
+    attempt: NonNullable<DiscoverySnapshotState["lastAttempt"]>,
+  ): void {
+    if (attempt.discarded) return;
+    if (!authHealthFromError(attempt.error)) {
+      delete rejections[platform];
+      return;
+    }
+    const count = (rejections[platform]?.count ?? 0) + 1;
+    const retryAt = nextRetryAfter(count);
+    rejections[platform] = { count, retryAt };
+    discoverySlice.discoveryEvents[platform].push({
+      category: "diagnostic",
+      platform,
+      level: "warn",
+      message: `Campaign refresh was rejected although the sign-in check passes (rejection #${count}); next refresh after ${retryAt}`,
+    });
+  }
+
+  // Whether the platform's scheduled refreshes wait out a rejection. The failed
+  // attempt stays the lane's last one, so ticks keep reporting it.
+  function discoveryRejectionWait(platform: Platform): boolean {
+    const retryAt = rejections[platform]?.retryAt;
+    return retryAt !== undefined && Date.now() < Date.parse(retryAt);
+  }
+
   const selectionFingerprint = (value: string): string => {
     let hash = 0x811c9dc5;
     for (let index = 0; index < value.length; index += 1) {
@@ -97,6 +187,17 @@ export function createDiscovery<S extends EngineSettings>(
     }
     return (hash >>> 0).toString(16).padStart(8, "0");
   };
+
+  // The session as discovery and selection see it: with the request to leave its
+  // channel only while the press that made it waits for the answer (#1456). One
+  // stored by a process that is gone must neither widen a search nor move a
+  // watch.
+  function requestedSession(platform: Platform, state: SchedulerState): WatchSession {
+    const { channelSwitch, ...session } = state.sessions[platform];
+    return channelSwitch && channelSwitch.id === runningSwitchId(platform)
+      ? { ...session, channelSwitch }
+      : session;
+  }
 
   function createDiscoveryLane(
     platform: Platform,
@@ -131,7 +232,7 @@ export function createDiscovery<S extends EngineSettings>(
             const accountId = campaignAccountId(state.authHealth[platform]);
             const result = await collectDiscoverySnapshot(
               adapter,
-              state.sessions[platform],
+              requestedSession(platform, state),
               signal,
               Date.now,
               settings.preferKnownChannels,
@@ -172,6 +273,17 @@ export function createDiscovery<S extends EngineSettings>(
               tickAdapter?.onRankedPrefix
                 ? (snapshot) => tickAdapter.onRankedPrefix!({ ...snapshot, accountId }, signal)
                 : undefined,
+              // Only the records the selection will go by: it cannot choose a
+              // channel that was left out because of any other.
+              (campaigns) =>
+                new Map(
+                  currentCampaignHolds(state.campaignHolds?.[platform], {
+                    campaigns,
+                    pins: settings.platform[platform].campaignPins,
+                    accountId,
+                    now: Date.now(),
+                  }).map((hold) => [hold.campaignId, triedChannels(hold)]),
+                ),
             );
             return { ...result, accountId };
           } finally {
@@ -191,6 +303,7 @@ export function createDiscovery<S extends EngineSettings>(
   ): void {
     const attempt = discoveryState.lastAttempt;
     if (!attempt) return;
+    noteRefreshRejection(platform, attempt);
     const snapshot = discoveryState.snapshot;
     const metrics = attempt.metrics;
     const duration = attempt.finishedAt - attempt.startedAt;
@@ -201,7 +314,7 @@ export function createDiscovery<S extends EngineSettings>(
         ? "complete"
         : `incomplete (${attempt.failure ?? "unknown failure"})`;
     const workMetrics = metrics
-      ? `campaigns=${metrics.campaigns}, skipped before channel work=${metrics.skippedBeforeChannelWork ?? 0}, candidates=${metrics.candidates}, unique channel checks=${metrics.uniqueChannelChecks ?? 0}, cache hits=${metrics.cacheHits}, cache misses=${metrics.cacheMisses}, batch requests=${metrics.batchRequests}, single fallbacks=${metrics.singleFallbacks}`
+      ? `campaigns=${metrics.campaigns}, skipped before channel work=${metrics.skippedBeforeChannelWork ?? 0}, without a channel=${metrics.withoutChannel?.length ?? 0}, candidates=${metrics.candidates}, unique channel checks=${metrics.uniqueChannelChecks ?? 0}, cache hits=${metrics.cacheHits}, cache misses=${metrics.cacheMisses}, batch requests=${metrics.batchRequests}, single fallbacks=${metrics.singleFallbacks}`
       : "work metrics=unavailable";
     discoverySlice.discoveryEvents[platform].push({
       category: "diagnostic",
@@ -209,6 +322,7 @@ export function createDiscovery<S extends EngineSettings>(
       level: attempt.complete ? "debug" : "warn",
       message: `Discovery refresh finished in ${duration}ms (${outcome}, revision=${snapshot?.revision ?? 0}, age=${age}ms, coalesced=${attempt.coalesced}, ${workMetrics})`,
     });
+    if (metrics?.withoutChannel) reportWithoutChannel(platform, metrics.withoutChannel);
     if (attempt.complete && snapshot) {
       discoverySlice.discoveryEvents[platform].push({
         category: "diagnostic",
@@ -253,11 +367,14 @@ export function createDiscovery<S extends EngineSettings>(
     settings: S,
     state: SchedulerState,
   ): string {
-    const session = state.sessions[platform];
+    const session = requestedSession(platform, state);
+    const accountId = campaignAccountId(state.authHealth[platform]);
+    const campaignHolds = state.campaignHolds?.[platform];
     return JSON.stringify({
       discovery: {
-        campaigns: snapshot.campaigns.map(({ campaign, candidates }) => ({
+        campaigns: snapshot.campaigns.map(({ campaign, candidates, unread }) => ({
           campaign,
+          unread,
           candidates: candidates.map(({ observedAt: _observedAt, ...candidate }) => candidate),
         })),
         idleCandidates: snapshot.idleCandidates.map(
@@ -267,7 +384,16 @@ export function createDiscovery<S extends EngineSettings>(
       },
       persistedCampaigns: state.campaigns[platform],
       campaignSearchBackoff: state.campaignSearchBackoffs?.[platform],
-      accountId: campaignAccountId(state.authHealth[platform]),
+      campaignHolds,
+      // Changes by itself when a hold ends.
+      campaignsSetAside: [
+        ...campaignsSetAside(
+          campaignHolds,
+          { pins: settings.platform[platform].campaignPins, accountId },
+          Date.now(),
+        ).keys(),
+      ],
+      accountId,
       settings,
       target: {
         status: session.status,
@@ -284,6 +410,7 @@ export function createDiscovery<S extends EngineSettings>(
         lastHeartbeatOk: session.lastHeartbeatOk,
         noProgressChecks: session.noProgressChecks,
         lastWatchedMinutes: session.lastWatchedMinutes,
+        channelSwitch: session.channelSwitch,
       },
     });
   }
@@ -308,6 +435,7 @@ export function createDiscovery<S extends EngineSettings>(
 
   // A discovery result no longer stands (a settings change, a reset).
   function invalidateDiscoveryLane(platform: Platform): void {
+    delete rejections[platform];
     discoverySlice.discoveryLanes[platform].invalidate();
   }
 
@@ -344,7 +472,7 @@ export function createDiscovery<S extends EngineSettings>(
     const startedAt = Date.now();
     const result = await select({
       snapshot: input.snapshot,
-      previous: input.state.sessions[input.platform],
+      previous: requestedSession(input.platform, input.state),
       previousCampaigns: rememberedClaims(
         input.state,
         input.platform,
@@ -355,6 +483,7 @@ export function createDiscovery<S extends EngineSettings>(
       signal: input.signal,
       previousBackoff: input.state.campaignSearchBackoffs?.[input.platform],
       bypassBackoff: selectionBypassesBackoff(input.trigger),
+      campaignHolds: input.state.campaignHolds?.[input.platform],
     });
     discoverySlice.discoveryEvents[input.platform].push({
       category: "diagnostic",
@@ -491,6 +620,16 @@ export function createDiscovery<S extends EngineSettings>(
     if (prepared.snapshotRevision !== snapshot.revision) return undefined;
     if (prepared.generation !== discoverySlice.selectionGeneration[platform]) return undefined;
     const session = state.sessions[platform];
+    // The session keeps its counts here, so a new reading would go unchecked,
+    // and a heartbeat that fails in every refresh would hold a dead channel
+    // forever. Where tabs exist, those failures end in the tab fallback, which
+    // moving to another channel first would only put off. Without tabs only the
+    // checks end the watch, so select again and count this one.
+    if (
+      !ports.capabilities.browserTabs
+      && snapshot.observedAt > Date.parse(session.lastCheckedAt ?? "")
+    )
+      return undefined;
     const decision = prepared.result.decision;
     const action =
       session.status === "watching" ? (session.campaignId ? "watch" : "fallback") : "idle";
@@ -503,6 +642,8 @@ export function createDiscovery<S extends EngineSettings>(
       return undefined;
     return {
       ...prepared.result,
+      // It answered nothing about a request that is on the session now (#1456).
+      channelSwitch: undefined,
       decision: {
         ...decision,
         reason: "Keeping already committed snapshot selection",
@@ -595,6 +736,7 @@ export function createDiscovery<S extends EngineSettings>(
     selectRewardLane,
     selectionFingerprint,
     refreshDiscovery,
+    discoveryRejectionWait,
     discoverySnapshot,
     selectionKey,
     selectionIsForced,

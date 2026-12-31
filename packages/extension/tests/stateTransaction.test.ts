@@ -412,6 +412,13 @@ describe("state transaction", () => {
       expect(
         settingsPatchEffects({ platform: { twitch: { watchlistChannels: [] } } }, off),
       ).toEqual({ twitch: "discovery" });
+      // A newly picked campaign needs its channels found.
+      expect(
+        settingsPatchEffects({ platform: { twitch: { campaignMode: "picked" } } }, off),
+      ).toEqual({ twitch: "discovery" });
+      expect(
+        settingsPatchEffects({ platform: { twitch: { pickedCampaignIds: ["a"] } } }, off),
+      ).toEqual({ twitch: "discovery" });
       // A pin touches only its own platform.
       expect(settingsPatchEffects({ platform: { kick: { campaignPins: ["a"] } } }, off)).toEqual({
         kick: "selection",
@@ -473,10 +480,13 @@ describe("state transaction", () => {
       ],
     };
 
-    it("does not let a whole-state commit bring back a deleted history", async () => {
+    it("does not let a commit bring back a deleted history", async () => {
       const { transaction, state } = store({ ...DEFAULT_SETTINGS, keepFinishedCampaigns: false });
 
-      await transaction.commitWholeState({ ...state(), campaignHistory: kept });
+      await transaction.commit(["twitch", "kick"], undefined, (latest) => ({
+        ...latest,
+        campaignHistory: kept,
+      }));
 
       expect(state().campaignHistory).toBeUndefined();
     });
@@ -496,29 +506,6 @@ describe("state transaction", () => {
         lastTickAt: "2026-12-15T00:00:00.000Z",
       }));
       expect(ports.loadSettings).toHaveBeenCalledTimes(1);
-    });
-
-    it("keeps a removal that a whole-state commit built before it would undo", async () => {
-      const { transaction, state } = store();
-      const done = kept.twitch[0]!.campaign;
-      await transaction.commit(["twitch"], undefined, (latest) => ({
-        ...latest,
-        campaigns: { ...latest.campaigns, twitch: [done] },
-      }));
-      const stale = state();
-
-      await transaction.commit(["twitch"], undefined, (latest) => ({
-        ...latest,
-        removedCampaigns: { twitch: [{ id: "done", claimed: [] }] },
-      }));
-      expect(state().campaigns.twitch).toEqual([]);
-
-      await transaction.commitWholeState(watching(stale, "starting"));
-
-      expect(state().campaigns.twitch).toEqual([]);
-      expect(state().campaignHistory).toBeUndefined();
-      expect(state().removedCampaigns).toEqual({ twitch: [{ id: "done", claimed: [] }] });
-      expect(state().sessions.twitch.message).toBe("starting");
     });
   });
 });

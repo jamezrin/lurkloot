@@ -325,6 +325,59 @@ export function WorkspaceRail({
       <RailLink id="kofi" label={t("supportViaKofi")} icon={KofiHeart} onClick={onOpenKofi} />
     </div>
   );
+  // The app's own pages and its version. The popup keeps them below the entries
+  // that scroll, so Settings stays in reach however large the popup size.
+  const railFoot = (
+    <>
+      <NavGroup
+        items={FOOTER_ITEMS}
+        view={currentView}
+        platform={platform}
+        counts={counts}
+        onViewChange={onViewChange}
+      />
+      {hostViews.length > 0 ? (
+        <div data-rail-group="host" className="flex flex-col gap-0.5">
+          {hostViews.map((entry) => (
+            <NavButton
+              key={entry.id}
+              label={t(entry.labelKey)}
+              icon={entry.icon}
+              selected={hostView === entry.id}
+              attributes={{ "data-host-view": entry.id }}
+              onClick={() => onHostViewChange?.(entry.id)}
+            />
+          ))}
+        </div>
+      ) : null}
+      {/* In the sidebar the external links close the list,
+          under the app's own pages and apart from them. */}
+      {sidebar ? (
+        <div className="-mx-2 border-t border-[var(--rail-edge)] px-2 pt-3">{railLinks}</div>
+      ) : null}
+      {onOpenChangelog ? (
+        <button
+          type="button"
+          data-rail-link="changelog"
+          onClick={onOpenChangelog}
+          className={cn(
+            "rail-selected items-center gap-1.5 rounded-lg px-2 py-1.5 text-start text-body font-semibold text-zinc-100 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/40",
+            RAIL_FLEX[mode],
+          )}
+        >
+          <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
+          {t("railWhatsNew")}
+          <span className="ms-auto font-mono text-meta font-medium text-zinc-400">v{version}</span>
+        </button>
+      ) : (
+        <div
+          className={cn("px-2 font-mono text-meta leading-tight text-zinc-500", RAIL_BLOCK[mode])}
+        >
+          v{version}
+        </div>
+      )}
+    </>
+  );
   return (
     <RailModeContext.Provider value={mode}>
       <nav
@@ -342,11 +395,12 @@ export function WorkspaceRail({
       >
         <div
           data-sidebar-entries={sidebar ? "" : undefined}
-          className={
-            sidebar
-              ? "nice-scroll -mx-2 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2"
-              : "contents"
-          }
+          data-rail-entries={sidebar ? undefined : ""}
+          className={cn(
+            "-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2",
+            // Beside a scrollbar, the popup's icons would leave the pinned ones' line.
+            sidebar ? "nice-scroll gap-3" : "no-scrollbar gap-2",
+          )}
         >
           <div
             className={cn(
@@ -438,59 +492,9 @@ export function WorkspaceRail({
           <div className="flex-1" />
 
           {sidebar ? null : railLinks}
-          <NavGroup
-            items={FOOTER_ITEMS}
-            view={currentView}
-            platform={platform}
-            counts={counts}
-            onViewChange={onViewChange}
-          />
-          {hostViews.length > 0 ? (
-            <div data-rail-group="host" className="flex flex-col gap-0.5">
-              {hostViews.map((entry) => (
-                <NavButton
-                  key={entry.id}
-                  label={t(entry.labelKey)}
-                  icon={entry.icon}
-                  selected={hostView === entry.id}
-                  attributes={{ "data-host-view": entry.id }}
-                  onClick={() => onHostViewChange?.(entry.id)}
-                />
-              ))}
-            </div>
-          ) : null}
-          {/* In the sidebar the external links close the list,
-          under the app's own pages and apart from them. */}
-          {sidebar ? (
-            <div className="-mx-2 border-t border-[var(--rail-edge)] px-2 pt-3">{railLinks}</div>
-          ) : null}
-          {onOpenChangelog ? (
-            <button
-              type="button"
-              data-rail-link="changelog"
-              onClick={onOpenChangelog}
-              className={cn(
-                "rail-selected items-center gap-1.5 rounded-lg px-2 py-1.5 text-start text-body font-semibold text-zinc-100 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/40",
-                RAIL_FLEX[mode],
-              )}
-            >
-              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
-              {t("railWhatsNew")}
-              <span className="ms-auto font-mono text-meta font-medium text-zinc-400">
-                v{version}
-              </span>
-            </button>
-          ) : (
-            <div
-              className={cn(
-                "px-2 font-mono text-meta leading-tight text-zinc-500",
-                RAIL_BLOCK[mode],
-              )}
-            >
-              v{version}
-            </div>
-          )}
+          {sidebar ? railFoot : null}
         </div>
+        {sidebar ? null : railFoot}
         {sidebar && (!sidebar.drawer || sidebar.footer) ? (
           // Pinned below the scrolling entries unless the host scrolls the whole drawer.
           // The divider sits on this row: on a button itself, the button's

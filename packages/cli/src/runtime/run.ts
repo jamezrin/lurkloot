@@ -1,3 +1,4 @@
+import { withTimeout } from "@lurkloot/core/abort";
 import type { CredentialAvailability } from "@lurkloot/core/controller";
 import type { DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -25,12 +26,19 @@ import { type AccountEngine, createAccountEngine } from "./accountEngine";
 import { createPauseAll, type PauseAll } from "./pauseAll";
 import { createSettingsHub, type SettingsHub } from "./settingsHub";
 import { createSupervisor, type Supervisor } from "./supervisor";
+import { startUpdateCheck, type UpdateCheck, type UpdateCheckOptions } from "./updateCheck";
+
+// A request that takes longer is most likely waiting for a platform.
+const HOST_SETTLE_MS = 5_000;
 
 // Something long-lived that runs beside the farming loop, such as the `serve`
 // control plane. The loop starts it before the first tick and closes it first
 // on shutdown, before the engines and their transports go.
 export interface FarmingHost {
   close(): Promise<void>;
+  // What the host still had to finish when it closed. Awaited once the engines have
+  // stopped, which ends whatever waits for one, and before the storage closes.
+  settled?(): Promise<void>;
   // Called once the loop has taken the host and yielded to pending I/O, if
   // shutdown has not begun. `serve --ready-json` prints its ready line here.
   ready?(): void;
@@ -81,8 +89,12 @@ export interface RunOptions {
     supervisor: Supervisor,
     preferences: DocumentStore,
     pauseAll: PauseAll,
+    updates: UpdateCheck | undefined,
   ) => Promise<FarmingHost>;
   diagnosticSecrets?: () => DiagnosticSecrets;
+  // Checks GitHub now and then for a newer version of the one given
+  // (updateCheck.ts). Without it, or with `once`, no such request is made.
+  updateCheck?: UpdateCheckOptions;
   // The notification channel fields the environment sets, such as
   // LURKLOOT_DISCORD_WEBHOOK_URL, already validated (notificationEnv.ts). They
   // override the config's, are never saved, and are left out of the settings
@@ -217,12 +229,17 @@ async function runWithStorage(options: RunOptions, storage: RuntimeStorage): Pro
     document: storage.pausedAccounts,
     logger,
   });
+  const updates =
+    options.updateCheck && !options.once
+      ? startUpdateCheck({ ...options.updateCheck, document: storage.updateCheck, logger })
+      : undefined;
   try {
     await farm(options, supervisor, () =>
-      options.startHost?.(supervisor, storage.preferences, pauseAll),
+      options.startHost?.(supervisor, storage.preferences, pauseAll, updates),
     );
   } finally {
-    // Its last writes, before the storage closes.
+    // Their last writes, before the storage closes.
+    await updates?.close();
     await pauseAll.settled();
   }
 }
@@ -274,6 +291,9 @@ async function farm(
       }
       try {
         await supervisor.stop();
+        const settled = current?.settled?.().then(() => true);
+        if (settled && !(await withTimeout(settled, HOST_SETTLE_MS)))
+          logger.warn("Timed out waiting for requests to finish", "run");
         resolveLoop();
       } catch (error) {
         rejectLoop(error);

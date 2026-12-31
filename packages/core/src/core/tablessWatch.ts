@@ -49,7 +49,9 @@ export interface WatchContext {
 // keeps a viewer WebSocket. Its tick writes one overdue handshake or ping and
 // a watch event when one is due, reports healthy only when that watch write
 // landed on an open socket, and reconnects when the socket is down. A hard
-// socket error stays failed so the heartbeat coordinator can fall back to a tab.
+// socket error is reported by one tick and retried by the next, so the CLI can
+// recover. A browser host falls back to a tab once the unhealthy ticks reach its
+// configured limit, which can be the first one.
 export interface TablessWatchController {
   readonly platform: Platform;
   // URL of the channel currently being watched, if any. Used to detect when the
@@ -61,11 +63,20 @@ export interface TablessWatchController {
   tick(context: WatchContext): Promise<HeartbeatResult>;
   // One watch poll that does not commit minute health. The watch alarm calls
   // this when it wakes before the heartbeat is due, so a suspended runtime
-  // still requests new segments. It reuses what the last heartbeat resolved
-  // and does no channel lookup of its own. Watchers with nothing to do between
-  // health commits omit it; while a published watcher has it, the watch job
-  // runs every 30 seconds instead of every minute.
+  // still requests new segments. It reuses what the last heartbeat (or
+  // `prime`) resolved and does no channel lookup of its own. Watchers with
+  // nothing to do between health commits omit it; while a published watcher has
+  // it, the watch job runs every 30 seconds instead of every minute.
   sustain?(): Promise<void>;
+  // One watch poll for a watch that just started, whose first heartbeat is a
+  // minute away. The coordinator asks for it once, after it published a new
+  // context, and does not wait for it. It commits no health and credits no
+  // channel points, and a poll that fails leaves the watcher as `start` did, so
+  // the first heartbeat finds nothing of it. A heartbeat, a switch and a stop
+  // supersede it. Only watchers with `sustain` have it: Kick's `start` already
+  // connects, and a strategy that sends one event per minute has nothing to
+  // send before the first minute has passed.
+  prime?(): Promise<void>;
   // Transfer diagnostics emitted by persistent callbacks/timers since the last
   // controller operation. Draining is destructive and preserves causal order.
   drainEvents(): DiagnosticEvent[];

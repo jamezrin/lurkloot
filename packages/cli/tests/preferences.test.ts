@@ -53,8 +53,12 @@ it.each([
   { watchStreakHistorySort: "date" },
   { appearance: '{"mode":"dark"}' },
   { appearance: { mode: "purple" } },
+  { appearance: { popupScale: 2 } },
   { collapsedSections: { kick: "false" } },
   { platformSwitch: "true" },
+  { dismissedUpdate: "v2.1.0" },
+  { dismissedUpdate: "2.1.0-rc.1" },
+  { dismissedUpdate: 2 },
   { version: 2 },
   { "lurkloot.app.serveToken": "secret" },
 ])("rejects malformed or unknown patches atomically %j", async (patch) => {

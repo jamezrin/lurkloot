@@ -3,6 +3,7 @@ import type {
   CriticalFailureReason,
   CriticalHealthState,
   FailureRecord,
+  UnreachablePage,
 } from "@lurkloot/shared/criticalHealth";
 import {
   CRITICAL_HEALTH_RECORD_LIMIT,
@@ -303,6 +304,42 @@ export function recordRejectedManagedPageContext(
   );
 }
 
+// Mirrors the registry's hold on opening tabs (see noteUnreachablePage). A
+// failed connection says nothing about the platform, so it flags nothing.
+export function recordUnreachablePage(
+  state: SchedulerState,
+  platform: Platform,
+  page: UnreachablePage | undefined,
+): SchedulerState {
+  const { unreachablePage: previous, ...health } = current(state, platform);
+  if (previous?.origin === page?.origin && previous?.since === page?.since) return state;
+  return withHealth(state, platform, { ...health, ...(page ? { unreachablePage: page } : {}) });
+}
+
+// Whether the platform can take one tick more than its own without the churn
+// detector reading the tabs that tick opens as a loop (#1456). A tick opens at
+// most a watch tab and a page context, so both must still fit under the limit.
+// It reads the detector's own evidence, so a tab that was already open, another
+// reward and a page context all count.
+export function hasRoomForExtraTick(
+  state: SchedulerState,
+  platform: Platform,
+  at: number,
+): boolean {
+  const health = current(state, platform);
+  const opens = pruneOpens(health.managedTabOpens, at);
+  const rejected = pruneOpens(
+    health.rejectedPageContextOpens ?? [],
+    at,
+    REJECTED_CONTEXT_WINDOW_MS,
+  );
+  return (
+    !health.breakerOpen
+    && opens.length + 2 < TAB_CHURN_LIMIT
+    && rejected.length + 1 < TAB_CHURN_LIMIT
+  );
+}
+
 // Entries can share a timestamp. Subtract occurrences present at the start of
 // the tick so two physical opens at the same time still count twice.
 function newEntries<T>(before: readonly T[], latest: readonly T[], key: (entry: T) => string): T[] {
@@ -320,6 +357,23 @@ function newEntries<T>(before: readonly T[], latest: readonly T[], key: (entry: 
   });
 }
 
+// A platform tick can open at most one watch tab. If it also closed the tab
+// before publication, the opening registry no longer has it. Preserve only
+// the open, never the discarded decision's health observation.
+export function recordDiscardedWatchOpen(
+  draft: SchedulerState,
+  before: SchedulerState,
+  latest: SchedulerState,
+  platform: Platform,
+): CriticalHealthTransition {
+  const watchOpens = (state: SchedulerState) =>
+    current(state, platform).records.filter(({ kind }) => kind === "watch_tab_open");
+  const [opened] = newEntries(watchOpens(before), watchOpens(draft), ({ at }) => at);
+  return opened
+    ? recordManagedTabOpen(latest, platform, Date.parse(opened.at), { source: "watch_tab" })
+    : { state: latest };
+}
+
 // Keep the tick's observation and add only the new page-context evidence
 // persisted during its effects. Older entries may have aged out in the tick.
 export function rebaseCriticalHealth(
@@ -329,7 +383,8 @@ export function rebaseCriticalHealth(
   platform: Platform,
   at: number,
 ): CriticalHealthTransition {
-  const health = current(draft, platform);
+  // The tick never writes the unreachable page, so the saved one stands.
+  const { unreachablePage: _stale, ...health } = current(draft, platform);
   const baseline = current(before, platform);
   const mergeOpens = (
     prior: readonly string[],
@@ -373,6 +428,7 @@ export function rebaseCriticalHealth(
       ...(latest.status === "flagged"
         ? { status: latest.status, reason: latest.reason, flaggedAt: latest.flaggedAt }
         : {}),
+      ...(latest.unreachablePage ? { unreachablePage: latest.unreachablePage } : {}),
       managedTabOpens,
       ...(health.rejectedPageContextOpens || latest.rejectedPageContextOpens
         ? { rejectedPageContextOpens }
@@ -420,6 +476,7 @@ export function dismissCriticalFailure(
   const reason = health.reason ?? "no_progress";
   const next: CriticalHealthState = {
     ...DEFAULT_CRITICAL_HEALTH,
+    ...(health.unreachablePage ? { unreachablePage: health.unreachablePage } : {}),
     records: health.records,
     dismissedAt: new Date(at).toISOString(),
     cooldownUntil: new Date(at + COOLDOWN_MS).toISOString(),

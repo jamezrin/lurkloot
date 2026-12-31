@@ -351,6 +351,87 @@ describe("twitch reward campaign parsing (#904)", () => {
     expect(parse(nightOut([group]), { g1: inProgress(0) }).rewards[0]?.requirement).toBe("action");
   });
 
+  // A reward earned only on one streamer's channel (#1530), as Minecraft's
+  // Snowball Showdown rewards were on 2026-12-26. The structure is assumed, not
+  // captured: Twitch's schema has `login` on these channels.
+  const onChannels = (id: string, logins: string[], patch: Partial<TwitchRewardGroup> = {}) =>
+    watchGroup(id, {
+      progressCriteria: {
+        ...watchGroup(id).progressCriteria,
+        repeatableConfig: null,
+        channels: logins.map((login) => ({ id: `${login}-id`, login })),
+      },
+      ...patch,
+    });
+
+  it("farms a group on the channels Twitch names, and lists them (#1530)", () => {
+    const campaign = parse(nightOut([onChannels("g1", ["Philza"])]), { g1: inProgress(5) });
+    expect(campaign).toMatchObject({
+      allowedChannels: ["philza"],
+      connectionUrls: ["https://www.twitch.tv/philza"],
+      isGeneralDrop: false,
+      // Its tray is what confirms a channel runs it, whatever the listing says.
+      sitewide: false,
+      eligibility: "eligible",
+    });
+    expect(campaign.rewards[0]).toMatchObject({ requirement: "watch", watchedMinutes: 5 });
+  });
+
+  it("waits for a named channel while its progress is unread (#1530)", () => {
+    const campaign = parse(nightOut([onChannels("g1", ["philza"])]), {});
+    expect(campaign.eligibility).toBe("eligible");
+    expect(evaluateCampaignFarming(campaign, settings(), { now: NOW })).toEqual({ farmable: true });
+  });
+
+  it("does not farm a group the tray gave no progress for, beside one it did (#1530)", () => {
+    const campaign = parse(nightOut([onChannels("g1", ["philza"]), onChannels("g2", ["philza"])]), {
+      g1: inProgress(5),
+    });
+    expect(campaign.rewards.map((reward) => reward.requirement)).toEqual(["watch", "action"]);
+  });
+
+  it("does not farm groups that name different channels (#1530)", () => {
+    const apart = parse(nightOut([onChannels("g1", ["philza"]), onChannels("g2", ["willyrex"])]), {
+      g1: inProgress(0),
+      g2: inProgress(0),
+    });
+    expect(apart.rewards.map((reward) => reward.requirement)).toEqual(["action", "action"]);
+    expect(apart.allowedChannels).toEqual([]);
+    // One that counts anywhere is still farmed as before.
+    const mixed = parse(nightOut([onChannels("g1", ["philza"]), watchGroup("g2")]), {
+      g1: inProgress(0),
+      g2: inProgress(0),
+    });
+    expect(mixed.rewards.map((reward) => reward.requirement)).toEqual(["action", "watch"]);
+    expect(mixed.allowedChannels).toEqual([]);
+  });
+
+  it("does not take a repeating reward for finished while its progress is unread (#1530)", () => {
+    const group = watchGroup("g1", {
+      progressCriteria: {
+        ...watchGroup("g1").progressCriteria,
+        channels: [{ id: "philza-id", login: "philza" }],
+      },
+    });
+    const first = parse(nightOut([group]), { g1: inProgress(20, { status: "CLAIMABLE" }) });
+    const claimed = {
+      ...first,
+      rewards: first.rewards.map((reward) => ({ ...reward, status: "claimed" as const })),
+    };
+    const [after] = preserveClaimedRewards([parse(nightOut([group]), {})], [claimed]);
+    expect(after?.rewards[0]?.status).toBe("locked");
+    // One earned once stays finished.
+    const once = nightOut([onChannels("g1", ["philza"])]);
+    const [kept] = preserveClaimedRewards(
+      [parse(once, {})],
+      [claimed].map((campaign) => ({
+        ...campaign,
+        rewards: campaign.rewards.map((reward) => ({ ...reward, claimKey: reward.claimId })),
+      })),
+    );
+    expect(kept?.rewards[0]?.status).toBe("claimed");
+  });
+
   it("does not farm a group in a status it does not know", () => {
     const campaign = parse(nightOut(), { g1: inProgress(5, { status: "PAUSED" }) });
     expect(campaign.rewards[0]).toMatchObject({ requirement: "action" });
@@ -966,6 +1047,195 @@ describe("twitch adapter reward campaigns (#904)", () => {
     expect(trayReads).toBeLessThanOrEqual(180 + failedTicks + 180 / 60 + 4);
   });
 
+  // One streamer's campaign (#1530), beside a game campaign any participating
+  // channel runs. `state` is what Twitch would answer at each moment.
+  const STREAMER = { login: "philza", id: "philza-id" };
+  function namedChannelTwitch(lanes = false) {
+    const state = {
+      live: false,
+      // The streamer's tray: whether it lists the campaign, and its progress.
+      lists: true,
+      self: inProgress(0, { currentWindow: null }) as TwitchRewardGroupSelf | null,
+    };
+    const brainFreeze: TwitchDropsCampaign = {
+      ...worldPets(),
+      id: "brain-freeze",
+      name: "Brain Freeze",
+      rewardGroups: [
+        watchGroup("bf1", {
+          progressCriteria: {
+            requirementType: "WATCH",
+            requirements: { minutesWatched: 15 },
+            repeatableConfig: null,
+            channels: [{ id: STREAMER.id, login: "Philza" }],
+            categories: [],
+          },
+          rewards: [{ id: "bf1-reward", name: "Brain Freeze", distributionType: "CODE" }],
+        }),
+      ],
+    };
+    if (lanes) {
+      const first = brainFreeze.rewardGroups![0]!;
+      brainFreeze.rewardGroups = ["bf1", "bf2"].map((id) => ({
+        ...first,
+        id,
+        track: "track",
+        lane: id,
+      }));
+    }
+    const twitch = rewardFetcher({
+      campaigns: [brainFreeze],
+      listing: () => ({
+        data: {
+          rewardCampaignsAvailableToUser: [
+            {
+              id: "brain-freeze",
+              isSitewide: false,
+              game: FALLOUT_76,
+              unlockRequirements: { minuteWatchedGoal: 15, subsGoal: 0 },
+            },
+          ],
+        },
+      }),
+      streamInfo: () => ({
+        data: {
+          user: {
+            id: STREAMER.id,
+            displayName: "Philza",
+            stream: state.live
+              ? {
+                  id: "philza-broadcast",
+                  game: { id: FALLOUT_76.id, name: FALLOUT_76.displayName },
+                  viewersCount: 100,
+                }
+              : null,
+          },
+        },
+      }),
+      progress: () => ({
+        data: {
+          channelDropCampaignsProgress: state.lists
+            ? [
+                {
+                  id: "brain-freeze",
+                  rewardGroups: brainFreeze.rewardGroups!.map(({ id }) => ({
+                    id,
+                    self: state.self,
+                  })),
+                },
+              ]
+            : [],
+        },
+      }),
+    });
+    const discoveryState = new TwitchDiscoveryState();
+    // One refresh and, when the campaign can be farmed, one channel selection.
+    const tick = async (at: number) => {
+      vi.setSystemTime(at);
+      const adapter = twitchAdapter(twitch.fetcher, undefined, { discoveryState });
+      const campaign = (await adapter.refreshCampaigns()).find(({ id }) => id === "brain-freeze")!;
+      const farmable = evaluateCampaignFarming(campaign, settings(), { now: at }).farmable;
+      const candidates = await adapter.listCandidateChannels(campaign);
+      const selection = farmable
+        ? await adapter.selectCandidateChannel?.(candidates, campaign)
+        : undefined;
+      return { campaign, farmable, candidates, picked: selection?.channel?.username };
+    };
+    const trayReads = () =>
+      twitch.operations.filter((op) => op === "RewardCampaignProgress").length;
+    return { ...twitch, state, tick, trayReads };
+  }
+  const NAMED_START = Date.parse("2026-12-10T12:00:00Z");
+
+  it("farms a campaign on the channel Twitch names once it is live (#1530)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { state, tick, trayReads, operations } = namedChannelTwitch();
+    // Offline for hours: it waits, and neither the game's directory nor any
+    // drops tray is read for it.
+    for (let minute = 0; minute < 180; minute += 1) {
+      const offline = await tick(NAMED_START + minute * 60_000);
+      expect(offline).toMatchObject({ farmable: true, picked: undefined });
+      expect(offline.candidates.map(({ username }) => username)).toEqual(["philza"]);
+    }
+    expect(trayReads()).toBe(0);
+    expect(operations).not.toContain("DirectoryPage_Game");
+
+    // Live: picked within minutes, as nothing said it does not take part.
+    state.live = true;
+    let picked: string | undefined;
+    let minute = 180;
+    for (; minute < 185 && !picked; minute += 1)
+      picked = (await tick(NAMED_START + minute * 60_000)).picked;
+    expect(picked).toBe("philza");
+    expect(trayReads()).toBe(1);
+  });
+
+  it("discovers the lane picker on a live named channel before selection", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { state, tick, trayReads } = namedChannelTwitch(true);
+    await tick(NAMED_START);
+    expect(trayReads()).toBe(0);
+    state.live = true;
+    const { campaign, picked } = await tick(NAMED_START + 4 * 60_000);
+    expect(campaign.laneChoices?.[0]?.lanes).toHaveLength(2);
+    expect(picked).toBeUndefined();
+    expect(trayReads()).toBe(1);
+  });
+
+  it("does not watch an already claimable group on its named channel", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { state, tick } = namedChannelTwitch();
+    state.live = true;
+    state.self = inProgress(15, { status: "CLAIMABLE" });
+    expect((await tick(NAMED_START)).picked).toBeUndefined();
+  });
+
+  it("requires progress from the latest named channel tray even on a cache hit", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { state, tick, trayReads } = namedChannelTwitch();
+    state.live = true;
+    expect((await tick(NAMED_START)).picked).toBe("philza");
+    state.self = null;
+    for (const minute of [6, 7])
+      expect((await tick(NAMED_START + minute * 60_000)).picked).toBeUndefined();
+    expect(trayReads()).toBe(2);
+  });
+
+  it("never watches a finished campaign on its named channel (#1530)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { state, tick, trayReads } = namedChannelTwitch();
+    state.live = true;
+    state.self = inProgress(15, { status: "CLAIMED", grantCount: 1 });
+    // Its progress is unread at first, so it is looked at, but not picked.
+    expect(await tick(NAMED_START)).toMatchObject({ farmable: true, picked: undefined });
+    // Then it is known to be finished, however old that reading gets.
+    for (let minute = 1; minute < 240; minute += 1) {
+      const { campaign, picked } = await tick(NAMED_START + minute * 60_000);
+      expect(campaign.status).toBe("completed");
+      expect(picked).toBeUndefined();
+    }
+    expect(trayReads()).toBe(1);
+  });
+
+  it.each([
+    ["does not list the campaign", { lists: false }],
+    ["lists it without progress", { self: null }],
+  ])("keeps asking a named channel whose tray %s, within bounds (#1530)", async (_name, patch) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { state, tick, trayReads } = namedChannelTwitch();
+    Object.assign(state, { live: true }, patch);
+    for (let minute = 0; minute < 170; minute += 1)
+      expect((await tick(NAMED_START + minute * 60_000)).picked).toBeUndefined();
+    // One read every five minutes.
+    expect(trayReads()).toBeLessThanOrEqual(34);
+    // It is picked soon after the tray does answer, not at the next full hour.
+    Object.assign(state, { lists: true, self: inProgress(3, { currentWindow: null }) });
+    let picked: string | undefined;
+    for (let minute = 170; minute < 176 && !picked; minute += 1)
+      picked = (await tick(NAMED_START + minute * 60_000)).picked;
+    expect(picked).toBe("philza");
+  });
+
   it("claims a game campaign's group with the tray's success statuses (#1073)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.parse("2026-12-10T12:00:00Z"));
@@ -1026,6 +1296,47 @@ describe("twitch adapter reward campaigns (#904)", () => {
     vi.setSystemTime(NOW + 60_000);
     await twitchAdapter(fetcher, undefined, { discoveryState }).refreshCampaigns(session);
     expect(progressReads()).toEqual([{ channelID: "watched-id" }, { channelID: "watched-id" }]);
+  });
+
+  it("marks the farmed campaign when no drops tray listed it in the refresh (#1448)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    let answers = true;
+    const { fetcher } = rewardFetcher({
+      progress: () => {
+        if (!answers) throw new Error("The tray could not be read");
+        return undefined;
+      },
+    });
+    const adapter = twitchAdapter(fetcher, undefined, {
+      discoveryState: new TwitchDiscoveryState(),
+    });
+    const session = {
+      platform: "twitch" as const,
+      status: "watching" as const,
+      offlineChecks: 0,
+      campaignId: "night-out",
+      channel: {
+        platform: "twitch" as const,
+        username: "watched",
+        url: "https://www.twitch.tv/watched",
+        channelId: "watched-id",
+      },
+    };
+    const read = async () => {
+      const campaign = (await adapter.refreshCampaigns(session)).find(
+        (item) => item.id === "night-out",
+      );
+      return [campaign?.rewards[0]?.watchedMinutes, campaign?.progressUnread];
+    };
+    expect(await read()).toEqual([7, undefined]);
+    // The last minutes stand in, which says nothing about the watch.
+    answers = false;
+    vi.setSystemTime(NOW + 60_000);
+    expect(await read()).toEqual([7, true]);
+    answers = true;
+    vi.setSystemTime(NOW + 120_000);
+    expect(await read()).toEqual([7, undefined]);
   });
 
   it("claims a reward group with the tray's success statuses", async () => {

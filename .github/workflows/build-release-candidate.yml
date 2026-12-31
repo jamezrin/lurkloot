@@ -12,6 +12,9 @@ on:
       version:
         type: string
         required: true
+      release_label:
+        type: string
+        required: true
       pr_number:
         type: number
         required: true
@@ -22,10 +25,14 @@ on:
         type: boolean
         default: false
     secrets:
+      ANDROID_ALPHA_KEYSTORE:
+        required: false
+      ANDROID_ALPHA_PASSWORD:
+        required: false
       CRX_PRIVATE_KEY:
         required: false
       CLOUDFLARE_API_TOKEN:
-        required: true
+        required: false
       CLOUDFLARE_ACCOUNT_ID:
         required: true
 
@@ -34,7 +41,9 @@ permissions:
 
 concurrency:
   group: release-candidate-${{ inputs.version }}
-  cancel-in-progress: true
+  # Only the calling PR controller may supersede its own preview. Preserve queued
+  # release cuts even when several other PRs select this version.
+  queue: max
 
 jobs:
   pending:
@@ -45,19 +54,36 @@ jobs:
     permissions:
       contents: read
       statuses: write
+      pull-requests: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.trusted_ref }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
+      # A queued preview may have lost the version to a generated PR. Check
+      # again at publication because failed-job reruns can reuse this job.
+      - &check-release-owner
+        name: Reserve the version for its generated release PR
+        if: ${{ !inputs.release_branch }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          owner=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f head="$GITHUB_REPOSITORY_OWNER:release/$VERSION" -f base=main -f state=all \
+            --jq '[.[] | select(.state == "open" or .merged_at != null)][0].number // empty')
+          if [[ -n "$owner" ]]; then
+            echo "::error::Release $VERSION is reserved by #$owner."
+            exit 1
+          fi
       - name: Mark the candidate head as pending
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.ref }}
-          TARGET_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TARGET_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#native-${{ inputs.pr_number }}-${{ github.event.before }}-${{ inputs.release_label }}
         run: >-
           node scripts/release/cli.mjs candidate-checks
           --sha "$SHA" --state pending --target-url "$TARGET_URL"
@@ -80,19 +106,27 @@ jobs:
 
   verify:
     needs: pending
+    outputs:
+      macos_in_desktop: ${{ steps.packaging.outputs.shared }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
+      # Older hotfix trees can have the standalone CLI without a desktop sidecar.
+      - id: packaging
+        run: |
+          if test -f packages/desktop/scripts/collectInstallers.mjs && grep -q -- --skip-build packages/desktop/scripts/prepareSidecar.mjs; then
+            echo "shared=true" >> "$GITHUB_OUTPUT"
+          fi
       # Run the candidate's assertion only here, without publish credentials.
       - name: Require the release branch to accept the trusted asset set
         if: inputs.release_branch
@@ -146,10 +180,12 @@ jobs:
     needs: verify
     permissions:
       contents: read
+      statuses: read
     uses: ./.github/workflows/build-cli-executables.yml
     with:
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
+      macos_in_desktop: ${{ needs.verify.outputs.macos_in_desktop == 'true' }}
       artifact_prefix: candidate-cli-${{ inputs.version }}
 
   android:
@@ -161,15 +197,20 @@ jobs:
       omit_apk: ${{ needs.pending.outputs.include_android == 'false' }}
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
+    secrets:
+      ANDROID_ALPHA_KEYSTORE: ${{ secrets.ANDROID_ALPHA_KEYSTORE }}
+      ANDROID_ALPHA_PASSWORD: ${{ secrets.ANDROID_ALPHA_PASSWORD }}
 
   desktop:
     needs: verify
     permissions:
       contents: read
+      statuses: read
     uses: ./.github/workflows/build-desktop-installers.yml
     with:
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
+      cli_prefix: ${{ needs.verify.outputs.macos_in_desktop == 'true' && format('candidate-cli-{0}', inputs.version) || '' }}
       artifact_prefix: candidate-desktop-${{ inputs.version }}
 
   # Provenance is emitted where the bits are produced, not where they are promoted: the stable
@@ -190,15 +231,15 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: candidate-extension-${{ inputs.version }}
           path: release-assets
       - name: Attest the signed extension artifacts
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: release-assets/lurkloot-*
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.cli.outputs.has_archives == 'true'
         with:
           pattern: candidate-cli-${{ inputs.version }}-*
@@ -206,28 +247,28 @@ jobs:
           merge-multiple: true
       - name: Attest the CLI executable archives
         if: needs.cli.outputs.has_archives == 'true'
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: cli-assets/lurkloot-cli-*
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.desktop.outputs.has_installers == 'true'
         with:
           pattern: candidate-desktop-${{ inputs.version }}-*
           path: desktop-assets
           merge-multiple: true
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.android.outputs.has_android != 'false'
         with:
           name: candidate-android-${{ inputs.version }}
           path: android-assets
       - name: Attest the signed Android APK
         if: needs.android.outputs.has_android != 'false'
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: android-assets/lurkloot-android-*.apk
       - name: Attest the desktop installers
         if: needs.desktop.outputs.has_installers == 'true'
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: desktop-assets/lurkloot-desktop-*
       - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4
@@ -236,7 +277,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Attest the candidate image
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-name: ghcr.io/${{ github.repository_owner }}/lurkloot-cli
           subject-digest: ${{ needs.docker.outputs.image_digest }}
@@ -293,37 +334,40 @@ jobs:
     # Do not expose candidate bytes until their build provenance exists.
     # The attest job already omits Android for legacy asset lists.
     needs: [verify, extension, docker, cli, desktop, android, attest]
+    # Keep an in-flight write alive during cancellation. Attestation already
+    # requires every build. Earlier steps still stop on failure or cancellation.
+    if: always() && needs.attest.result == 'success'
     runs-on: ubuntu-latest
     environment: preview
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.trusted_ref }}
           path: trusted
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: candidate-extension-${{ inputs.version }}
           path: release-assets
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.cli.outputs.has_archives == 'true'
         with:
           pattern: candidate-cli-${{ inputs.version }}-*
           path: cli-assets
           merge-multiple: true
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.desktop.outputs.has_installers == 'true'
         with:
           pattern: candidate-desktop-${{ inputs.version }}-*
           path: desktop-assets
           merge-multiple: true
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.android.outputs.has_android != 'false'
         with:
           name: candidate-android-${{ inputs.version }}
@@ -392,7 +436,12 @@ jobs:
               echo "Open \`lurkloot-android-$VERSION.apk\` on Android 10+ to install or update LurkLoot Alpha. [Setup guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/packages/site/src/content/docs/guide/android/install.md)."
             fi
           } >> notes.md
+      - *check-release-owner
+      - name: Confirm publication inputs are complete
+        id: ready
+        run: test -s notes.md && test -s release-assets/SHA256SUMS
       - name: Create or refresh the owned GitHub prerelease
+        if: always() && steps.ready.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr_number }}
@@ -426,11 +475,11 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.trusted_ref }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
       - name: Update the candidate status comment
@@ -445,6 +494,7 @@ jobs:
           --pr "$PR" --version "$VERSION" --sha "$SHA" --state ready --url "$URL"
 
   gate:
+    name: gate PR ${{ inputs.pr_number }} at ${{ inputs.ref }} for ${{ inputs.release_label }} v${{ inputs.version }}
     if: always()
     needs: [verify, extension, docker, cli, desktop, android, attest, publish, site, status]
     runs-on: ubuntu-latest
@@ -452,11 +502,11 @@ jobs:
       contents: read
       statuses: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.trusted_ref }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
       - name: Record the required candidate result on its head SHA

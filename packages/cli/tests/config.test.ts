@@ -43,7 +43,8 @@ const LEGACY_WARNING =
   "settings.enabledLogLevels is deprecated and ignored; use --log debug|info|warn|error";
 
 beforeAll(() => {
-  execFileSync("pnpm", ["build"], { cwd: CLI_PACKAGE_DIR, stdio: "pipe" });
+  // The bundle alone: nothing here uses the app UI or CycleTLS that a full build adds.
+  execFileSync("pnpm", ["build:bundle"], { cwd: CLI_PACKAGE_DIR, stdio: "pipe" });
 });
 
 function cliEnv(overrides?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -53,6 +54,7 @@ function cliEnv(overrides?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     SA_TWITCH_DEVICE_ID: undefined,
     SA_TWITCH_CLIENT_ID: undefined,
     SA_KICK_SESSION_TOKEN: undefined,
+    LURKLOOT_UPDATE_CHECK: undefined,
     ...overrides,
   };
 }
@@ -587,6 +589,8 @@ describe("loadConfig", () => {
       expect(accounts[platform]).toMatchObject({
         rewardFilter: defaults.rewardFilter,
         unlinkedCampaigns: defaults.unlinkedCampaigns,
+        campaignMode: defaults.campaignMode,
+        pickedCampaignIds: defaults.pickedCampaignIds,
       });
     }
   });
@@ -1494,17 +1498,36 @@ describe("settings commands", () => {
       "transport",
       "storage",
       "uiPreferences",
+      "updateCheck",
       "authDir",
       "settings",
       "accounts",
     ]);
     expect(printed.settings).toEqual({
       ...DEFAULT_DOCUMENT.shared,
-      notifications: { discord: { webhookUrl: "[redacted]" } },
+      notifications: {
+        ...DEFAULT_DOCUMENT.shared.notifications,
+        discord: { webhookUrl: "[redacted]" },
+      },
     });
     expect(printed.accounts).toEqual({
       twitch: { ...defaultAccountSettings("twitch"), autoClaim: false },
       kick: { ...defaultAccountSettings("kick"), autoClaim: false, enabled: false },
+    });
+  });
+
+  it("warns about a notification channel that is only partly set up", () => {
+    const botToken = "123456789:AbCdEfGhIjKlMnOpQrStUvWxYz012345678";
+    write({ settings: { schemaVersion, notifications: { telegram: { botToken } } } });
+    const missing = "Nothing is sent to Telegram: notifications.telegram.chatId is not set";
+    const { stdout, stderr } = run(["validate-config"]);
+    expect(stderr).toContain(missing);
+    expect(stdout + stderr).not.toContain(botToken);
+    const complete = run(["validate-config"], { LURKLOOT_TELEGRAM_CHAT_ID: "42424242" });
+    expect(complete.stderr).not.toContain("Telegram");
+    expect(JSON.parse(complete.stdout).settings.notifications.telegram).toEqual({
+      botToken: "[redacted]",
+      chatId: "42424242",
     });
   });
 
@@ -1558,6 +1581,26 @@ describe("settings commands", () => {
       expect(warnings[0]).toContain("accounts.kick-3");
       expect(warnings[0]).toContain("lurkloot auth status");
       expect(warnings[0]).not.toContain("nightowl");
+    }
+  });
+
+  it("says whether it checks for new versions, by the setting and the variable", () => {
+    const checks = (env?: NodeJS.ProcessEnv) =>
+      JSON.parse(run(["validate-config"], env).stdout).updateCheck;
+    write({});
+    expect(checks()).toBe(true);
+    expect(checks({ LURKLOOT_UPDATE_CHECK: "0" })).toBe(false);
+    write({ updateCheck: false });
+    expect(checks()).toBe(false);
+    expect(checks({ LURKLOOT_UPDATE_CHECK: "1" })).toBe(false);
+  });
+
+  it("refuses to start with a check that is neither on nor off", () => {
+    write({});
+    for (const command of [["validate-config"], ["run"], ["serve", "--port", "0"]]) {
+      const result = runCli(configPath, command, { LURKLOOT_UPDATE_CHECK: "nope" });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toBe("LURKLOOT_UPDATE_CHECK must be 1 or 0\n");
     }
   });
 
@@ -2014,5 +2057,111 @@ describe("subscription marks in the generated config", () => {
 
     expect(config.accounts.twitch.subscribedRewardMarks).toEqual([]);
     expect(config.accounts.kick.subscribedRewardMarks).toEqual([]);
+  });
+});
+
+describe("skipped rewards in the generated config", () => {
+  it("lists skippedRewards for both platforms", () => {
+    const config = parseJsonc(defaultConfigJsonc());
+
+    expect(config.accounts.twitch.skippedRewards).toEqual([]);
+    expect(config.accounts.kick.skippedRewards).toEqual([]);
+  });
+});
+
+// The real parser decides what "-" is, so these go through the built CLI.
+describe('"-" as an argument', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "lurkloot-dash-"));
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ transport: "http" }));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  // `--config` goes first: the last argument of a case is the last one parsed.
+  const cli = (command: string[], args: string[], input = "") =>
+    spawnSync(
+      process.execPath,
+      ["--import", NO_NETWORK, CLI_PATH, ...command, "--config", join(dir, "config.json"), ...args],
+      { cwd: dir, encoding: "utf8", env: cliEnv(), input },
+    );
+  const files = () => readdirSync(dir).sort();
+
+  describe.each(["config", "diagnostics"])("%s export", (command) => {
+    const run = (args: string) => cli([command, "export"], args.split(" ").filter(Boolean));
+    // A settings export says when it was made.
+    const undated = (text: string) => text.replace(/"exportedAt": ".*"/, "");
+
+    it.each([
+      "--out -",
+      "--out=-",
+      "--log warn --out -",
+      "--log warn --out=-",
+      "--out - --log warn",
+      "--out=- --log warn",
+    ])("prints only the export for %s", (args) => {
+      const result = run(args);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).not.toBe("");
+      expect(undated(result.stdout)).toBe(undated(run("").stdout));
+      expect(files()).toEqual(["config.json"]);
+    });
+
+    it.each([
+      ["-", "Unknown argument: -"],
+      ["--out - -", "Unknown argument: -"],
+      ["--out=- -", "Unknown argument: -"],
+      ["--out report.txt -", "Unknown argument: -"],
+      ["--log -", "Unknown argument: -"],
+      ["--account -", "Unknown argument: -"],
+      ["--out - nope", "Unknown argument: nope"],
+      ["--out - --nope", "Unknown argument: nope"],
+      ["--out", "Not enough arguments following: out"],
+      ["--out --log warn", "Not enough arguments following: out"],
+      // A name that starts with "-" needs the other spelling.
+      ["--out -report.txt", "Not enough arguments following: out"],
+    ])("refuses %s", (args, message) => {
+      const result = run(args);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr.trimEnd().split("\n").at(-1)).toBe(message);
+      expect(files()).toEqual(["config.json"]);
+    });
+
+    it("writes to a file whose name starts with - for --out=-report.txt", () => {
+      const result = run("--out=-report.txt");
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toBe("");
+      expect(files()).toEqual(["-report.txt", "config.json"]);
+    });
+  });
+
+  it("imports from stdin what an export prints", () => {
+    const exported = JSON.parse(cli(["config", "export"], ["--out", "-"]).stdout);
+    exported.settings.pollIntervalMinutes = 9;
+    const result = cli(["config", "import"], ["-"], JSON.stringify(exported));
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(loadConfig(join(dir, "config.json")).document.shared.pollIntervalMinutes).toBe(9);
+  });
+
+  describe.each([
+    ["config", "stdin-key"],
+    ["auth", 'missing a "credentials" object'],
+  ])("%s import", (command, answer) => {
+    // Both refuse this input, and say why.
+    const input = JSON.stringify({ kind: "lurkloot-settings", settings: { "stdin-key": 1 } });
+
+    it.each(["-", "--log info -", "- --log info"])("reads stdin for %s", (args) => {
+      const result = cli([command, "import"], args.split(" "), input);
+      expect(result.stderr).toContain(answer);
+      expect(result.stdout).toBe("");
+    });
+
+    it("refuses a second -", () => {
+      const result = cli([command, "import"], ["-", "-"], input);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("Unknown argument: -");
+    });
   });
 });

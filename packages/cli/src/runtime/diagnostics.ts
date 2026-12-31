@@ -175,8 +175,8 @@ async function readDiagnostics(
 }
 
 // The accounts' names, each with the id it goes by: those the registry has, and
-// those each state's authHealth recorded, the only place an SA_* account's name
-// is kept. Both exports take their names from here.
+// those each state recorded, the only places an SA_* account's name is kept: a
+// healthy authHealth, and problemAlerts, which keeps it after a sign-out. Both exports take their names from here.
 export function knownNames(
   accounts: readonly Account[],
   states: Iterable<{ account: Pick<Account, "id" | "platform">; state: SchedulerState }>,
@@ -184,7 +184,12 @@ export function knownNames(
   const names = [...accounts];
   for (const { account, state } of states) {
     const { login, accountId } = state.authHealth[account.platform];
-    if (login || accountId) names.push({ ...account, login, userId: accountId, recorded: false });
+    const last = state.problemAlerts?.[account.platform]?.account;
+    for (const [name, userId] of [
+      [login, accountId],
+      [last?.login, last?.id],
+    ])
+      if (name || userId) names.push({ ...account, login: name, userId, recorded: false });
   }
   return names;
 }

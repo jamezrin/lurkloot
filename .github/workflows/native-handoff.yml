@@ -1,0 +1,47 @@
+name: Check native build coverage
+
+on:
+  workflow_call:
+    outputs:
+      covered:
+        value: ${{ jobs.check.outputs.covered }}
+
+permissions:
+  contents: read
+  statuses: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      covered: ${{ steps.admission.outputs.covered }}
+    steps:
+      # No checkout or PR code. Uncertainty costs a duplicate build, never coverage.
+      - id: admission
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          label=$(jq -r '[.pull_request.labels[].name | select(test("^release/(major|minor|patch)$"))] | if length == 1 then first else empty end' "$GITHUB_EVENT_PATH")
+          [[ -n "$label" && -n "$BEFORE" ]] || exit 0
+          tree() { gh api "repos/$GITHUB_REPOSITORY/git/commits/$1" --jq .tree.sha; }
+          head_tree=$(tree "$HEAD_SHA")
+          merge_tree=$(tree "$GITHUB_SHA")
+          [[ -n "$head_tree" && "$head_tree" == "$merge_tree" ]] || exit 0
+
+          # The controller posts this marker only after the version ownership check.
+          # Allow one minute for admission, then fall back to the direct matrix.
+          marker="#native-$PR-$BEFORE-$label"
+          for attempt in {1..7}; do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/status" \
+              --jq '.statuses[] | select(.context == "release candidate / ready" and .state == "pending") | .target_url')
+            if [[ "$status" == "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"*"$marker" ]]; then
+              echo "covered=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if (( attempt < 7 )); then sleep 10; fi
+          done

@@ -34,6 +34,14 @@ export const extensionPreferences: PreferenceStore = {
       await browser.storage.local.set({ [key]: { ...(current[key] as object), ...fields } });
     });
   },
+  watchStorage(key, listener) {
+    checkKey(key);
+    const changed = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+      if (area === "local" && Object.hasOwn(changes, key)) listener(changes[key]!.newValue);
+    };
+    browser.storage.onChanged.addListener(changed);
+    return () => browser.storage.onChanged.removeListener(changed);
+  },
 };
 
 // Only the old app tab used page storage. Never overwrite a newer choice,

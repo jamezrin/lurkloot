@@ -6,16 +6,23 @@ import {
   type ServerResponse,
 } from "node:http";
 import { isIP, isIPv4, isIPv6, type AddressInfo } from "node:net";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import { InvalidActivityCursorError } from "@lurkloot/shared/activityHistory";
 import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
-import type { ControlPlaneErrorBody, ControlPlaneErrorCode } from "@lurkloot/shared/controlPlane";
+import type {
+  ControlPlaneErrorBody,
+  ControlPlaneErrorCode,
+  SnapshotTagHeader,
+} from "@lurkloot/shared/controlPlane";
 import { errorMessage } from "@lurkloot/shared/errors";
 import {
   isNotificationChannelId,
   NOTIFICATION_CHANNEL_IDS,
 } from "@lurkloot/shared/notificationChannels";
+import { readSwitch } from "../environment";
 import type { Logger } from "../logger";
 import { CliSettingsStoreError } from "../settingsStore";
 import { serveAppAsset } from "./appAssets";
@@ -41,6 +48,15 @@ export const DEFAULT_SERVE_PORT = 8420;
 const MIN_SERVE_TOKEN_LENGTH = 16;
 const MAX_REQUEST_BODY_BYTES = 64 * 1024;
 
+export const SNAPSHOT_TAG_HEADER: SnapshotTagHeader = "x-lurkloot-snapshot-tag";
+// About one network packet: compressing less than that saves none.
+const MIN_COMPRESSED_BYTES = 1400;
+// Level 6 makes a snapshot a tenth smaller for almost three times the CPU time,
+// which a Raspberry Pi notices more than the network does.
+const GZIP_LEVEL = 1;
+// On the thread pool, so a large snapshot does not hold up the event loop.
+const compress = promisify(gzip);
+
 interface MessageTraits {
   // Names a platform, which must be twitch or kick.
   platform: boolean;
@@ -65,6 +81,9 @@ const SUPPORTED_MESSAGES = {
   claimReward: { platform: true, writesSettings: false },
   removeCompletedCampaigns: { platform: true, writesSettings: false },
   selectRewardLane: { platform: true, writesSettings: false },
+  switchChannel: { platform: true, writesSettings: false },
+  revealRewardCode: { platform: true, writesSettings: false },
+  markRewardCodeRedeemed: { platform: true, writesSettings: false },
   searchCategories: { platform: true, writesSettings: false },
   tickNow: { platform: false, writesSettings: false },
   // Sends a test message through a notification channel's saved setup (#1214).
@@ -146,22 +165,6 @@ export interface ServeBinding {
   insecure?: true;
 }
 
-// Reads an on/off variable. Anything else is refused, so a typo neither opens
-// the server nor leaves the user guessing why it is closed.
-function readSwitch(name: string, value: string | undefined): boolean {
-  switch (value?.trim().toLowerCase() ?? "") {
-    case "1":
-    case "true":
-      return true;
-    case "":
-    case "0":
-    case "false":
-      return false;
-    default:
-      throw new ServeConfigError(`${name} must be 1 or 0`);
-  }
-}
-
 // Validates the bind before anything starts: a non-loopback host needs an
 // access token, trusted networks or the insecure switch, and a token must be
 // long enough to be one.
@@ -188,9 +191,14 @@ export function resolveServeBinding(input: {
   } catch (error) {
     throw new ServeConfigError(`${SERVE_TRUSTED_NETWORKS_ENV}: ${errorMessage(error)}`);
   }
+  let insecure: boolean | undefined;
+  try {
+    insecure = readSwitch(SERVE_INSECURE_ENV, env[SERVE_INSECURE_ENV]);
+  } catch (error) {
+    throw new ServeConfigError(errorMessage(error));
+  }
   // Wins over both, so it works beside the token compose.yaml requires.
-  if (readSwitch(SERVE_INSECURE_ENV, env[SERVE_INSECURE_ENV]))
-    return { host, port, insecure: true };
+  if (insecure) return { host, port, insecure: true };
   const trusted = trustedNetworks.ranges.length > 0;
   if (!isLoopbackHost(host) && !token && !trusted)
     throw new ServeConfigError(
@@ -208,10 +216,21 @@ export function resolveServeBinding(input: {
 export interface ControlPlaneRoute {
   method: "GET" | "POST" | "DELETE";
   path: string;
-  handle(
-    body: unknown,
-    params: Readonly<Record<string, string>>,
-  ): Promise<{ status?: number; body: unknown }>;
+  // Its answers may be compressed. The size of a compressed answer tells who can
+  // see the traffic whether two parts of it are alike, so only a route that
+  // never puts a secret beside something a request or a stranger chose has it.
+  // No sign-in route does. A snapshot goes out without the secrets in its
+  // settings (withoutNotificationSecrets).
+  compressed?: true;
+  handle(body: unknown, params: Readonly<Record<string, string>>): Promise<ControlPlaneAnswer>;
+}
+
+interface ControlPlaneAnswer {
+  status?: number;
+  body: unknown;
+  // The client may hold this very answer already: it gets a tag, and an empty
+  // 204 for the client that sends that tag (SNAPSHOT_TAG_HEADER).
+  tagged?: true;
 }
 
 export interface ControlPlaneOptions extends ServeBinding {
@@ -234,6 +253,9 @@ export interface ControlPlane {
   // 127.0.0.1 for a wildcard bind. What `serve --ready-json` prints.
   localUrl: string;
   close(): Promise<void>;
+  // Resolves once no request is being answered. close() ends the connections but
+  // not what a request set going, such as saving a password.
+  settled(): Promise<void>;
 }
 
 export class RequestError extends Error {
@@ -288,8 +310,8 @@ function settingsStoreRequestError(error: CliSettingsStoreError): RequestError {
   }
 }
 
-function digest(value: string): Buffer {
-  return createHash("sha256").update(value, "utf8").digest();
+function digest(value: string | Buffer): Buffer {
+  return createHash("sha256").update(value).digest();
 }
 
 // Constant-time: both sides are hashed to equal-length digests first.
@@ -345,15 +367,62 @@ function sendJson(
   body: unknown,
   headers: Record<string, string> = {},
 ): void {
-  const text = JSON.stringify(body);
+  sendBytes(response, status, Buffer.from(JSON.stringify(body)), headers);
+}
+
+function sendBytes(
+  response: ServerResponse,
+  status: number,
+  bytes: Buffer,
+  headers: Record<string, string>,
+): void {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    "content-length": String(Buffer.byteLength(text)),
+    "content-length": String(bytes.length),
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
     ...headers,
   });
-  response.end(text);
+  response.end(bytes);
+}
+
+function acceptsGzip(header: string | string[] | undefined): boolean {
+  return String(header ?? "")
+    .split(",")
+    .some((coding) => /^\s*gzip\s*(;|$)/i.test(coding) && !/;\s*q=0(\.0*)?\s*$/i.test(coding));
+}
+
+// A route's answer. The tag is a hash of the very bytes that would be sent, so a
+// client is told that nothing changed only when it holds those bytes.
+async function sendAnswer(
+  request: IncomingMessage,
+  response: ServerResponse,
+  { compressed }: ControlPlaneRoute,
+  { status = 200, body, tagged }: ControlPlaneAnswer,
+): Promise<void> {
+  const bytes = Buffer.from(JSON.stringify(body));
+  const headers: Record<string, string> = {};
+  if (tagged) {
+    const tag = digest(bytes).toString("base64url");
+    headers[SNAPSHOT_TAG_HEADER] = tag;
+    if (request.headers[SNAPSHOT_TAG_HEADER] === tag) {
+      response.writeHead(204, {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        ...headers,
+      });
+      response.end();
+      return;
+    }
+  }
+  if (!compressed) return sendBytes(response, status, bytes, headers);
+  headers.vary = "accept-encoding";
+  if (bytes.length < MIN_COMPRESSED_BYTES || !acceptsGzip(request.headers["accept-encoding"]))
+    return sendBytes(response, status, bytes, headers);
+  sendBytes(response, status, await compress(bytes, { level: GZIP_LEVEL }), {
+    ...headers,
+    "content-encoding": "gzip",
+  });
 }
 
 function sendError(response: ServerResponse, error: RequestError): void {
@@ -509,6 +578,19 @@ function messageFieldError(
           && Object.values(value.owners).every((owner) => typeof owner === "string"))
         ? undefined
         : "removeCompletedCampaigns owners must map campaign ids to account ids";
+    case "revealRewardCode":
+      return typeof value.accountId === "string"
+        && typeof value.campaignId === "string"
+        && typeof value.rewardId === "string"
+        ? undefined
+        : "revealRewardCode needs a string accountId, campaignId and rewardId";
+    case "markRewardCodeRedeemed":
+      return typeof value.accountId === "string"
+        && typeof value.campaignId === "string"
+        && typeof value.rewardId === "string"
+        && typeof value.redeemed === "boolean"
+        ? undefined
+        : "markRewardCodeRedeemed needs a string accountId, campaignId and rewardId and a boolean redeemed";
     case "getActivity": {
       if (value.category !== "activity" && value.category !== "diagnostic")
         return "getActivity needs category activity or diagnostic";
@@ -570,6 +652,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   const maxBodyBytes = options.maxBodyBytes ?? MAX_REQUEST_BODY_BYTES;
   const routes = [HEALTH_ROUTE, ...(options.routes ?? [])];
   let closing = false;
+  const answering = new Set<Promise<void>>();
 
   // The app's files are what a browser loads before it can ask for the
   // token, so they need no token; the Host check still applies.
@@ -785,12 +868,11 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
     const { candidate, params } = match;
     const body =
       candidate.method === "POST" ? await readJsonBody(request, maxBodyBytes) : undefined;
-    const result = await candidate.handle(body, params);
-    sendJson(response, result.status ?? 200, result.body);
+    await sendAnswer(request, response, candidate, await candidate.handle(body, params));
   };
 
   const server = createServer((request, response) => {
-    route(request, response)
+    const answer = route(request, response)
       .catch((error: unknown) => {
         // A file that failed mid-stream: its status is already out.
         if (response.headersSent) {
@@ -819,11 +901,13 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
         sendError(response, new RequestError(500, "internal_error", "The request failed"));
       })
       .finally(() => {
+        answering.delete(answer);
         // The path only: a query string is the client's and could carry anything.
         logger.debug(`${request.method} ${requestPath(request)} ${response.statusCode}`, "serve");
         // An unread body (refused or over the limit) must not keep the socket.
         if (!request.complete) response.once("finish", () => request.destroy());
       });
+    answering.add(answer);
   });
   server.requestTimeout = 30_000;
   server.headersTimeout = 10_000;
@@ -878,5 +962,8 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
         // Keep-alive sockets would hold close() open indefinitely.
         server.closeAllConnections();
       }),
+    settled: async () => {
+      await Promise.allSettled(answering);
+    },
   };
 }

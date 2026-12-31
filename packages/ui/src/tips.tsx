@@ -21,6 +21,7 @@ const TIPS: TipDescriptor[] = [
   { messageKey: "tipCli", actionKey: "tipCliAction", href: WAYS_TO_RUN_URL },
   { messageKey: "tipFeedback", actionKey: "tipFeedbackAction", href: GITHUB_NEW_ISSUE_URL },
   { messageKey: "tipExcludedCampaigns" },
+  { messageKey: "tipCampaignMode" },
   {
     messageKey: "tipTranslations",
     actionKey: "tipTranslationsAction",

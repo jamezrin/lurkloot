@@ -9,6 +9,8 @@ process.env.HOME = __dirname;
 process.env.TMPDIR = __dirname;
 const token = randomBytes(32).toString("hex");
 process.env.LURKLOOT_SERVE_TOKEN = token;
+// The app checks for a new version itself (AndroidRelease.java).
+process.env.LURKLOOT_UPDATE_CHECK = "0";
 process.argv = [
   process.execPath,
   path.join(__dirname, "cli.cjs"),

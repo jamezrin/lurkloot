@@ -34,7 +34,7 @@ function newestTimestamp(
 //   deletes the stored one.
 // - "newestTimestamp": the newer of the two ISO timestamps wins.
 // - "global": not owned by either platform, so the stored value is kept. Its
-//   writers save it with a whole-state commit.
+//   writers change it in a commit of their own.
 export const SCHEDULER_STATE_MERGE = {
   sessions: "platform",
   authHealth: "platform",
@@ -49,6 +49,7 @@ export const SCHEDULER_STATE_MERGE = {
   accountProgress: "optionalPlatform",
   watchlistStatus: "optionalPlatform",
   campaignSearchBackoffs: "optionalPlatform",
+  campaignHolds: "optionalPlatform",
   deadlineInfeasibleRewardIds: "optionalPlatform",
   lastTickAt: "newestTimestamp",
   twitchExtensions: "global",
@@ -58,12 +59,23 @@ export const SCHEDULER_STATE_MERGE = {
   // copy may predate a read, a watch event or a payout.
   watchStreaks: "global",
   watchStreakLists: "global",
-  // Written only by the farming-session reconcile, as a whole-state commit; a
+  secondChannels: "global",
+  // Written only by the channel-points service, which commits outside the tick.
+  raidJoins: "global",
+  // Written only by the channel points balance service, in commits of its own. A
+  // tick's copy may predate a read or a live event.
+  channelPointsBalances: "global",
+  // Written only by the reward-code service, which commits outside the tick. A
+  // tick's copy may predate a redeemed mark or a reminder.
+  rewardCodes: "global",
+  // Written only by the farming-session reconcile, in a commit of its own; a
   // platform tick never owns it.
   farmingSessions: "global",
   // Written by the user's removals and by dropRemovedCampaigns, which every
   // commit runs on the merged state. A tick's copy may predate a removal.
   removedCampaigns: "global",
+  // Written only by problemAlerts.ts, from the commits it observes.
+  problemAlerts: "global",
   // Written only by stampObtainedRewards, which every commit runs on the merged
   // state. A tick's copy may predate a reward another commit stamped.
   obtainedRewardTimes: "global",

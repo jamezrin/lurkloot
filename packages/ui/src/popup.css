@@ -1,0 +1,16 @@
+/* For a page that is the compact popup and nothing else: the toolbar popup and
+   the in-page panel's document. ThemeProvider sets --popup-scale from Settings.
+
+   A browser never makes a toolbar popup larger than 800x600, so past that the
+   scale leaves less room inside instead of adding scrollbars. The panel's
+   iframe has no such limit, and there the viewport is what caps the frame. In
+   the toolbar popup the viewport is the popup itself, never above 800x600.
+
+   The zoom multiplies the frame's own lengths, so it is divided back out. */
+@import "./zoom.css";
+
+:root {
+  --window-zoom: var(--popup-scale, 1);
+  --popup-width: calc(min(720px * var(--window-zoom), max(800px, 100vw)) / var(--window-zoom));
+  --popup-height: calc(min(600px * var(--window-zoom), max(600px, 100vh)) / var(--window-zoom));
+}

@@ -2,8 +2,11 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { SIDEBAR_STORAGE_KEY } from "@lurkloot/shared/preferences";
 import { extensionPreferences, migrateSidebar } from "../src/core/preferences";
 
-const local = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
-vi.mock("wxt/browser", () => ({ browser: { storage: { local } } }));
+const { local, onChanged } = vi.hoisted(() => ({
+  local: { get: vi.fn(), set: vi.fn() },
+  onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
+}));
+vi.mock("wxt/browser", () => ({ browser: { storage: { local, onChanged } } }));
 
 beforeEach(() => {
   let pending = Promise.resolve();
@@ -52,6 +55,20 @@ it("exposes only the named UI preferences", async () => {
     expect.arrayContaining(["popup:appearance", SIDEBAR_STORAGE_KEY]),
   );
   expect(local.get.mock.calls[0]?.[0]).not.toContain("settings");
+  expect(() => extensionPreferences.watchStorage!("settings", () => {})).toThrow();
+  expect(onChanged.addListener).not.toHaveBeenCalled();
+});
+
+it("tells a surface when another changes a preference, until it stops watching", () => {
+  const heard = vi.fn();
+  const stop = extensionPreferences.watchStorage!("popup:appearance", heard);
+  const changed = onChanged.addListener.mock.calls[0]![0];
+  changed({ "popup:appearance": { newValue: { popupScale: 1.5 } } }, "local");
+  changed({ "popup:appearance": { newValue: { popupScale: 2 } } }, "sync");
+  changed({ [SIDEBAR_STORAGE_KEY]: { newValue: "collapsed" } }, "local");
+  expect(heard.mock.calls).toEqual([[{ popupScale: 1.5 }]]);
+  stop();
+  expect(onChanged.removeListener).toHaveBeenCalledWith(changed);
 });
 
 it("merges fields under the same extension lock across surfaces", async () => {

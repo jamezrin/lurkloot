@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import type { EngineEvent, StoredLegacyEvent } from "@lurkloot/shared/events";
+import type { ActivityPage } from "@lurkloot/shared/messages";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createActivityRepositoryForTest,
@@ -461,6 +462,41 @@ describe("activity repository", () => {
         (event) => event.message === "KICK connection from Twitch",
       ),
     ).toBe(false);
+  });
+
+  it("reads no more records than asked for, and ends where the rest of the page starts", async () => {
+    await repository.append(
+      Array.from({ length: 60 }, (_, index) => ({
+        category: "diagnostic" as const,
+        level: "debug" as const,
+        message: index % 25 === 0 ? `Needle ${index}` : `diagnostic-${index}`,
+      })),
+    );
+    const steps = vi.spyOn(IDBCursor.prototype, "continue");
+    const query = { category: "diagnostic", query: "needle", limit: 80 } as const;
+    const whole = await repository.load(query);
+    expect(whole.events.map((event) => event.message)).toEqual([
+      "Needle 50",
+      "Needle 25",
+      "Needle 0",
+    ]);
+    expect(whole.partial).toBeUndefined();
+
+    const slices: ActivityPage[] = [];
+    do {
+      steps.mockClear();
+      slices.push(
+        await repository.load({ ...query, scanLimit: 10, cursor: slices.at(-1)?.nextCursor }),
+      );
+      expect(steps.mock.calls.length).toBeLessThanOrEqual(10);
+    } while (slices.at(-1)?.partial);
+
+    expect(slices.map((slice) => slice.events.length)).toEqual([1, 0, 0, 1, 0, 1, 0]);
+    expect(slices.flatMap((slice) => slice.events)).toEqual(whole.events);
+    expect(slices.at(-1)?.nextCursor).toBeUndefined();
+    // A page that fills before the limit ends as it does without one.
+    const full = await repository.load({ category: "diagnostic", limit: 5, scanLimit: 10 });
+    expect(full).toEqual(await repository.load({ category: "diagnostic", limit: 5 }));
   });
 
   it("exports every retained diagnostic for a platform without the page cap or search filter", async () => {

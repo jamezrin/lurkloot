@@ -41,6 +41,18 @@ describe("phone layout", () => {
     expect(styleUnder(sideways, "main.phone-frame [data-frame-content]")?.gridArea).toBe("1 / 2");
   });
 
+  // An update stays up until it is dismissed, and would cover the pages (#1452).
+  it("keeps the app's notices above the bar of pages", () => {
+    const button = Array.from(sheet.cssRules).find(
+      (rule): rule is CSSStyleRule =>
+        rule instanceof CSSStyleRule && rule.selectorText === "[data-phone-nav] button",
+    );
+    expect(button?.style.minHeight).toBe("62px");
+    expect(styleUnder("(max-width: 600px)", "[data-app-notices]")?.bottom).toBe(
+      "calc(62px + 1rem)",
+    );
+  });
+
   it("scrolls the whole drawer instead of just its entries on short screens", () => {
     const short = "(max-height: 500px)";
     const drawer = '#window-sidebar[data-sidebar="expanded"]';

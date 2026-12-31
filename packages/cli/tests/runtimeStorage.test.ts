@@ -41,6 +41,7 @@ describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
         first.preferences.write({ version: 1, sidebar: "expanded" }),
         first.lane.write({ deadlines: [] }),
         first.pausedAccounts.write({ version: 1, accounts: ["twitch"] }),
+        first.updateCheck.write({ latest: "2.0.0" }),
       ]);
     } finally {
       await first.close();
@@ -59,7 +60,8 @@ describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
         version: 1,
         accounts: ["twitch"],
       });
-      // It is no account's document.
+      expect((await second.updateCheck.read())?.value).toEqual({ latest: "2.0.0" });
+      // They are no account's documents.
       expect(await second.accountIds()).toEqual([]);
     } finally {
       await second.close();
@@ -180,7 +182,10 @@ describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
 
   it("keeps the backend when the settings are saved", async () => {
     const configPath = join(dir, "config.json");
-    await writeFile(configPath, JSON.stringify({ storage: backend, uiPreferences: "server" }));
+    await writeFile(
+      configPath,
+      JSON.stringify({ storage: backend, uiPreferences: "server", updateCheck: false }),
+    );
     await createAccountsConfigStore(configPath).update((document) => ({
       ...document,
       shared: { ...document.shared, pollIntervalMinutes: 9 },
@@ -188,6 +193,7 @@ describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
     expect(loadConfig(configPath)).toMatchObject({
       storage: backend,
       uiPreferences: "server",
+      updateCheck: false,
       document: { shared: { pollIntervalMinutes: 9 } },
     });
   });
@@ -301,6 +307,14 @@ it("validates preference sharing independently of storage", () => {
     );
   }
   expect(() => parseConfig({ uiPreferences: "sqlite" }, "config.json")).toThrow(/uiPreferences/);
+});
+
+it("takes only true or false for the update check", () => {
+  expect(parseConfig({}, "config.json").updateCheck).toBeUndefined();
+  for (const updateCheck of [true, false])
+    expect(parseConfig({ updateCheck }, "config.json").updateCheck).toBe(updateCheck);
+  for (const updateCheck of ["false", 0, null])
+    expect(() => parseConfig({ updateCheck }, "config.json")).toThrow(/updateCheck must be/);
 });
 
 it("initializes SQLite schema v1 and refuses newer databases even for export", async () => {

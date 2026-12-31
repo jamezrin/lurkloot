@@ -1,0 +1,22 @@
+/* How a page zooms the popup UI, by its own --window-zoom. window.css and
+   popup.css import this; each decides the zoom for its pages. */
+/* The zoom sits on the host's #root, not on body. Menus and tooltips are
+   portalled to body and Base UI places them with lengths measured on screen:
+   inside a zoomed body those were multiplied a second time, which carried them
+   away from their trigger and off the page, giving it scrollbars. So each
+   positioner stays outside the zoom, and what it holds is zoomed like the
+   page. Cancelling the zoom on the positioner instead does not work: a change
+   of zoom makes body its offsetParent, and Floating UI converts by it. */
+#root,
+.floating-positioner > * {
+  zoom: var(--window-zoom);
+}
+/* dnd-kit places the row being dragged with lengths measured on screen, which
+   the zoom would multiply a second time, carrying the row away from the
+   pointer. So the dragged wrapper itself is not zoomed; its content is. */
+[data-dnd-dragging] {
+  zoom: calc(1 / var(--window-zoom));
+}
+[data-dnd-dragging] > * {
+  zoom: var(--window-zoom);
+}

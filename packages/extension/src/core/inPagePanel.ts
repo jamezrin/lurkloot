@@ -1,6 +1,8 @@
 import { browser } from "wxt/browser";
 import type { ExtensionSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
-// A constant, not a module with behaviour: this stays a dependency-free bundle.
+// Constants and a lookup, not modules with behaviour: this stays a
+// dependency-free bundle.
+import { APPEARANCE_KEY, type PopupScale, popupScaleOf } from "@lurkloot/shared/preferences";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 
 // Stage 1 of the in-page panel: an icon button in the site's own top-right nav,
@@ -41,11 +43,16 @@ const PANEL_ID = "lurkloot-panel";
 // The background upgrades the stored document on its first load. A migration
 // that renames either key has to update these reads.
 const SETTINGS_KEY = "settings";
+// Both parts of the scheduler state that name the managed tabs
+// (schedulerStateLayout.ts). The live one is small. It is missing until the first
+// save after an update, and for a state too large to split.
 const STATE_KEY = "schedulerState";
+const LIVE_STATE_KEY = "schedulerState:live";
 const UI_STATE_KEY = "inPagePanelUi";
 
-// The panel document renders <Popup>, whose root is h-[600px] and 720px wide
-// at most. The frame is that width when the window has room, and narrows with
+// The panel document renders <Popup>, whose root is 600px tall and 720px wide
+// at most, times the popup size chosen in Settings (popup.css). Above 100% the
+// panel stays inside the window, and the popup's root fits what it gets. The frame is that width when the window has room, and narrows with
 // a narrow window: the popup's root follows the frame, and below 560px its
 // rail folds to icons. It never goes under the popup page's 400px minimum,
 // which would bring back a horizontal scrollbar.
@@ -54,6 +61,8 @@ const PANEL_MIN_WIDTH = 400;
 const PANEL_HEIGHT = 600;
 const TITLEBAR_HEIGHT = 32;
 const EDGE_MARGIN = 16;
+// Where the panel opens until the user drags it: under the top-right nav.
+const DEFAULT_TOP = EDGE_MARGIN + 40;
 
 // Where the button goes on each site, most specific first.
 //
@@ -189,6 +198,10 @@ let anchorObserver: MutationObserver | undefined;
 let anchorSize: ResizeObserver | undefined;
 let placed = false;
 let ownTabId: number | undefined;
+let scale: PopupScale = 1;
+// Counts popup size changes heard, so that a read begun before one never
+// overwrites it.
+let scaleChanges = 0;
 let enabled = false;
 
 export function mountInPagePanel(forPlatform: Platform): void {
@@ -212,35 +225,42 @@ async function start(): Promise<void> {
     if (show !== undefined && managed !== undefined) void reconcile(show && !managed);
   };
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || !(SETTINGS_KEY in changes || STATE_KEY in changes)) return;
+    if (area !== "local") return;
+    if (APPEARANCE_KEY in changes) {
+      scale = popupScaleOf(changes[APPEARANCE_KEY].newValue);
+      scaleChanges++;
+      fitPanel();
+      clampIntoViewport();
+    }
+    const state = (changes[LIVE_STATE_KEY]?.newValue ?? changes[STATE_KEY]?.newValue) as
+      | Partial<SchedulerState>
+      | undefined;
+    if (!(SETTINGS_KEY in changes || state)) return;
     if (SETTINGS_KEY in changes)
       show =
         (changes[SETTINGS_KEY].newValue as Partial<ExtensionSettings> | undefined)?.showInPagePanel
         === true;
-    if (STATE_KEY in changes)
-      managed = isManagedTab(changes[STATE_KEY].newValue as Partial<SchedulerState> | undefined);
+    if (state) managed = isManagedTab(state);
     update();
   });
-  const stored = await browser.storage.local.get([SETTINGS_KEY, STATE_KEY]);
+  const stored = await browser.storage.local.get([SETTINGS_KEY, LIVE_STATE_KEY]);
+  const state = stored[LIVE_STATE_KEY] ?? (await browser.storage.local.get(STATE_KEY))[STATE_KEY];
   show ??=
     (stored[SETTINGS_KEY] as Partial<ExtensionSettings> | undefined)?.showInPagePanel === true;
-  managed ??= isManagedTab(stored[STATE_KEY] as Partial<SchedulerState> | undefined);
+  managed ??= isManagedTab(state as Partial<SchedulerState> | undefined);
   update();
+}
 
-  // Twitch and Kick both put the player into the Fullscreen API. A floating
-  // panel over fullscreen video is intrusive, and on Twitch it is drawn above
-  // the player controls.
-  document.addEventListener("fullscreenchange", () => {
-    applyVisibility();
-    queueEnsureButton();
-  });
-  window.addEventListener("resize", () => {
-    fitPanelWidth();
-    clampIntoViewport();
-    // Crossing a responsive breakpoint swaps which nav is rendered, and no
-    // mutation accompanies it.
-    queueEnsureButton();
-  });
+function onFullscreenChange(): void {
+  applyVisibility();
+  queueEnsureButton();
+}
+
+function onResize(): void {
+  fitPanel();
+  clampIntoViewport();
+  // Crossing a responsive breakpoint can swap navs without a DOM mutation.
+  queueEnsureButton();
 }
 
 async function reconcile(next: boolean): Promise<void> {
@@ -250,6 +270,8 @@ async function reconcile(next: boolean): Promise<void> {
     teardown();
     return;
   }
+  document.addEventListener("fullscreenchange", onFullscreenChange);
+  window.addEventListener("resize", onResize);
   watchAnchor();
   ensureButton();
   if ((await readUi())?.open) await openPanel();
@@ -268,6 +290,10 @@ function isManagedTab(state: Partial<SchedulerState> | undefined): boolean {
 }
 
 function teardown(): void {
+  document.removeEventListener("fullscreenchange", onFullscreenChange);
+  window.removeEventListener("resize", onResize);
+  clearTimeout(queuedEnsureButton);
+  queuedEnsureButton = undefined;
   closeMenu();
   anchorObserver?.disconnect();
   anchorObserver = undefined;
@@ -277,9 +303,6 @@ function teardown(): void {
   button?.remove();
   button = undefined;
   closePanel();
-  panel?.remove();
-  panel = undefined;
-  frame = undefined;
 }
 
 /* -------------------------------------------------------------- nav button */
@@ -650,9 +673,9 @@ async function buildMenu(): Promise<void> {
   menu.style.left = `${Math.round(Math.max(8, Math.min(anchor.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8)))}px`;
   syncExpanded();
   buttons[0]?.focus();
-  // Registered after this click finishes, so the click that opened the menu
-  // cannot immediately close it again.
-  setTimeout(() => document.addEventListener("click", onDocumentClick, true), 0);
+  // The opening click has already passed document capture. Register now
+  // so closeMenu can always remove the listener, even in the same turn.
+  document.addEventListener("click", onDocumentClick, true);
 }
 
 function onDocumentClick(event: MouseEvent): void {
@@ -724,12 +747,11 @@ function watchAnchor(): void {
 // no anchor is rendered — Kick's theatre mode collapses both of its navs —
 // there is no placed button to short-circuit on, so it would otherwise run
 // against every chat message.
-let queuedEnsureButton = false;
+let queuedEnsureButton: ReturnType<typeof setTimeout> | undefined;
 function queueEnsureButton(): void {
   if (queuedEnsureButton || !enabled) return;
-  queuedEnsureButton = true;
-  setTimeout(() => {
-    queuedEnsureButton = false;
+  queuedEnsureButton = setTimeout(() => {
+    queuedEnsureButton = undefined;
     if (enabled) ensureButton();
   }, 250);
 }
@@ -744,8 +766,10 @@ async function togglePanel(): Promise<void> {
 
 async function openPanel(): Promise<void> {
   if (panel) return;
-  const ui = await readUi();
+  const heard = scaleChanges;
+  const [ui, stored] = await Promise.all([readUi(), browser.storage.local.get(APPEARANCE_KEY)]);
   if (!enabled || panel) return;
+  if (scaleChanges === heard) scale = popupScaleOf(stored[APPEARANCE_KEY]);
 
   panel = document.createElement("div");
   panel.id = PANEL_ID;
@@ -810,16 +834,11 @@ async function openPanel(): Promise<void> {
   frame = document.createElement("iframe");
   frame.title = "Lurkloot";
   frame.src = browser.runtime.getURL("/inpagePanel.html");
-  frame.style.cssText = [
-    `height:${PANEL_HEIGHT}px`,
-    "border:0",
-    "display:block",
-    "color-scheme:normal",
-  ].join(";");
+  frame.style.cssText = ["border:0", "display:block", "color-scheme:normal"].join(";");
 
   panel.append(titlebar, frame);
   document.body.append(panel);
-  fitPanelWidth();
+  fitPanel();
 
   position(ui?.left, ui?.top);
   makeDraggable(titlebar);
@@ -845,7 +864,7 @@ function position(left: number | undefined, top: number | undefined): void {
   if (left === undefined || top === undefined) {
     // Opens under the top-right nav, near the button that summoned it.
     panel.style.right = `${EDGE_MARGIN}px`;
-    panel.style.top = `${EDGE_MARGIN + 40}px`;
+    panel.style.top = `${DEFAULT_TOP}px`;
     return;
   }
   panel.style.left = `${left}px`;
@@ -853,14 +872,29 @@ function position(left: number | undefined, top: number | undefined): void {
   clampIntoViewport();
 }
 
+// A larger popup size never pushes the panel past the window: past the room
+// there is, the popup fits what it gets, as it does at 100%.
 function panelWidth(): number {
-  return Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_WIDTH, window.innerWidth - 2 * EDGE_MARGIN));
+  const room = window.innerWidth - 2 * EDGE_MARGIN;
+  const scaled = Math.max(PANEL_MIN_WIDTH * scale, Math.min(PANEL_WIDTH * scale, room));
+  return Math.max(PANEL_MIN_WIDTH, Math.min(scaled, room));
 }
 
-function fitPanelWidth(): void {
+// A panel the user has not moved cannot be clamped, so its room is measured
+// from where it opens. A moved one is clamped back into the window.
+function panelHeight(): number {
+  const top = panel?.style.left ? EDGE_MARGIN : DEFAULT_TOP;
+  const room = window.innerHeight - top - EDGE_MARGIN - TITLEBAR_HEIGHT;
+  return Math.max(PANEL_HEIGHT, Math.min(PANEL_HEIGHT * scale, room));
+}
+
+function fitPanel(): void {
   const width = `${panelWidth()}px`;
   if (panel) panel.style.width = width;
-  if (frame) frame.style.width = width;
+  if (frame) {
+    frame.style.width = width;
+    frame.style.height = `${panelHeight()}px`;
+  }
 }
 
 // A stored position can land off-screen after a resize or a monitor change.

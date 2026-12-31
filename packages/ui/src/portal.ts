@@ -1,8 +1,8 @@
 import React from "react";
 
-/** Classes every floating popup's Positioner carries. In a zoomed window
- * frame, window.css keeps the positioner out of the zoom and zooms its content
- * through `floating-positioner`. The sizes Base UI publishes on the positioner
+/** Classes every floating popup's Positioner carries. In a zoomed page,
+ * zoom.css keeps the positioner out of the zoom and zooms its content through
+ * `floating-positioner`. The sizes Base UI publishes on the positioner
  * (--anchor-width, --available-width, --available-height) are screen lengths,
  * so a popup divides them by var(--window-zoom,1). */
 export const FLOATING_POSITIONER_CLASS = "floating-positioner z-50 outline-none";

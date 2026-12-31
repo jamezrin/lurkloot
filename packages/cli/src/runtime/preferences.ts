@@ -1,11 +1,12 @@
 import { isWatchStreakHistorySort } from "@lurkloot/shared/watchStreakHistory";
 import { LOCALE_OPTIONS } from "@lurkloot/shared/i18n";
 import { PLATFORMS } from "@lurkloot/shared/models";
-import type { UiPreferences } from "@lurkloot/shared/preferences";
+import { POPUP_SCALES, type UiPreferences } from "@lurkloot/shared/preferences";
 import { asRecord, isRecord } from "@lurkloot/shared/records";
 import { WATCH_STREAK_SORTS } from "@lurkloot/shared/watchStreaks";
 import { isAccountId } from "../accountRegistry";
 import type { DocumentStore } from "../runtimeStorage";
+import { releaseOfTag } from "../version";
 import { type ControlPlaneRoute, RequestError } from "./controlPlane";
 
 const version = 1;
@@ -27,9 +28,11 @@ const validators: Record<keyof UiPreferences, (value: unknown) => boolean> = {
     && Object.entries(value).every(([key, field]) =>
       key === "mode"
         ? field === "system" || field === "dark" || field === "light"
-        : (key === "light" || key === "dark")
-          && typeof field === "string"
-          && /^[a-z0-9-]{1,100}$/.test(field),
+        : key === "popupScale"
+          ? POPUP_SCALES.some((scale) => scale === field)
+          : (key === "light" || key === "dark")
+            && typeof field === "string"
+            && /^[a-z0-9-]{1,100}$/.test(field),
     ),
   watchStreakHistorySort: isWatchStreakHistorySort,
   collapsedSections: (value) =>
@@ -38,6 +41,7 @@ const validators: Record<keyof UiPreferences, (value: unknown) => boolean> = {
       ([key, field]) => /^[a-zA-Z0-9.-]{1,128}$/.test(key) && typeof field === "boolean",
     ),
   platformSwitch: (value) => typeof value === "boolean",
+  dismissedUpdate: (value) => typeof value === "string" && releaseOfTag(`v${value}`) !== undefined,
 };
 
 function valid(key: string, value: unknown): boolean {

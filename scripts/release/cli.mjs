@@ -13,7 +13,7 @@ import {
   serviceAccountToken,
   waitForUpload,
 } from "../cws.mjs";
-import { AddonsClient, plainReleaseNotes, publishVersion } from "../amo.mjs";
+import { AddonsClient, addonReleaseNotes, publishVersion } from "../amo.mjs";
 import { assertReleaseAssets, releasePolicy } from "./pipeline.mjs";
 import {
   GitHubClient,
@@ -232,6 +232,14 @@ const commands = {
       await appendFile(process.env.GITHUB_OUTPUT, `token=${result.token}\n`);
     else process.stdout.write(`token=${result.token}\n`);
   },
+  async "verify-sync"() {
+    await emit(await syncBranches({ verifyOnly: true }));
+  },
+  async "push-verified-sync"() {
+    const expectedIdentity = process.env.VERIFIED_SYNC;
+    if (!expectedIdentity) throw new Error("missing verified sync identity");
+    await emit(await syncBranches({ expectedIdentity }));
+  },
   async "sync-branches"(values) {
     const result = await syncBranches({ remote: values.remote || "origin" });
     await emit(result);
@@ -262,7 +270,7 @@ const commands = {
       sourceBytes: await readFile(values.sources),
       sourceName: basename(values.sources),
       approvalNotes: (await readFile(FIREFOX_REVIEWER_NOTES, "utf8")).trim(),
-      releaseNotes: plainReleaseNotes(releaseNotes(changelog, values.version)),
+      releaseNotes: addonReleaseNotes(changelog, values.version),
     });
     process.stdout.write(
       `firefox add-ons: ${result.action} ${values.version} (file status ${result.status})\n`,

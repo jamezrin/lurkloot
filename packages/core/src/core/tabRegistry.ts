@@ -1,6 +1,8 @@
+import type { UnreachablePage } from "@lurkloot/shared/criticalHealth";
 import {
   PLATFORMS,
   type ManagedPageContextTab,
+  type ManagedWatchTab,
   type Platform,
   type SchedulerManagedPageContexts,
   type TabClosureOrigin,
@@ -75,6 +77,8 @@ export interface TabRegistry {
       tickContext?: Required<Pick<DiagnosticEvent, "globalTickId" | "platformTickId">>,
     ): Promise<void>;
     rejected(platform: Platform, at: number): Promise<void>;
+    // Saves the platform's current unreachablePages entry, or its absence.
+    reachabilityChanged(platform: Platform): Promise<void>;
   };
   retainedPageContextTabs: Map<Platform, ManagedPageContextTab>;
   // Tabs the engine is closing or has closed, and why (#598). Recorded before
@@ -86,7 +90,7 @@ export interface TabRegistry {
   // nor closed them yet, by platform. Ownership is provisional until then:
   // the tab's playback is the engine's, not the user watching, and a tick
   // that ends without committing one closes it.
-  openingWatchTabs: Map<number, Platform>;
+  openingWatchTabs: Map<number, ManagedWatchTab>;
   retainedPageContextRevision: number;
   // Mirrors SchedulerState.criticalHealth[platform].breakerOpen. The page-context
   // call sites are several layers deep and have no access to scheduler state, so
@@ -94,6 +98,10 @@ export interface TabRegistry {
   // flag here instead. Watch tabs are gated directly in the scheduler, which
   // already has the state in scope.
   openManagedTabBreakers: Set<Platform>;
+  // Page origins that neither the background nor a tab could reach (#1536).
+  // Opening another tab there would only show the browser's error page again.
+  // Saved as SchedulerState.criticalHealth[platform].unreachablePage.
+  unreachablePages: Map<Platform, UnreachablePage>;
   // Keyed by platform, not by tab id: when playback never becomes healthy the
   // scheduler condemns the watch tab and opens a replacement, so the tab id is
   // different on every cycle. A per-tab budget would be reissued in full each time
@@ -139,6 +147,7 @@ export function createTabRegistry(): TabRegistry {
     openingWatchTabs: new Map(),
     retainedPageContextRevision: 0,
     openManagedTabBreakers: new Set(),
+    unreachablePages: new Map(),
     playbackPrimeStates: new Map(),
     adFocusHolds: new Map(),
     adFocusExpired: new Set(),
@@ -173,6 +182,53 @@ export function syncManagedTabBreakers(
 
 export function managedTabBreakerOpen(registry: TabRegistry, platform: Platform): boolean {
   return registry.openManagedTabBreakers.has(platform);
+}
+
+// The save is best effort: the live registry already has the change, and a hold
+// lost or left over by a dead worker costs one tab or lasts until the next answer.
+async function saveReachability(registry: TabRegistry, platform: Platform): Promise<void> {
+  try {
+    await registry.managedPageContexts?.reachabilityChanged(platform);
+  } catch {
+    // See above.
+  }
+}
+
+export async function noteUnreachablePage(
+  registry: TabRegistry,
+  platform: Platform,
+  origin: string,
+  at: number = Date.now(),
+): Promise<void> {
+  registry.unreachablePages.set(platform, { origin, since: new Date(at).toISOString() });
+  await saveReachability(registry, platform);
+}
+
+// Watches a background request for proof that its origin is reachable again.
+// Any answer counts, an error status included; only a failure `neverAnswered`
+// recognizes leaves the hold in place. The save is not awaited, so the request
+// never waits for a platform lock.
+export async function observeOriginAnswer<T>(
+  registry: TabRegistry,
+  url: string,
+  request: Promise<T>,
+  neverAnswered: (error: unknown) => boolean,
+): Promise<T> {
+  const answered = () => {
+    for (const [platform, page] of registry.unreachablePages) {
+      if (page.origin !== new URL(url).origin) continue;
+      registry.unreachablePages.delete(platform);
+      void saveReachability(registry, platform);
+    }
+  };
+  try {
+    const result = await request;
+    answered();
+    return result;
+  } catch (error) {
+    if (!neverAnswered(error)) answered();
+    throw error;
+  }
 }
 
 export interface PlaybackPrimeState {
@@ -665,12 +721,8 @@ export function noteExtensionCreatedTab(registry: TabRegistry, tabId: number): v
   registry.extensionCreatedTabs.add(tabId);
 }
 
-export function noteOpeningWatchTab(
-  registry: TabRegistry,
-  tabId: number,
-  platform: Platform,
-): void {
-  registry.openingWatchTabs.set(tabId, platform);
+export function noteOpeningWatchTab(registry: TabRegistry, tab: ManagedWatchTab): void {
+  registry.openingWatchTabs.set(tab.tabId, tab);
 }
 
 // The tab was committed, closed, or handed to the user.
@@ -682,10 +734,8 @@ export function isOpeningWatchTab(registry: TabRegistry, tabId: number): boolean
   return registry.openingWatchTabs.has(tabId);
 }
 
-export function openingWatchTabIds(registry: TabRegistry, platform: Platform): number[] {
-  return [...registry.openingWatchTabs]
-    .filter(([, opening]) => opening === platform)
-    .map(([tabId]) => tabId);
+export function openingWatchTabs(registry: TabRegistry, platform: Platform): ManagedWatchTab[] {
+  return [...registry.openingWatchTabs.values()].filter((tab) => tab.platform === platform);
 }
 
 // What one scheduler cycle's page-context evidence means for the retained

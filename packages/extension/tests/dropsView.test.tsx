@@ -99,6 +99,9 @@ function mount(
             onUnlinkedCampaignsChange={() => undefined}
             onRefreshCampaign={() => undefined}
             onPinChange={() => undefined}
+            campaignMode="all"
+            onCampaignModeChange={() => undefined}
+            onTogglePick={() => undefined}
             onToggleExclude={() => undefined}
             onOpenGames={() => undefined}
             onOpenSettings={() => undefined}
@@ -222,6 +225,9 @@ function renderDropsPanel(
           onUnlinkedCampaignsChange={() => undefined}
           onRefreshCampaign={() => undefined}
           onPinChange={() => undefined}
+          campaignMode="all"
+          onCampaignModeChange={() => undefined}
+          onTogglePick={() => undefined}
           onToggleExclude={() => undefined}
           onOpenGames={() => undefined}
           onOpenSettings={() => undefined}
@@ -286,6 +292,9 @@ function mountCampaignList(
             onUnlinkedCampaignsChange={() => undefined}
             onRefreshCampaign={() => undefined}
             onPinChange={onPinChange}
+            campaignMode="all"
+            onCampaignModeChange={() => undefined}
+            onTogglePick={() => undefined}
             onToggleExclude={() => undefined}
             onOpenGames={() => undefined}
             onOpenSettings={() => undefined}
@@ -652,6 +661,9 @@ describe("campaign rank input", () => {
               onUnlinkedCampaignsChange={() => undefined}
               onRefreshCampaign={() => undefined}
               onPinChange={onPinChange}
+              campaignMode="all"
+              onCampaignModeChange={() => undefined}
+              onTogglePick={() => undefined}
               onToggleExclude={() => undefined}
               onOpenGames={() => undefined}
               onOpenSettings={() => undefined}
@@ -737,6 +749,9 @@ describe("campaign rank input", () => {
               onUnlinkedCampaignsChange={() => undefined}
               onRefreshCampaign={() => undefined}
               onPinChange={onPinChange}
+              campaignMode="all"
+              onCampaignModeChange={() => undefined}
+              onTogglePick={() => undefined}
               onToggleExclude={() => undefined}
               onOpenGames={() => undefined}
               onOpenSettings={() => undefined}
@@ -879,6 +894,9 @@ describe("initial drops expansion", () => {
               onUnlinkedCampaignsChange={() => undefined}
               onRefreshCampaign={() => undefined}
               onPinChange={() => undefined}
+              campaignMode="all"
+              onCampaignModeChange={() => undefined}
+              onTogglePick={() => undefined}
               onToggleExclude={() => undefined}
               onOpenGames={() => undefined}
               onOpenSettings={() => undefined}
@@ -943,6 +961,9 @@ describe("initial drops expansion", () => {
               onUnlinkedCampaignsChange={() => undefined}
               onRefreshCampaign={() => undefined}
               onPinChange={() => undefined}
+              campaignMode="all"
+              onCampaignModeChange={() => undefined}
+              onTogglePick={() => undefined}
               onToggleExclude={() => undefined}
               onOpenGames={() => undefined}
               onOpenSettings={() => undefined}

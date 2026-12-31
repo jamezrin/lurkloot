@@ -1,8 +1,10 @@
 import { campaignRewardData } from "../core/rewardClaims";
+import { type CampaignGame, favouriteCategoryIndex } from "@lurkloot/shared/categories";
 import {
   PLATFORMS,
   type DropCampaign,
   type DropReward,
+  type EngineSettings,
   type Platform,
   type SchedulerState,
   type WatchReasonCode,
@@ -16,6 +18,19 @@ import type {
 } from "@lurkloot/shared/events";
 import type { SettingsEffects } from "./stateTransaction";
 import type { TickDiagnosticContext, TickTrigger } from "./types";
+
+// The platform's id of the account signed in. Only a healthy sign-in names it,
+// and what is read for an account is worth nothing without knowing whose it is.
+export function signedInAccount(state: SchedulerState, platform: Platform): string | undefined {
+  const health = state.authHealth[platform];
+  return health.status === "healthy" ? health.accountId : undefined;
+}
+
+// Whether a stamp is missing, in the future (the clock moved back) or this old.
+export function olderThan(stamp: string | undefined, ms: number, now: number): boolean {
+  const at = Date.parse(stamp ?? "");
+  return !Number.isFinite(at) || at > now || now - at >= ms;
+}
 
 export function correlateTickDiagnostics(
   events: readonly EngineEvent[],
@@ -170,6 +185,30 @@ function isFarmingStopReason(code: WatchReasonCode): code is FarmingStopReason {
   return Object.prototype.hasOwnProperty.call(FARMING_STOP_REASON_CODES, code);
 }
 
+// Whether the user wants an alert about a reward of this game: the one check for
+// every alert notifyRewardEarned controls. `game` is undefined for a reward that
+// belongs to no game, which is never a favourite.
+export function wantsRewardAlert(
+  settings: EngineSettings,
+  platform: Platform,
+  game: CampaignGame | undefined,
+): boolean {
+  if (!settings.notifyRewardEarned) return false;
+  if (!settings.notifyRewardEarnedFavouritesOnly) return true;
+  return game !== undefined && favouriteCategoryIndex(game, settings.platform[platform]) !== -1;
+}
+
 export function platformLabel(platform: Platform): string {
   return platform === "twitch" ? "Twitch" : "Kick";
+}
+
+// The platform's Watchlist as lowercase logins, each once and in its order.
+export function watchlistLogins(settings: EngineSettings, platform: Platform): string[] {
+  return [
+    ...new Set(
+      settings.platform[platform].watchlistChannels
+        .map((username) => username.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
 }

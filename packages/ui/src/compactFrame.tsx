@@ -10,8 +10,10 @@ import { StatusStrip } from "./statusStrip";
 // contain-strict: the frame's size never depends on what is inside it, so
 // a change inside never makes the extension popup re-lay-out and
 // re-measure the whole document to resize its window.
+// popup.css sets --popup-width and --popup-height for the size chosen in
+// Settings; anywhere else the frame is 720x600.
 export const POPUP_FRAME_CLASS =
-  "group/frame @container relative flex h-[600px] w-[720px] max-w-full overflow-clip [contain:strict] border border-zinc-200/80 bg-zinc-50 shadow-2xl shadow-black/30 dark:border-zinc-800 dark:bg-zinc-950";
+  "group/frame @container relative flex h-[var(--popup-height,600px)] w-[var(--popup-width,720px)] max-w-full overflow-clip [contain:strict] border border-zinc-200/80 bg-zinc-50 shadow-2xl shadow-black/30 dark:border-zinc-800 dark:bg-zinc-950";
 
 /** The popup's own frame: the extension's toolbar popup, the in-page panel, the
  * site demo and the onboarding tour. */
@@ -58,7 +60,7 @@ export function PopupLoadingShell({
   return (
     <main
       dir={dir}
-      className="grid h-[600px] w-[720px] max-w-full place-items-center border border-zinc-200 bg-zinc-50 text-sm font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400"
+      className="grid h-[var(--popup-height,600px)] w-[var(--popup-width,720px)] max-w-full place-items-center border border-zinc-200 bg-zinc-50 text-sm font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400"
       data-platform="twitch"
     >
       {children}

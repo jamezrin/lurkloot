@@ -87,6 +87,22 @@ describe("activity view model", () => {
           reason: "runtime_restart",
         },
       },
+      campaign_set_aside: {
+        id: "campaign-set-aside",
+        at,
+        category: "activity",
+        code: "campaign_set_aside",
+        level: "warn",
+        platform: "twitch",
+        data: {
+          campaignId: "campaign",
+          campaignName: "Campaign",
+          rewardId: "reward",
+          rewardName: "Golden Hat",
+          until: new Date(Date.parse(at) + 30 * 60_000).toISOString(),
+          minutes: 16,
+        },
+      },
       reward_claimed: {
         id: "reward-claimed",
         at,
@@ -296,6 +312,32 @@ describe("activity view model", () => {
       "activityFarmingStopped:Reward|Campaign|activityReasonRuntimeRestart:",
     );
     expect(t).toHaveBeenCalledWith("activityReasonRuntimeRestart");
+  });
+
+  it("says until when a campaign is set aside, by the clock when the entry was written", () => {
+    const t = (key: string, substitutions?: string | string[]) =>
+      `${key}:${Array.isArray(substitutions) ? substitutions.join("|") : (substitutions ?? "")}`;
+    // Noon, so the hold ends the same day in every time zone the tests run in.
+    const written = new Date(2026, 11, 24, 12, 0);
+    const until = new Date(2026, 11, 24, 12, 30);
+    const record: ActivityHistoryRecord = {
+      id: "set-aside",
+      at: written.toISOString(),
+      category: "activity",
+      code: "campaign_set_aside",
+      level: "warn",
+      platform: "twitch",
+      data: {
+        campaignId: "campaign",
+        campaignName: "Campaign",
+        rewardId: "reward",
+        rewardName: "Reward",
+        until: until.toISOString(),
+        minutes: 16,
+      },
+    };
+    const clock = until.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    expect(formatActivityEvent(record, t)).toBe(`activityCampaignSetAside:Campaign|${clock}`);
   });
 
   it("splits out the campaign name wherever the translation places it", () => {

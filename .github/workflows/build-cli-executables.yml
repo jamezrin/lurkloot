@@ -15,6 +15,9 @@ on:
         description: Optional release version to overlay before building
         type: string
         default: ""
+      macos_in_desktop:
+        type: boolean
+        default: false
       artifact_prefix:
         type: string
         default: cli-executable
@@ -41,23 +44,34 @@ on:
 permissions:
   contents: read
 
+# Only direct PR builds supersede one another. The release controller owns candidate cancellation.
+concurrency:
+  group: build-cli-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  handoff:
+    if: >-
+      inputs.ref == '' && github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+      github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(join(github.event.pull_request.labels.*.name, ','), 'release/')
+    permissions:
+      contents: read
+      statuses: read
+    uses: ./.github/workflows/native-handoff.yml
+
   build:
+    needs: handoff
+    if: ${{ !cancelled() && needs.handoff.outputs.covered != 'true' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: linux-x64
-            runner: ubuntu-latest
-          - target: linux-arm64
-            runner: ubuntu-24.04-arm
-          - target: macos-arm64
-            runner: macos-latest
-          - target: macos-x64
-            runner: macos-15-intel
-          - target: windows-x64
-            runner: windows-latest
-    runs-on: ${{ matrix.runner }}
+        target: >-
+          ${{ fromJSON(inputs.macos_in_desktop &&
+            '["linux-x64","linux-arm64","windows-x64"]' ||
+            '["linux-x64","linux-arm64","windows-x64","macos-arm64","macos-x64"]') }}
+    runs-on: >-
+      ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","windows-x64":"windows-latest","macos-arm64":"macos-latest","macos-x64":"macos-15-intel"}')[matrix.target] }}
     outputs:
       # All matrix legs build from the same ref, so this boolean is identical across them.
       has_archive: ${{ steps.support.outputs.available }}
@@ -65,7 +79,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
@@ -81,7 +95,7 @@ jobs:
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         if: steps.support.outputs.available == 'true'
       # The executable is a copy of this Node binary, so this is the Node version that ships.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: steps.support.outputs.available == 'true'
         with:
           # postject misplaces __thread_bss in Node 24.24.0 on Intel Macs, so dyld aborts.
@@ -111,7 +125,7 @@ jobs:
           archive=$(find cli-assets -maxdepth 1 -name 'lurkloot-cli-*' -print -quit)
           test -n "$archive"
           node packages/cli/scripts/smokeExecutable.mjs "$archive"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: steps.support.outputs.available == 'true'
         with:
           name: ${{ inputs.artifact_prefix || 'cli-executable' }}-${{ matrix.target }}

@@ -3,11 +3,12 @@ import type { EventEmitter } from "@lurkloot/shared/events";
 import {
   cancelTwitchIntegrityAcquisition,
   currentValidTwitchIntegrity,
+  observeOriginAnswer,
   recordManagedPageContextFallback,
   type TabRegistry,
 } from "@lurkloot/core/tabRegistry";
 import type { TwitchIntegrityRequest } from "@lurkloot/core/twitchIntegrity";
-import { fetchKickInBackgroundWith } from "@lurkloot/core/kick/transport";
+import { fetchKickInBackgroundWith, isKickRequestUnanswered } from "@lurkloot/core/kick/transport";
 import type { CookieApi } from "@lurkloot/core/transport";
 import {
   ensureTwitchIntegrityWithBrowser,
@@ -63,7 +64,12 @@ export function createBrowserTabs(
     },
 
     fetchKickInBackground<T>(url: string, init?: RequestInit): Promise<T> {
-      return fetchKickInBackgroundWith<T>(browser as CookieApi, url, init);
+      return observeOriginAnswer(
+        registry,
+        url,
+        fetchKickInBackgroundWith<T>(browser as CookieApi, url, init),
+        isKickRequestUnanswered,
+      );
     },
 
     fetchJsonInPage<T>(

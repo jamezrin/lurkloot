@@ -6,6 +6,7 @@ import {
 } from "@lurkloot/core/defaults";
 import { ignoreEvent, type PlatformAdapter } from "@lurkloot/core/adapter";
 import { KickAdapter } from "@lurkloot/core/kick";
+import { kickHttpError } from "@lurkloot/core/kick/transport";
 import { applyPlatformAuthHealth } from "@lurkloot/core/authHealth";
 import { testCompatibility } from "./helpers/compatibility";
 
@@ -63,6 +64,51 @@ describe("authentication health normalization", () => {
       });
     },
   );
+  // The followed-live endpoint settles an identity answer that proves nothing.
+  const empty = () => ({});
+  const refusal =
+    (status: number, body = "") =>
+    () => {
+      throw kickHttpError(status, body);
+    };
+  const unauthenticated = JSON.stringify({ message: "Unauthenticated." });
+  const invalid = { status: "invalid_credentials", reasonCode: "credentials_rejected" };
+  const unknown = { status: "unavailable", reasonCode: "platform_unavailable" };
+  it.each<[string, () => unknown, () => unknown, object]>([
+    ["a clean 401", empty, refusal(401, unauthenticated), invalid],
+    ["a success", empty, () => ({ data: [] }), unknown],
+    [
+      "a security block",
+      empty,
+      refusal(403, JSON.stringify({ error: "Request blocked by security policy." })),
+      unknown,
+    ],
+    ["a 401 challenge page", empty, refusal(401, "<html>"), unknown],
+    ["a 403", empty, refusal(403, unauthenticated), unknown],
+    ["an outage", empty, refusal(503), unknown],
+    ["a 403 identity answer, then a success", refusal(403), () => ({ data: [] }), unknown],
+    ["an empty 403 twice", refusal(403), refusal(403), unknown],
+    ["a 403 identity answer, then a 401", refusal(403), refusal(401), invalid],
+  ])("asks Kick again and reads %s", async (_name, identity, followed, expected) => {
+    const calls: string[] = [];
+    const answer = (host: string, reply: () => unknown) => ({
+      fetchJson: async <T>(url: string): Promise<T> => {
+        calls.push(`${host} ${new URL(url).pathname}`);
+        return reply() as T;
+      },
+    });
+    const health = await new KickAdapter(
+      answer("any", identity),
+      undefined,
+      // Only the fetcher that never opens a tab may be asked.
+      { compatibility: KICK_COMPAT, realtimeFetcher: answer("tabless", followed) },
+      ignoreEvent,
+    ).checkAuthHealth();
+
+    expect(health).toMatchObject(expected);
+    expect(calls).toEqual(["any /api/v1/user", "tabless /api/v1/user/livestreams"]);
+  });
+
   it("defaults both platforms to unchecked checking state", () => {
     expect(DEFAULT_STATE.authHealth).toEqual({
       twitch: { status: "checking" },

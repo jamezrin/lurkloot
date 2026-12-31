@@ -33,11 +33,15 @@ flowchart TD
     G -- yes --> N1
     G -- no --> R{"reward filter misses?<br/>rewardFilter kinds +<br/>subscription mode"}
     R -- yes --> N2["FALSE — reward_type_filtered<br/>(filteredBy: kinds or subscriptions)"]
-    R -- no --> P{"own Queue group<br/>farms no kinds and<br/>campaign not pinned?"}
+    R -- no --> S{"only skipped rewards<br/>left to earn?"}
+    S -- yes --> N5["FALSE — rewards_skipped"]
+    S -- no --> P{"own Queue group<br/>farms no kinds and<br/>campaign not pinned?"}
     P -- yes --> N3["FALSE — not_pinned"]
     P -- no --> I{"any reward<br/>farmable right now?<br/>not claimed, preconditions met,<br/>relevant, deadline feasible"}
     I -- no --> N1
-    I -- yes --> Y1["TRUE — engine farms it"]
+    I -- yes --> K{"campaignMode = picked<br/>and campaign not picked?"}
+    K -- yes --> N4["FALSE — not_picked"]
+    K -- no --> Y1["TRUE — engine farms it"]
 ```
 
 Account linking does not block watch progress on either platform.
@@ -58,6 +62,10 @@ farming nothing from that group) and a subscription mode (`include`, `skip`,
 passes both is rejected as `reward_type_filtered`, and `filteredBy` says which
 half missed so the Queue can name it. Only the rewards in scope (the matching
 ones plus the preconditions they wait on) are farmed; claiming is never narrowed.
+Rewards the user skipped (`platform.<p>.skippedRewards`) leave that scope the
+same way, unless a wanted reward waits on them. A campaign with nothing else
+left is rejected as `rewards_skipped`, judged with the filter and so before
+`not_pinned` and `not_picked`, and clearing its skips is its fix.
 Farming only pins is the favourite and other groups farming nothing (#932).
 An unpinned campaign whose own group farms nothing is judged by the pinned
 kinds, the group a pin would move it into, and then reported as `not_pinned`:
@@ -66,6 +74,13 @@ all earned, so `not_pinned` names only campaigns a pin would start farming, and
 a campaign the pinned kinds also exclude says that first (#731). The engine and
 the popup run the same evaluation, so an unpinned campaign stays listed under
 Skipped with the pin as its fix.
+
+`campaignMode` (per platform) decides whether campaigns are opt-out (`all`) or
+opt-in (`picked`, farming only `pickedCampaignIds`). The pick is judged last, so
+`not_picked` names exactly the campaigns a pick would start farming, and a
+campaign held back by anything else says that instead. An exclusion is judged
+first and wins over a pick. Settings change only through the patches in
+`campaignPicks.ts`, which keep a campaign out of both lists at once.
 
 `evaluateCampaignFarming` applies these gates and returns either
 `{ farmable: true }` or one stable rejection code plus relevant context such

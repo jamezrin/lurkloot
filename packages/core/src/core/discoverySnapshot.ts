@@ -6,18 +6,36 @@ import type {
   Platform,
   WatchSession,
 } from "@lurkloot/shared/models";
+import { isChannelBlocked } from "@lurkloot/shared/blockedChannels";
 import { evaluateCampaignFarming } from "@lurkloot/shared/campaignFarming";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
+import { isRewardAvailableToEarn } from "@lurkloot/shared/rewards";
 import { campaignForWatching } from "@lurkloot/shared/categories";
+import { streamLanguageRank } from "@lurkloot/shared/streamLanguages";
 import {
   channelCandidateForLogin,
   type CandidateChannelSelection,
   type ChannelCheckRequest,
+  type FoundChannelLanguages,
   type KnownChannelChecks,
   type PlatformAdapter,
+  type PreparedCampaignChannels,
 } from "../platforms/adapter";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { heldLogins, noProgressEntries } from "./noProgressHold";
+import {
+  channelEarned,
+  heldLoginGroups,
+  languagesForReward,
+  noProgressEntries,
+} from "./noProgressHold";
+
+// Categories "Preferred stream languages" may ask the platform about in one
+// refresh: the campaign being farmed, then the highest ranked ones. Selection
+// takes the highest ranked campaign with a live channel, so the rest only
+// matter once they move up, and a later refresh covers them then. The limit is
+// there to bound requests, so a Twitch campaign of several games counts as one:
+// one request covers it, however many games it has.
+const LANGUAGE_LOOKUP_CATEGORIES = 3;
 
 export type ChannelEligibility = true | false | "unknown";
 
@@ -28,12 +46,16 @@ export interface DiscoveryCandidateObservation {
   // ChannelCheck.offlineConfirmed, kept so retention reads it from the snapshot.
   offlineConfirmed?: true;
   eligible: ChannelEligibility;
+  broadcastUnknown?: true;
   observedAt: number;
 }
 
 export interface DiscoveryCampaignObservation {
   campaign: DropCampaign;
   candidates: DiscoveryCandidateObservation[];
+  // The platform would not answer for some of its channels, so the candidates
+  // cannot show that none of them is live.
+  unread?: true;
 }
 
 export interface DiscoveryRefreshMetrics {
@@ -45,6 +67,11 @@ export interface DiscoveryRefreshMetrics {
   cacheMisses: number;
   batchRequests: number;
   singleFallbacks: number;
+  // Channels that may count for the drop the user asked to move (#1456), but
+  // whose best-effort check failed. Absent when there are none.
+  uncheckedAlternatives?: number;
+  // The farmable campaigns none of whose channels can be watched.
+  withoutChannel?: Array<{ campaign: DropCampaign; live: number; checked: number }>;
 }
 
 export interface DiscoverySnapshot {
@@ -55,6 +82,10 @@ export interface DiscoverySnapshot {
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
+  // The id of the request to leave the current channel this refresh was made
+  // for (WatchSession.channelSwitch), so it looked past that channel for another
+  // one. For any other request the snapshot cannot say that there is none.
+  switchId?: string;
   // Only a tick-local startup view can have channel work outstanding.
   complete: boolean;
   metrics: DiscoveryRefreshMetrics;
@@ -84,6 +115,7 @@ export interface DiscoveryRefreshResult {
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
+  switchId?: string;
   complete: boolean;
   failure?: string;
   metrics: DiscoveryRefreshMetrics;
@@ -105,6 +137,7 @@ export async function collectDiscoverySnapshot(
     | "platform"
     | "refreshCampaigns"
     | "candidateLookupConcurrency"
+    | "prepareCampaignChannels"
     | "listCandidateChannels"
     | "checkChannel"
     | "checkChannels"
@@ -112,6 +145,8 @@ export async function collectDiscoverySnapshot(
     | "listFollowedChannels"
     | "knownChannelLimit"
     | "prepareKnownChannelChecks"
+    | "prepareLanguageLookup"
+    | "allowListLanguageLookup"
   >,
   session: Parameters<PlatformAdapter["refreshCampaigns"]>[0],
   signal: AbortSignal,
@@ -125,6 +160,8 @@ export async function collectDiscoverySnapshot(
   settings?: EngineSettings,
   reconcileCampaigns: (campaigns: DropCampaign[]) => DropCampaign[] = (campaigns) => campaigns,
   onRankedPrefix?: (snapshot: DiscoverySnapshot) => Promise<boolean>,
+  // The logins to check after the others, by campaign (triedChannels).
+  triedChannels?: (campaigns: DropCampaign[]) => ReadonlyMap<string, readonly string[]>,
 ): Promise<DiscoveryRefreshResult> {
   // Both operations belong to this refresh's fetch-observation lifecycle. Drain
   // the pair even when inventory fails before a followed-channel fallback ends.
@@ -138,24 +175,34 @@ export async function collectDiscoverySnapshot(
   if (campaignResult.status === "rejected") throw campaignResult.reason;
   if (followedResult.status === "rejected") throw followedResult.reason;
   const campaigns = reconcileCampaigns(campaignResult.value);
+  const triedLogins = triedChannels?.(campaigns);
   const followedChannels = followedResult.value;
-  const excluded = new Set(settings?.platform[adapter.platform].excludedChannels);
+  const excludedChannels = settings?.platform[adapter.platform].excludedChannels ?? [];
+  const blocked = (channel: string | ChannelCandidate) =>
+    isChannelBlocked(excludedChannels, channel);
+  const switchFrom = session?.channelSwitch?.from;
+  let uncheckedAlternatives = 0;
   const knownChannels = new Map<string, ChannelCandidate>();
   if (preferKnownChannels) {
     const limit = adapter.knownChannelLimit ?? 100;
     for (const candidate of idleCandidates) {
       if (knownChannels.size >= limit) break;
       const login = candidate.username.toLowerCase();
-      if (!excluded.has(login)) knownChannels.set(login, candidate);
+      if (!blocked(candidate)) knownChannels.set(login, candidate);
     }
     for (const username of followedChannels) {
       if (knownChannels.size >= limit) break;
       const login = username.trim().toLowerCase();
-      if (login && !excluded.has(login) && !knownChannels.has(login)) {
+      if (login && !blocked(login) && !knownChannels.has(login)) {
         knownChannels.set(login, channelCandidateForLogin(adapter.platform, login));
       }
     }
   }
+  // The order selection gives channels the user knows: Watchlist, followed, rest.
+  const watchlisted = new Set(idleCandidates.map(({ username }) => username.toLowerCase()));
+  const followed = new Set(followedChannels.map((username) => username.trim().toLowerCase()));
+  const knownRank = (login: string) =>
+    !preferKnownChannels || watchlisted.has(login) ? 0 : followed.has(login) ? 1 : 2;
   const observations: DiscoveryCampaignObservation[] = [];
   const batchRequestsToCheck: ChannelCheckRequest[] = [];
   const batchRecorders: Array<(check: ChannelCheck) => void> = [];
@@ -169,6 +216,25 @@ export async function collectDiscoverySnapshot(
   const checkedLogins = new Set<string>();
   let knownChecks: KnownChannelChecks | undefined;
   const precheckedStreams = new Map<string, ChannelCheck>();
+  // The logins a stream pass asked about, answered or not: none is asked twice
+  // in a refresh. A rate limit on any pass ends the optional ones.
+  const attemptedStreams = new Set<string>();
+  const streamPasses: KnownChannelChecks[] = [];
+  const turnedAway = () => streamPasses.some(({ rateLimited }) => rateLimited);
+  // A best-effort stream pass. It counts the logins it attempted, failed ones
+  // included, so reusing its evidence adds no unique checks.
+  const readStreams = async (candidates: ChannelCandidate[]) => {
+    const checks = await adapter.prepareKnownChannelChecks?.(candidates, { signal });
+    if (!checks) return undefined;
+    streamPasses.push(checks);
+    for (const { username } of candidates.slice(0, checks.streams.checked)) {
+      checkedLogins.add(username.toLowerCase());
+      attemptedStreams.add(username.toLowerCase());
+    }
+    for (const check of recordSelection(checks.streams))
+      precheckedStreams.set(check.candidate.username.toLowerCase(), check);
+    return checks;
+  };
   const recordSelection = (selection: CandidateChannelSelection): ChannelCheck[] => {
     cacheHits += selection.metrics?.cacheHits ?? 0;
     cacheMisses += selection.metrics?.cacheMisses ?? 0;
@@ -195,37 +261,171 @@ export async function collectDiscoverySnapshot(
     live: check.live,
     categoryMatches: check.categoryMatches,
     ...(check.offlineConfirmed ? { offlineConfirmed: true as const } : {}),
+    ...(check.broadcastUnknown ? { broadcastUnknown: true as const } : {}),
     eligible: campaign ? (check.campaignMatches ?? "unknown") : "unknown",
     observedAt: now(),
   });
   const passes = (check: ChannelCheck) =>
     check.live && check.categoryMatches && check.campaignMatches !== false;
+  const canStart = (candidate: DiscoveryCandidateObservation) =>
+    candidate.live
+    && candidate.categoryMatches
+    && candidate.eligible !== false
+    && !candidate.broadcastUnknown;
+  // A channel whose broadcast is not known is for when no campaign has another:
+  // moving a watch that earns to one that may not start would stop it.
+  const startable = (found: DiscoveryCampaignObservation[]): DiscoveryCampaignObservation[] => {
+    if (!found.some(({ candidates }) => candidates.some(canStart))) return found;
+    return found.map((observation) => {
+      const candidates = observation.candidates.filter(
+        ({ broadcastUnknown, candidate }) =>
+          !broadcastUnknown || candidate.username === session?.channel?.username,
+      );
+      return candidates.length < observation.candidates.length
+        ? { ...observation, candidates, unread: true }
+        : observation;
+    });
+  };
+  // Whether an ordinary candidate leaves its campaign with nothing more to
+  // check. A check can be the first to say another name of the channel. Blocked
+  // under that one, it is still observed, for the selection to leave it.
+  const settles = (check: ChannelCheck) => passes(check) && !blocked(check.candidate);
   const eligibilityTime = now();
   // Batched adapters resolve their candidates only after the entire loop.
   let offer =
     settings && !adapter.checkChannels && campaigns.length > 1 ? onRankedPrefix : undefined;
   const ordered =
     offer && settings ? rankCampaigns(campaigns, settings, eligibilityTime) : campaigns;
+  const farmable = (campaign: DropCampaign) =>
+    !settings || evaluateCampaignFarming(campaign, settings, { now: eligibilityTime }).farmable;
+  const stallsFor = (campaign: DropCampaign) => {
+    const record = session?.noProgressChannels;
+    return record?.campaignId === campaign.id ? noProgressEntries(record, record) : [];
+  };
+  const heldFor = (campaign: DropCampaign) => heldLoginGroups(stallsFor(campaign), eligibilityTime);
+  const currentFor = (campaign: DropCampaign) =>
+    session?.campaignId === campaign.id ? session.channel : undefined;
+  // The current channel, once a progress reading came back flat.
+  const stallingFor = (campaign: DropCampaign) =>
+    (session?.noProgressChecks ?? 0) > 0 ? currentFor(campaign)?.username.toLowerCase() : undefined;
+  // Whether the watched reward's minutes rise, one flat reading or so aside: the
+  // scheduler gives up on the channel after offlineRetryLimit of them.
+  const minutesRise = (campaign: DropCampaign) =>
+    campaign.rewards.some(
+      ({ id, watchedMinutes }) =>
+        id === session?.rewardId
+        && (watchedMinutes > (session.lastWatchedMinutes ?? -1)
+          || (session.noProgressChecks ?? 0) + 1 < (settings?.offlineRetryLimit ?? 1)),
+    );
+  const languages = settings?.preferredStreamLanguages ?? [];
+  // A stall in progress counts too, so the refresh before the rotation already
+  // has the channels it would pick without the languages. Once the inventory
+  // shows a reward as finished, its stalls say nothing about the next one.
+  const earning = (campaign: DropCampaign, rewardId: string | undefined) =>
+    campaign.rewards.some(
+      (reward) => reward.id === rewardId && isRewardAvailableToEarn(reward, eligibilityTime),
+    );
+  const languagesFor = (campaign: DropCampaign) =>
+    languagesForReward(
+      languages,
+      earning(campaign, session?.noProgressChannels?.rewardId) ? stallsFor(campaign) : [],
+      session
+        && stallingFor(campaign)
+        && earning(campaign, session.rewardId)
+        && !channelEarned(session, campaigns)
+        ? currentFor(campaign)
+        : undefined,
+    );
+  const languageCampaigns =
+    settings && languages.length > 0 && adapter.prepareLanguageLookup
+      ? campaignsForLanguageLookup(
+          rankCampaigns(
+            campaigns.filter(
+              (campaign) =>
+                farmable(campaign)
+                && languagesFor(campaign).length > 0
+                && (!campaign.allowedChannels?.length || adapter.allowListLanguageLookup),
+            ),
+            settings,
+            eligibilityTime,
+          ),
+          session?.campaignId,
+          (id) => (triedLogins?.get(id)?.length ?? 0) > 0,
+        )
+      : new Set<string>();
+  const languageLookup =
+    languageCampaigns.size > 0
+      ? adapter.prepareLanguageLookup?.(languages, session?.channel)
+      : undefined;
+  // Only search the allowed categories of a multi-category campaign (#904).
+  const watchCampaignFor = (campaign: DropCampaign) =>
+    settings ? campaignForWatching(campaign, settings.platform[campaign.platform]) : campaign;
+  let prepared: PreparedCampaignChannels | undefined;
+  const prepare = async (rest: DropCampaign[]) => {
+    if (prepared || !adapter.prepareCampaignChannels) return;
+    prepared = await adapter.prepareCampaignChannels(
+      rest
+        .filter(
+          (campaign) => farmable(campaign) && !retainedCampaignCandidates?.(campaign, campaigns),
+        )
+        .map(watchCampaignFor),
+      { signal },
+    );
+    batchRequests += prepared.batchRequests;
+  };
   const lookup = async (campaign: DropCampaign) => {
     signal.throwIfAborted();
-    if (
-      settings
-      && !evaluateCampaignFarming(campaign, settings, { now: eligibilityTime }).farmable
-    ) {
+    if (!farmable(campaign)) {
       skippedBeforeChannelWork += 1;
       return { campaign, retained: [] };
     }
     const retained = retainedCampaignCandidates?.(campaign, campaigns);
     if (retained) return { campaign, retained };
-    // Only search the allowed categories of a multi-category campaign (#904).
-    const watchCampaign = settings
-      ? campaignForWatching(campaign, settings.platform[campaign.platform])
-      : campaign;
+    const watchCampaign = watchCampaignFor(campaign);
     const listedCandidates = await adapter.listCandidateChannels(watchCampaign, {
       signal,
       requireComplete: true,
+      ...(prepared ? { prepared } : {}),
     });
-    return { campaign, watchCampaign, listedCandidates };
+    if (!languageLookup || !languageCampaigns.has(campaign.id))
+      return { campaign, watchCampaign, listedCandidates };
+    const stalling = stallingFor(campaign);
+    const current = currentFor(campaign);
+    const login = current?.username.toLowerCase();
+    // While the watch goes well, only a better language than its own matters,
+    // unless the user asked to leave the channel (#1456).
+    const settled =
+      login !== undefined
+      && login !== switchFrom
+      && !stalling
+      && !session?.offlineChecks
+      && !(current && blocked(current));
+    const [left, stalled] = heldFor(campaign);
+    const found = await languageLookup.find(watchCampaign, listedCandidates, {
+      signal,
+      skip: new Set([
+        ...excludedChannels,
+        ...left,
+        ...stalled,
+        ...(stalling ? [stalling] : []),
+        ...(switchFrom ? [switchFrom] : []),
+      ]),
+      limit: settled ? streamLanguageRank(current?.language, languages) : languages.length,
+    });
+    signal.throwIfAborted();
+    if (!found) return { campaign, watchCampaign, listedCandidates };
+    const listedLogins = new Set(listedCandidates.map(({ username }) => username.toLowerCase()));
+    // The session knows more about the current channel than a held answer does.
+    if (login !== undefined && !found.fresh) listedLogins.add(login);
+    return {
+      campaign,
+      watchCampaign,
+      listedCandidates: [
+        ...listedCandidates.map((candidate) => withLanguage(candidate, found)),
+        ...found.channels.filter(({ username }) => !listedLogins.has(username.toLowerCase())),
+      ],
+      found,
+    };
   };
   // Do not put lower-ranked reads on the critical path to the first watch.
   // Drain a group before selection or propagation of any failure so directory
@@ -233,6 +433,9 @@ export async function collectDiscoverySnapshot(
   const width = adapter.candidateLookupConcurrency ?? 1;
   async function* channelLists() {
     for (let i = 0; i < ordered.length; ) {
+      // The campaigns the early start still looks at are read one by one, and
+      // nothing else goes before them.
+      if (!offer) await prepare(ordered.slice(i));
       const group = ordered.slice(i, i + (offer ? 1 : width));
       i += group.length;
       const results = await Promise.allSettled(group.map(lookup));
@@ -241,7 +444,13 @@ export async function collectDiscoverySnapshot(
       for (const result of results) if (result.status === "fulfilled") yield result.value;
     }
   }
-  for await (const { campaign, retained, watchCampaign, listedCandidates } of channelLists()) {
+  for await (const {
+    campaign,
+    retained,
+    watchCampaign,
+    listedCandidates,
+    found,
+  } of channelLists()) {
     signal.throwIfAborted();
     if (retained) {
       observations.push({ campaign, candidates: retained });
@@ -249,30 +458,77 @@ export async function collectDiscoverySnapshot(
     }
     const includeKnown = !campaign.allowedChannels?.length && knownChannels.size > 0;
     const listed = new Map<string, ChannelCandidate>();
-    const current = session?.campaignId === campaign.id ? session.channel : undefined;
+    const watched = currentFor(campaign);
+    // Only the lookup finds a channel below the busiest ones, so one that is
+    // in neither list has nothing left saying it is live: have it checked. A
+    // held answer says nothing new, so then only a watch in trouble is checked.
+    const current =
+      watched && found
+        ? {
+            ...withLanguage(watched, found),
+            ...(found.fresh || session?.offlineChecks || session?.noProgressChecks
+              ? { live: undefined }
+              : {}),
+          }
+        : watched;
     for (const candidate of current ? [current, ...listedCandidates] : listedCandidates) {
       const login = candidate.username.toLowerCase();
-      if (!excluded.has(login)) listed.set(login, candidate);
+      if (!blocked(candidate)) listed.set(login, candidate);
     }
     // Kick's batch, and the plain loop below, stop a campaign's ordinary
     // candidates at the first live match, and the current channel comes
     // first. Once a progress reading came back flat, the no-progress rotation
     // may need an alternative, so the current channel no longer stops the
     // chain: it is still checked (its liveness is what offline detection
-    // reads), and the rest are checked after it. Channels on hold for this
-    // campaign go last, reached only when nothing else is live. The selection
-    // ranks both last too (selectWatchTarget).
-    const stalling =
-      current && (session?.noProgressChecks ?? 0) > 0 ? current.username.toLowerCase() : undefined;
-    const record = session?.noProgressChannels;
-    const held = new Set(
-      record?.campaignId === campaign.id
-        ? heldLogins(noProgressEntries(record, record), eligibilityTime)
-        : [],
-    );
-    if (held.size > 0) {
+    // reads), and the rest are checked after it. A channel the user asked to
+    // leave does not stop the chain either (#1456). Channels this campaign was
+    // watched on without credit go after the ones it was not. Channels on hold
+    // for it go last, reached only when nothing else is live, those the user
+    // left before those that stalled. The selection ranks them the same way
+    // (selectWatchTarget).
+    let passedOver = stallingFor(campaign);
+    const [left, stalled] = heldFor(campaign);
+    // A chain also has to reach a channel in a better preferred language than
+    // the current one, so those come right after it and it does not stop the
+    // chain. Channels the user knows still go first, and none of them is left
+    // for a language, as in the selection. With no such channel listed, nothing
+    // changes.
+    const ranking = languagesFor(campaign);
+    if (ranking.length > 0) {
+      const login = current?.username.toLowerCase();
+      const rankOf = (entry: [string, ChannelCandidate]) =>
+        entry[0] === login ? -1 : streamLanguageRank(entry[1].language, ranking);
+      const knownRankOf = ([key]: [string, ChannelCandidate]) =>
+        key === login ? -1 : knownRank(key);
       const ordered = [...listed].sort(
-        ([left], [right]) => Number(held.has(left)) - Number(held.has(right)),
+        (left, right) => knownRankOf(left) - knownRankOf(right) || rankOf(left) - rankOf(right),
+      );
+      listed.clear();
+      for (const [key, candidate] of ordered) listed.set(key, candidate);
+      const currentRank = streamLanguageRank(
+        login ? listed.get(login)?.language : undefined,
+        ranking,
+      );
+      const outranked = ordered.some(
+        (entry) =>
+          login !== undefined
+          && entry[0] !== login
+          && !left.has(entry[0])
+          && !stalled.has(entry[0])
+          && knownRank(entry[0]) <= knownRank(login)
+          && rankOf(entry) < currentRank,
+      );
+      if (login && outranked) passedOver = login;
+    }
+    const tried = triedLogins?.get(campaign.id) ?? [];
+    if (left.size + stalled.size > 0 || tried.length > 0) {
+      const place = (login: string) => (stalled.has(login) ? 2 : left.has(login) ? 1 : 0);
+      // The current channel keeps its place unless it is held: a match before
+      // it would leave its liveness unread.
+      const attempt = (login: string) =>
+        login === current?.username.toLowerCase() ? -1 : tried.indexOf(login);
+      const ordered = [...listed].sort(
+        ([a], [b]) => place(a) - place(b) || attempt(a) - attempt(b),
       );
       listed.clear();
       for (const [login, candidate] of ordered) listed.set(login, candidate);
@@ -281,6 +537,7 @@ export async function collectDiscoverySnapshot(
       ? [...knownChannels].filter(([login]) => !listed.has(login))
       : [];
     const observed: DiscoveryCandidateObservation[] = [];
+    let unread = 0;
     if (adapter.checkChannels) {
       for (const [login, candidate] of listed) {
         batchRequestsToCheck.push({
@@ -288,7 +545,7 @@ export async function collectDiscoverySnapshot(
           campaign: watchCampaign,
           ...(includeKnown && knownChannels.has(login)
             ? { alwaysCheck: true, bestEffort: true }
-            : login === stalling
+            : login === passedOver || login === switchFrom
               ? { alwaysCheck: true }
               : {}),
         });
@@ -306,28 +563,67 @@ export async function collectDiscoverySnapshot(
         });
       }
     } else if (adapter.selectCandidateChannel) {
-      if (knownOnly.length && !knownChecks && adapter.prepareKnownChannelChecks) {
-        const candidates = [...knownChannels.values()];
-        knownChecks = await adapter.prepareKnownChannelChecks(candidates, { signal });
-        // The one-off stream pass counts actual attempted logins, including
-        // failed entries. Reusing its evidence adds no unique checks.
-        for (const candidate of candidates.slice(0, knownChecks.streams.checked)) {
-          checkedLogins.add(candidate.username.toLowerCase());
-        }
-        for (const check of recordSelection(knownChecks.streams)) {
-          precheckedStreams.set(check.candidate.username.toLowerCase(), check);
-        }
+      if (knownOnly.length && !knownChecks && !turnedAway()) {
+        knownChecks = await readStreams(
+          [...knownChannels].flatMap(([login, candidate]) =>
+            attemptedStreams.has(login) ? [] : [candidate],
+          ),
+        );
       }
       if (knownChecks && knownOnly.length) {
         const streams = knownOnly.flatMap(([login]) => precheckedStreams.get(login) ?? []);
         const selection = await knownChecks.checkCampaign(watchCampaign, streams);
         for (const check of recordChecks(selection)) observed.push(observe(check, watchCampaign));
       }
+      // The session remembers the watched channel as live, and the adapter takes
+      // that for a listing. A game's listing that does not name it leaves nothing
+      // to say so: it may be below the busiest channels, or its stream may have
+      // ended or changed game with no push about it. So its stream is read
+      // (#1485). A language answer has decided this above.
+      const login = watched?.username.toLowerCase();
+      if (
+        watched
+        && login
+        && !found
+        && !campaign.allowedChannels?.length
+        && listed.has(login)
+        && !listedCandidates.some(({ username }) => username.toLowerCase() === login)
+      ) {
+        if (!attemptedStreams.has(login) && !turnedAway()) await readStreams([watched]);
+        const check = precheckedStreams.get(login);
+        // No answer is no reading. The session still counts as live, also after a
+        // refresh that found no stream, or the adapter would ask again and take a
+        // second refusal for an offline channel. That ends the row below: two
+        // wrong answers with an outage between them say nothing together.
+        if (!check) listed.set(login, { ...watched, live: true });
+        // The second refresh in a row without a stream ends the watch, as the
+        // listing agrees. One can be a wrong answer about a small live channel. A
+        // channel the user knows keeps offlineRetryLimit: it is preferred again as
+        // soon as it reads live, so leaving it wrongly costs two moves.
+        else if (!check.live && (session?.offlineChecks ?? 0) > 0 && !knownChannels.has(login))
+          precheckedStreams.set(login, { ...check, offlineConfirmed: true });
+      }
       const selection = await adapter.selectCandidateChannel([...listed.values()], watchCampaign, {
         signal,
         precheckedStreams,
+        ...(watched
+          ? {
+              watched: { username: watched.username.toLowerCase(), earning: minutesRise(campaign) },
+            }
+          : {}),
+        setAside: new Set([...left, ...stalled, ...(switchFrom ? [switchFrom] : [])]),
       });
-      for (const check of recordChecks(selection)) observed.push(observe(check, watchCampaign));
+      unread = selection.unread ?? 0;
+      const checks = recordChecks(selection);
+      // An alternative that may not start is left out (startable), not ruled out.
+      if (campaign.id === session?.channelSwitch?.campaignId)
+        uncheckedAlternatives +=
+          unread
+          + checks.filter(
+            ({ broadcastUnknown, candidate }) =>
+              broadcastUnknown && candidate.username.toLowerCase() !== switchFrom,
+          ).length;
+      for (const check of checks) observed.push(observe(check, watchCampaign));
     } else {
       for (const [login, candidate] of listed) {
         signal.throwIfAborted();
@@ -335,22 +631,25 @@ export async function collectDiscoverySnapshot(
         candidatesChecked += 1;
         checkedLogins.add(login);
         observed.push(observe(check, watchCampaign));
-        if (!(includeKnown && knownChannels.has(login)) && login !== stalling && passes(check))
+        if (
+          !(includeKnown && knownChannels.has(login))
+          && login !== passedOver
+          && login !== switchFrom
+          && settles(check)
+        )
           break;
       }
     }
-    observations.push({ campaign, candidates: observed });
-    if (
-      offer
-      && observations.length < campaigns.length
-      && observed.some(
-        (candidate) => candidate.live && candidate.categoryMatches && candidate.eligible !== false,
-      )
-    ) {
+    observations.push({
+      campaign,
+      candidates: observed,
+      ...(unread > 0 ? { unread: true } : {}),
+    });
+    if (offer && observations.length < campaigns.length && observed.some(canStart)) {
       signal.throwIfAborted();
       // Keep the entire inventory for progress and claims. Only the startup
       // tick may select from this prefix; the lane publishes the full scan.
-      const checked = new Map(observations.map((entry) => [entry.campaign, entry]));
+      const checked = new Map(startable(observations).map((entry) => [entry.campaign, entry]));
       // A repeat window can open while a directory request is in flight.
       // Only offer a prefix if it still covers the highest ranked campaigns.
       const observedAt = now();
@@ -394,6 +693,7 @@ export async function collectDiscoverySnapshot(
     const batch = await adapter.checkChannels(batchRequestsToCheck, {
       signal,
       requireComplete: true,
+      ruledOut: blocked,
     });
     signal.throwIfAborted();
     if (batch.checks.length !== batchRequestsToCheck.length)
@@ -403,7 +703,14 @@ export async function collectDiscoverySnapshot(
     for (const [index, request] of batchRequestsToCheck.entries()) {
       const check = batch.checks[index];
       if (!check) {
-        if (request.bestEffort) continue;
+        if (request.bestEffort) {
+          if (
+            request.campaign?.id === session?.channelSwitch?.campaignId
+            && request.channel.username.toLowerCase() !== switchFrom
+          )
+            uncheckedAlternatives += 1;
+          continue;
+        }
         if (
           request.alwaysCheck
           || !request.campaign
@@ -414,15 +721,17 @@ export async function collectDiscoverySnapshot(
         continue;
       }
       candidatesChecked += 1;
-      if (request.campaign && !request.alwaysCheck && passes(check)) {
+      if (request.campaign && !request.alwaysCheck && settles(check)) {
         satisfiedCampaigns.add(request.campaign.id);
       }
       batchRecorders[index]!(check);
     }
   } else if (adapter.selectCandidateChannel) {
+    const watched = session?.campaignId ? undefined : session?.channel;
     const selection = await adapter.selectCandidateChannel(idleCandidates, undefined, {
       signal,
       precheckedStreams,
+      ...(watched ? { watched: { username: watched.username.toLowerCase(), earning: false } } : {}),
     });
     observedIdleCandidates.push(...recordChecks(selection).map((check) => observe(check)));
   } else {
@@ -435,10 +744,17 @@ export async function collectDiscoverySnapshot(
     }
   }
   signal.throwIfAborted();
+  const withoutChannel = observations.flatMap(({ campaign, candidates }) => {
+    const live = candidates.filter((candidate) => candidate.live);
+    if (live.some(({ categoryMatches, eligible }) => categoryMatches && eligible !== false))
+      return [];
+    return farmable(campaign) ? [{ campaign, live: live.length, checked: candidates.length }] : [];
+  });
   return {
-    campaigns: observations,
+    campaigns: startable(observations),
     idleCandidates: observedIdleCandidates,
     followedChannels,
+    ...(session?.channelSwitch ? { switchId: session.channelSwitch.id } : {}),
     complete: true,
     metrics: {
       campaigns: campaigns.length,
@@ -449,8 +765,43 @@ export async function collectDiscoverySnapshot(
       cacheMisses,
       batchRequests,
       singleFallbacks,
+      ...(uncheckedAlternatives > 0 ? { uncheckedAlternatives } : {}),
+      withoutChannel,
     },
   };
+}
+
+function withLanguage(
+  candidate: ChannelCandidate,
+  { languages, fresh }: FoundChannelLanguages,
+): ChannelCandidate {
+  const language = languages.get(candidate.username.toLowerCase());
+  return language && (fresh || !candidate.language) ? { ...candidate, language } : candidate;
+}
+
+// The ids of the campaigns whose channels may be looked up by language, given
+// the ones that qualify in farming order. Campaigns of one category share its
+// answer, so they count once. The ones `doubted` because watching them credited
+// nothing go after the others, as the selection tries them last (#1448).
+function campaignsForLanguageLookup(
+  ranked: readonly DropCampaign[],
+  currentId: string | undefined,
+  doubted: (campaignId: string) => boolean,
+): Set<string> {
+  const categories = new Set<string>();
+  const ids = new Set<string>();
+  const current = ranked.filter((campaign) => campaign.id === currentId);
+  const last = ranked.filter(({ id }) => doubted(id));
+  const first = ranked.filter(({ id }) => !doubted(id));
+  for (const campaign of [...current, ...first, ...last]) {
+    const category =
+      campaign.categories?.map(({ id }) => id).join(",") ?? campaign.categoryId ?? campaign.slug;
+    if (!category) continue;
+    if (!categories.has(category) && categories.size >= LANGUAGE_LOOKUP_CATEGORIES) continue;
+    categories.add(category);
+    ids.add(campaign.id);
+  }
+  return ids;
 }
 
 export function adapterFromDiscoverySnapshot(
@@ -680,6 +1031,7 @@ export class DiscoverySnapshotLane<TRequest = undefined> {
             campaigns: result.campaigns,
             idleCandidates: result.idleCandidates,
             followedChannels: result.followedChannels,
+            ...(result.switchId ? { switchId: result.switchId } : {}),
             complete: true,
             metrics: result.metrics,
           },

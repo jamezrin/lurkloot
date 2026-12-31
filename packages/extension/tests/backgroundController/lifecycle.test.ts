@@ -317,6 +317,41 @@ describe("background controller", () => {
     });
   });
 
+  it("finishes startup when it cannot save that a leftover watch tab is still open", async () => {
+    const env = harness(farming({ ...DEFAULT_SETTINGS, autoStartDropFarming: false }));
+    const managed = {
+      platform: "twitch" as const,
+      tabId: 44,
+      channelUrl: "https://www.twitch.tv/twitch-creator",
+      ownedByExtension: true as const,
+    };
+    env.state.managedWatchTabs = { twitch: managed };
+    env.state.managedPageContextTabs = {
+      kick: {
+        platform: "kick",
+        tabId: 66,
+        originUrl: "https://kick.com/drops/inventory",
+        origin: "https://kick.com",
+        ownedByExtension: true,
+      },
+    };
+    env.deps.closeManagedTabs.mockImplementation(async () => {
+      env.deps.saveState.mockRejectedValueOnce(new Error("Storage is full"));
+      return [managed];
+    });
+
+    await env.controller.handleStartup();
+
+    expect(env.deps.stopPageContextTabs).toHaveBeenCalledWith(
+      expect.objectContaining({ kick: expect.objectContaining({ tabId: 66 }) }),
+      expect.objectContaining({ reason: "runtime_restart" }),
+    );
+    expect(isFarmingActive(env.settings)).toBe(false);
+    expect(env.reportEvents.mock.calls.flatMap(([events]) => events)).toContainEqual(
+      expect.objectContaining({ category: "diagnostic", message: "Storage is full" }),
+    );
+  });
+
   it("cleans stale restart state without starting farming when automation is already stopped", async () => {
     const env = harness(notFarming({ ...DEFAULT_SETTINGS, autoStartDropFarming: true }));
     env.state.sessions.kick = {

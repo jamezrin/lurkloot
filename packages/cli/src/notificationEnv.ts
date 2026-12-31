@@ -2,6 +2,7 @@ import type { EngineSettings } from "@lurkloot/shared/models";
 import {
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_CHANNELS,
+  type NotificationChannelField,
   type NotificationChannelId,
   type NotificationSettings,
 } from "@lurkloot/shared/notificationChannels";
@@ -35,14 +36,14 @@ export class NotificationEnvError extends Error {
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-function environmentFields(): Array<{
-  channel: NotificationChannelId;
-  field: string;
-  env: string;
-}> {
+type EnvironmentField = Omit<NotificationEnvValue, "value"> & {
+  definition: NotificationChannelField;
+};
+
+function environmentFields(): EnvironmentField[] {
   return NOTIFICATION_CHANNEL_IDS.flatMap((channel) =>
-    NOTIFICATION_CHANNELS[channel].fields.flatMap((field) =>
-      field.env ? [{ channel, field: field.key, env: field.env }] : [],
+    NOTIFICATION_CHANNELS[channel].fields.flatMap((definition) =>
+      definition.env ? [{ channel, field: definition.key, env: definition.env, definition }] : [],
     ),
   );
 }
@@ -50,11 +51,27 @@ function environmentFields(): Array<{
 // The fields the environment sets; unset and blank variables are left out.
 // Throws NotificationEnvError for a value the channel does not accept, so a
 // typo stops the process instead of silently sending nothing.
+//
+// A secret that goes to an address the user enters comes from the same place as
+// that address (#1450). Otherwise the config's token would go to the
+// environment's server, or the environment's token to whatever server the app
+// sets. So the address alone in the environment leaves the secret blank there
+// too, and the secret alone is refused.
 export function resolveNotificationEnv(env: Environment = process.env): NotificationEnvValue[] {
   const values: NotificationEnvValue[] = [];
-  for (const { channel, field, env: name } of environmentFields()) {
+  const known = environmentFields();
+  for (const { channel, field, env: name, definition } of known) {
+    const address = known.find(
+      (other) => other.channel === channel && other.field === definition.sentTo,
+    );
     const raw = env[name]?.trim();
-    if (!raw) continue;
+    if (!raw) {
+      if (address && env[address.env]?.trim())
+        values.push({ channel, field, env: name, value: "" });
+      continue;
+    }
+    if (address && !env[address.env]?.trim())
+      throw new NotificationEnvError(name, `needs ${address.env}, which says where it goes`);
     const spec = NOTIFICATION_CHANNELS[channel];
     const parsed = spec.parse({ ...spec.defaults, [field]: raw });
     if (!parsed.ok) {
@@ -71,13 +88,45 @@ export function resolveNotificationEnv(env: Environment = process.env): Notifica
   return values;
 }
 
-// The raw values of every notification variable that is set, valid or not,
-// for a diagnostics report to leave out.
+// The raw values of every notification variable that holds a secret, valid or
+// not, for a diagnostics report to leave out.
 export function notificationEnvSecrets(env: Environment = process.env): string[] {
-  return environmentFields().flatMap(({ env: name }) => {
+  return environmentFields().flatMap(({ env: name, definition }) => {
     const value = env[name]?.trim();
-    return value ? [value] : [];
+    return value && definition.kind === "secret" ? [value] : [];
   });
+}
+
+// What to tell the user about a setup that loads but does not do what it looks
+// like: a channel that is only partly set up, and a config token the
+// environment's address leaves unused. Names fields, never a value.
+export function notificationConfigWarnings(
+  config: NotificationSettings,
+  values: readonly NotificationEnvValue[],
+): string[] {
+  const { notifications } = withNotificationEnv({ notifications: config }, values);
+  const warnings: string[] = [];
+  for (const id of NOTIFICATION_CHANNEL_IDS) {
+    const { fields, label } = NOTIFICATION_CHANNELS[id];
+    const saved = config[id] as unknown as Record<string, unknown>;
+    const used = notifications[id] as unknown as Record<string, unknown>;
+    for (const { key, env, sentTo } of fields) {
+      const address = values.find(({ channel, field }) => channel === id && field === sentTo);
+      if (address && saved[key] && !used[key])
+        warnings.push(
+          `notifications.${id}.${key} is not used, because ${address.env} sets where it would go; set ${env} instead`,
+        );
+    }
+    if (!fields.some(({ key }) => used[key])) continue;
+    const missing = fields.filter(({ key, optional }) => !optional && !used[key]);
+    if (missing.length > 0)
+      warnings.push(
+        `Nothing is sent to ${label}: ${missing
+          .map(({ key }) => `notifications.${id}.${key}`)
+          .join(" and ")} ${missing.length > 1 ? "are" : "is"} not set`,
+      );
+  }
+  return warnings;
 }
 
 // The fields the environment sets, by channel, for the list of accounts.

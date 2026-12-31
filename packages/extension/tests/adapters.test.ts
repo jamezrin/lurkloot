@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { RaidJoinUnsupportedError } from "@lurkloot/core/channelPointsPush";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { PageFetcher, PlatformAdapter } from "@lurkloot/core/adapter";
 import {
   createKickClaimCapability,
@@ -673,7 +674,7 @@ describe("KickAdapter", () => {
           },
         };
       }
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           id: 10,
           livestream: { id: 20, is_live: true, categories: [{ id: 8, name: "Different Game" }] },
@@ -733,7 +734,7 @@ describe("KickAdapter", () => {
           },
         };
       }
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           id: 10,
           livestream: { id: 20, is_live: true, categories: [{ id: 100, name: "Wrong Game" }] },
@@ -773,7 +774,7 @@ describe("KickAdapter", () => {
 
   it("checks channel category and claims rewards through the page-context API", async () => {
     const fetcher = jsonFetcher((url, init) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           livestream: {
             is_live: true,
@@ -1167,7 +1168,7 @@ describe("KickAdapter", () => {
 
   it("reads category and viewer count from the new `categories` array shape", async () => {
     const fetcher = jsonFetcher((url) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         return {
           livestream: {
             is_live: true,
@@ -1189,10 +1190,32 @@ describe("KickAdapter", () => {
     expect(check.candidate.categoryName).toBe("Rust");
   });
 
+  it("reads channel state from the uncached info route the tabless watcher uses", async () => {
+    // Kick answers like this for a stream that is geo-blocked for the viewer.
+    const fetcher = jsonFetcher((url, init) => {
+      if (url === "https://kick.com/api/v2/channels/creator") {
+        return { id: 10, livestream: { id: 20, is_live: true } };
+      }
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
+        expect(init?.cache).toBe("no-store");
+        return { id: 10, livestream: null };
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    });
+
+    await expect(
+      kickAdapter(fetcher).checkChannel({
+        platform: "kick",
+        username: "creator",
+        url: "https://kick.com/creator",
+      }),
+    ).resolves.toMatchObject({ live: false, reason: "Kick channel is offline" });
+  });
+
   it("falls back to Kick channel page data when the channel API fails", async () => {
     const abort = new AbortController();
     const fetcher = jsonFetcher((url, init) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         throw new Error("Kick API unavailable");
       }
       if (url === "https://kick.com/creator") {
@@ -1218,7 +1241,7 @@ describe("KickAdapter", () => {
 
   it("treats Kick channel validation as invalid when API and page fallback both fail", async () => {
     const fetcher = jsonFetcher((url) => {
-      if (url === "https://kick.com/api/v2/channels/creator") {
+      if (url === "https://kick.com/api/v2/channels/creator/info") {
         throw new Error("Kick API unavailable");
       }
       if (url === "https://kick.com/creator") {
@@ -1617,9 +1640,13 @@ describe("createKickFetcher (background-first, tab fallback)", () => {
 
     expect(result).toEqual({ data: "from-tab" });
     expect(background).toHaveBeenCalledTimes(1);
-    expect(pageFetch).toHaveBeenCalledWith("https://web.kick.com/api/v1/drops/campaigns", {
-      method: "GET",
-    });
+    expect(pageFetch).toHaveBeenCalledWith(
+      "https://web.kick.com/api/v1/drops/campaigns",
+      {
+        method: "GET",
+      },
+      { requestUnanswered: false },
+    );
     expect(onPageFallback).toHaveBeenCalledWith("web.kick.com", expect.any(Function));
   });
 
@@ -4841,9 +4868,21 @@ describe("TwitchAdapter", () => {
         live: true,
         isAclMatch: false,
       };
-      const fetcher = jsonFetcher(() => ({
-        data: { channel: { id: "winner-id", viewerDropCampaigns: [{ id: "campaign" }] } },
-      }));
+      // Checked first and rejected, which is what gets a selection its line.
+      const rejected = { ...candidate, username: "directory-first", channelId: "first-id" };
+      const fetcher = jsonFetcher((_url, init) => {
+        const answer = ({
+          variables: { channelID: id },
+        }: {
+          variables: { channelID: string };
+        }) => ({
+          data: {
+            channel: { id, viewerDropCampaigns: id === "winner-id" ? [{ id: "campaign" }] : [] },
+          },
+        });
+        const body = JSON.parse(String(init?.body));
+        return Array.isArray(body) ? body.map(answer) : answer(body);
+      });
       const discoveryState = new TwitchDiscoveryState();
       const events: EngineEvent[] = [];
       const emit = (event: EngineEvent) => events.push(event);
@@ -4851,31 +4890,31 @@ describe("TwitchAdapter", () => {
 
       // First selection: a genuine miss, establishes the cache entry.
       await twitchAdapter(fetcher, undefined, { discoveryState }, emit).selectCandidateChannel?.(
-        [candidate],
+        [rejected, candidate],
         campaign,
       );
       expect(events).toContainEqual(
         expect.objectContaining({
           category: "diagnostic",
           message: expect.stringContaining(
-            "0 availability cache hits, 1 availability cache misses, 0 availability cache expirations",
+            "2 availability cache misses, 2 directory candidates trusted",
           ),
         }),
       );
       events.length = 0;
 
       // Second selection, ~60s later (a fresh adapter, as a real tick would
-      // be): the entry is still within TTL, so it must report as a hit.
+      // be): the winner's entry is still within TTL, so it must report as a hit.
       vi.advanceTimersByTime(60_001);
       await twitchAdapter(fetcher, undefined, { discoveryState }, emit).selectCandidateChannel?.(
-        [candidate],
+        [rejected, candidate],
         campaign,
       );
       expect(events).toContainEqual(
         expect.objectContaining({
           category: "diagnostic",
           message: expect.stringContaining(
-            "1 availability cache hits, 0 availability cache misses, 0 availability cache expirations",
+            "1 availability cache hits, 1 availability cache expirations",
           ),
         }),
       );
@@ -4884,14 +4923,14 @@ describe("TwitchAdapter", () => {
       // Third selection, past the TTL: an expiration, not a fresh miss.
       vi.advanceTimersByTime(60_000);
       await twitchAdapter(fetcher, undefined, { discoveryState }, emit).selectCandidateChannel?.(
-        [candidate],
+        [rejected, candidate],
         campaign,
       );
       expect(events).toContainEqual(
         expect.objectContaining({
           category: "diagnostic",
-          message: expect.stringContaining(
-            "0 availability cache hits, 0 availability cache misses, 1 availability cache expirations",
+          message: expect.stringMatching(
+            /1 AvailableDrops batch requests, 2 availability cache expirations/,
           ),
         }),
       );
@@ -5066,20 +5105,20 @@ describe("TwitchAdapter", () => {
     const candidates = [
       {
         platform: "twitch" as const,
-        username: "channel-a",
-        url: "https://www.twitch.tv/channel-a",
-        channelId: "channel-a",
-        broadcastId: "broadcast-a",
+        username: "channel-b",
+        url: "https://www.twitch.tv/channel-b",
+        channelId: "channel-b",
+        broadcastId: "broadcast-b",
         categoryId: "game",
         live: true,
         isAclMatch: false,
       },
       {
         platform: "twitch" as const,
-        username: "channel-b",
-        url: "https://www.twitch.tv/channel-b",
-        channelId: "channel-b",
-        broadcastId: "broadcast-b",
+        username: "channel-a",
+        url: "https://www.twitch.tv/channel-a",
+        channelId: "channel-a",
+        broadcastId: "broadcast-a",
         categoryId: "game",
         live: true,
         isAclMatch: false,
@@ -5927,15 +5966,60 @@ describe("TwitchAdapter", () => {
         (event) =>
           event.category === "diagnostic"
           && event.message.includes(
-            "2 AvailableDrops batch requests, 0 AvailableDrops single fallbacks",
+            "2 AvailableDrops batch requests, 24 availability cache misses",
           ),
       ),
     ).toBe(true);
   });
 
-  it("labels idle channel selection diagnostics when no candidate wins", async () => {
+  // It runs for every campaign on every refresh, so a line each filled the log.
+  it("writes no diagnostic for ordinary channel selections", async () => {
     const events: EngineEvent[] = [];
     const fetcher = jsonFetcher((_url, init) => {
+      const body = JSON.parse(String(init?.body)) as Array<{ variables: { channel: string } }>;
+      return body.map(({ variables: { channel } }) => ({
+        data: {
+          user: {
+            id: `${channel}-id`,
+            stream: channel.endsWith("-1") ? { id: `${channel}-b`, game: { id: "game" } } : null,
+          },
+        },
+      }));
+    });
+    const adapter = twitchAdapter(
+      fetcher,
+      undefined,
+      { strictCampaignAvailability: false },
+      (event) => events.push(event),
+    );
+    for (let index = 0; index < 40; index += 1) {
+      const candidates = [0, 1].map((channel) => ({
+        platform: "twitch" as const,
+        username: `partner-${index}-${channel}`,
+        url: `https://www.twitch.tv/partner-${index}-${channel}`,
+        isAclMatch: true,
+      }));
+      const campaign = { id: `c-${index}`, name: "Campaign", categoryId: "game" } as DropCampaign;
+      const selection = await adapter.selectCandidateChannel?.(candidates, campaign);
+      expect(selection?.channel?.username).toBe(`partner-${index}-1`);
+    }
+    await adapter.selectCandidateChannel?.([
+      {
+        platform: "twitch",
+        username: "offline",
+        url: "https://www.twitch.tv/offline",
+        isAclMatch: true,
+      },
+    ]);
+    expect(events).toEqual([]);
+  });
+
+  it("writes a diagnostic for a slow idle channel selection", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const events: EngineEvent[] = [];
+    const fetcher = jsonFetcher((_url, init) => {
+      vi.setSystemTime(Date.now() + 2_000);
       const body = JSON.parse(String(init?.body)) as Array<Record<string, unknown>>;
       expect(body).toHaveLength(1);
       expect(body[0]?.operationName).toBe("StreamInfo");
@@ -5968,7 +6052,8 @@ describe("TwitchAdapter", () => {
     expect(events).toContainEqual(
       expect.objectContaining({
         category: "diagnostic",
-        message: expect.stringMatching(/^Twitch idle channel selection finished in \d+ms/),
+        message:
+          "Twitch idle channel selection finished in 2000ms (strict campaign availability, 1 candidates batch-checked, 1 candidates evaluated, 1 StreamInfo batch requests)",
       }),
     );
   });
@@ -6064,7 +6149,9 @@ describe("TwitchAdapter", () => {
     expect(availabilityBatchSizes).toEqual([20, 5]);
   });
 
-  it("bounds single StreamInfo fallbacks when Twitch rejects channel batches", async () => {
+  it("bounds single StreamInfo fallbacks when Twitch fails the entries of channel batches", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
     const candidates = Array.from({ length: 25 }, (_, index) => ({
       platform: "twitch" as const,
       username: `fallback-${index}`,
@@ -6079,7 +6166,10 @@ describe("TwitchAdapter", () => {
       const body = JSON.parse(String(init?.body)) as
         | Record<string, unknown>
         | Array<Record<string, unknown>>;
-      if (Array.isArray(body)) throw new Error("batch unavailable");
+      if (Array.isArray(body)) {
+        vi.setSystemTime(Date.now() + 1_000);
+        return body.map(() => ({ errors: [{ message: "service error" }] }));
+      }
       if (body.operationName === "StreamInfo") {
         singleCalls += 1;
         activeSingles += 1;
@@ -6107,11 +6197,13 @@ describe("TwitchAdapter", () => {
       categoryId: "game",
     } as DropCampaign);
 
-    expect(singleCalls).toBe(25);
+    expect(singleCalls).toBe(4);
     expect(maxActiveSingles).toBeLessThanOrEqual(2);
-    expect(diagnostics.some((message) => message.includes("25 StreamInfo single fallbacks"))).toBe(
-      true,
-    );
+    expect(
+      diagnostics.some((message) =>
+        message.includes("4 StreamInfo single fallbacks, 21 channels Twitch did not answer for"),
+      ),
+    ).toBe(true);
   });
 
   it("checks the next batched candidate after Twitch rejects campaign availability", async () => {
@@ -7518,6 +7610,121 @@ describe("TwitchAdapter integrity recovery", () => {
           },
         ],
       ]);
+    });
+
+    // The second channel's claim (#1458) must never open a page for a token.
+    it.each(["ChannelPointsContext", "ClaimCommunityPoints"])(
+      "renews no token for a best-effort claim when %s is rejected",
+      async (rejected) => {
+        const ensureIntegrity = integrityCallback();
+        const { fetcher, attempts } = rejectFirst(rejected, () => ({
+          data: {
+            community: {
+              channel: {
+                id: "channel-id",
+                self: { communityPoints: { availableClaim: { id: "claim-id" } } },
+              },
+            },
+          },
+        }));
+
+        await expect(
+          twitchAdapter(fetcher, ensureIntegrity).claimChannelPoints(
+            { platform: "twitch", username: "creator", url: "https://www.twitch.tv/creator" },
+            { bestEffort: true },
+          ),
+        ).rejects.toThrow(/integrity/i);
+
+        expect(attempts.get(rejected)).toBe(1);
+        expect(ensureIntegrity).not.toHaveBeenCalled();
+      },
+    );
+
+    it("claims an announced bonus with one best-effort request", async () => {
+      const ensureIntegrity = integrityCallback();
+      const operations: string[] = [];
+      const fetcher = jsonFetcher((_url, init) => {
+        operations.push(operation(init));
+        return { data: { claimCommunityPoints: { status: "SUCCESS" } } };
+      });
+      await expect(
+        twitchAdapter(fetcher, ensureIntegrity).claimChannelPoints(
+          { platform: "twitch", username: "creator", url: "https://www.twitch.tv/creator" },
+          { bestEffort: true, claimId: "claim-id", channelId: "channel-id" },
+        ),
+      ).resolves.toBe(true);
+      expect(operations).toEqual(["ClaimCommunityPoints"]);
+      expect(ensureIntegrity).not.toHaveBeenCalled();
+    });
+
+    it("claims nothing when the login now belongs to another channel", async () => {
+      const operations: string[] = [];
+      const fetcher = jsonFetcher((_url, init) => {
+        operations.push(operation(init));
+        return {
+          data: {
+            community: {
+              channel: {
+                id: "another-id",
+                self: { communityPoints: { availableClaim: { id: "claim-id" } } },
+              },
+            },
+          },
+        };
+      });
+      await expect(
+        twitchAdapter(fetcher, integrityCallback()).claimChannelPoints(
+          { platform: "twitch", username: "creator", url: "https://www.twitch.tv/creator" },
+          { bestEffort: true, channelId: "channel-id" },
+        ),
+      ).resolves.toBe(false);
+      expect(operations).toEqual(["ChannelPointsContext"]);
+    });
+
+    // #1457. The integrity rules are in twitchRaidIntegrity.test.ts.
+    it("joins a raid with the persisted mutation, without a token on a client that needs none", async () => {
+      const fetcher = jsonFetcher((_url, init) => {
+        expect(JSON.parse(String(init?.body))).toEqual({
+          operationName: "JoinRaid",
+          variables: { input: { raidID: "raid-1" } },
+          extensions: {
+            persistedQuery: {
+              version: 1,
+              sha256Hash: "c6a332a86d1087fbbb1a8623aa01bd1313d2386e7c63be60fdb2d1901f01a4ae",
+            },
+          },
+        });
+        return { data: { joinRaid: { raidID: "raid-1" } } };
+      });
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).resolves.toBeUndefined();
+    });
+
+    it("tells an unknown raid mutation apart from a refusal", async () => {
+      const fetcher = jsonFetcher(() => ({ errors: [{ message: "PersistedQueryNotFound" }] }));
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).rejects.toBeInstanceOf(RaidJoinUnsupportedError);
+    });
+
+    it("rejects a raid Twitch refused, without sending it again", async () => {
+      let sent = 0;
+      const fetcher = jsonFetcher(() => {
+        sent += 1;
+        return { data: { joinRaid: { error: { code: "NOT_FOUND" } } } };
+      });
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).rejects.toThrow("Twitch refused the raid: NOT_FOUND");
+      expect(sent).toBe(1);
+    });
+
+    it("rejects a raid answer without a result", async () => {
+      const fetcher = jsonFetcher(() => ({ data: { joinRaid: null } }));
+      await expect(
+        twitchAdapter(fetcher, undefined, { clientId: "android" }).joinRaid("raid-1"),
+      ).rejects.toThrow("Twitch refused the raid");
     });
 
     it("propagates a second channel-points rejection without a third attempt", async () => {

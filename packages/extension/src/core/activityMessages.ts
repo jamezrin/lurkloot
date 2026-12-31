@@ -6,6 +6,7 @@ import { selectDiagnosticRecords } from "@lurkloot/shared/diagnostics";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type { Platform } from "@lurkloot/shared/models";
 import type { CoreRuntimeMessage, RuntimeMessage } from "@lurkloot/shared/messages";
+import { messageSenderKind, type RuntimeMessageSender, senderMaySend } from "./messageSenders";
 
 // The extension projects diagnostic rows from its own IndexedDB store.
 export function createActivityMessageHandler(
@@ -26,11 +27,9 @@ export function createActivityMessageHandler(
   };
 }
 
-interface RuntimeMessageSender {
-  tab?: { id?: number; url?: string };
-}
-
 interface RuntimeMessageDispatcherDeps {
+  // The extension's own origin, which tells its pages from everything else.
+  extensionOrigin: string;
   exportCliCredentials(): Promise<unknown>;
   resetExtension(): Promise<unknown>;
   handleActivityMessage(message: RuntimeMessage): Promise<unknown>;
@@ -42,6 +41,10 @@ interface RuntimeMessageDispatcherDeps {
 
 export function createRuntimeMessageDispatcher(deps: RuntimeMessageDispatcherDeps) {
   return (message: RuntimeMessage, sender?: RuntimeMessageSender): Promise<unknown> => {
+    // Before any handler: see messageSenders.ts.
+    const senderKind = messageSenderKind(sender, deps.extensionOrigin);
+    if (!senderMaySend(senderKind, message.type))
+      return Promise.reject(new Error(`This sender may not send ${message.type}`));
     if (message.type === "setTwitchExtensionEnabled")
       return deps.handleTwitchExtensionMessage?.(message) ?? Promise.resolve(undefined);
     if (message.type === "exportCliCredentials") return deps.exportCliCredentials();
@@ -55,6 +58,11 @@ export function createRuntimeMessageDispatcher(deps: RuntimeMessageDispatcherDep
     ) {
       return deps.handleActivityMessage(message);
     }
-    return deps.handleCoreMessage(message, sender);
+    const answer = deps.handleCoreMessage(message, sender);
+    // Its answer is the whole snapshot, which a content script may not ask for.
+    // The nav button's menu only sends the change.
+    if (senderKind === "content" && message.type === "updateIdleWatchlist")
+      return answer.then(() => undefined);
+    return answer;
   };
 }

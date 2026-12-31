@@ -53,6 +53,10 @@ const labels: Record<string, string> = {
   hideTipsDescription: "Remove helpful tips from the main popup.",
   rewardEarnedTitle: "Reward earned",
   rewardEarnedDescription: "Notify when a drop reward is claimable.",
+  rewardEarnedFavouritesOnlyTitle: "Only favourite games",
+  rewardEarnedFavouritesOnlyDescription:
+    "Limit Reward earned alerts to games you starred in Games. With none starred, no reward alerts are sent.",
+  rewardEarnedFavouritesOnlyDisabledReason: "Turn on Reward earned to change this setting.",
   noDropsLeftTitle: "No drops left",
   noDropsLeftDescription: "Notify when all active campaigns are exhausted.",
   autoClaimTitle: "Auto-claim drops",
@@ -71,6 +75,8 @@ const labels: Record<string, string> = {
   watchSourceNoPixel: "NoPixelV",
   watchSourceFortnite: "Fortnite",
   watchSourceWatchlist: "Watchlist",
+  campaignModeTitle: "Campaigns to farm",
+  campaignModePicked: "Only ones I pick",
   unlinkedCampaignsTitle: "Campaigns without a linked account",
   unlinkedCampaignsDescription:
     "Farm, skip or farm last the campaigns that need you to link your game account.",
@@ -350,6 +356,12 @@ describe("settings search view", () => {
     expect(container.textContent).not.toContain("Auto-claim drops");
   });
 
+  it("finds the campaign mode by one of its options", () => {
+    const { container } = mountSettings();
+    act(() => setInputValue(openSearch(container), "ones i pick"));
+    expect(container.querySelectorAll("[data-campaign-mode]")).toHaveLength(2);
+  });
+
   it("shows matching setting groups instead of a broad General search section", () => {
     const { container } = mountSettings();
     const search = openSearch(container);
@@ -369,7 +381,7 @@ describe("settings search view", () => {
   it("finds import and export actions", () => {
     const { container } = mountSettings(DEFAULT_SETTINGS, {
       onExportSettings: async () => undefined,
-      onImportSettings: async () => false,
+      onImportSettings: async () => null,
     });
     const search = openSearch(container);
 

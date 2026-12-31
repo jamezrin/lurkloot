@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveCompatibility } from "@lurkloot/core";
-import type { SchedulerState } from "@lurkloot/shared/models";
+import type {
+  DropCampaign,
+  ExtensionSettings,
+  PlatformSettings,
+  SchedulerState,
+} from "@lurkloot/shared/models";
 import type { DiagnosticEvent, EventEmitter } from "@lurkloot/shared/events";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { DEFAULT_STATE } from "../../src/core/storage";
@@ -18,6 +23,13 @@ import {
 } from "../helpers/backgroundController";
 
 // Compatibility reporting, event publication, route evidence and notifications.
+
+// The first healthy check of an account saves a problem-alert record (#1449) of
+// its own. For tests that count a tick's saves, it is already there.
+const signedInBefore = (): SchedulerState => ({
+  ...structuredClone(DEFAULT_STATE),
+  problemAlerts: { twitch: { account: {} }, kick: { account: {} } },
+});
 
 describe("background controller", () => {
   afterEach(() => {
@@ -274,6 +286,7 @@ describe("background controller", () => {
   it("saves each operational state before publishing its ordered batch", async () => {
     const calls: string[] = [];
     const env = harness(farming(DEFAULT_SETTINGS), {
+      initialState: signedInBefore(),
       saveState: async () => {
         calls.push("state");
       },
@@ -312,7 +325,7 @@ describe("background controller", () => {
   });
 
   it("does not publish tick events when the corresponding state save fails", async () => {
-    const env = harness(farming(DEFAULT_SETTINGS));
+    const env = harness(farming(DEFAULT_SETTINGS), { initialState: signedInBefore() });
     let saveCalls = 0;
     env.deps.saveState.mockImplementation(async (next: SchedulerState) => {
       saveCalls += 1;
@@ -1216,6 +1229,128 @@ describe("background controller", () => {
     );
   });
 
+  describe("for favourite games only", () => {
+    const rust = { id: "13", name: "Rust" };
+    const inRust = (source: DropCampaign): DropCampaign => ({
+      ...source,
+      categoryId: rust.id,
+      gameName: rust.name,
+    });
+    const favouritesOnly = (
+      twitch: Partial<PlatformSettings> = {},
+      patch: Partial<ExtensionSettings> = {},
+    ): ExtensionSettings => {
+      const settings = farming({
+        ...DEFAULT_SETTINGS,
+        notifyRewardEarnedFavouritesOnly: true,
+        ...patch,
+      });
+      return {
+        ...settings,
+        platform: { ...settings.platform, twitch: { ...settings.platform.twitch, ...twitch } },
+      };
+    };
+    const titles = (env: ReturnType<typeof harness>) =>
+      env.deps.createNotification.mock.calls.map(([{ title }]) => title);
+
+    it.each<[string, ExtensionSettings, boolean]>([
+      ["alerts for a starred game", favouritesOnly({ favouriteCategories: [rust] }), true],
+      [
+        "stays silent for a game that is not starred",
+        favouritesOnly({ favouriteCategories: [{ id: "21", name: "Other" }] }),
+        false,
+      ],
+      ["stays silent when no game is starred", favouritesOnly(), false],
+      [
+        "stays silent for a pinned campaign of a game that is not starred",
+        favouritesOnly({ campaignPins: ["twitch-campaign"] }),
+        false,
+      ],
+      [
+        "stays silent for a starred game that is blocked",
+        favouritesOnly({ favouriteCategories: [rust], blockedCategories: [rust] }),
+        false,
+      ],
+      [
+        "stays silent for a starred game with reward alerts off",
+        favouritesOnly({ favouriteCategories: [rust] }, { notifyRewardEarned: false }),
+        false,
+      ],
+      [
+        "alerts for any game while the option is off",
+        favouritesOnly({}, { notifyRewardEarnedFavouritesOnly: false }),
+        true,
+      ],
+    ])("%s", async (_, settings, alerted) => {
+      const env = harness(settings);
+      env.state.campaigns.twitch = [inRust(campaign("twitch", "in_progress"))];
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([
+        inRust(campaign("twitch", "claimable")),
+      ]);
+
+      await env.controller.tick();
+
+      expect(titles(env).includes("Reward earned")).toBe(alerted);
+    });
+
+    it("judges each platform by its own stars", async () => {
+      const env = harness(favouritesOnly({ favouriteCategories: [rust] }));
+      env.state.campaigns.kick = [inRust(campaign("kick", "in_progress"))];
+      vi.mocked(env.kick.refreshCampaigns).mockResolvedValue([
+        inRust(campaign("kick", "claimable")),
+      ]);
+
+      await env.controller.tick();
+
+      expect(titles(env)).not.toContain("Reward earned");
+    });
+
+    it.each([
+      ["alerts", [rust], true],
+      ["stays silent", [], false],
+    ])("%s for a manual claim by the game's star", async (_, favouriteCategories, alerted) => {
+      const env = harness(favouritesOnly({ favouriteCategories }, { autoClaim: false }));
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([
+        inRust(campaign("twitch", "claimable")),
+      ]);
+      await env.controller.tick();
+
+      await env.controller.handleMessage({
+        type: "claimReward",
+        platform: "twitch",
+        campaignId: "twitch-campaign",
+        rewardId: "reward",
+      });
+
+      expect(env.twitch.claimReward).toHaveBeenCalledOnce();
+      expect(titles(env).includes("Reward claimed")).toBe(alerted);
+    });
+
+    it("stays silent for a Kick challenge, which has no game", async () => {
+      const env = harness(favouritesOnly({ favouriteCategories: [rust] }));
+      env.kick.claimChallenges = vi.fn(async () => [
+        { id: "daily", rarity: "mythic", recurrence: "daily" },
+      ]);
+
+      await env.controller.tick();
+
+      expect(env.kick.claimChallenges).toHaveBeenCalled();
+      expect(titles(env)).not.toContain("Challenge reward claimed");
+    });
+
+    it("leaves the no-drops-left alert alone", async () => {
+      const env = harness(favouritesOnly({}, { autoClaim: false }));
+      env.state.campaigns.twitch = [inRust(campaign("twitch", "in_progress"))];
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([
+        inRust(campaign("twitch", "claimed")),
+      ]);
+
+      await env.controller.tick();
+
+      expect(titles(env)).toEqual(["No drops left"]);
+    });
+  });
+
   it("does not emit disabled reward notifications", async () => {
     const env = harness(farming({ ...DEFAULT_SETTINGS, notifyRewardEarned: false }));
     env.state.campaigns.twitch = [campaign("twitch", "in_progress")];
@@ -1247,6 +1382,75 @@ describe("background controller", () => {
     expect(env.deps.createNotification).toHaveBeenCalledWith(
       expect.objectContaining({ title: "No drops left" }),
     );
+  });
+
+  describe("no drops left while only picked campaigns are farmed", () => {
+    const pickedOnly = (pickedCampaignIds: string[]) =>
+      harness({
+        ...DEFAULT_SETTINGS,
+        notifyNoDropsLeft: true,
+        notifyRewardEarned: false,
+        platform: {
+          ...DEFAULT_SETTINGS.platform,
+          twitch: {
+            ...DEFAULT_SETTINGS.platform.twitch,
+            enabled: true,
+            campaignMode: "picked",
+            pickedCampaignIds,
+          },
+          kick: { ...DEFAULT_SETTINGS.platform.kick, enabled: false },
+        },
+      });
+    const mine = (status: "locked" | "claimed") => ({ ...campaign("twitch", status), id: "mine" });
+    const other = { ...campaign("twitch", "locked"), id: "other" };
+
+    it("says so once when the last pick is finished, though others are left", async () => {
+      const env = pickedOnly(["mine"]);
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([mine("locked"), other]);
+      await env.controller.tick();
+      expect(env.deps.createNotification).not.toHaveBeenCalled();
+
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([mine("claimed"), other]);
+      await env.controller.tick();
+      await env.controller.tick();
+      expect(env.deps.createNotification).toHaveBeenCalledTimes(1);
+      expect(env.deps.createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "No drops left" }),
+      );
+    });
+
+    it.each([
+      ["others are left", [other]],
+      ["nothing is left", []],
+    ])("says so once when the last pick is no longer listed and %s", async (_name, rest) => {
+      const env = pickedOnly(["mine"]);
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([mine("locked"), ...rest]);
+      await env.controller.tick();
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue(rest);
+      await env.controller.tick();
+      await env.controller.tick();
+      expect(env.deps.createNotification).toHaveBeenCalledTimes(1);
+    });
+
+    it("says nothing while a pick has yet to start", async () => {
+      const env = pickedOnly(["mine"]);
+      const upcoming = { ...mine("locked"), status: "upcoming" as const };
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([upcoming, other]);
+      await env.controller.tick();
+      await env.controller.tick();
+      expect(env.deps.createNotification).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["nothing was ever picked", []],
+      ["every pick is long gone", ["last-season"]],
+    ])("says nothing when %s", async (_name, picks) => {
+      const env = pickedOnly(picks);
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([other]);
+      await env.controller.tick();
+      await env.controller.tick();
+      expect(env.deps.createNotification).not.toHaveBeenCalled();
+    });
   });
 
   it("does not re-emit the no-drops-left notification while the exhausted state persists", async () => {

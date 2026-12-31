@@ -12,7 +12,9 @@ support:
 import { Image } from "astro:assets";
 import largerWindow from "../../../../assets/guide/larger-window.webp";
 
-The popup is made for a quick look, and its size is fixed. The larger window has the same views and settings with room to work.
+The popup is made for a quick look. The larger window has the same views and settings with room to work.
+
+If the text in the popup is too small, raise [**Popup size**](/guide/settings/reference#appearance-and-behavior) in Settings. Browsers limit how large a popup can get, so at the bigger sizes less fits at once. The larger window has more room, and there you can use your browser's own zoom.
 
 <figure class="guide-popup not-content">
   <Image src={largerWindow} alt="Lurkloot in a wide window: the Queue on the left, with Games and Completed beside it." widths={[720, 1440]} sizes="(max-width: 800px) 100vw, 760px" />

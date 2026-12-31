@@ -2,6 +2,7 @@
 
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
+import { addonReleaseNotes } from "./amo.mjs";
 import { isMainModule } from "./release/main-module.mjs";
 import { parseManifestVersion as parseVersion } from "./release/version.mjs";
 
@@ -154,6 +155,17 @@ export async function checkWorkspace() {
   } else if (Object.hasOwn(entry, "date") && !validDate(entry.date)) {
     console.error(`release: ${root.version} has invalid changelog date ${entry.date}`);
     failed = true;
+  }
+  // Undated entries too: the next release's notes are written before its bump. Older releases are
+  // out already, some with longer notes from before the Firefox Add-ons listing.
+  for (const { version, date } of changelog) {
+    if (date && version !== root.version) continue;
+    try {
+      addonReleaseNotes(changelog, version);
+    } catch (error) {
+      console.error(`release: ${error.message}`);
+      failed = true;
+    }
   }
   if (!checkDesktop(await desktopVersions(), root.version)) failed = true;
   if (failed) throw new Error("workspace release metadata is inconsistent");

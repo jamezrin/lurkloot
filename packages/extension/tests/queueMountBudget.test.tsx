@@ -92,6 +92,9 @@ function mount(campaigns: CampaignView[], focus?: { id: string; seq: number }) {
             onUnlinkedCampaignsChange={() => undefined}
             onRefreshCampaign={() => undefined}
             onPinChange={() => undefined}
+            campaignMode="picked"
+            onCampaignModeChange={() => undefined}
+            onTogglePick={() => undefined}
             onToggleExclude={() => undefined}
             onOpenGames={() => undefined}
             onOpenSettings={() => undefined}
@@ -108,6 +111,21 @@ describe("queue mount budget", () => {
 
   it("paints the first screenful, then mounts every row", () => {
     const { commits, rows } = mount(views(count));
+    expect(commits[0]).toBe(FIRST_PAINT_ROWS);
+    expect(rows()).toBe(count);
+  });
+
+  it("counts the open Not picked group against the first screenful", () => {
+    const campaigns = views(count).map((view, index) =>
+      index < 2
+        ? view
+        : ({
+            ...view,
+            section: "skipped",
+            farmingRejection: { farmable: false, code: "not_picked" },
+          } as typeof view),
+    );
+    const { commits, rows } = mount(campaigns);
     expect(commits[0]).toBe(FIRST_PAINT_ROWS);
     expect(rows()).toBe(count);
   });

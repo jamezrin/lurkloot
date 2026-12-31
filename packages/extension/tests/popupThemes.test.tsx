@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
+import { POPUP_SCALES } from "@lurkloot/shared/preferences";
 import { createDemoPopupAdapter } from "@lurkloot/ui";
-import { ThemePicker, ThemeProvider } from "../../ui/src/themes/appearance";
+import { ThemePicker, ThemeProvider, usePopupScalable } from "../../ui/src/themes/appearance";
 import { normalizePreferences, resolveTheme, themes } from "../../ui/src/themes/registry";
 
 it("accepts only built-in IDs for the right scheme and falls back independently", () => {
@@ -13,6 +14,7 @@ it("accepts only built-in IDs for the right scheme and falls back independently"
     mode: "system",
     light: "light",
     dark: "dark",
+    popupScale: 1,
   });
   for (const theme of themes) {
     const preferences = normalizePreferences({ [theme.scheme]: theme.id });
@@ -21,6 +23,91 @@ it("accepts only built-in IDs for the right scheme and falls back independently"
       theme,
     );
   }
+});
+
+it("accepts only the offered popup sizes", () => {
+  for (const scale of POPUP_SCALES)
+    expect(normalizePreferences({ popupScale: scale }).popupScale).toBe(scale);
+  for (const popupScale of [0, 3, "1.25", null, "1; zoom: 9"])
+    expect(normalizePreferences({ popupScale }).popupScale).toBe(1);
+});
+
+it("puts the popup size on the document, unless a page draws the popup", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const adapter = createDemoPopupAdapter();
+  await adapter.setStorage({ "popup:appearance": { popupScale: 1.25 } });
+  const size = () => document.documentElement.style.getPropertyValue("--popup-scale");
+  const root = createRoot(document.createElement("div"));
+  let scalable: boolean | undefined;
+  const Probe = () => {
+    scalable = usePopupScalable();
+    return null;
+  };
+  const render = (themeRoot?: HTMLElement) =>
+    act(async () => {
+      root.render(
+        <ThemeProvider key={String(!themeRoot)} adapter={adapter} root={themeRoot}>
+          <Probe />
+        </ThemeProvider>,
+      );
+    });
+  try {
+    await render();
+    expect([size(), scalable]).toEqual(["1.25", true]);
+    await render(document.createElement("div"));
+    expect([size(), scalable]).toEqual(["", false]);
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("follows a change made in another open surface, keeping its own unsaved choice", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
+  const listeners: ((value: unknown) => void)[] = [];
+  const adapter = {
+    ...createDemoPopupAdapter(),
+    // The local edit is never confirmed, so it stays this surface's own.
+    patchStorage: () => new Promise<void>(() => {}),
+    watchStorage: (_key: string, listener: (value: unknown) => void) => {
+      listeners.push(listener);
+      return () => listeners.splice(listeners.indexOf(listener), 1);
+    },
+  };
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const doc = document.documentElement;
+  try {
+    await act(async () => {
+      root.render(
+        <ThemeProvider adapter={adapter}>
+          <ThemePicker />
+        </ThemeProvider>,
+      );
+    });
+    const heard = (value: unknown) =>
+      act(async () => {
+        for (const listener of listeners) listener(value);
+      });
+    await heard({ popupScale: 1.5 });
+    expect(doc.style.getPropertyValue("--popup-scale")).toBe("1.5");
+    await act(async () => {
+      Array.from(container.querySelectorAll("button"))
+        .find((item) => item.textContent === "Catppuccin Latte")!
+        .click();
+    });
+    expect(doc.dataset.theme).toBe("latte");
+    await heard({ light: "light", popupScale: 1.1 });
+    expect([doc.dataset.theme, doc.style.getPropertyValue("--popup-scale")]).toEqual([
+      "latte",
+      "1.1",
+    ]);
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+  expect(listeners).toEqual([]);
 });
 
 it("persists both choices locally, follows OS changes and cleans up the document", async () => {

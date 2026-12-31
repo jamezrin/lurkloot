@@ -21,6 +21,14 @@ export interface FailureRecord {
   detail?: string;
 }
 
+// A platform page that neither the background nor a tab could reach, so the
+// connection failed rather than the platform. No tab opens on that origin until
+// it answers a request.
+export interface UnreachablePage {
+  origin: string;
+  since: string;
+}
+
 export interface CriticalHealthState {
   status: "ok" | "flagged";
   reason?: CriticalFailureReason;
@@ -41,6 +49,9 @@ export interface CriticalHealthState {
   managedTabOpens: readonly string[];
   // A longer window for newly created page contexts rejected by the platform.
   rejectedPageContextOpens?: readonly string[];
+  // Not evidence about the platform: it outlives a dismissal and a worker
+  // restart, and only an answer from the origin clears it.
+  unreachablePage?: UnreachablePage;
   breakerOpen: boolean;
   dismissedAt?: string;
   cooldownUntil?: string;
@@ -111,6 +122,15 @@ function normalizeRecord(candidate: unknown): FailureRecord | undefined {
   return record;
 }
 
+function normalizeUnreachablePage(candidate: unknown): UnreachablePage | undefined {
+  if (!candidate || typeof candidate !== "object") return undefined;
+  const { origin, since } = candidate as Record<string, unknown>;
+  const at = isoOrUndefined(since);
+  return typeof origin === "string" && origin.length > 0 && origin.length <= 128 && at
+    ? { origin, since: at }
+    : undefined;
+}
+
 export function normalizeCriticalHealth(candidate: unknown): CriticalHealthState {
   const value =
     candidate && typeof candidate === "object" ? (candidate as Record<string, unknown>) : {};
@@ -125,11 +145,13 @@ export function normalizeCriticalHealth(candidate: unknown): CriticalHealthState
         .slice(-CRITICAL_HEALTH_RECORD_LIMIT)
     : [];
   const rejectedOpens = normalizeOpenTimes(value.rejectedPageContextOpens);
+  const unreachablePage = normalizeUnreachablePage(value.unreachablePage);
   const state: CriticalHealthState = {
     ...DEFAULT_CRITICAL_HEALTH,
     status,
     managedTabOpens: normalizeOpenTimes(value.managedTabOpens),
     ...(rejectedOpens.length ? { rejectedPageContextOpens: rejectedOpens } : {}),
+    ...(unreachablePage ? { unreachablePage } : {}),
     breakerOpen: value.breakerOpen === true,
     records,
   };

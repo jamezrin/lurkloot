@@ -664,3 +664,70 @@ describe("rewardFilter", () => {
     expect(platform.kick.rewardFilter).toEqual(defaultRewardFilter("kick"));
   });
 });
+
+describe("only the campaigns the user picks", () => {
+  const picked: Partial<PlatformSettings> = { campaignMode: "picked" };
+  const code = (source: DropCampaign, twitch: Partial<PlatformSettings>): string => {
+    const result = evaluateCampaignFarming(source, settings({}, twitch), { now: NOW });
+    return result.farmable ? "farmable" : result.code;
+  };
+
+  it("farms a campaign only once it is picked", () => {
+    expect(code(campaign(), picked)).toBe("not_picked");
+    expect(code(campaign(), { ...picked, pickedCampaignIds: ["campaign"] })).toBe("farmable");
+    expect(code(campaign(), { campaignMode: "all" })).toBe("farmable");
+  });
+
+  it("lets an exclusion win over a pick", () => {
+    expect(
+      code(campaign(), {
+        ...picked,
+        pickedCampaignIds: ["campaign"],
+        excludedCampaignIds: ["campaign"],
+      }),
+    ).toBe("excluded");
+  });
+
+  it("does not farm an unpicked campaign for a pin", () => {
+    expect(code(campaign(), { ...picked, campaignPins: ["campaign"] })).toBe("not_picked");
+  });
+
+  it("holds back an unpicked campaign whose reward is ready", () => {
+    const [reward] = campaign().rewards;
+    const ready = campaign({
+      rewards: [{ ...reward!, status: "claimable", watchedMinutes: 60 }],
+    });
+    expect(code(ready, picked)).toBe("not_picked");
+  });
+
+  it("gives any other reason first, then the missing pick", () => {
+    const blockers = campaignFarmingBlockers(
+      campaign(),
+      settings({}, { ...picked, ...pinsOnly() }),
+      { now: NOW },
+    );
+    expect(blockers.map((blocker) => blocker.code)).toEqual(["not_pinned", "not_picked"]);
+  });
+
+  it("keeps a blocked game's reason after its campaign is picked", () => {
+    expect(
+      code(campaign({ gameName: "Rust" }), {
+        ...picked,
+        pickedCampaignIds: ["campaign"],
+        blockedCategories: [{ id: "1", name: "Rust" }],
+      }),
+    ).toBe("category_blocked");
+  });
+
+  it("names what a pick would not fix", () => {
+    const [reward] = campaign().rewards;
+    const subscription = campaign({
+      rewards: [
+        { ...reward!, requiredMinutes: 0, requirement: "subscription", isWatchBased: false },
+      ],
+    });
+    expect(code(subscription, picked)).toBe("subscription_required");
+    const hopeless = campaign({ endsAt: new Date(NOW + 10 * 60_000).toISOString() });
+    expect(code(hopeless, picked)).toBe("insufficient_time");
+  });
+});

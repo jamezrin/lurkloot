@@ -5,6 +5,7 @@
 // https://mozilla.github.io/addons-server/topics/api/addons.html
 
 import { createHmac, randomUUID } from "node:crypto";
+import { releaseNotes } from "./release/notes.mjs";
 
 export const apiOrigin = "https://addons.mozilla.org";
 
@@ -85,6 +86,24 @@ export function plainReleaseNotes(markdown) {
     .map((line) => line.replace(/^#+\s+/, ""))
     .join("\n")
     .trim();
+}
+
+// AMO's limit on a version's release notes (`release_notes` in addons-server's Version model).
+export const releaseNotesLimit = 3000;
+const changelogUrl = "https://lurkloot.jamezrin.com/changelog";
+
+// What AMO shows for a version: the entry's `shortDescription` and a link to the full changelog,
+// or the full notes when the entry has none.
+export function addonReleaseNotes(changelog, version) {
+  const full = plainReleaseNotes(releaseNotes(changelog, version));
+  const short = changelog.find((entry) => entry.version === version).shortDescription?.trim();
+  const notes = short ? `${short}\n\nFull changelog: ${changelogUrl}#v${version}` : full;
+  if (notes.length > releaseNotesLimit) {
+    throw new Error(
+      `the ${version} notes for Firefox Add-ons are ${notes.length} characters, over its limit of ${releaseNotesLimit}; ${short ? "shorten" : "add"} the changelog entry's shortDescription`,
+    );
+  }
+  return notes;
 }
 
 export class AddonsClient {

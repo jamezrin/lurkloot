@@ -1,6 +1,8 @@
-import { APPEARANCE_KEY as key } from "@lurkloot/shared/preferences";
+import { APPEARANCE_KEY as key, POPUP_SCALES, popupScaleOf } from "@lurkloot/shared/preferences";
 import React, { useContext, useEffect, useLayoutEffect, useState } from "react";
-import { useT } from "../context";
+import { I18nContext, useT } from "../context";
+import { numberFormat } from "../intlFormat";
+import { SelectSettingRow } from "../settingsControls";
 import type { PopupAdapter } from "../types";
 import { normalizePreferences, resolveTheme, themes, type Preferences } from "./registry";
 
@@ -8,16 +10,21 @@ const Appearance = React.createContext<{
   preferences: Preferences;
   change: (fields: Partial<Preferences>) => void;
   failed: boolean;
+  scalable: boolean;
 } | null>(null);
 
 export function ThemeProvider({
   adapter,
   root: themeRoot,
+  scalable = !themeRoot,
   children,
 }: {
   adapter: PopupAdapter;
   /** What carries the theme. The document, unless the popup is part of a page. */
   root?: HTMLElement;
+  /** Whether this document is a popup that popup.css sizes, so the popup
+   * size applies. Not when a page draws the popup, nor in a window frame. */
+  scalable?: boolean;
   children: React.ReactNode;
 }) {
   const [preferences, setPreferences] = useState(() => normalizePreferences(null));
@@ -26,6 +33,11 @@ export function ThemeProvider({
   const [dark, setDark] = useState(media?.matches ?? false);
   const revision = React.useRef(0);
   const unsaved = React.useRef<Partial<Preferences>>({});
+  // Fields this surface changed that are not yet confirmed saved. A change
+  // made elsewhere never overrides them.
+  const pending = React.useRef<Partial<Preferences>>({});
+  // Whether a stored value arrived through watchStorage, newer than the read.
+  const heard = React.useRef(false);
   const saves = React.useRef(Promise.resolve());
   useEffect(() => {
     const update = () => setDark(media?.matches ?? false);
@@ -38,13 +50,22 @@ export function ThemeProvider({
     void adapter
       .getStorage(key)
       .then((values) => {
-        if (active && !revision.current) setPreferences(normalizePreferences(values[key]));
+        if (active && !revision.current && !heard.current)
+          setPreferences(normalizePreferences(values[key]));
       })
       .catch(() => {
         if (active && !revision.current) setFailed(true);
       });
+    // Another open surface, such as the toolbar popup beside the in-page
+    // panel, can change the same preferences.
+    const unwatch = adapter.watchStorage?.(key, (value) => {
+      if (!active) return;
+      heard.current = true;
+      setPreferences(normalizePreferences({ ...(value as object), ...pending.current }));
+    });
     return () => {
       active = false;
+      unwatch?.();
     };
   }, [adapter]);
   const theme = resolveTheme(preferences, dark);
@@ -69,9 +90,20 @@ export function ThemeProvider({
       for (const name of Object.keys(tokens)) root.style.removeProperty("--theme-" + name);
     };
   }, [themeRoot, theme]);
+  // Read by popup.css, which only the extension's popup documents import.
+  const { popupScale } = preferences;
+  useLayoutEffect(() => {
+    if (!scalable) return;
+    const { style } = document.documentElement;
+    style.setProperty("--popup-scale", String(popupScale));
+    return () => {
+      style.removeProperty("--popup-scale");
+    };
+  }, [scalable, popupScale]);
   function change(fields: Partial<Preferences>) {
     const next = { ...preferences, ...fields };
     const version = ++revision.current;
+    pending.current = { ...pending.current, ...fields };
     setPreferences(next);
     saves.current = saves.current
       .then(async () => {
@@ -80,14 +112,46 @@ export function ThemeProvider({
         unsaved.current = { ...unsaved.current, ...fields };
         await adapter.patchStorage(key, unsaved.current);
         unsaved.current = {};
-        if (version === revision.current) setFailed(false);
+        if (version === revision.current) {
+          pending.current = {};
+          setFailed(false);
+        }
       })
       .catch(() => {
         if (version === revision.current) setFailed(true);
       });
   }
   return (
-    <Appearance.Provider value={{ preferences, change, failed }}>{children}</Appearance.Provider>
+    <Appearance.Provider value={{ preferences, change, failed, scalable }}>
+      {children}
+    </Appearance.Provider>
+  );
+}
+
+/** Whether the popup has a size of its own to change. A page that draws the
+ * popup inside itself sizes it, and a preview has no preferences. */
+export function usePopupScalable(): boolean {
+  return useContext(Appearance)?.scalable ?? false;
+}
+
+export function PopupSizeRow() {
+  const state = useContext(Appearance);
+  const { t, locale } = useContext(I18nContext);
+  if (!state) return null;
+  const percent = numberFormat(locale.replace(/_/g, "-"), { style: "percent" });
+  return (
+    <SelectSettingRow
+      title={t("popupSizeTitle")}
+      description={t("popupSizeDescription")}
+      value={String(state.preferences.popupScale)}
+      options={POPUP_SCALES.map((scale) => ({
+        value: String(scale),
+        label: percent.format(scale),
+      }))}
+      onChange={(value) =>
+        state.change({ popupScale: popupScaleOf({ popupScale: Number(value) }) })
+      }
+    />
   );
 }
 

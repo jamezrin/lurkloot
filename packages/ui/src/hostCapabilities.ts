@@ -19,7 +19,7 @@ export interface PopupHostCapabilities {
    * credentials action. */
   credentialExport: boolean;
   /** Keeps the extension's own preferences: start on browser launch, the tips
-   * banner and its setting, the in-page panel, diagnostic logging (and with it
+   * banner and its setting, the popup size, the in-page panel, diagnostic logging (and with it
    * the Activity log's diagnostics stream), and the rate and star nudges,
    * which record their answer there. */
   extensionPreferences: boolean;
