@@ -179,9 +179,23 @@ describe("popup authentication health", () => {
       const provider = container.querySelector('[aria-label="NoPixelV"]');
       expect(provider).not.toBeNull();
       expect(provider?.hasAttribute("aria-current")).toBe(false);
-      expect(provider?.querySelector(".animate-pulse")).toBeNull();
+      expect(provider?.querySelector(".lurk-live-dot")).toBeNull();
     },
   );
+
+  it("marks a provider that is being watched as active", async () => {
+    const { container } = await mountWithSnapshots([{ status: "healthy" }], {
+      status: "watching",
+      watchMode: "tabless",
+      supplementalWatch: { id: "nopixel", tablessOnly: true },
+    });
+    act(() => {
+      container.querySelector<HTMLButtonElement>('button[data-view="nopixel"]')?.click();
+    });
+    const provider = container.querySelector('[aria-label="NoPixelV"]');
+    expect(provider).not.toBeNull();
+    expect(provider?.querySelector(".lurk-live-dot")).not.toBeNull();
+  });
 
   it("keeps a stale disabled session paused after automation is re-enabled", async () => {
     const { container } = await mountWithSnapshots(

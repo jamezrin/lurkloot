@@ -790,6 +790,37 @@ describe("the sign-in prompt", () => {
     expect(api.status).toHaveBeenCalled();
   });
 
+  it.each([
+    ["before the app is connected", () => true],
+    [
+      "while the first snapshot loads",
+      (body: unknown) => (body as { type?: string } | undefined)?.type === "getSnapshot",
+    ],
+  ])("stops the loading mark behind it %s", async (_, waits) => {
+    const tokens = createTokenPromptBridge();
+    const fixture = fixtureClient();
+    let answer = () => {};
+    const signedIn = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const client: typeof fixture = {
+      ...fixture,
+      request: async (...request) => {
+        if (waits(request[2])) await signedIn;
+        return fixture.request(...request);
+      },
+    };
+    const mounted = mountApp(client, tokens, webLogin());
+    const turning = () =>
+      document.querySelector("main[data-window-loading]")?.querySelector(".lurk-mark-turning");
+    await vi.waitFor(() => expect(turning()).toBeInstanceOf(Element));
+    await prompt(tokens);
+    expect(document.querySelector("dialog")).not.toBeNull();
+    expect(turning()).toBeNull();
+    answer();
+    await mounted;
+  });
+
   it("asks the desktop window for the token alone, as before", async () => {
     vi.stubGlobal("lurklootDesktop", {});
     const tokens = createTokenPromptBridge();
