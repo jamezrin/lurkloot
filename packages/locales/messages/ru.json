@@ -2756,6 +2756,24 @@
   "channelPointsNoneHint": {
     "message": "На этом канале нет баллов канала."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Уведомлять при достижении цели по баллам"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Получайте уведомление, когда баланс канала из списка просмотра достигает цели. Потратив баллы и опустив баланс ниже цели, вы сможете получить ещё одно уведомление."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Смотреть каналы с достигнутой целью в последнюю очередь"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Сначала пробуйте другие каналы в эфире. Смотрите каналы с достигнутой целью, когда больше ничего недоступно."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Цель баллов канала достигнута"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "Вы достигли цели в $1 баллов на канале $2 ($3)."
+  },
   "channelPointGoal": {
     "message": "Цель баллов канала для $1"
   },

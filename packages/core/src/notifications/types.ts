@@ -22,6 +22,7 @@ export type NotificationType =
   | "reward_claimed"
   | "code_expiring"
   | "challenge_reward"
+  | "channel_point_goal_reached"
   | "no_drops_left"
   // The platform no longer accepts the sign-in.
   | "sign_in_needed"
@@ -59,6 +60,7 @@ interface NotificationPayloads {
   // A code about to expire (#1454): `ends` is when. Never carries the code.
   code_expiring: RewardNotificationDetails;
   challenge_reward: { imageUrl?: string };
+  channel_point_goal_reached: Record<never, never>;
   no_drops_left: Record<never, never>;
   sign_in_needed: Record<never, never>;
   farming_stopped: Record<never, never>;

@@ -2756,6 +2756,24 @@
   "channelPointsNoneHint": {
     "message": "Tento kanál nemá body kanálu."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Upozornit při dosažení cíle bodů"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Upozornění se zobrazí, když zůstatek bodů kanálu ze seznamu sledování dosáhne cíle. Když body utratíte pod cílem, budete moci získat další upozornění."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Kanály na dosaženém cíli sledovat jako poslední"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Nejprve zkoušet jiné živé kanály. Kanály na dosaženém cíli sledovat, až když není k dispozici nic jiného."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Byl dosažen cíl bodů kanálu"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "Dosáhli jste cíle $1 bodů na kanálu $2 ($3)."
+  },
   "channelPointGoal": {
     "message": "Cíl bodů kanálu pro $1"
   },

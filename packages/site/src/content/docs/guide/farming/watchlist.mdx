@@ -56,13 +56,20 @@ Under each channel's name, next to a coin, the list shows how many channel point
 
 Lurkloot reads each balance about once an hour, and not while the platform is off, you are signed out or the [daily pause](/guide/settings/daily-pause) is on. Points you just earned or spent can take that long to show. On Twitch, the channel being watched usually updates sooner. If Twitch or Kick refuses a read, Lurkloot keeps the last number and tries again later, which does not affect farming.
 
-The balance is only there to look at. Lurkloot never spends your points.
+Lurkloot never spends your points.
 
 ## Set a channel points goal
 
 On Twitch or Kick, select the target icon on a channel, enter the balance you want and select the check mark or press Enter to save. The balance under the channel name now shows your points and your goal together. For example, *400 / 500* means you need 100 more points. Spending points can put you below the goal again.
 
-Select the target icon again to edit the goal. The bin beside the number removes just the goal. Select the × or press Escape to discard your changes. Removing the channel also removes its goal. Twitch and Kick keep separate goals, even for channels with the same name. Goals do not change the watch order or spend your points.
+Select the target icon again to edit the goal. The bin beside the number removes just the goal. Select the × or press Escape to discard your changes. Removing the channel also removes its goal. Twitch and Kick keep separate goals, even for channels with the same name. Lurkloot never spends your points.
+
+Two options in Settings, both on by default, decide what happens when a channel reaches its goal.
+
+- **Notify when a points goal is reached**, under **Notifications**, covers both Twitch and Kick. It sends one alert when a balance moves from below your goal to the target or above. The first reading sets the starting balance. Spending below the target lets you get another alert when you reach it again.
+- **Watch channels at their goal last** is set separately for Twitch and Kick. It keeps your saved order but tries other live channels first, including those without a goal. A channel at its goal also gives way to drops and other rewards, even with **Watchlist** first. When nothing else is available, Lurkloot watches the first eligible live channel at its goal. When its balance falls below the goal, the channel returns to its usual place.
+
+Both options use the last balance Lurkloot read. They can take effect after a delay if the platform has not sent a new balance yet.
 
 ## In the CLI
 
@@ -70,21 +77,24 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 
 ```jsonc title="config.json"
 {
+  "settings": { "notifyChannelPointGoals": true },
   "accounts": {
     "twitch": {
       "watchlistChannels": ["firstchoice", "secondchoice"],
       "channelPointGoals": { "firstchoice": 5000 },
+      "deprioritizeCompletedGoals": true,
       "watchlistSecondChannel": true
     },
     "kick": {
       "watchlistChannels": ["kickchannel"],
-      "channelPointGoals": { "kickchannel": 2500 }
+      "channelPointGoals": { "kickchannel": 2500 },
+      "deprioritizeCompletedGoals": true
     }
   }
 }
 ```
 
-The list is in order: the first live channel is watched. `watchlistSecondChannel` is **Earn points on a second channel**.
+This example turns on both goal options for Twitch and Kick. `watchlistSecondChannel` is **Earn points on a second channel**.
 
 ## Things to know
 

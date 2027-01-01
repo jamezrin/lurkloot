@@ -107,7 +107,8 @@ const PER_PLATFORM: Record<string, Backing> = {
   enabled: engine("turns the platform's ticks on"),
   watchSourcePriority: engine("orders watch sources in the scheduler"),
   watchlistChannels: engine("scheduler channel candidates"),
-  channelPointGoals: engine("app UI Watchlist balance targets"),
+  channelPointGoals: engine("Watchlist balance targets"),
+  deprioritizeCompletedGoals: engine("Watchlist channel selection"),
   excludedChannels: engine("scheduler channel filter"),
   categoryMode: engine("scheduler campaign filter"),
   rewardFilter: engine("scheduler reward filter"),
@@ -145,6 +146,7 @@ const BACKING: Record<string, Backing> = {
   notifyRewardEarned: engine("controller notifications, logged by the CLI"),
   notifyRewardEarnedFavouritesOnly: engine("controller notifications, logged by the CLI"),
   notifyNoDropsLeft: engine("controller notifications, logged by the CLI"),
+  notifyChannelPointGoals: engine("balance change notifications"),
   notifyProblems: engine("controller notifications, logged by the CLI"),
   watchPauseSchedule: engine("scheduler watch pause and its boundary job"),
   "notifications.discord.webhookUrl": engine(

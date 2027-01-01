@@ -2756,6 +2756,24 @@
   "channelPointsNoneHint": {
     "message": "Dieser Kanal hat keine Kanalpunkte."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Bei erreichtem Punkte-Ziel benachrichtigen"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Erhalte eine Benachrichtigung, wenn ein Watchlist-Kontostand sein Ziel erreicht. Wenn du Punkte unter das Ziel ausgibst, kannst du eine weitere Benachrichtigung erhalten."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Kanäle mit erreichtem Ziel zuletzt schauen"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Andere Live-Kanäle zuerst ausprobieren. Kanäle mit erreichtem Ziel schauen, wenn nichts anderes verfügbar ist."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Kanalpunkte-Ziel erreicht"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "Du hast dein Ziel von $1 Punkten auf $2 ($3) erreicht."
+  },
   "channelPointGoal": {
     "message": "Kanalpunkte-Ziel für $1"
   },

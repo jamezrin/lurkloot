@@ -1,3 +1,4 @@
+import { watchlistGoalOrder } from "@lurkloot/shared/channelPointsBalances";
 import {
   channelCandidateForLogin as fallbackChannel,
   type ClaimedChallenge,
@@ -656,10 +657,11 @@ async function chooseIdleWatchlistDecision(
   adapter: Pick<PlatformAdapter, "selectCandidateChannel" | "checkChannel">,
   signal?: AbortSignal,
   onCheck?: () => void,
+  channels = settings.platform[platform].watchlistChannels,
 ): Promise<WatchDecision | undefined> {
   const blocked = settings.platform[platform].excludedChannels;
   const channel = await firstValidCandidate(
-    settings.platform[platform].watchlistChannels
+    channels
       .map((username) => username.trim().toLowerCase())
       .filter((username) => username && !isChannelBlocked(blocked, username))
       .map((username) => fallbackChannel(platform, username)),
@@ -1414,13 +1416,15 @@ async function* selectWatchSources(
   // is resolved through a selectSupplementalTarget effect.
   supplementalState: SchedulerState | undefined,
   emit: EventEmitter,
-  signal?: AbortSignal,
+  signal: AbortSignal | undefined,
+  completedGoals: ReadonlySet<string>,
   dropsUndecided = false,
 ): AsyncGenerator<
   SchedulerEffect,
   { selection: SnapshotSelectionResult; supplemental?: SupplementalWatchTarget },
   unknown
 > {
+  let lastResort: SnapshotSelectionResult | undefined;
   let ordinary: SnapshotSelectionResult | undefined;
   let ordinaryFailed = false;
   let ordinaryError: unknown;
@@ -1447,6 +1451,17 @@ async function* selectWatchSources(
             : resolved.decision.action === "fallback"
               ? "watchlist"
               : undefined;
+        // Even when Watchlist comes first, a completed goal yields to other
+        // watch sources. Keep its live candidate if none of them has work.
+        if (
+          source === "watchlist"
+          && resolvedSource === source
+          && resolved.decision.channel
+          && completedGoals.has(resolved.decision.channel.username.toLowerCase())
+        ) {
+          lastResort = resolved;
+          continue;
+        }
         if (resolvedSource === source) return { selection: resolved };
         ordinary = resolved;
       } catch (error) {
@@ -1511,6 +1526,7 @@ async function* selectWatchSources(
       );
     }
   }
+  if (lastResort) return { selection: lastResort };
   if (ordinaryFailed) throw ordinaryError;
   // A complete order always evaluates an ordinary source, whose idle decision
   // explains why no source won.
@@ -2609,6 +2625,7 @@ export async function* decidePlatformTick(
       platform,
       platformSettings.watchSourcePriority,
     );
+    const goals = watchlistGoalOrder(tick.state, platform, platformSettings);
     const { selection, supplemental } = yield* selectWatchSources(
       platform,
       previous,
@@ -2645,9 +2662,16 @@ export async function* decidePlatformTick(
         let candidatesChecked = 0;
         const idle = idleSuppressed
           ? undefined
-          : await chooseIdleWatchlistDecision(platform, settings, selectionView, signal, () => {
-              candidatesChecked += 1;
-            });
+          : await chooseIdleWatchlistDecision(
+              platform,
+              settings,
+              selectionView,
+              signal,
+              () => {
+                candidatesChecked += 1;
+              },
+              goals.channels,
+            );
         let decision: WatchDecision = idle ?? {
           platform,
           action: "idle",
@@ -2675,6 +2699,7 @@ export async function* decidePlatformTick(
       input.supplementalSources ? tick.state : undefined,
       emit,
       signal,
+      goals.reached,
       discoveryDiscarded,
     );
     let { decision } = selection;

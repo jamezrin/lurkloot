@@ -2756,6 +2756,24 @@
   "channelPointsNoneHint": {
     "message": "لا تملك هذه القناة نقاط قناة."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "التنبيه عند الوصول إلى هدف النقاط"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "احصل على تنبيه عندما يصل رصيد إحدى قنوات قائمة المشاهدة إلى هدفه. يتيح الإنفاق إلى ما دون الهدف كسب تنبيه آخر."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "مشاهدة القنوات التي بلغت هدفها أخيرًا"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "جرّب القنوات المباشرة الأخرى أولًا. شاهد القنوات التي بلغت هدفها عندما لا يتوفر أي خيار آخر."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "تم الوصول إلى هدف نقاط القناة"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "لقد وصلت إلى هدفك البالغ $1 نقطة على $2 ($3)."
+  },
   "channelPointGoal": {
     "message": "هدف نقاط القناة لـ $1"
   },

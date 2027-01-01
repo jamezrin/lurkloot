@@ -2756,6 +2756,24 @@
   "channelPointsNoneHint": {
     "message": "Cette chaîne n'a pas de points de chaîne."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Notifier quand un objectif de points est atteint"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Recevez une alerte quand le solde d'une chaîne de la liste de visionnage atteint son objectif. Dépenser des points sous l'objectif permet de recevoir une autre alerte."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Regarder en dernier les chaînes à leur objectif"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Essayez d'abord les autres chaînes en direct. Regardez les chaînes à leur objectif quand rien d'autre n'est disponible."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Objectif de points de chaîne atteint"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "Vous avez atteint votre objectif de $1 points sur $2 ($3)."
+  },
   "channelPointGoal": {
     "message": "Objectif de points de chaîne pour $1"
   },

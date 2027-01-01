@@ -37,6 +37,8 @@ import type {
 const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationRewardClaimed: "Reward claimed",
   notificationRewardEarned: "Reward earned",
+  notificationChannelPointGoalTitle: "Channel points goal reached",
+  notificationChannelPointGoalMessage: "You reached your goal of $1 points on $2 ($3).",
   notificationNoDropsLeft: "No drops left",
   notificationRewardFromCampaign: "$1 from $2",
   notificationCodeReady: "Code ready to redeem",

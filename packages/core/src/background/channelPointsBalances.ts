@@ -19,13 +19,13 @@ import type {
 } from "../platforms/adapter";
 import { CHANNEL_POINTS_BALANCE_ALARM_NAME } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
-import { olderThan, signedInAccount, watchlistLogins } from "./helpers";
+import { olderThan, platformLabel, signedInAccount, watchlistLogins } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type { BackgroundJob } from "./jobs";
 import type { ControllerCalls } from "./types";
 
 // The channel points balance service (#1455): keeps the account's balance on
-// each Watchlist channel, for the Watchlist's rows alone. It reads one channel
+// each Watchlist channel, for Watchlist progress and selection. It reads one channel
 // at a time on its own job, never inside a tick, and takes the balances the
 // platform sends anyway (a bonus chest check, a live event), which then need no
 // read. How a platform answers belongs to the adapter's optional
@@ -160,6 +160,9 @@ export function createChannelPointsBalances<S extends EngineSettings>(
   calls: Pick<
     ControllerCalls<S>,
     | "commitState"
+    | "notify"
+    | "tr"
+    | "flushNotifications"
     | "createAdapter"
     | "reportBestEffort"
     | "trackBackgroundWork"
@@ -175,6 +178,9 @@ export function createChannelPointsBalances<S extends EngineSettings>(
 > {
   const {
     commitState,
+    notify,
+    tr,
+    flushNotifications,
     createAdapter,
     reportBestEffort,
     trackBackgroundWork,
@@ -228,8 +234,38 @@ export function createChannelPointsBalances<S extends EngineSettings>(
     platform: Platform,
     isCurrent: () => boolean,
     change: (latest: SchedulerState) => SchedulerState | undefined,
+    settings?: S,
   ): Promise<void> {
-    await withStateLock(() => commitState([platform], isCurrent, change), [platform]);
+    const result = await withStateLock(
+      () => commitState([platform], isCurrent, change),
+      [platform],
+    );
+    if (result.status !== "accepted" || !settings || !isCurrent()) return;
+    const choice = settings.platform[platform];
+    if (!choice.enabled || !settings.notifyChannelPointGoals) return;
+    const before = result.previous.channelPointsBalances?.[platform];
+    const after = result.state.channelPointsBalances?.[platform];
+    if (!before || !after || before.accountId !== after.accountId) return;
+    // The committed balance is the latch across restarts. A first observation,
+    // a failed read or changing a goal alone is not a crossing.
+    for (const [login, goal] of Object.entries(choice.channelPointGoals ?? {})) {
+      const was = before.channels[login]?.points;
+      const now = after.channels[login]?.points;
+      if (was === undefined || was >= goal || now === undefined || now < goal) continue;
+      try {
+        const title = await tr("notificationChannelPointGoalTitle");
+        const message = await tr("notificationChannelPointGoalMessage", [
+          String(goal),
+          login,
+          platformLabel(platform),
+        ]);
+        if (!isCurrent()) return;
+        await notify(settings, { type: "channel_point_goal_reached", platform, title, message });
+        flushNotifications();
+      } catch {
+        // Delivery is best effort. A saved balance must not enter the read failure hold.
+      }
+    }
   }
 
   const debug = (emit: EventEmitter, platform: Platform, message: string) =>
@@ -323,23 +359,30 @@ export function createChannelPointsBalances<S extends EngineSettings>(
       }
     }
     adapter.flushRouteDiagnostics?.(emit);
-    const listed = watchlistLogins(await ports.storage.loadSettings(), platform);
+    const latestSettings = await ports.storage.loadSettings();
+    const listed = watchlistLogins(latestSettings, platform);
     const retryAt = holdMs === undefined ? undefined : new Date(Date.now() + holdMs).toISOString();
-    await commit(platform, isCurrent, (latest) => {
-      if (signedInAccount(latest, platform) !== accountId || listed.length === 0) return undefined;
-      const channels = { ...keptBalances(latest, platform, listed)?.channels };
-      for (const channel of asked) {
-        if (!listed.includes(channel.login)) continue;
-        // The platform sent a newer balance by itself while this one was read.
-        if (!isNewest(platform, channel.login, channel.asked)) continue;
-        channels[channel.login] = entryAfter(channels[channel.login], channel);
-      }
-      return withBalances(latest, platform, {
-        accountId,
-        ...(retryAt ? { retryAt } : {}),
-        channels,
-      });
-    });
+    await commit(
+      platform,
+      isCurrent,
+      (latest) => {
+        if (signedInAccount(latest, platform) !== accountId || listed.length === 0)
+          return undefined;
+        const channels = { ...keptBalances(latest, platform, listed)?.channels };
+        for (const channel of asked) {
+          if (!listed.includes(channel.login)) continue;
+          // The platform sent a newer balance by itself while this one was read.
+          if (!isNewest(platform, channel.login, channel.asked)) continue;
+          channels[channel.login] = entryAfter(channels[channel.login], channel);
+        }
+        return withBalances(latest, platform, {
+          accountId,
+          ...(retryAt ? { retryAt } : {}),
+          channels,
+        });
+      },
+      latestSettings,
+    );
   }
 
   // Whether the next channel of a run may still be asked about: settings, the
@@ -417,7 +460,8 @@ export function createChannelPointsBalances<S extends EngineSettings>(
     trackBackgroundWork(
       withEventCollector(async (emit, events) => {
         try {
-          const logins = watchlistLogins(await ports.storage.loadSettings(), platform);
+          const settings = await ports.storage.loadSettings();
+          const logins = watchlistLogins(settings, platform);
           await commit(
             platform,
             () => current(generation),
@@ -425,6 +469,7 @@ export function createChannelPointsBalances<S extends EngineSettings>(
               withSeenBalance(latest, platform, logins, seen, Date.now(), (login) =>
                 isNewest(platform, login, asked),
               ),
+            settings,
           );
         } catch (error) {
           debug(

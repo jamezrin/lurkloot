@@ -24,7 +24,7 @@ Lurkloot can watch for several reasons, called *sources*. **Watch-source priorit
 
 The first source in the list that has something to watch right now is watched. A source that is switched off or has nothing live is skipped.
 
-A higher source takes over as soon as it has something, even in the middle of a drop. For example, with **Watchlist** first, a Watchlist channel going live interrupts a drop, and the drop carries on when no Watchlist channel is live.
+With **Watch channels at their goal last** on, channels that have reached their [points goal](/guide/farming/watchlist#set-a-channel-points-goal) wait until all other sources run out of work. Otherwise, a higher source takes over as soon as it has something, even in the middle of a drop. For example, with **Watchlist** first, a Watchlist channel going live interrupts a drop, and the drop carries on when no Watchlist channel is live.
 
 [Watch streaks](/guide/farming/watch-streaks) are not in this list. Lurkloot keeps them in the background, whatever it is watching.
 

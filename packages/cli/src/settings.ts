@@ -107,6 +107,7 @@ export interface CliSettings {
   // Only for favourite games. See EngineSettings.notifyRewardEarnedFavouritesOnly.
   notifyRewardEarnedFavouritesOnly: boolean;
   notifyNoDropsLeft: boolean;
+  notifyChannelPointGoals: boolean;
   notifyProblems: boolean;
   // The daily watch pause window (#1162), run by the shared engine.
   watchPauseSchedule: WatchPauseSchedule;
@@ -142,6 +143,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   notifyRewardEarned: DEFAULT_SETTINGS.notifyRewardEarned,
   notifyRewardEarnedFavouritesOnly: DEFAULT_SETTINGS.notifyRewardEarnedFavouritesOnly,
   notifyNoDropsLeft: DEFAULT_SETTINGS.notifyNoDropsLeft,
+  notifyChannelPointGoals: DEFAULT_SETTINGS.notifyChannelPointGoals,
   notifyProblems: DEFAULT_SETTINGS.notifyProblems,
   watchPauseSchedule: { ...DEFAULT_WATCH_PAUSE_SCHEDULE },
   notifications: structuredClone(DEFAULT_NOTIFICATION_SETTINGS),
@@ -182,6 +184,7 @@ const CLI_SETTING_KEYS = new Set<string>([
   "notifyRewardEarned",
   "notifyRewardEarnedFavouritesOnly",
   "notifyNoDropsLeft",
+  "notifyChannelPointGoals",
   "notifyProblems",
   "watchPauseSchedule",
   "notifications",
@@ -196,6 +199,7 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "watchSourcePriority",
     "watchlistChannels",
     "channelPointGoals",
+    "deprioritizeCompletedGoals",
     "excludedChannels",
     "categoryMode",
     "rewardFilter",
@@ -225,6 +229,7 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "watchSourcePriority",
     "watchlistChannels",
     "channelPointGoals",
+    "deprioritizeCompletedGoals",
     "excludedChannels",
     "categoryMode",
     "rewardFilter",
@@ -736,6 +741,10 @@ function parseMigratedCliSettings(
       DEFAULT_CLI_SETTINGS.notifyRewardEarnedFavouritesOnly,
     ),
     notifyNoDropsLeft: booleanOr(v.notifyNoDropsLeft, DEFAULT_CLI_SETTINGS.notifyNoDropsLeft),
+    notifyChannelPointGoals: booleanOr(
+      v.notifyChannelPointGoals,
+      DEFAULT_CLI_SETTINGS.notifyChannelPointGoals,
+    ),
     notifyProblems: booleanOr(v.notifyProblems, DEFAULT_CLI_SETTINGS.notifyProblems),
     watchPauseSchedule: normalizeWatchPauseSchedule(v.watchPauseSchedule),
     notifications: normalizeNotificationSettings(v.notifications),
@@ -789,6 +798,7 @@ function normalizePlatform(
         watchSourcePriority: normalizePlatformWatchSourcePriority(platform, ps, legacyFallbackOnly),
         watchlistChannels,
         channelPointGoals: normalizeChannelPointGoals(ps.channelPointGoals, watchlistChannels),
+        deprioritizeCompletedGoals: booleanOr(ps.deprioritizeCompletedGoals, true),
         excludedChannels: normalizeChannelList(ps.excludedChannels),
         categoryMode: normalizeCategoryMode(ps.categoryMode),
         rewardFilter: normalizeRewardFilter(ps.rewardFilter, platform),

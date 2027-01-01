@@ -372,6 +372,20 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             ),
           },
           {
+            id: "general.notifications.channelPointGoals",
+            scope: scopeOf("notifyChannelPointGoals"),
+            titleKey: "notifyChannelPointGoalsTitle",
+            descriptionKey: "notifyChannelPointGoalsDescription",
+            render: () => (
+              <SettingRow
+                title={t("notifyChannelPointGoalsTitle")}
+                description={t("notifyChannelPointGoalsDescription")}
+                checked={settings.notifyChannelPointGoals}
+                onChange={setFlag("notifyChannelPointGoals")}
+              />
+            ),
+          },
+          {
             id: "general.notifications.problems",
             scope: scopeOf("notifyProblems"),
             titleKey: "notifyProblemsTitle",
@@ -940,6 +954,29 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           ]
         : [];
 
+    // For the goals set on the Watchlist's rows.
+    const pointGoalEntries: SettingsEntryDef[] = [
+      {
+        id: `${platform}.deprioritizeCompletedGoals`,
+        scope: scopeOf("platform"),
+        titleKey: "deprioritizeCompletedGoalsTitle",
+        descriptionKey: "deprioritizeCompletedGoalsDescription",
+        render: () => (
+          <SettingRow
+            title={t("deprioritizeCompletedGoalsTitle")}
+            description={t("deprioritizeCompletedGoalsDescription")}
+            checked={settings.platform[platform].deprioritizeCompletedGoals === true}
+            onChange={(value) =>
+              void onSettingsChange(
+                { platform: { [platform]: { deprioritizeCompletedGoals: value } } },
+                { tickAfterSave: true, tickAfterSavePlatforms: [platform] },
+              )
+            }
+          />
+        ),
+      },
+    ];
+
     // The same setting as the one at the top of the Watchlist's Streaks tab.
     const streakChoice = watchStreakChoiceFor(settings, platform);
     const streakEntries: SettingsEntryDef[] = streakChoice
@@ -1230,7 +1267,14 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     return {
       id: platform,
       description: t(platform === "twitch" ? "twitchSectionDescription" : "kickSectionDescription"),
-      rows: [claimEntry, ...raidEntries, ...streakEntries, ...secondChannelEntries, chatEntry],
+      rows: [
+        claimEntry,
+        ...raidEntries,
+        ...streakEntries,
+        ...secondChannelEntries,
+        ...pointGoalEntries,
+        chatEntry,
+      ],
       groups,
     };
   };

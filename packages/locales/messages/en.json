@@ -2756,6 +2756,24 @@
   "channelPointsNoneHint": {
     "message": "This channel has no channel points."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Notify when a points goal is reached"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Get an alert when a Watchlist balance reaches its goal. Spending below the goal lets you earn another alert."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Watch channels at their goal last"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Try other live channels first. Watch channels at their goal when nothing else is available."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Channel points goal reached"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "You reached your goal of $1 points on $2 ($3)."
+  },
   "channelPointGoal": {
     "message": "Channel points goal for $1"
   },

@@ -2756,6 +2756,24 @@
   "channelPointsNoneHint": {
     "message": "Este canal não tem pontos do canal."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Avisar quando uma meta de pontos for atingida"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Receba um alerta quando o saldo de um canal da Lista de visualização atingir sua meta. Gastar pontos até ficar abaixo da meta permite receber outro alerta."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Assistir por último aos canais que atingiram a meta"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Tente outros canais ao vivo primeiro. Assista aos canais que atingiram a meta quando nada mais estiver disponível."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Meta de pontos do canal atingida"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "Você atingiu sua meta de $1 pontos em $2 ($3)."
+  },
   "channelPointGoal": {
     "message": "Meta de pontos do canal para $1"
   },

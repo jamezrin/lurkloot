@@ -23,7 +23,7 @@ import {
 
 // The channel points balance service (#1455): its own job reads the account's
 // balance on each Watchlist channel, one channel at a time and about once an
-// hour, for the Watchlist's rows alone. No tick waits on it, and only it writes
+// hour, for the Watchlist and its goals. No tick waits on it, and only it writes
 // the balances.
 
 type Env = ReturnType<typeof harness>;
@@ -676,6 +676,25 @@ describe("Balances the platform sends by itself", () => {
     expect(env.deps.saveState).not.toHaveBeenCalled();
   });
 
+  it("alerts once for a live balance crossing and ignores repeated events", async () => {
+    const env = watchingEnv(
+      stored("twitch", {
+        channels: { dano: { checkedAt: at(-5), fetchedAt: at(-5), points: 500, channelId: "77" } },
+      }),
+    );
+    env.settings.notifyChannelPointGoals = true;
+    env.settings.platform.twitch.channelPointGoals = { dano: 510 };
+    await env.controller.tick(["twitch"]);
+    await env.controller.settleBackgroundWork();
+    for (const balance of [510, 510, 520]) {
+      env.channelPointsPushController.onBalance?.({ userId: "42", channelId: "77", balance });
+      await env.controller.settleBackgroundWork();
+    }
+    expect(env.deps.createNotification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: expect.stringMatching(/510.*dano/) }),
+    );
+  });
+
   it("follows a live event to the Watchlist channel it names by id", async () => {
     const env = watchingEnv(
       stored("twitch", {
@@ -749,5 +768,51 @@ describe("Balances the platform sends by itself", () => {
     });
     await claimJob(env);
     expect(balances(env, "twitch")?.channels.dano?.points).toBe(460);
+  });
+});
+
+describe.each(["twitch", "kick"] as const)("%s Watchlist goal alerts", (platform) => {
+  it("notifies only on crossing, rearming after spending even across restarts", async () => {
+    const settings = watching({ [platform]: ["alpha"] });
+    settings.platform[platform].channelPointGoals = { alpha: 100 };
+    const env = harness(settings, { initialState: state() });
+    let points = 90;
+    stubRead(env, platform, async () => ({ outcome: "balance", points }));
+    await runJob(env);
+    expect(env.deps.createNotification).not.toHaveBeenCalled();
+    points = 100;
+    vi.setSystemTime(START + 61 * MINUTE);
+    await runJob(env);
+    expect(env.deps.createNotification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: expect.stringMatching(/100.*alpha/) }),
+    );
+    const resumed = harness(settings, { initialState: structuredClone(env.state) });
+    stubRead(resumed, platform, async () => ({ outcome: "balance", points }));
+    for (const [hour, amount] of [
+      [2, 120],
+      [3, 40],
+      [4, 101],
+      [5, 150],
+    ] as const) {
+      vi.setSystemTime(START + hour * 61 * MINUTE);
+      points = amount;
+      await runJob(resumed);
+      expect(resumed.deps.createNotification).toHaveBeenCalledTimes(hour >= 4 ? 1 : 0);
+    }
+  });
+  it("respects an explicit opt-out", async () => {
+    const settings = watching({ [platform]: ["alpha"] });
+    settings.platform[platform].channelPointGoals = { alpha: 100 };
+    settings.notifyChannelPointGoals = false;
+    const env = harness(settings, {
+      initialState: state(
+        stored(platform, {
+          channels: { alpha: { points: 50, checkedAt: at(-65), fetchedAt: at(-65) } },
+        }),
+      ),
+    });
+    stubRead(env, platform);
+    await runJob(env);
+    expect(env.deps.createNotification).not.toHaveBeenCalled();
   });
 });

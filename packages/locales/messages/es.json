@@ -2756,6 +2756,24 @@
   "channelPointsNoneHint": {
     "message": "Este canal no tiene puntos del canal."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Avisar al alcanzar un objetivo de puntos"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Recibe una alerta cuando el saldo de una lista de visualización alcance su objetivo. Gastar puntos por debajo del objetivo te permite recibir otra alerta."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Ver al final los canales que hayan alcanzado su objetivo"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Prueba primero otros canales en directo. Ve los canales que hayan alcanzado su objetivo cuando no haya nada más disponible."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Objetivo de puntos del canal alcanzado"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "Has alcanzado tu objetivo de $1 puntos en $2 ($3)."
+  },
   "channelPointGoal": {
     "message": "Objetivo de puntos del canal para $1"
   },

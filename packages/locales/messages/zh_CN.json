@@ -2756,6 +2756,24 @@
   "channelPointsNoneHint": {
     "message": "该频道没有频道积分。"
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "达到点数目标时通知"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "当观看列表中的频道余额达到目标时发出提醒。将点数花费到目标以下后，可以再次收到提醒。"
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "最后观看已达到目标的频道"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "优先尝试其他正在直播的频道。只有没有其他可用频道时，才观看已达到目标的频道。"
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "已达到频道点数目标"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "你已在 $2（$3）达到 $1 点数的目标。"
+  },
   "channelPointGoal": {
     "message": "$1 的频道点数目标"
   },

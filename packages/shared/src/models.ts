@@ -646,6 +646,7 @@ export interface PlatformSettings {
   watchSourcePriority: WatchSourceId[];
   watchlistChannels: string[];
   channelPointGoals?: Record<string, number>;
+  deprioritizeCompletedGoals?: boolean;
   excludedChannels?: string[];
   categoryMode: CategoryMode;
   // Eligibility, like categoryMode: a campaign with no reward the filter allows
@@ -772,6 +773,8 @@ export interface EngineSettings {
   // An alert about no game at all, such as a Kick challenge, is left out.
   notifyRewardEarnedFavouritesOnly: boolean;
   notifyNoDropsLeft: boolean;
+  // A Watchlist balance on either platform that reaches its channelPointGoals target.
+  notifyChannelPointGoals: boolean;
   // An account that has to sign in again, and a platform whose farming the
   // critical failure detector flagged.
   notifyProblems: boolean;
