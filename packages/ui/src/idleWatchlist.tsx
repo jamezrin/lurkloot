@@ -221,7 +221,7 @@ export function IdleWatchlistPanel({
                   }
                 : undefined
             }
-            goal={pointGoals?.[streamer.id.trim().toLowerCase()]}
+            goal={ownGoal(pointGoals, streamer.id.trim().toLowerCase())}
             onGoalChange={
               onPointGoalChange
                 ? (goal) => onPointGoalChange(streamer.id.trim().toLowerCase(), goal)
@@ -429,7 +429,10 @@ function SortableIdleWatchlist({
   const status = <IdleWatchlistStatus streamer={streamer} />;
   // A goal already set stays editable on a channel that lost its points.
   const canSetGoal =
-    onGoalChange !== undefined && !streamer.notFound && streamer.points?.kind !== "none";
+    onGoalChange !== undefined
+    && !streamer.notFound
+    && !streamer.pointsOff
+    && streamer.points?.kind !== "none";
   const goalEditable = onGoalChange !== undefined && (canSetGoal || goal !== undefined);
   const editingGoal = goalEditable && goalDraft !== undefined;
   const goalLabel = t("channelPointGoal", streamer.name);
@@ -556,6 +559,12 @@ function goalFromDraft(draft: string): number | undefined {
   const goal = Number(draft);
   return goal > 0 && Number.isSafeInteger(goal) ? goal : undefined;
 }
+
+// A channel can be named like something every object inherits, e.g. "constructor".
+const ownGoal = (
+  goals: Readonly<Record<string, number>> | undefined,
+  login: string,
+): number | undefined => (goals && Object.hasOwn(goals, login) ? goals[login] : undefined);
 
 /** One of the goal's buttons at the end of the row, the size of the channel's
  * remove button. With `form` it submits that form. */
