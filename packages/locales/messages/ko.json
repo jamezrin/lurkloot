@@ -1107,13 +1107,13 @@
     "message": "빠른 보상 전환"
   },
   "postClaimHandoffDescription": {
-    "message": "드롭을 수령한 뒤 다음 예약 주기를 기다리지 않고 캠페인의 다음 보상을 잠시 확인합니다. Twitch 전용."
+    "message": "드롭에 필요한 마지막 시청 분이 지나고 몇 초 뒤에 드롭을 수령하며, 다음 예약 주기를 기다리지 않습니다. Twitch에서는 수령 후 캠페인의 다음 보상도 잠시 확인합니다."
   },
   "postClaimHandoffIntervalTitle": {
     "message": "전환 확인 간격"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "다음 보상 확인 사이 대기 시간."
+    "message": "완료된 보상이나 다음 보상 확인 사이 대기 시간."
   },
   "postClaimHandoffMaxTitle": {
     "message": "전환 시간 제한"

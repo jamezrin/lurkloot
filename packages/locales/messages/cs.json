@@ -1107,13 +1107,13 @@
     "message": "Rychlé předání odměny"
   },
   "postClaimHandoffDescription": {
-    "message": "Po vyzvednutí dropu krátce zkontroluje další odměnu v kampani místo čekání na další plánovaný cyklus. Jen Twitch."
+    "message": "Vyzvedne drop několik sekund po jeho poslední potřebné minutě sledování místo čekání na další plánovaný cyklus. Na Twitchi také po vyzvednutí krátce zkontroluje další odměnu kampaně."
   },
   "postClaimHandoffIntervalTitle": {
     "message": "Interval kontroly předání"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "Jak dlouho čekat mezi kontrolami další odměny."
+    "message": "Jak dlouho čekat mezi kontrolami dokončené odměny nebo další odměny."
   },
   "postClaimHandoffMaxTitle": {
     "message": "Časový limit předání"

@@ -89,8 +89,9 @@ export interface CliSettings {
   keepFinishedCampaigns: boolean;
   offlineRetryLimit: number;
   pollIntervalMinutes: number;
-  // Bounded post-claim refresh. Twitch-only in practice: the Kick adapter does
-  // not declare the capability. See EngineSettings.postClaimHandoff.
+  // Claims a reward seconds after its last minute on both platforms. The refresh
+  // after a claim is Twitch-only in practice: the Kick adapter does not declare
+  // that capability. See EngineSettings.postClaimHandoff.
   postClaimHandoff: boolean;
   postClaimHandoffIntervalSeconds: number;
   postClaimHandoffMaxSeconds: number;

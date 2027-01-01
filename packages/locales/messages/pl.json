@@ -1107,13 +1107,13 @@
     "message": "Szybkie przejście po nagrodzie"
   },
   "postClaimHandoffDescription": {
-    "message": "Po odebraniu dropu krótko sprawdź następną nagrodę w kampanii zamiast czekać na następny cykl harmonogramu. Tylko Twitch."
+    "message": "Odbierz drop kilka sekund po ostatniej wymaganej minucie oglądania, zamiast czekać na następny zaplanowany cykl. Na Twitchu po odebraniu krótko sprawdź też następną nagrodę w kampanii."
   },
   "postClaimHandoffIntervalTitle": {
     "message": "Interwał sprawdzenia przejścia"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "Jak długo czekać między sprawdzeniami następnej nagrody."
+    "message": "Jak długo czekać między sprawdzeniami zakończonej nagrody lub następnej."
   },
   "postClaimHandoffMaxTitle": {
     "message": "Limit czasu przejścia"

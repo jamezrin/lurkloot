@@ -1107,13 +1107,13 @@
     "message": "Fast reward handoff"
   },
   "postClaimHandoffDescription": {
-    "message": "After claiming a drop, briefly check for the next reward in the campaign instead of waiting for the next scheduled cycle. Twitch only."
+    "message": "Claim a drop seconds after its last required minute instead of waiting for the next scheduled cycle. On Twitch, also briefly check for the campaign's next reward after a claim."
   },
   "postClaimHandoffIntervalTitle": {
     "message": "Handoff check interval"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "How long to wait between checks for the next reward."
+    "message": "How long to wait between checks for a completed reward or the next one."
   },
   "postClaimHandoffMaxTitle": {
     "message": "Handoff time limit"

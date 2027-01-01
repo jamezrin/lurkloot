@@ -1107,13 +1107,13 @@
     "message": "Schnelle Belohnungsübergabe"
   },
   "postClaimHandoffDescription": {
-    "message": "Sucht nach dem Einlösen eines Drops kurz nach der nächsten Belohnung der Kampagne, statt auf den nächsten geplanten Zyklus zu warten. Nur für Twitch."
+    "message": "Beansprucht einen Drop wenige Sekunden nach dessen letzter benötigter Minute, statt auf den nächsten geplanten Zyklus zu warten. Auf Twitch wird nach dem Beanspruchen außerdem kurz nach der nächsten Belohnung der Kampagne gesucht."
   },
   "postClaimHandoffIntervalTitle": {
     "message": "Prüfintervall der Übergabe"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "Wie lange zwischen den Prüfungen auf die nächste Belohnung gewartet wird."
+    "message": "Wie lange zwischen den Prüfungen auf eine abgeschlossene oder die nächste Belohnung gewartet wird."
   },
   "postClaimHandoffMaxTitle": {
     "message": "Zeitlimit der Übergabe"

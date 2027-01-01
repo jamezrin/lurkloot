@@ -1107,13 +1107,13 @@
     "message": "Traspaso rápido de recompensas"
   },
   "postClaimHandoffDescription": {
-    "message": "Después de reclamar un drop, busca brevemente la siguiente recompensa de la campaña en lugar de esperar al siguiente ciclo programado. Solo en Twitch."
+    "message": "Reclama un drop unos segundos después de su último minuto necesario, en lugar de esperar al siguiente ciclo programado. En Twitch, además, busca brevemente la siguiente recompensa de la campaña tras reclamar."
   },
   "postClaimHandoffIntervalTitle": {
     "message": "Intervalo de comprobación del traspaso"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "Cuánto esperar entre comprobaciones de la siguiente recompensa."
+    "message": "Cuánto esperar entre comprobaciones de una recompensa completada o de la siguiente."
   },
   "postClaimHandoffMaxTitle": {
     "message": "Límite de tiempo del traspaso"

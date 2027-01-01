@@ -1107,13 +1107,13 @@
     "message": "Transfert rapide des récompenses"
   },
   "postClaimHandoffDescription": {
-    "message": "Après avoir réclamé un drop, recherche brièvement la récompense suivante de la campagne au lieu d’attendre le prochain cycle planifié. Twitch uniquement."
+    "message": "Réclame un drop quelques secondes après sa dernière minute nécessaire, au lieu d’attendre le prochain cycle planifié. Sur Twitch, recherche aussi brièvement la récompense suivante de la campagne après une réclamation."
   },
   "postClaimHandoffIntervalTitle": {
     "message": "Intervalle de vérification du transfert"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "Temps d’attente entre deux vérifications de la récompense suivante."
+    "message": "Temps d’attente entre deux vérifications d’une récompense terminée ou de la suivante."
   },
   "postClaimHandoffMaxTitle": {
     "message": "Limite de temps du transfert"
