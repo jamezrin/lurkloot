@@ -97,7 +97,7 @@ each account's documents, and the old ones only for an account that was never se
 names to take out. `runtimeStorage.test.ts`, `accountSeed.test.ts` and the extension's
 `platformState.test.ts` guard this.
 
-State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The extension stores the scheduler state in parts, described in [Scheduler state in browser storage](#scheduler-state-in-browser-storage). The CLI's JSON adapter reads each account's `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
+State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The extension stores the scheduler state in parts, described in [Scheduler state in browser storage](#scheduler-state-in-browser-storage). The CLI stores it as a snapshot and the changes since, described in [Snapshots and changes in the CLI](#snapshots-and-changes-in-the-cli). Its JSON adapter reads each account's `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
 
 ### Scheduler state in browser storage
 
@@ -117,8 +117,9 @@ parts, and a save writes only the parts whose value changed.
 - **A rollback publishes the version before the split, and it reads only `schedulerState`.** So
   everything that cannot be fetched again is there, always current, and nothing that would mislead it is:
   it finds no sessions and no campaigns, as on a new install, and fetches them. It does find the managed
-  tabs, which it closes or reuses. `FIELD_HOMES` places every `SchedulerState` key and is exhaustive, so
-  a new one fails to compile until it is placed.
+  tabs, which it closes or reuses. `schedulerStateHome` in `packages/core/src/background/platformState.ts`
+  places every `SchedulerState` key. Its map is exhaustive, so a new one fails to compile until it is
+  placed.
 - **A campaign the account earned from can end while nothing runs**, and an older version cannot see the
   campaign keys to keep it. So the kept document's history also has, last, the campaigns that emptying
   the lists would add to it, as a pause does (`recordCampaignHistory`). An older version takes them out
@@ -140,6 +141,36 @@ parts, and a save writes only the parts whose value changed.
   load and on each change, so nothing large may go there. While there is none, it reads
   `schedulerState`, which names them too.
 
+### Snapshots and changes in the CLI
+
+The same small saves reach the CLI, a few a minute for each account, and so do the diagnostics, 500 rows
+of which a handful are new. Each used to replace its whole document: on a large account 2.4 MB for about
+1 KB that had changed. `snapshotDocument` (`packages/cli/src/snapshotDocument.ts`) stores such a document
+as two texts, for both backends: a snapshot, and all that changed since.
+
+| Document | Snapshot | Changes since |
+| --- | --- | --- |
+| Scheduler state | `state.json`, or the row `account/<id>/state` | `state.changes.json`, or `account/<id>/state-changes` |
+| Diagnostics | `diagnostics.json`, or `account/<id>/diagnostics` | `diagnostics.changes.json`, or `account/<id>/diagnostics-changes` |
+
+- **Every save is still on the disk before it resolves**, and replaces one of the two texts in one step.
+  So a kill at any moment leaves the save before it or that save, as with one text. The folder is synced
+  after a new snapshot, so that after a power cut no change is there without it.
+- **The change holds the hash of the snapshot it is for.** Whatever else replaced the snapshot (an older
+  version, a restored backup, an edit by hand) wins, and the change is a leftover that is ignored. A
+  reader that finds the two do not match reads them again, in case the snapshot was replaced in between.
+- **A leftover goes before the next snapshot is written**, which could be the very text it is for, such
+  as after a reset. It would apply again.
+- **A failed read fails the save**, which then changes neither text: the changes may be all there is of the
+  latest saves. Only a text that is damaged or over its size limit is replaced.
+- **Saves of one document take turns across all handles in the process** (`exclusive`), since each reads
+  the snapshot before it writes.
+- **A new snapshot is written** once the changes written since come to its size, when it is an hour old,
+  and for the state whenever a field changes that `schedulerStateHome` does not call live. An older version
+  reads only the snapshot, so after a rollback it has everything that cannot be fetched again, and
+  sessions and campaign progress of up to an hour earlier.
+- **`jsonChange` compares as `jsonEquivalent` does**: the order of a record's keys means nothing.
+
 ### Scheduler admission
 
 The shared controller reserves one active scheduler tick and at most one pending
@@ -153,8 +184,8 @@ Pending triggers merge by their existing selection semantics: `manual_tick`,
 `manual_resume`, and `claim_handoff` force selection and bypass backoff; `startup`
 forces selection without bypassing backoff. Other user actions, including
 settings and automation toggles, retain their persisted mutations through fresh
-settings/state loads. Ordinary alarms and discovery signals do not override a
-higher-priority trigger. Equal-priority triggers retain the first reason, while
+settings/state loads. Ordinary alarms, discovery signals and `reward_due` do not
+override a higher-priority trigger. Equal-priority triggers retain the first reason, while
 diagnostics count every merged reason. Valid discovery signals share an already
 pending scheduler follow-up instead of requesting another cycle afterward.
 
@@ -174,14 +205,48 @@ infeasible and statically disallowed campaigns stay in the inventory with empty
 channel observations. Claimable rewards and uncertain channel eligibility retain
 their existing behavior. This gate uses the same evaluator as selection.
 
-An adapter may offer `prepareCampaignChannels`. The collector calls it once per
-refresh, with every campaign it is about to look up, and hands the result back
-to `listCandidateChannels`, so campaigns that share a listing or a channel do
-not ask for it one by one. It goes after the early start: while the startup tick
-still looks for a first watch, the ranked campaigns are read one at a time and
-nothing is read ahead. It is only an optimisation. What it could not read is
-left for each campaign's own lookup, with that lookup's requests and failure
-handling, so it rejects only for an abort. Twitch implements it:
+A refresh looks up the channels of no more campaigns than its choice needs. It
+takes them in farming order and runs the real selection
+(`selectWatchTargetFromSnapshot`, through the collector's `choose`) over what it
+has read so far. It ends once that selection watches a campaign without having
+asked for one that was not looked up. There is no second rule about which
+campaigns matter: the selection sees channels only through
+`selectionAdapterFromDiscoverySnapshot`, which reports each question about a
+campaign left out, and the first of them comes back as
+`SnapshotSelectionResult.needs`. Without `needs`, no answer depended on a
+campaign left out, so a refresh that read them all gives the same result.
+
+- It first looks up the watched campaign and those ranked above it, or only the
+  top campaign when nothing is watched. Without a choice it goes on with four
+  times as many each time, so a refresh that has to read everything takes few
+  rounds.
+- The selection is asked only after a campaign with a channel that can start:
+  before that, channels whose broadcast is not known still count.
+- A campaign left out is `skipped` in the snapshot, whose `complete` is then
+  false. It has no channels there, and nothing may read that as "no live
+  channel": no diagnostic names it, no search backoff starts from it, and no
+  older reading of it is kept.
+- When a later selection over the held snapshot needs such a campaign, because
+  the ranking or the state changed since, the tick does nothing yet, refreshes
+  once more and selects again. If that refresh fails, may not run yet
+  (`discoveryRejectionWait`), or the tick's own refresh just failed, it chooses
+  among the campaigns that were read, as after any failed refresh.
+- Everything is still read for a check the user asks for (`manual_tick`), so the
+  diagnostics can name every campaign without a channel, while the Watchlist goes
+  before Drops, whose channels are read after the campaigns, and by an adapter
+  that checks all channels in one batch (`checkChannels`, Kick).
+
+`discoveryChoice.test.ts` compares the selection after such a refresh with the one
+after a full refresh in random accounts, field by field, and
+`backgroundController/discoveryChoice.test.ts` covers the ticks around it.
+
+An adapter may offer `prepareCampaignChannels`. The collector calls it before
+each of those looks, with the campaigns it is about to look up and what was read
+before, and hands the result to `listCandidateChannels`, so campaigns that share
+a listing or a channel do not ask for it one by one, or twice in a refresh. It
+is only an optimisation. What it could not read is left for each campaign's own
+lookup, with that lookup's requests and failure handling, so it rejects only for
+an abort. Twitch implements it:
 
 - Each game directory is read once per refresh, 20 to a request
   (`fetchGameDirectories`). A game without a usable answer gets its own request,
@@ -190,8 +255,8 @@ handling, so it rejects only for an abort. Twitch implements it:
   request, with one `users(logins:)` operation (`readStreamsAhead`). The answers
   go to the per-stream cache described under "Twitch Integration", where each
   campaign finds them, so the refresh's `cache hits` count them. Nothing else
-  uses that query: a channel it leaves out, the early start, the known-channel
-  probe and single checks use `StreamInfo`.
+  uses that query: a channel it leaves out, the known-channel probe and single
+  checks use `StreamInfo`.
 
 `GroupedReads`, one on `TwitchDiscoveryState` for each of the two, decides when
 they may be sent, so that no refresh pays for both ways again and again:
@@ -411,8 +476,8 @@ are read as follows (`checkUnanswered`):
   (`singlesRefused`, `pagesRefused`), the watched channel aside.
 - A channel page does not name the broadcast, which tabless watching needs. A
   channel known to be live only from its page (`broadcastUnknown`) is left out
-  while any campaign has a channel that can start, in the ranked prefix the first
-  tick may start from as well.
+  while any campaign that was looked up has a channel that can start. A refresh
+  does not end at its choice before one has.
 
 `LastStreams` holds these answers. Every answer about a channel is written to it,
 offline and missing channels included, through
@@ -439,6 +504,22 @@ says offline drops it. A sign-in or integrity rejection, any other 4xx and an
 error Twitch answered with still fail the heartbeat (`leftUnanswered`). The
 heartbeat itself still has to succeed, and a channel that stopped earning is left
 by the no-progress limit.
+
+A platform lists its campaigns in a few requests, but each one's channels then
+take one or more, and a tick stores the list only with its decision. Where the
+stored list is empty (the platform was just switched on, or signed in again) that
+left the popup empty for all of it. So `collectDiscoverySnapshot` hands the list
+over as soon as it is read, without waiting for the followed channels,
+`listedCampaigns` keeps it in memory, and
+`withListedCampaigns` lays it over the state a snapshot reply carries: only while
+the stored list is empty, the platform is on, its sign-in is healthy and the
+account is the one the list was read for, and without the campaigns the user
+removed. Nothing is written. Only the actions the popup offers on a listed
+campaign read it too: a reward-lane pick, and a removal from Completed, which
+stores its record but not the list. So notifications, activity, history, the
+toolbar and the next tick see only what a tick stored. A platform just switched on still says `starting`, so
+the popup claims nothing about channels yet. A failed refresh keeps the list on
+screen until the next one.
 
 Missing Kick inventory or progress, malformed directories, missing required
 channel evidence and cancellation leave the last coherent snapshot in place.
@@ -540,7 +621,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `channelPointsBalances.ts` | its own in-flight runs, the platforms without balances, the count that tells which balance is newest and the hold after a run that could not be stored (#1455), `lifecycleSlice` (read) | `reporting`, `stateCommit`, `tickAdmission` | 4 |
 | `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels, the channels the user is playing (#1272) and the second channel's failures (#1458), `lifecycleSlice` (read) | `channelPoints`, `reporting`, `stateCommit` | 6 |
 | `rewardCodes.ts` | its own request queue per platform and the codes being shown (#1454), `lifecycleSlice` (read) | `lifecycle`, `reporting`, `stateCommit` | 5 |
-| `claimService.ts` | its own handoffs, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
+| `claimService.ts` | its own handoffs, the reads of a reward about to be full, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
 | `settingsTransitions.ts` | the transaction, `policySlice` (each platform's switch transition and settings-commit participants; Twitch's settings-transition generation is in `twitchIntegrity.ts`), `lifecycleSlice` (read) | `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `kickRuntime`, `lifecycle`, `stateCommit`, `tickAdmission` | 8 |
 | `lifecycle.ts` | `lifecycleSlice` | `authHealth`, `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `heartbeat`, `kickRuntime`, `reporting`, `settingsTransitions`, `stateCommit`, `tickAdmission`, `twitchIntegrity` | 9 |
@@ -570,8 +651,8 @@ each account's `state.json` in its folder on the CLI).
 
 The CLI's JSON backend syncs each file it saves through `writeJsonAtomically` (`state.json`, the
 other account documents, the sidecars and `web-login.json`) before renaming it into place, so a
-power cut cannot leave the name with an empty file. Most of these saves do not sync the folder, so
-the latest one can still be lost and the previous version remain: for `web-login.json`, the previous
+power cut cannot leave the name with an empty file. Most of these saves do not sync the folder (a
+new `state.json` or `diagnostics.json` does), so the latest one can still be lost and the previous version remain: for `web-login.json`, the previous
 password or choice, or none after a first setup. Within one process, saves of a `state.json` and the
 recovery below take turns across all handles. Separate processes are not coordinated. If an
 account's file is still not JSON, a writable store renames it to
@@ -582,17 +663,18 @@ from the default state. Other read errors are still errors. A read-only store (r
 | State group | Where it lives | Written by | Invalidated by | Commit boundary | Restart | Hosts |
 | --- | --- | --- | --- | --- | --- | --- |
 | Scheduler state (`sessions`, `authHealth`, `campaigns`, `criticalHealth`, `accountProgress`, backoffs, `campaignHolds`, `lastTickAt`) | Persisted | Ticks, heartbeats, auth, claims, the account-progress job, message handlers | Newer commits for the same platform | The transaction's `commit` / `commitPlatformSnapshot`, merged per platform by `mergePlatformState` (derived from `SCHEDULER_STATE_MERGE`) | Reloaded. `reconcileStartup` runs `staleStartupCleanup` on both hosts | Both |
-| Discovery lanes (`discoveryLanes`, `discoveryEvents`) | In memory, one `DiscoverySnapshotLane` per platform | `refreshDiscovery` | Settings saves that are not ranking-only, auth invalidation, `refreshDiscovery` itself, reset and shutdown | None: a snapshot is published by revision, not stored | Rediscovered on the first tick | Both |
-| Selection (`selectionCache`, `selectionRuns`, `pendingSelections`, `selectionGeneration`) | In memory | `prepareSelection` (before the lock), `reselectUnderLock` (inside it, never through `selectionRuns`) | `invalidateSelection`: every settings save (including ranking-only), auth invalidation, heartbeat results, playback telemetry, reset, shutdown | Consumed inside `runTick`'s platform lock | Recomputed | Both |
+| Discovery lanes (`discoveryLanes`, `discoveryEvents`) | In memory, one `DiscoverySnapshotLane` per platform | `refreshDiscovery` | Settings saves with the `discovery` effect, auth invalidation, `refreshDiscovery` itself, reset and shutdown | None: a snapshot is published by revision, not stored | Rediscovered on the first tick | Both |
+| Selection (`selectionCache`, `selectionRuns`, `pendingSelections`, `selectionGeneration`, `selectionSettingsRevision`) | In memory | `prepareSelection` (before the lock), `reselectUnderLock` (inside it, never through `selectionRuns`) | `invalidateSelection`: every settings save (including ranking-only), auth invalidation, heartbeat results, playback telemetry, reset, shutdown. A running tick's choice is dropped at publication only by a new discovery or a settings save for its platform (`selectionSettingsRevision`) | Consumed inside `runTick`'s platform lock | Recomputed | Both |
+| The campaigns a refresh has listed (`listedCampaigns`) | In memory, one list per platform | The refresh, before it looks any channel up | A tick that stores the list, the platform going off, auth invalidation, reset and shutdown. Any other settings save keeps it | None: only `withListedCampaigns` reads it, for a snapshot reply, a reward-lane pick and a removal from Completed | Empty, like the stored list | Both |
 | Tick admission (`tickAdmission`, `activeTicks`, `tickBatches`, `backgroundWork`) | In memory | `tick`, `tickInBackground`, `tickAndHandOff` | Disable, reset, shutdown | None | Empty | Both. Extension alarms and CLI intervals request ticks per platform |
 | Heartbeat lanes, watchers and publication leases (`heartbeatLanes`, `tablessWatchers`, private to `heartbeat.ts` since #586) | In memory, with the heartbeat cadence persisted in the session | `requestPlatformHeartbeat`, `reserveTablessWatchers` (inside the tick lock) and its `publish` (after the commit), restart recovery, `commitHeartbeatResult` | Session changes, `clearHeartbeatOwnership`, shutdown | `withHeartbeatLane`, which never spans watcher I/O (#586), then a transaction commit **without** the platform lock | `reconcileStartup` releases ownership on both hosts | Both |
 | Discovery-signal controllers (`discoverySignalSlots`, one `ObserverSlot` per platform, gated by `lifecycleSlice.observersOpen`; a failed start is stopped and cleared, and the next tick starts a fresh observer) | In memory | The discovery-signal service's `onTickConcluded` hook (after a tick commits, against the committed state; a stop since the commit bumps the slot's epoch, so the observer backs off) | Auth transitions, tab removal, settings, reset, shutdown | None | Recreated by the next tick | Both, when the adapter provides a factory |
 | Auth health (`authHealth`; the service's refresh generations) | Health persisted, generations in memory | `probeAuthHealth`, `refreshAuthHealth`, `persistAuthHealth`, `invalidateAuthHealth` | A newer refresh generation | `persistAuthHealth` under the platform lock, then a transaction commit; dependents react from their commit hooks (#595) | Health reloaded, then re-probed | Both. Credentials come from cookies (extension) or the credential store (CLI) |
 | Problem alerts (`problemAlerts`: per platform, the last signed-in account, a refusal being timed, and which sign-out and critical failure the user was told about, and the channels that could not deliver it) | Persisted | `problemAlerts.ts`, from its commit hook | An accepted check, a dismissed flag, the platform being switched off | A commit under no platform, like farming sessions | Reloaded, so an alert is not repeated | Both |
 | Manual watch (`manualWatch`, `manualWatchTabs`, `manualClosePause`, playback telemetry) | Persisted | `recordPlaybackTelemetry`, `handleTabUpdated`, `handleTabRemoved`, `resumeAfterManualClose` | Tab events, resume, TTL | Platform lock; dependents react from their commit hooks (#596) | Reloaded | Extension only; the CLI has no tabs |
-| Settings (the Twitch integrity service's `settingsTransitionGeneration`) | Settings persisted, transition generation in memory | `commitSettings` (every popup write, `updateIdleWatchlist`), `normalizeStartupSettings` | Each settings commit. Its per-platform effect decides: `selection` (ranking-only, `isRankingOnlyPatch`) keeps discovery, `discovery` invalidates both | The transaction's settings lock | Reloaded and migrated (schema v7) | Both. A CLI engine has its account's view of an injectable `AccountsSettingsStore`; the default store (`run`) drops saves and applies no patch. `serve` uses the config-file store (`packages/cli/src/settingsStore.ts`, #1000), which applies and saves them |
+| Settings (the Twitch integrity service's `settingsTransitionGeneration`) | Settings persisted, transition generation in memory | `commitSettings` (every popup write, `updateIdleWatchlist`), `normalizeStartupSettings` | Each settings commit. Its per-platform effect decides: `selection` (ranking-only, or only leaves campaigns out; `isRankingOnlyPatch`) keeps discovery, `discovery` invalidates both | The transaction's settings lock | Reloaded and migrated (schema v7) | Both. A CLI engine has its account's view of an injectable `AccountsSettingsStore`; the default store (`run`) drops saves and applies no patch. `serve` uses the config-file store (`packages/cli/src/settingsStore.ts`, #1000), which applies and saves them |
 | Page contexts and Kick recovery evidence | The controller's tab registry (`createTabRegistry`, one per controller; the extension host passes the one its tab mechanics write to), mirrored in persisted `managedPageContextTabs`. Recovery evidence in the extension host (`kickPageContextRecovery`) | The Kick runtime's `releasePageContexts` effect handler (#588), `registerManagedPageContextTabs`, host fetch fallbacks | Release, reset, restart without auto-start, removal of the context's tab (forgotten whoever closed it, without pausing; #588) | Mirrored into `SchedulerState` by the controller and its state transaction. The tab owner records physical opens before inspection. | Hydrated from storage before the first probe or acquisition in a worker | Extension only |
-| Claim operations (the claim service's drop-claim operations, waiting reward ids and handoffs, the Kick runtime's challenge claim operations, the channel-points service's claim operations, push-claim queue and push observer) and claim guards (the claim service's `RewardClaimGuard`s, the Kick runtime's `KickChallengeClaimGate`, the channel-points `ChannelPointsClaimGate`) | In memory. Claimed rewards are persisted through `campaigns` | Ticks, claim jobs, `claimRewardNow`, `runClaimHandoff`, the push | Disable, auth loss, reset, shutdown, `abortClaimHandoffs` at startup | None for the request: the tick (#599), the drop-claim job and manual claims (#597), the channel-points job and push (#590) and the Kick challenge job (#588) claim with no lock, then commit their result onto the latest state under the platform lock. The guards keep one request per reward, one Kick challenge claim and one channel-points claim in flight across every path | In-flight work is lost; provider inventory is re-read | Both, but manual-watch claim jobs never fire on the CLI |
+| Claim operations (the claim service's drop-claim operations, waiting reward ids, handoffs and reads of a reward about to be full, the Kick runtime's challenge claim operations, the channel-points service's claim operations, push-claim queue and push observer) and claim guards (the claim service's `RewardClaimGuard`s, the Kick runtime's `KickChallengeClaimGate`, the channel-points `ChannelPointsClaimGate`) | In memory. Claimed rewards are persisted through `campaigns` | Ticks, claim jobs, `claimRewardNow`, `runClaimHandoff`, the push | Disable, auth loss, reset, shutdown, `abortClaimHandoffs` at startup | None for the request: the tick (#599), the drop-claim job and manual claims (#597), the channel-points job and push (#590) and the Kick challenge job (#588) claim with no lock, then commit their result onto the latest state under the platform lock. The guards keep one request per reward, one Kick challenge claim and one channel-points claim in flight across every path | In-flight work is lost; provider inventory is re-read | Both, but manual-watch claim jobs never fire on the CLI |
 | Raid joins (`raidJoins`; the channel-points service's join in flight and last raid id) | Record persisted, the rest in memory | The channel-points service, before it sends a join (#1457) | The record keeps the last ten ids. The join in flight is aborted when the raid ends, the watch moves on or the push stops | A transaction commit without the platform lock; the request follows with no lock held | Reloaded, so a raid is not joined twice | Both |
 | Twitch integrity (the token, the persisted token, the lifecycle generation) | The integrity service's own state (#589). The token has one in-memory copy, in the tab registry, with the capture waiters and in-flight acquisition; the service is its only writer; the token is also persisted through `saveTwitchIntegrity` | Header capture, refresh, and Twitch's enabled flag from any settings save (#589): a save that disables Twitch cancels a mint in flight and holds off integrity work until it ends, and a serialized reconcile after it follows the stored flag, so a failed save needs no rollback | A newer lifecycle generation, and for persistence a host reset | The service's own lanes, no controller lock (#589): token bookkeeping, then the refresh alarm. A schedule re-checks it owns the lifecycle inside the alarm lane, where a disable's clear also runs | Token reloaded from storage | Extension only |
 | Compatibility reporting (`reportedCompatibility`, route reports) and `campaignEvaluationFingerprints` | In memory | Adapter construction, ticks | Never, within a process | None | Reported again | Both |
@@ -845,7 +927,7 @@ and never take the commit lock or call `saveState` themselves.
   saved `patch`, each platform's effect and a `startup` flag. Each service reacts to the save from its
   own hook, after the save:
   - claims abort the claim-only work the settings made ineligible, and a patch that switches a
-    platform off ends its post-claim handoff;
+    platform off ends its post-claim handoff and its reads of a reward about to be full;
   - the Kick runtime and channel points abort their ineligible challenge and channel-points claims;
   - discovery signals follow a patch that switches a platform off or on: blocked and stopped, or
     unblocked.
@@ -1043,6 +1125,31 @@ the request reached the provider.
     from `drops/claim` is rethrown from the background transport without a page-tab retry, and
     `claimReward` classifies it as `link_required` only when `campaign.accountLinked === false`;
     otherwise it is a claim failure. Record the observed response here once seen.
+
+### Claiming a reward as it fills up
+
+A poll right after a reward's last minute is luck, and the next reward only starts after the claim. So
+the claim service, from a tick hook, works out when the watched reward can be full at the earliest: a
+minute before its remaining minutes are over, since platforms report whole minutes. If that is before
+the next poll it arms a one-shot job (`lurkloot.reward-due.<platform>`), or starts at once when it is
+now. `runRewardDue` then reads the reward's minutes through `PlatformAdapter.readWatchedMinutes`, one
+small request that never opens a tab, and asks for one ordinary tick (`reward_due`) once it is full.
+
+- **The tick claims, not the reads.** A refused claim is retried by the polls, as always.
+- **Limits.** The post-claim handoff's switch, interval and time limit apply, and both loops share
+  `checkUntil`. The time limit starts a minute after the first moment the reward can be full, counted
+  from the tick that stored its minutes (`rewardReadsEnd`): a job that runs late gets no more time, and
+  a read still open at the limit is aborted. A reward gets its reads once per process. One whose minutes credit nothing has a campaign hold (#1448), which is
+  stored, so it gets no more from a worker that keeps restarting either.
+- **Failures.** A failed read, or one that does not name the reward, ends the reads until the next
+  reward. A platform in backoff is not `watching`, so nothing is read. No read is sent while the
+  platform has a tick running or waiting.
+- **Stops.** Each read starts from the stored settings and state, so a pause, a manual watch, a claim,
+  a switch of reward or a changed setting ends the loop. `abortClaimHandoffs` ends it at once.
+- **The tick is no stall reading.** It comes seconds after another reading, so the selection judges the
+  session without the last minutes (`judgedSession` in `discovery.ts`, also in the selection's cache
+  key): finding them unchanged never counts toward leaving the channel. Finding them higher does end a
+  stall, as in any tick.
 
 ### Tabless heartbeat coordinator (#586)
 
@@ -1342,16 +1449,6 @@ The loop has three parts:
   During the first tick, snapshots show an enabled account as starting when the previous session
   still carries a restart or disabled pause. The stored pause prevents heartbeats on the old channel.
   Manual and scheduled pauses keep their own status.
-  On the first continuous CLI tick with Drops first and no current channel, discovery checks
-  campaigns in farming priority order. A saved search backoff only applies while a healthy watch
-  exists, so restart rechecks the higher-ranked campaigns. An adapter that checks channels per
-  campaign can offer the tick a private view of the full inventory with just the channels checked
-  so far (revision zero). Before each offer, discovery checks that those campaigns still lead
-  the ranking. The scheduler must find a watch before the tick uses this view. If the tick
-  commits a watch, the scan finishes without repeating the startup effects. Otherwise a fresh
-  tick selects from the finished scan and latest state without another directory read. Only the finished
-  scan enters the discovery lane cache. A later directory failure cannot undo the published
-  watch. Adapters that check all campaigns together wait for their batch, as before.
   Its controller also ticks the platform the account is not on, switched off in its settings, so
   the engine drops every event about that platform. For the same reason core takes an engine's own
   platform being off for all of farming being off; `disabledReason.ts` turns that `automation_disabled`
@@ -1981,6 +2078,18 @@ stops on an Android timeout and reports a refused start to the activity for
 manual retry. JVM tests cover status selection and exercise the native HTTP
 client against the packaged CLI.
 
+The same status decides when the phone may sleep. A foreground service keeps
+its process, but not the CPU: with the screen off Android suspends it, and Node
+timers count only the time awake. `WakePolicy` maps each status to
+a partial wake lock that always has a time limit: renewed while an account
+watches, released at once when everything is off or signed out, and left to
+expire otherwise. While an account is on, an inexact alarm allowed in Doze opens
+a 90-second window for the engine's own jobs, so new work is found without
+holding the lock. `EngineService` owns the lock and the alarm and only applies
+what the policy answers. The alarm's receiver is registered by the running
+service, so an alarm never starts the engine. `WakePolicyTest` drives hours of
+statuses, a hang and flapping sign-ins through it on a simulated clock.
+
 The app UI uses phone navigation at widths up to 600px or heights up to 500px.
 `PHONE_LAYOUT_QUERY` and the drawer styles share that breakpoint, checked by
 `packages/app-ui/tests/phoneLayout.test.ts`. Queue, Games, Watchlist and Settings
@@ -2183,7 +2292,11 @@ tested too (#598).
 | Invariant | Where it is tested |
 | --- | --- |
 | One active tick and one shared follow-up per platform; Twitch and Kick progress independently | `controllerContract.test.ts` (both hosts); `backgroundController/tickAdmission.test.ts` ("coalesces same-platform ticks…", "admits one Twitch tick and one follow-up…"); `backgroundController/stateCommit.test.ts` (the "lets Kick … while Twitch …" cases) |
-| `ranking_changed` re-selects without rediscovery and loses to any trigger that needs fresh discovery | `controllerContract.test.ts`; `backgroundController/settingsTransitions.test.ts` ("reordering what is farmed") |
+| `ranking_changed` re-selects without rediscovery, unless it asks for a campaign that the last refresh left out, and loses to any trigger that needs fresh discovery | `controllerContract.test.ts`; `backgroundController/settingsTransitions.test.ts` ("reordering what is farmed") |
+| A refresh looks up no more campaigns than its choice needs, the choice is the one a full refresh gives, and a campaign left out never counts as one without a channel | `discoveryChoice.test.ts` (random accounts); `backgroundController/discoveryChoice.test.ts`; `twitchCampaignChannels.test.ts` ("asks for no more campaigns than its choice takes") |
+| Excluding or unpicking campaigns re-selects from the held discovery, without a request; anything that can bring a campaign back rediscovers | `backgroundController/campaignExclusion.test.ts`; `stateTransaction.test.ts` |
+| `ranking_changed` rediscovers when the held discovery is older than the poll interval plus `HELD_DISCOVERY_GRACE_MS` | `backgroundController/campaignExclusion.test.ts` |
+| A choice made from the settings before a save is never published after it, so a campaign excluded while its tab opens is not recorded, and the save's own tick chooses again | `backgroundController/campaignExclusion.test.ts` ("never records the campaign when it is excluded while its tab opens") |
 | Cancelled work publishes no state or activity | `controllerContract.test.ts` (shutdown); `backgroundController/lifecycle.test.ts` ("aborts in-flight scheduler work…"); `backgroundController/reporting.test.ts` ("route evidence independent of state publication") |
 | Stale discovery, selection and heartbeat work cannot overwrite newer state | `backgroundController/heartbeat.test.ts` ("rejects a stale heartbeat…", "persists discovery after a due heartbeat invalidates a blocked snapshot selection", "does not let a stale … removal …") |
 | Without browser tabs, a heartbeat that lands during the discovery refresh decides nothing that one landing before it would not; with them, failing heartbeats still reach the tab fallback | `backgroundController/stalledWatch.test.ts` |
@@ -2207,10 +2320,12 @@ tested too (#598).
 | The Diagnostics list, with a search word or without, reads the history once (a search once per pause in typing), then only the newest rows, stops within a slice, goes on after a lost answer, never says “no match” or “no diagnostics” early, and lists what a scan of everything lists | `diagnosticReader.test.ts`, `popupActivitySearchRequests.test.tsx`; `activityStorage.test.ts` (`scanLimit`) |
 | Activity recovered after a storage outage keeps full session totals, and an invalid snapshot is replaced | `packages/cli/tests/activityStore.test.ts` |
 | The CLI's `state.json` save is atomic | `packages/cli/tests/storage.test.ts` |
+| The CLI's state and diagnostics survive a kill at any step of a save, the last of several saves at once wins, an older version finds what cannot be fetched again in the snapshot, and changes for another snapshot are ignored and never come back | `packages/cli/tests/snapshotDocument.test.ts`, `packages/cli/tests/jsonChange.test.ts` |
 | The CLI's `state.json` is synced before the rename, a damaged one is kept aside without stopping the account, and recovery never moves aside a save made by another handle in the process | `packages/cli/tests/stateDurability.test.ts` |
 | The CLI's activity history is bounded, survives a restart, clears, keeps no diagnostics, and is answered over `serve` | `packages/cli/tests/activityStore.test.ts`, `packages/cli/tests/serveActivity.test.ts`, `packages/cli/tests/serve.test.ts` ("control plane message allow-list") |
 | An open Diagnostics list stays bounded over thousands of polls, never drops a row the user loaded, sees or has selected, marks the gap it leaves, and reads dropped rows back without a gap or a duplicate | `diagnosticList.test.ts`; `popupActivityPollSharing.test.tsx` |
-| The popup reads the stored settings and state verbatim | `controllerContract.test.ts` ("runtime snapshot") |
+| The popup reads the stored settings and state verbatim, once a list of campaigns is stored | `controllerContract.test.ts` ("runtime snapshot") |
+| The first list of campaigns is shown before any channel lookup answers, and nothing is stored, reported or notified from it; it goes with the account, the platform switch and the worker | `backgroundController/listedCampaigns.test.ts` |
 | Campaign ranking and #571's selection rules (mid-reward takeover, favourites, discarded refresh hold, just-armed watch) | `ranking.test.ts`, `rankingSettings.test.ts`, `scheduler.test.ts`, `watchSourceScheduler.test.ts` |
 | `updateIdleWatchlist` keeps a concurrent popup change | `backgroundController/settingsTransitions.test.ts` ("Watchlist changes from the page") |
 | Supplemental lane: tabless only, released on completion or manual pause | `supplementalWatch.test.ts`, `twitchExtensionHost.test.ts` |
@@ -2983,9 +3098,16 @@ which set their headers directly:
 
 - Campaign discovery calls `Inventory` and `ViewerDropsDashboard`, then fetches campaign details for active/upcoming connected campaigns.
 - Progress refresh re-reads `Inventory`; while watching, it also queries `DropCurrentSessionContext` to update the current reward's watched minutes.
+- The claim history in `Inventory` (`gameEventDrops`, `earnedDropRewards`) lists every drop the account ever got, and only a claim changes it. With inventory v2, a refresh that only a timer asked for (`AdapterOperationOptions.routine`, set for the `alarm` trigger alone) sends `progressQuery`, the part of the inline query for the campaigns in progress, and `TwitchClaimHistory` (`inventory/claimHistory.ts`, on `TwitchDiscoveryState`) joins the answer with the last full one. `twitchClaimHistory.test.ts` enforces the rules, among them that over random account lives the campaigns equal those of full reads.
+  - Only each `self` part comes from the short answer. The stored query selects other fields than the inline text (no end dates, sized box art), so a campaign keeps the shape the full answer gave it.
+  - A short answer counts only if it is the same account and lists the same campaigns, drops and claims as the last full answer, with no fewer minutes and nothing else about a campaign changed. Otherwise the same refresh reads everything. The first short answer after a full one has no earlier short one to compare with, so there only the terms of each drop (minutes, subscriptions, prerequisites, benefits) are compared, where both answers name them.
+  - Every read is full for 5 minutes after a claim (our own counts from when it is sent), after a campaign left the list or was changed, and at the start: a claim can be late in the history. It is also full after 30 minutes, after more than 3 minutes without an answer, while the farmed campaign is not in progress (it may be finished), while a drop waits for one whose claim only the history shows, and with fewer than 50 entries of history.
+  - What stays late is a reward granted without a trace in the campaigns in progress, such as a subscription reward Twitch lists without a `self`: it shows as claimed after up to 30 minutes, or on a manual check. It is never farmed for longer than one refresh.
+  - A short read that is lost or rejected fails the refresh as a full one does, with no second request. A refused, broken or contradicted one is followed by a full read. The second failure in a row pauses short reads for 30 minutes, doubling up to a day, with one diagnostic.
+  - Inventory v1 always reads in full: without earned rewards, benefit ownership decides about campaigns in progress too.
 - Reward order: Twitch sends a campaign's `timeBasedDrops` in no fixed order, but the popup's reward list, its "Next reward" and the scheduler's watch target (`activeReward`) all read `campaign.rewards` in order. The Twitch parser uses `orderRewardsByRequirement` in `shared/src/rewards.ts` on parse and after merging progress into cached details. Applying or removing a subscription mark runs the same ordering when it changes a reward’s watch requirement. The order is watch tiers by the minute of watching at which each can be claimed (its own minutes after its preconditions'), then subscription and action tiers by `requiredSubs`. Ties keep Twitch's order. Circular prerequisites sort after reachable watch tiers and keep their order across refreshes. `parsers.test.ts` ("Twitch reward order") enforces it.
 - Candidate discovery prefers campaign allowed-channel data. If none exists, it queries `GameDirectory` with the DropsEnabled tag and sorts by viewer count. An allow list Twitch reports with `allow.isEnabled: false` counts as none.
-- Twitch opts into groups of three independent candidate listings per discovery lane. While the startup tick is looking for an early watch, it requests one listing at a time. Once the tick accepts a partial scan, discovery can group the remaining listings even if the watch expires before commit. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. Most of those listings come from `prepareCampaignChannels` ("Discovery work"), which reads two batches at a time, first the directories and then the streams. A failed group stops the scan, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
+- Twitch opts into groups of three independent candidate listings per discovery lane. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. Most of those listings come from `prepareCampaignChannels` ("Discovery work"), which reads two batches at a time, first the directories and then the streams. A failed listing stops the scan and fails the refresh, unless a campaign ranked above it already was the choice, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
 - Twitch keeps up to 8,192 successful stream observations per discovery state for allow-listed channels (30 seconds live, up to 150 seconds offline). A login Twitch answers with a null user (deleted or renamed) is kept until the next refresh starts, so campaigns that share it ask once, on a slow connection too, and the next refresh notices if it is back. The first offline observation expires after 30, 90 or 150 seconds by channel ID. Further offline readings last 150 seconds so the three groups stay apart on a one-minute cadence. Each campaign recomputes category and eligibility. Playback notices invalidate that channel and fence outstanding writes. Identity changes replace the cache. Explicit checks and active broadcast observations bypass it.
 - Followed channels come from an inline `FollowedLiveChannels` query (`currentUser.followedLiveUsers`), cached for 5 minutes in `TwitchDiscoveryState` (injected, so the cache survives the extension reconstructing `TwitchAdapter` every tick). A tick never blocks on this: a cached value, even a stale one, is returned immediately and refreshed in the background; only the very first lookup ever (nothing cached yet) awaits the request. A signed-out session or a failed lookup answers with an empty list, and selection falls back to viewer count.
 - Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If a single `StreamInfo` check fails, validation falls back to parsing channel page HTML; a refused batch does not (see [Discovery work](#discovery-work)).
@@ -4652,10 +4774,11 @@ new events, and adds both to the stored history once a read succeeds (`mergeSess
 retention never lowers a session total. A snapshot that is oversized or not valid history counts as
 empty, so the next write replaces it. Diagnostics combine the live ring with the previous records.
 Neither history overwrites unread data on shutdown. With JSON, each account's histories are
-`activity.json` and `diagnostics.json` in its folder. `stateSidecarPath` in
+`activity.json` and `diagnostics.json` in its folder, the latter with the rows since in
+`diagnostics.changes.json` ([Snapshots and changes in the CLI](#snapshots-and-changes-in-the-cli)). `stateSidecarPath` in
 `packages/cli/src/storage.ts`, which appends `.activity.json` or `.diagnostics.json` to the full
 state filename, names the previous version's files, which `seedAccount` and an export of an account
-not yet copied still read. Both use `readJsonSidecar` with a 4 MiB limit and the same atomic JSON
+not yet copied still read. Both use `readSidecar` with a 4 MiB limit and the same atomic JSON
 writer. An unsupported activity file version leaves the disk snapshot intact and keeps new history
 in memory.
 The same store answers the three activity messages in `serve`. Clear joins the initial

@@ -72,6 +72,8 @@ export type TickTrigger =
   | "channel_switch"
   // A daily watch pause window started or ended (#1162).
   | "watch_pause"
+  // The platform says the watched reward has all its minutes.
+  | "reward_due"
   | "claim_handoff"
   | "discovery_signal"
   // Another writer committed while the tick ran its effects, so the tick's
@@ -225,8 +227,11 @@ export interface SettingsCommitOptions {
 }
 
 export interface TickAdapterHandle<S extends EngineSettings> {
-  onRankedPrefix?(snapshot: DiscoverySnapshot, signal: AbortSignal): Promise<boolean>;
+  // The refresh looks up every campaign, also those its choice does not need.
+  everyCampaign?: boolean;
   readonly platform: Platform;
+  // Whether a timer started the tick (AdapterOperationOptions.routine).
+  readonly routine: boolean;
   adapter(settings: S, emit: EventEmitter, reportCompatibility?: boolean): PlatformAdapter;
   // The adapter this tick already built for `settings`, without building one.
   built(settings: S): PlatformAdapter | undefined;
@@ -301,6 +306,7 @@ export interface ControllerCalls<S extends EngineSettings> {
   ): Record<Platform, PlatformAdapter>;
   createTickAdapterHandle(
     platform: Platform,
+    trigger: TickTrigger,
     tickContext: TickDiagnosticContext,
   ): TickAdapterHandle<S>;
   withEventCollector<T>(
@@ -375,11 +381,17 @@ export interface ControllerCalls<S extends EngineSettings> {
 
   // Owner methods for state other modules used to write directly (#591).
   // discovery.ts
-  invalidateDiscoveryLane(platform: Platform): void;
+  // `keepListed` for a change that leaves the listed campaigns as they are.
+  invalidateDiscoveryLane(platform: Platform, options?: { keepListed?: boolean }): void;
+  // `state` with the campaigns a refresh has listed but no tick has stored yet.
+  withListedCampaigns(settings: S, state: SchedulerState): SchedulerState;
+  forgetListedCampaigns(platform: Platform): void;
   stopDiscoveryLane(platform: Platform): void;
   recordDiscoveryEvent(platform: Platform, event: EngineEvent): void;
   drainDiscoveryEvents(platform: Platform): EngineEvent[];
   selectionGeneration(platform: Platform): number;
+  selectionSettingsRevision(platform: Platform): number;
+  noteSelectionSettingsSaved(platform: Platform): void;
   // tickAdmission.ts
   trackBackgroundWork(run: Promise<unknown>): void;
   suspendTickAdmission(): void;
@@ -598,6 +610,7 @@ export interface ControllerCalls<S extends EngineSettings> {
   releaseRewardClaims(platform: Platform, rewardIds: Iterable<string>): void;
   abortClaimOnlyOperations(reason: string): void;
   abortClaimHandoffs(platform?: Platform): void;
+  runRewardDue(platform: Platform): Promise<void>;
   runClaimHandoff(
     platform: Platform,
     justClaimedRewardIds?: readonly string[],
@@ -724,7 +737,7 @@ export interface ControllerCalls<S extends EngineSettings> {
   // tickRun.ts
   tickPlatform(
     platform: Platform,
-    trigger: TickTrigger,
+    request: Pick<TickRequest, "trigger" | "reasons">,
     onPersisted?: (state: SchedulerState) => void,
   ): Promise<readonly [Platform, string[]]>;
 

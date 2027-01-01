@@ -68,7 +68,12 @@ describe("CLI state.json after a power cut", () => {
     const state = await storage.account("twitch").state.load();
     calls.length = 0;
     await storage.account("twitch").state.save(state);
+    // Then the folder, or the file with the next changes could outlast this one.
+    expect(calls).toEqual(["sync", "rename", "sync"]);
+    calls.length = 0;
+    await storage.account("twitch").state.save({ ...state, lastTickAt: "2026-01-01T00:00:00Z" });
     expect(calls).toEqual(["sync", "rename"]);
+    expect((await readdir(folder)).sort()).toEqual(["state.changes.json", "state.json"]);
   });
 
   it.each([

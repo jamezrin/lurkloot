@@ -144,7 +144,6 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
   // The settings the controller last read, for the log line below.
   let lastSettings: EngineSettings | undefined;
   const controller = createBackgroundController({
-    startingAccount: (platform) => firstTicks.has(platform),
     // No browser tabs or integrity capture.
     capabilities: CLI_CAPABILITIES,
     // Node's fetch, for the notification channels. Each channel's adapter

@@ -651,8 +651,8 @@ describe("a refresh while Twitch refuses stream batches", () => {
     expect((await live(["other-1"], session))[0]).toEqual(["own", ["own-1"], false]);
   });
 
-  // The first tick may start from the campaigns read so far.
-  it("does not offer such a channel to the first tick either", async () => {
+  // A refresh ends at its choice, which goes by the campaigns read so far.
+  it("does not choose such a channel before it has read on either", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const twitch = fakeTwitch();
     twitch.live.add("a-1").add("b-1");
@@ -671,13 +671,20 @@ describe("a refresh while Twitch refuses stream batches", () => {
         undefined,
         mergeSettings(undefined),
         undefined,
-        async (snapshot: DiscoverySnapshot) =>
+        (snapshot: DiscoverySnapshot) => {
           offered.push(
             snapshot.campaigns.map(({ candidates: found, unread }) => [
               found.filter((check) => check.live).map((check) => check.candidate.username),
               unread === true,
             ]),
-          ) > 0,
+          );
+          return selectWatchTargetFromSnapshot({
+            snapshot,
+            previous: session ?? { platform: "twitch", status: "idle", offlineChecks: 0 },
+            previousCampaigns: [],
+            settings: mergeSettings(undefined),
+          });
+        },
       );
       return offered;
     };

@@ -53,7 +53,7 @@ final class ControlPlane {
                 "Still pending: " + failed.size() + ". " + (resume
                     ? "Resume all uses the current selection and may resume other accounts."
                     : "Pause all also pauses newly enabled accounts.") + " Open Accounts for individual changes.",
-                lastAction, -1);
+                lastAction, -1, FarmingStatus.from(accounts).work);
         }
         return FarmingStatus.from(accounts);
     }

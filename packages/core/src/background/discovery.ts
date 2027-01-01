@@ -1,4 +1,4 @@
-import { campaignAccountId } from "@lurkloot/shared/campaignFilters";
+import { campaignAccountId, removalsOf } from "@lurkloot/shared/campaignFilters";
 import { campaignsSetAside } from "@lurkloot/shared/campaignHolds";
 import { DIAGNOSTIC_MESSAGE_LIMIT, redactDiagnosticText } from "@lurkloot/shared/diagnostics";
 import {
@@ -17,6 +17,8 @@ import {
   nextRetryAfter,
   reconcileRefreshedCampaigns,
   selectWatchTargetFromSnapshot,
+  watchlistBeforeDrops,
+  type SnapshotSelectionInput,
   type SnapshotSelectionResult,
 } from "../core/scheduler";
 import {
@@ -28,7 +30,7 @@ import {
 } from "../core/discoverySnapshot";
 import { currentCampaignHolds, triedChannels } from "../core/campaignHolds";
 import { authHealthFromError } from "../core/fetchError";
-import { rememberedClaims } from "../core/removedCampaigns";
+import { rememberedClaims, withoutRemovedCampaigns } from "../core/removedCampaigns";
 import { type ControllerSlices, type DiscoverySlice, lateBound } from "./context";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type {
@@ -92,10 +94,14 @@ export function createDiscovery<S extends EngineSettings>(
   | "reselectUnderLock"
   | "selectionAlreadyCommitted"
   | "invalidateDiscoveryLane"
+  | "withListedCampaigns"
+  | "forgetListedCampaigns"
   | "stopDiscoveryLane"
   | "recordDiscoveryEvent"
   | "drainDiscoveryEvents"
   | "selectionGeneration"
+  | "selectionSettingsRevision"
+  | "noteSelectionSettingsSaved"
   | "searchCategories"
   | "selectRewardLane"
 > {
@@ -116,11 +122,13 @@ export function createDiscovery<S extends EngineSettings>(
       twitch: createDiscoveryLane("twitch"),
       kick: createDiscoveryLane("kick"),
     },
+    listedCampaigns: {},
     discoveryBackoffBypasses: { twitch: 0, kick: 0 },
     selectionCache: {},
     selectionRuns: {},
     pendingSelections: {},
     selectionGeneration: { twitch: 0, kick: 0 },
+    selectionSettingsRevision: { twitch: 0, kick: 0 },
   };
 
   // Refreshes in a row the platform refused as signed out or blocked, and when to
@@ -199,8 +207,29 @@ export function createDiscovery<S extends EngineSettings>(
       : session;
   }
 
-  // The session a selection judges. A "stream_offline" tick can come seconds
-  // after a poll, so finding the same minutes must not count as a stalled
+  // What a selection goes by. A refresh asks with it when it may stop, and the
+  // tick with it what to watch, so the two can only differ where the state or the
+  // settings changed in between.
+  function selectionContext(
+    platform: Platform,
+    snapshot: DiscoverySnapshot,
+    settings: S,
+    state: SchedulerState,
+    bypassBackoff: boolean,
+  ): SnapshotSelectionInput {
+    return {
+      snapshot,
+      previous: requestedSession(platform, state),
+      previousCampaigns: rememberedClaims(state, platform, settings, snapshot.accountId),
+      settings,
+      previousBackoff: state.campaignSearchBackoffs?.[platform],
+      bypassBackoff,
+      campaignHolds: state.campaignHolds?.[platform],
+    };
+  }
+
+  // The session a selection judges. A "reward_due" or "stream_offline" tick can
+  // come seconds after a poll, so finding the same minutes must not count as a stalled
   // channel: it judges without the last ones. Minutes that rose count as always.
   // The selection's key says so too, or the next poll would reuse that judgement
   // instead of counting its own.
@@ -211,7 +240,8 @@ export function createDiscovery<S extends EngineSettings>(
     trigger: TickTrigger,
   ): WatchSession {
     const session = requestedSession(platform, state);
-    if (trigger !== "stream_offline" || session.lastWatchedMinutes === undefined) return session;
+    const offSchedule = trigger === "reward_due" || trigger === "stream_offline";
+    if (!offSchedule || session.lastWatchedMinutes === undefined) return session;
     const minutes = snapshot.campaigns
       .find(({ campaign }) => campaign.id === session.campaignId)
       ?.campaign.rewards.find(({ id }) => id === session.rewardId)?.watchedMinutes;
@@ -276,24 +306,38 @@ export function createDiscovery<S extends EngineSettings>(
                   )
                 )
                   return undefined;
-                return (
-                  discoverySlice.discoveryLanes[platform]
-                    .current()
-                    .snapshot?.campaigns.find(
-                      ({ campaign: previous }) => previous.id === campaign.id,
-                    )?.candidates ?? []
-                );
+                const last = discoverySlice.discoveryLanes[platform]
+                  .current()
+                  .snapshot?.campaigns.find(
+                    ({ campaign: previous }) => previous.id === campaign.id,
+                  );
+                return last?.skipped ? undefined : (last?.candidates ?? []);
               },
               settings,
-              (campaigns) =>
-                reconcileRefreshedCampaigns(
-                  campaigns,
+              (refreshed) => {
+                const campaigns = reconcileRefreshedCampaigns(
+                  refreshed,
                   rememberedClaims(state, platform, settings),
                   settings.platform[platform].subscribedRewardMarks ?? [],
-                ),
-              tickAdapter?.onRankedPrefix
-                ? (snapshot) => tickAdapter.onRankedPrefix!({ ...snapshot, accountId }, signal)
-                : undefined,
+                );
+                discoverySlice.listedCampaigns[platform] = { campaigns, accountId };
+                return campaigns;
+              },
+              // The Watchlist's channels are read after the campaigns, so where
+              // they go first there is no choice before the end.
+              tickAdapter?.everyCampaign || watchlistBeforeDrops(platform, settings)
+                ? undefined
+                : (read) =>
+                    selectWatchTargetFromSnapshot({
+                      ...selectionContext(
+                        platform,
+                        { ...read, accountId },
+                        settings,
+                        state,
+                        discoverySlice.discoveryBackoffBypasses[platform] > 0,
+                      ),
+                      signal,
+                    }),
               // Only the records the selection will go by: it cannot choose a
               // channel that was left out because of any other.
               (campaigns) =>
@@ -305,6 +349,7 @@ export function createDiscovery<S extends EngineSettings>(
                     now: Date.now(),
                   }).map((hold) => [hold.campaignId, triedChannels(hold)]),
                 ),
+              tickAdapter?.routine,
             );
             return { ...result, accountId };
           } finally {
@@ -335,7 +380,7 @@ export function createDiscovery<S extends EngineSettings>(
         ? "complete"
         : `incomplete (${attempt.failure ?? "unknown failure"})`;
     const workMetrics = metrics
-      ? `campaigns=${metrics.campaigns}, skipped before channel work=${metrics.skippedBeforeChannelWork ?? 0}, without a channel=${metrics.withoutChannel?.length ?? 0}, candidates=${metrics.candidates}, unique channel checks=${metrics.uniqueChannelChecks ?? 0}, cache hits=${metrics.cacheHits}, cache misses=${metrics.cacheMisses}, batch requests=${metrics.batchRequests}, single fallbacks=${metrics.singleFallbacks}`
+      ? `campaigns=${metrics.campaigns}, skipped before channel work=${metrics.skippedBeforeChannelWork ?? 0}, not looked up=${metrics.skipped ?? 0}, without a channel=${metrics.withoutChannel?.length ?? 0}, candidates=${metrics.candidates}, unique channel checks=${metrics.uniqueChannelChecks ?? 0}, cache hits=${metrics.cacheHits}, cache misses=${metrics.cacheMisses}, batch requests=${metrics.batchRequests}, single fallbacks=${metrics.singleFallbacks}`
       : "work metrics=unavailable";
     discoverySlice.discoveryEvents[platform].push({
       category: "diagnostic",
@@ -367,6 +412,7 @@ export function createDiscovery<S extends EngineSettings>(
         try {
           if (!settings.platform[platform].enabled) {
             discoverySlice.discoveryLanes[platform].invalidate();
+            forgetListedCampaigns(platform);
             invalidateSelection(platform);
             return;
           }
@@ -394,9 +440,10 @@ export function createDiscovery<S extends EngineSettings>(
     const campaignHolds = state.campaignHolds?.[platform];
     return JSON.stringify({
       discovery: {
-        campaigns: snapshot.campaigns.map(({ campaign, candidates, unread }) => ({
+        campaigns: snapshot.campaigns.map(({ campaign, candidates, unread, skipped }) => ({
           campaign,
           unread,
+          skipped,
           candidates: candidates.map(({ observedAt: _observedAt, ...candidate }) => candidate),
         })),
         idleCandidates: snapshot.idleCandidates.map(
@@ -456,13 +503,57 @@ export function createDiscovery<S extends EngineSettings>(
   }
 
   // A discovery result no longer stands (a settings change, a reset).
-  function invalidateDiscoveryLane(platform: Platform): void {
+  function invalidateDiscoveryLane(
+    platform: Platform,
+    { keepListed = false }: { keepListed?: boolean } = {},
+  ): void {
     delete rejections[platform];
+    if (!keepListed) forgetListedCampaigns(platform);
     discoverySlice.discoveryLanes[platform].invalidate();
   }
 
   function stopDiscoveryLane(platform: Platform): void {
+    forgetListedCampaigns(platform);
     discoverySlice.discoveryLanes[platform].stop();
+  }
+
+  // Turning a platform on, or signing in, starts from an empty list. The
+  // platform lists its campaigns in a few requests, but the tick stores them only
+  // with its decision, once every campaign's channels are looked up. Until then a
+  // snapshot shows the list from here, without what the user removed, and the
+  // popup's actions on those campaigns find them in it. Nothing else reads it, so
+  // no alert or decision comes from a list no tick has stored.
+  function withListedCampaigns(settings: S, state: SchedulerState): SchedulerState {
+    let shown = state;
+    for (const platform of PLATFORMS) {
+      const listed = discoverySlice.listedCampaigns[platform];
+      const health = state.authHealth[platform];
+      if (
+        !listed
+        || state.campaigns[platform].length > 0
+        || !settings.platform[platform].enabled
+        || health.status !== "healthy"
+        || campaignAccountId(health) !== listed.accountId
+      )
+        continue;
+      const campaigns = withoutRemovedCampaigns(
+        listed.campaigns,
+        removalsOf(state.removedCampaigns?.[platform], listed.accountId),
+      );
+      if (campaigns.length === 0) continue;
+      shown = {
+        ...shown,
+        campaigns: { ...shown.campaigns, [platform]: campaigns },
+        ...(listed.accountId
+          ? { campaignAccounts: { ...shown.campaignAccounts, [platform]: listed.accountId } }
+          : {}),
+      };
+    }
+    return shown;
+  }
+
+  function forgetListedCampaigns(platform: Platform): void {
+    delete discoverySlice.listedCampaigns[platform];
   }
 
   // Discovery and selection diagnostics wait here until the tick that consumes
@@ -480,6 +571,16 @@ export function createDiscovery<S extends EngineSettings>(
     return discoverySlice.selectionGeneration[platform];
   }
 
+  // The settings a tick decides from. It must not commit what it chose once a
+  // save has changed what may be chosen, such as by excluding that campaign.
+  function selectionSettingsRevision(platform: Platform): number {
+    return discoverySlice.selectionSettingsRevision[platform];
+  }
+
+  function noteSelectionSettingsSaved(platform: Platform): void {
+    discoverySlice.selectionSettingsRevision[platform] += 1;
+  }
+
   function invalidateSelection(platform: Platform): void {
     discoverySlice.selectionGeneration[platform] += 1;
     delete discoverySlice.selectionCache[platform];
@@ -493,19 +594,15 @@ export function createDiscovery<S extends EngineSettings>(
   ): Promise<CommittedSelection> {
     const startedAt = Date.now();
     const result = await select({
-      snapshot: input.snapshot,
-      previous: judgedSession(input.platform, input.snapshot, input.state, input.trigger),
-      previousCampaigns: rememberedClaims(
-        input.state,
+      ...selectionContext(
         input.platform,
+        input.snapshot,
         input.settings,
-        input.snapshot.accountId,
+        input.state,
+        selectionBypassesBackoff(input.trigger),
       ),
-      settings: input.settings,
+      previous: judgedSession(input.platform, input.snapshot, input.state, input.trigger),
       signal: input.signal,
-      previousBackoff: input.state.campaignSearchBackoffs?.[input.platform],
-      bypassBackoff: selectionBypassesBackoff(input.trigger),
-      campaignHolds: input.state.campaignHolds?.[input.platform],
     });
     discoverySlice.discoveryEvents[input.platform].push({
       category: "diagnostic",
@@ -641,6 +738,7 @@ export function createDiscovery<S extends EngineSettings>(
   ): SnapshotSelectionResult | undefined {
     if (prepared.snapshotRevision !== snapshot.revision) return undefined;
     if (prepared.generation !== discoverySlice.selectionGeneration[platform]) return undefined;
+    if (prepared.result.needs) return undefined;
     const session = state.sessions[platform];
     // The session keeps its counts here, so a new reading would go unchecked,
     // and a heartbeat that fails in every refresh would hold a dead channel
@@ -721,7 +819,7 @@ export function createDiscovery<S extends EngineSettings>(
   ): Promise<boolean> {
     return withEventCollector(async (emit, events) => {
       const [settings, state] = await readSettingsAndState();
-      const campaign = state.campaigns[message.platform].find(
+      const campaign = withListedCampaigns(settings, state).campaigns[message.platform].find(
         (item) => item.id === message.campaignId,
       );
       let adapter: PlatformAdapter | undefined;
@@ -769,9 +867,13 @@ export function createDiscovery<S extends EngineSettings>(
     reselectUnderLock,
     selectionAlreadyCommitted,
     invalidateDiscoveryLane,
+    withListedCampaigns,
+    forgetListedCampaigns,
     stopDiscoveryLane,
     recordDiscoveryEvent,
     drainDiscoveryEvents,
     selectionGeneration,
+    selectionSettingsRevision,
+    noteSelectionSettingsSaved,
   };
 }
