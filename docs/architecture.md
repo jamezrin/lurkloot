@@ -1085,6 +1085,8 @@ or sends a heartbeat.
   push). The coordinator then asks for one tick (`stream_offline`), once per watch and only while
   polls are more than a minute apart. That tick reads the channel itself and counts as one offline
   check, so `offlineRetryLimit` still decides, and a watcher that is wrong or flaps moves nothing.
+  It is no reading of a stall: a `stream_offline` tick can come seconds after a poll, so minutes that
+  stand still do not count in it (`judgedSession`).
 - **Fallback expiry (#884).** The scheduler owns the fallback's lifetime. It stamps
   `tablessFallbackAt` and counts `tablessFallbackAttempts` for the channel. Once the fallback is
   older than `TABLESS_FALLBACK_RETRY_BASE_MS` (10 minutes) doubled per earlier attempt, the next tick

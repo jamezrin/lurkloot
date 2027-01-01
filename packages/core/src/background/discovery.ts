@@ -199,6 +199,27 @@ export function createDiscovery<S extends EngineSettings>(
       : session;
   }
 
+  // The session a selection judges. A "stream_offline" tick can come seconds
+  // after a poll, so finding the same minutes must not count as a stalled
+  // channel: it judges without the last ones. Minutes that rose count as always.
+  // The selection's key says so too, or the next poll would reuse that judgement
+  // instead of counting its own.
+  function judgedSession(
+    platform: Platform,
+    snapshot: DiscoverySnapshot,
+    state: SchedulerState,
+    trigger: TickTrigger,
+  ): WatchSession {
+    const session = requestedSession(platform, state);
+    if (trigger !== "stream_offline" || session.lastWatchedMinutes === undefined) return session;
+    const minutes = snapshot.campaigns
+      .find(({ campaign }) => campaign.id === session.campaignId)
+      ?.campaign.rewards.find(({ id }) => id === session.rewardId)?.watchedMinutes;
+    return minutes !== undefined && minutes > session.lastWatchedMinutes
+      ? session
+      : { ...session, lastWatchedMinutes: undefined };
+  }
+
   function createDiscoveryLane(
     platform: Platform,
   ): DiscoverySnapshotLane<TickAdapterHandle<S> | undefined> {
@@ -366,8 +387,9 @@ export function createDiscovery<S extends EngineSettings>(
     snapshot: DiscoverySnapshot,
     settings: S,
     state: SchedulerState,
+    trigger: TickTrigger,
   ): string {
-    const session = requestedSession(platform, state);
+    const session = judgedSession(platform, snapshot, state, trigger);
     const accountId = campaignAccountId(state.authHealth[platform]);
     const campaignHolds = state.campaignHolds?.[platform];
     return JSON.stringify({
@@ -472,7 +494,7 @@ export function createDiscovery<S extends EngineSettings>(
     const startedAt = Date.now();
     const result = await select({
       snapshot: input.snapshot,
-      previous: requestedSession(input.platform, input.state),
+      previous: judgedSession(input.platform, input.snapshot, input.state, input.trigger),
       previousCampaigns: rememberedClaims(
         input.state,
         input.platform,

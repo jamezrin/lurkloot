@@ -675,6 +675,7 @@ export interface ControllerCalls<S extends EngineSettings> {
     snapshot: DiscoverySnapshot,
     settings: S,
     state: SchedulerState,
+    trigger: TickTrigger,
   ): string;
   selectionIsForced(trigger: TickTrigger): boolean;
   selectionBypassesBackoff(trigger: TickTrigger): boolean;

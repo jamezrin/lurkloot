@@ -6,6 +6,7 @@ import {
   allDiagnostics,
   campaign,
   channel,
+  deferred,
   fakeTablessWatcher,
   farming,
   harness,
@@ -135,6 +136,31 @@ describe("a stream the watcher finds over", () => {
     expect(extraTicks()).toBe(1);
   });
 
+  // Minutes that stand still are a stall only from poll to poll. The check can
+  // come seconds after one, so it must not be the reading that ends the watch.
+  it("counts no stalled progress in the check, and the next poll still does", async () => {
+    const { env, world, session } = await watching(15);
+    const poll = async () => {
+      vi.setSystemTime(Date.now() + 15 * MINUTE);
+      await env.controller.tick(["kick"], "alarm");
+      await env.controller.settleBackgroundWork();
+    };
+    // The first one only reads where the minutes stand.
+    for (let polls = 0; polls < 3; polls += 1) await poll();
+    expect(env.settings.offlineRetryLimit).toBe(3);
+    expect(session()).toMatchObject({ channel: { username: "first" }, noProgressChecks: 2 });
+
+    world.result = () => OVER;
+    vi.setSystemTime(Date.now() + MINUTE);
+    await env.controller.runWatchHeartbeat();
+    await env.controller.settleBackgroundWork();
+    expect(world.refreshes).toBe(5);
+    expect(session()).toMatchObject({ channel: { username: "first" }, noProgressChecks: 2 });
+
+    await poll();
+    expect(session().channel?.username).toBe("second");
+  });
+
   it("stays on a channel that flaps, and asks no second time", async () => {
     const { world, session, minute, extraTicks } = await watching(5);
 
@@ -180,6 +206,41 @@ describe("a stream the watcher finds over", () => {
     await minute();
     expect(session().channel?.username).toBe("second");
     expect(extraTicks()).toBe(2);
+  });
+
+  it("keeps the next watch's check when the watch changes while its end is reported", async () => {
+    const { env, world, session } = await watching(15);
+    const [reporting, released] = [deferred<void>(), deferred<void>()];
+    env.reportEvents.mockImplementation(async (events) => {
+      const heartbeat = events.some(
+        (event) => event.category === "diagnostic" && event.message.includes("heartbeat timing"),
+      );
+      if (!heartbeat || world.refreshes !== 1) return;
+      reporting.resolve();
+      await released.promise;
+    });
+    world.result = () => OVER;
+    vi.setSystemTime(Date.now() + MINUTE);
+    const heartbeat = env.controller.runWatchHeartbeat();
+    await reporting.promise;
+    vi.mocked(env.kick.checkChannel).mockImplementation(async (candidate) => ({
+      live: true,
+      categoryMatches: candidate.username !== "first",
+      candidate,
+    }));
+    await env.controller.tick(["kick"], "alarm");
+    expect(session().channel?.username).toBe("second");
+    released.resolve();
+    await heartbeat;
+    await env.controller.settleBackgroundWork();
+    // The stream that ended is no longer watched: there is nothing to check.
+    expect(world.refreshes).toBe(2);
+
+    vi.setSystemTime(Date.now() + MINUTE);
+    await env.controller.runWatchHeartbeat();
+    await env.controller.settleBackgroundWork();
+    expect(session().channel?.username).toBe("second");
+    expect(world.refreshes).toBe(3);
   });
 
   it("asks nothing once the engine is shut down", async () => {
