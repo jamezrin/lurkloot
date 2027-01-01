@@ -1107,13 +1107,13 @@
     "message": "Serah terima hadiah cepat"
   },
   "postClaimHandoffDescription": {
-    "message": "Setelah klaim drop, periksa sebentar hadiah berikutnya di kampanye alih-alih menunggu siklus terjadwal. Hanya Twitch."
+    "message": "Klaim drop beberapa detik setelah menit terakhir yang dibutuhkannya, alih-alih menunggu siklus terjadwal berikutnya. Di Twitch, setelah klaim, periksa sebentar hadiah berikutnya dalam kampanye."
   },
   "postClaimHandoffIntervalTitle": {
     "message": "Interval pemeriksaan serah terima"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "Berapa lama menunggu antar pemeriksaan hadiah berikutnya."
+    "message": "Berapa lama menunggu antar pemeriksaan untuk hadiah yang sudah selesai atau hadiah berikutnya."
   },
   "postClaimHandoffMaxTitle": {
     "message": "Batas waktu serah terima"

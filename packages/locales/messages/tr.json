@@ -1107,13 +1107,13 @@
     "message": "Hızlı ödül geçişi"
   },
   "postClaimHandoffDescription": {
-    "message": "Ödül alındıktan hemen sonra sıradakini kontrol eder (Yalnızca Twitch)."
+    "message": "Ödülü, gerekli son dakika izlendikten birkaç saniye sonra alır; bir sonraki planlı döngüyü beklemez. Twitch'te ise ödül alındıktan sonra kampanyanın sıradaki ödülünü de kısaca kontrol eder."
   },
   "postClaimHandoffIntervalTitle": {
     "message": "Kontrol aralığı"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "Geçiş kontrolleri arasındaki bekleme süresi."
+    "message": "Tamamlanan ödül veya sıradaki ödül için kontroller arasında beklenecek süre."
   },
   "postClaimHandoffMaxTitle": {
     "message": "Maksimum deneme süresi"

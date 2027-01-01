@@ -1107,13 +1107,13 @@
     "message": "领取后快速检查"
   },
   "postClaimHandoffDescription": {
-    "message": "领取掉宝后，在短时间内按设定间隔检查该活动的下一个奖励，无需等待下次常规定时检查。仅适用于 Twitch。"
+    "message": "掉宝所需的最后一分钟观看计入后数秒内领取，无需等待下次常规定时检查。在 Twitch 上，领取后还会短时间检查该活动的下一个奖励。"
   },
   "postClaimHandoffIntervalTitle": {
     "message": "后续奖励检查间隔"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "两次检查下一个奖励之间的等待时间。"
+    "message": "两次检查已完成奖励或下一个奖励之间的等待时间。"
   },
   "postClaimHandoffMaxTitle": {
     "message": "后续奖励检查时限"

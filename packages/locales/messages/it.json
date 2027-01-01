@@ -1107,13 +1107,13 @@
     "message": "Passaggio rapido delle ricompense"
   },
   "postClaimHandoffDescription": {
-    "message": "Dopo aver riscattato un drop, cerca brevemente la ricompensa successiva della campagna invece di attendere il ciclo programmato successivo. Solo Twitch."
+    "message": "Riscatta un drop pochi secondi dopo l’ultimo minuto necessario, invece di attendere il ciclo programmato successivo. Su Twitch, dopo il riscatto, cerca anche brevemente la ricompensa successiva della campagna."
   },
   "postClaimHandoffIntervalTitle": {
     "message": "Intervallo di controllo del passaggio"
   },
   "postClaimHandoffIntervalDescription": {
-    "message": "Quanto attendere tra un controllo e l’altro della ricompensa successiva."
+    "message": "Quanto attendere tra un controllo e l’altro di una ricompensa completata o della successiva."
   },
   "postClaimHandoffMaxTitle": {
     "message": "Limite di tempo del passaggio"
