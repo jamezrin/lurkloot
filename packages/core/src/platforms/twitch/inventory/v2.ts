@@ -43,6 +43,16 @@ const INLINE_QUERY = `query Inventory($fetchRewardCampaigns: Boolean!) {
   }
 }`;
 
+// The part of the query above that changes while a drop is farmed.
+const PROGRESS_QUERY = `query Inventory {
+  currentUser {
+    id
+    inventory {
+      dropCampaignsInProgress ${TWITCH_CAMPAIGN_FIELDS}
+    }
+  }
+}`;
+
 // An edge whose node lacks the ids we count by would silently undercount claims,
 // so treat a malformed connection as a schema mismatch rather than parsing it.
 function hasValidEarnedDropRewards(value: unknown): boolean {
@@ -75,6 +85,7 @@ export const twitchInventoryV2 = twitchInventoryCapability(
     hash: "8337eb8541b314040b0edde0c09c5c7a2783ba1960aa9edfbf3bac16d0fec404",
     variables: Object.freeze({ fetchRewardCampaigns: false }),
     inlineQuery: INLINE_QUERY,
+    progressQuery: PROGRESS_QUERY,
   },
   { ...twitchInventoryFieldChecks, earnedDropRewards: hasValidEarnedDropRewards },
 );

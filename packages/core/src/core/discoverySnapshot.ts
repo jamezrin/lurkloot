@@ -180,11 +180,17 @@ export async function collectDiscoverySnapshot(
   ) => Promise<Pick<SnapshotSelectionResult, "decision" | "needs">>,
   // The logins to check after the others, by campaign (triedChannels).
   triedChannels?: (campaigns: DropCampaign[]) => ReadonlyMap<string, readonly string[]>,
+  // AdapterOperationOptions.routine.
+  routine = false,
 ): Promise<DiscoveryRefreshResult> {
   // Both operations belong to this refresh's fetch-observation lifecycle. Drain
   // the pair even when inventory fails before a followed-channel fallback ends.
   const [campaignResult, followedResult] = await Promise.allSettled([
-    adapter.refreshCampaigns(session, { signal, requireComplete: true }),
+    adapter.refreshCampaigns(session, {
+      signal,
+      requireComplete: true,
+      ...(routine ? { routine } : {}),
+    }),
     preferKnownChannels
       ? (adapter.listFollowedChannels?.({ signal, requireComplete: true }) ?? Promise.resolve([]))
       : Promise.resolve([]),

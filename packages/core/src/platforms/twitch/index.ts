@@ -95,6 +95,7 @@ import type {
   TwitchHeartbeatPost,
   TwitchHeartbeatStrategy,
 } from "./heartbeat/types";
+import { TwitchClaimHistory } from "./inventory/claimHistory";
 import { createTwitchInventory } from "./inventory/factory";
 import {
   type FarmableRewardCampaign,
@@ -155,7 +156,7 @@ import {
   parseTwitchChannelPointsSettings,
   type TwitchChannelPointsSettingsData,
 } from "./channelPointsSettings";
-import type { TwitchInventoryCapability } from "./inventory/types";
+import type { TwitchInventoryAnswer, TwitchInventoryCapability } from "./inventory/types";
 import { redactDiagnosticText } from "@lurkloot/shared/diagnostics";
 import { errorMessage } from "@lurkloot/shared/errors";
 
@@ -573,6 +574,13 @@ function leftUnanswered(error: unknown): boolean {
   if (!(error instanceof TwitchGqlFailure) || isIntegrityRejection(error)) return false;
   const { kind, status } = error;
   return status === undefined ? kind === "network" : status === 429 || status >= 500;
+}
+
+// Whether Twitch answered but turned the query itself down, or answered with
+// something else than a result. Another query can still work.
+function refusesQuery(error: unknown): boolean {
+  if (!(error instanceof TwitchGqlFailure) || isIntegrityRejection(error)) return false;
+  return error.status === 400 || (error.kind === "platform" && (error.status ?? 200) < 400);
 }
 
 // The token a failed request carried, when the failure knows. Undefined means
@@ -999,6 +1007,9 @@ export class TwitchDiscoveryState {
   streams = new StreamObservations();
   readonly directoryReads = new GroupedReads();
   readonly streamReads = new GroupedReads();
+  // Checks the account of every answer itself, so an account switch needs no
+  // reset here.
+  readonly claimHistory = new TwitchClaimHistory();
   private readonly campaignDetailsByDropId = new Map<string, CachedCampaignDetails>();
   private readonly accountLinkingDiagnosticFingerprints = new Map<string, string>();
   private readonly subscriptionEvidenceFingerprints = new Map<string, string>();
@@ -2161,14 +2172,14 @@ export class TwitchAdapter implements PlatformAdapter {
   }
 
   private async discoverDropCampaigns(
-    { signal }: AdapterOperationOptions = {},
+    { signal, routine }: AdapterOperationOptions = {},
     // The campaign being farmed right now, if any. Its details always come from
     // a fresh request: it is the one campaign whose `self` block moves between
     // ticks, and the one whose reward progress a stale read would visibly delay.
     farmedCampaignId?: string,
   ): Promise<DropCampaign[]> {
     let [inventory, dashboardResult] = await Promise.all([
-      this.fetchInventory({ signal }),
+      this.fetchCurrentInventory(routine, farmedCampaignId, signal),
       this.fetchDashboard(TWITCH_QUERIES.dashboard.variables, signal),
     ]);
     let inventoryCampaigns = this.inventoryCapability.parse(inventory);
@@ -4736,6 +4747,69 @@ export class TwitchAdapter implements PlatformAdapter {
       .filter((category) => category.id && category.name);
   }
 
+  // The inventory of a refresh. A routine one asks only for the campaigns in
+  // progress while the claim history of the last full read still stands.
+  private async fetchCurrentInventory(
+    routine: boolean | undefined,
+    farmedCampaignId: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    const { claimHistory, rewardCampaigns } = this.discoveryState;
+    const { progressQuery } = this.inventoryCapability;
+    // A reward campaign is never in the inventory, so there is nothing to miss.
+    const farmedDrop =
+      farmedCampaignId && !rewardCampaigns.isRewardCampaign(farmedCampaignId)
+        ? farmedCampaignId
+        : undefined;
+    let short: TwitchInventoryAnswer | undefined;
+    if (progressQuery && routine && claimHistory.allowsShortRead(farmedDrop)) {
+      let refusal: string | undefined;
+      try {
+        const answer = await this.gqlWithIntegrityRetry<unknown>(
+          "Inventory",
+          "",
+          {},
+          progressQuery,
+          undefined,
+          this.emit,
+          signal,
+        );
+        if (this.inventoryCapability.matches(answer)) short = answer;
+        else refusal = "the answer is not an inventory";
+      } catch (error) {
+        signal?.throwIfAborted();
+        // Lost, signed out or turned away: a full read would fare the same, so the
+        // refresh fails as it does for one, without a second request.
+        if (!refusesQuery(error)) {
+          this.reportShortInventoryPause(claimHistory.noteFailure(), errorMessage(error));
+          throw error;
+        }
+        refusal = errorMessage(error);
+      }
+      const joined = short && claimHistory.join(short);
+      if (joined) return joined;
+      if (refusal) this.reportShortInventoryPause(claimHistory.noteFailure(), refusal);
+    }
+    const inventory = await this.fetchInventory({ signal });
+    if (!progressQuery || !this.inventoryCapability.matches(inventory)) claimHistory.forget();
+    else if (claimHistory.remember(inventory, short))
+      this.reportShortInventoryPause(
+        claimHistory.noteFailure(),
+        "its answer contradicts the full one",
+      );
+    return inventory;
+  }
+
+  private reportShortInventoryPause(pauseMs: number | undefined, reason: string): void {
+    if (pauseMs === undefined) return;
+    diagnostic(
+      this.emit,
+      "debug",
+      `Twitch short inventory read failed twice in a row; reading the whole inventory for ${pauseMs / 60_000} minutes, and longer if it fails again: ${reason}`,
+      "twitch",
+    );
+  }
+
   private async fetchInventory({
     variables = { ...this.inventoryCapability.variables },
     signal,
@@ -4895,6 +4969,8 @@ export class TwitchAdapter implements PlatformAdapter {
     signal?: AbortSignal,
     integrityOverride?: TwitchIntegrity,
   ): Promise<boolean> {
+    // Before the answer: a claim whose answer is lost may still have been taken.
+    this.discoveryState.claimHistory.expectClaim();
     const result = await this.gql<{ claimDropRewards?: TwitchClaimDropRewardsPayload | null }>(
       "DropsPage_ClaimDropRewards",
       TWITCH_QUERIES.claimHash,

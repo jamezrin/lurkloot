@@ -76,6 +76,9 @@ export interface AdapterOperationOptions {
   // Snapshot discovery must reject missing evidence instead of publishing a
   // partial inventory. Standalone operations may retain their best-effort path.
   requireComplete?: boolean;
+  // A timer started this refresh and nobody waits for it, so the adapter may
+  // reuse for a while what only a claim changes. Without it, everything is read.
+  routine?: boolean;
 }
 
 export interface ChannelPointsClaimOptions extends AdapterOperationOptions {

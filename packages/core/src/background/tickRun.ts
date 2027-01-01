@@ -195,7 +195,7 @@ export function createTickRun<S extends EngineSettings>(
       globalTickId: ++tickSlice.globalTickSequence,
       platformTickId: ++tickSlice.platformTickSequence[platform],
     };
-    const tickAdapters = { [platform]: createTickAdapterHandle(platform, tickContext) };
+    const tickAdapters = { [platform]: createTickAdapterHandle(platform, trigger, tickContext) };
     // The rewards this tick claims stay reserved until it has committed them
     // (#597), and are released however the tick ends.
     const heldRewardClaims: Record<Platform, Set<string>> = { twitch: new Set(), kick: new Set() };

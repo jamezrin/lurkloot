@@ -318,6 +318,7 @@ export function createDiscovery<S extends EngineSettings>(
                     now: Date.now(),
                   }).map((hold) => [hold.campaignId, triedChannels(hold)]),
                 ),
+              tickAdapter?.routine,
             );
             return { ...result, accountId };
           } finally {
