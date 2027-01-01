@@ -32,7 +32,7 @@ const ENDLESS = [
   // Motion and the Web Animations API.
   /\b(?:repeat|iterations|iterationCount|animationIterationCount)\s*[:=]\s*\{?\s*["']?Infinity\b/g,
   // SVG's own animations.
-  /\brepeat(?:Count|Dur)\s*=\s*["']indefinite["']/g,
+  /\brepeat(?:Count|Dur)\s*=\s*\{?\s*["'`]indefinite["'`]/g,
   // A progress bar without a value moves until it gets one.
   /<progress\b(?!(?:[^>"']|"[^"]*"|'[^']*')*\svalue\s*=)/g,
 ];
@@ -69,6 +69,8 @@ describe("endless animations", () => {
     ["<motion.i transition={{ repeat: Infinity }} />", "repeat: Infinity"],
     ["node.animate(frames, { iterations: Infinity })", "iterations: Infinity"],
     ['<animate dur="2s" repeatCount="indefinite" />', 'repeatCount="indefinite"'],
+    ['<animate dur="2s" repeatCount={"indefinite"} />', 'repeatCount={"indefinite"'],
+    ["<animate dur='2s' repeatDur={ 'indefinite' } />", "repeatDur={ 'indefinite'"],
     ["<progress max={3} />", "<progress"],
     ['<progress aria-label="The value = unknown" />', "<progress"],
     [
