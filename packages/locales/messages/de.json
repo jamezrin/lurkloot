@@ -1865,6 +1865,21 @@
   "activitySessionEnded": {
     "message": "Farming-Sitzung beendet"
   },
+  "activityStatsTitle": {
+    "message": "Farming-Statistik"
+  },
+  "activityStatsCoverage": {
+    "message": "Gespeicherte Sitzungen: $1, seit $2. Ältere oder gelöschte Sitzungen werden nicht gezählt."
+  },
+  "activityStatsPoints": {
+    "message": "Kanalpunkte"
+  },
+  "activityStatsSessionTime": {
+    "message": "Sitzungszeit"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Punkte pro Stunde"
+  },
   "activityTotalPoints": {
     "message": "Punkte"
   },

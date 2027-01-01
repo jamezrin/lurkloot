@@ -1865,6 +1865,21 @@
   "activitySessionEnded": {
     "message": "结束了本次挂机"
   },
+  "activityStatsTitle": {
+    "message": "挂机统计"
+  },
+  "activityStatsCoverage": {
+    "message": "已保存的挂机会话：$1，始于 $2。更早或已清除的会话不计入统计。"
+  },
+  "activityStatsPoints": {
+    "message": "频道点数"
+  },
+  "activityStatsSessionTime": {
+    "message": "会话时间"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "每小时点数"
+  },
   "activityTotalPoints": {
     "message": "点数"
   },

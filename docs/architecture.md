@@ -4880,6 +4880,11 @@ and operational publication rules remain unchanged. CLI `discover --log debug`
 also constructs its adapters with an emitter and flushes/reports its discovery
 diagnostics before disposing the transport.
 
+The Activity view's statistics read the selected platform's saved session summaries.
+`farmingStatistics` (`@lurkloot/shared/farmingSessions`) counts each session ID once and uses elapsed
+session time, including idle time, for the hourly rate. The host's session retention and history
+reset determine coverage, so the view says which sessions it counts.
+
 ## Tabless Twitch Extension rewards
 
 The host factory and its ports are exported from `@lurkloot/core/extensions/host` (#1086). Core owns the lane, commit hook, permission policy, session lifecycle and provider drivers. The extension's background entrypoint supplies the settings and state access, permission checks, lane memory, viewer login, event publication and tick requests. The shared driver factory reads provider settings per session and maps rewards and diagnostics to the session-scoped event publisher. The extension supplies the HTTP fetcher (NoPixelV and Alienware Arena, and the host's fetch for a provider's own channel page) and the Fortnite socket factory. Native grants, local storage, cookie reads, socket admission and the browser manifest stay in the extension.

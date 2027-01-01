@@ -1865,6 +1865,21 @@
   "activitySessionEnded": {
     "message": "انتهت جلسة اليفارم"
   },
+  "activityStatsTitle": {
+    "message": "إحصاءات الفارم"
+  },
+  "activityStatsCoverage": {
+    "message": "الجلسات المحفوظة: $1، منذ $2. لا تُحتسب الجلسات الأقدم أو التي تم مسحها."
+  },
+  "activityStatsPoints": {
+    "message": "نقاط القناة"
+  },
+  "activityStatsSessionTime": {
+    "message": "وقت الجلسة"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "النقاط في الساعة"
+  },
   "activityTotalPoints": {
     "message": "نقاط"
   },

@@ -1865,6 +1865,21 @@
   "activitySessionEnded": {
     "message": "Terminaste la sesión de farmeo"
   },
+  "activityStatsTitle": {
+    "message": "Estadísticas de farmeo"
+  },
+  "activityStatsCoverage": {
+    "message": "Sesiones guardadas: $1, desde $2. Las sesiones antiguas o borradas no cuentan."
+  },
+  "activityStatsPoints": {
+    "message": "Puntos del canal"
+  },
+  "activityStatsSessionTime": {
+    "message": "Tiempo de sesión"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Puntos por hora"
+  },
   "activityTotalPoints": {
     "message": "puntos"
   },

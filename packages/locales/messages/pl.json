@@ -1865,6 +1865,21 @@
   "activitySessionEnded": {
     "message": "Zakończono sesję farmienia"
   },
+  "activityStatsTitle": {
+    "message": "Statystyki farmienia"
+  },
+  "activityStatsCoverage": {
+    "message": "Zapisane sesje: $1, od $2. Starsze lub usunięte sesje nie są uwzględniane."
+  },
+  "activityStatsPoints": {
+    "message": "Punkty kanału"
+  },
+  "activityStatsSessionTime": {
+    "message": "Czas sesji"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Punkty na godzinę"
+  },
   "activityTotalPoints": {
     "message": "punkty"
   },

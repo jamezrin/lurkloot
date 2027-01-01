@@ -1865,6 +1865,21 @@
   "activitySessionEnded": {
     "message": "फ़ार्मिंग सत्र समाप्त हुआ"
   },
+  "activityStatsTitle": {
+    "message": "फ़ार्मिंग के आँकड़े"
+  },
+  "activityStatsCoverage": {
+    "message": "सहेजे गए सत्र: $1, $2 से। पुराने या मिटाए गए सत्रों की गणना नहीं होती।"
+  },
+  "activityStatsPoints": {
+    "message": "चैनल पॉइंट्स"
+  },
+  "activityStatsSessionTime": {
+    "message": "सत्र का समय"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "प्रति घंटे पॉइंट्स"
+  },
   "activityTotalPoints": {
     "message": "पॉइंट्स"
   },

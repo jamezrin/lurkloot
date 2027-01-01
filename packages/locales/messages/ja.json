@@ -1865,6 +1865,21 @@
   "activitySessionEnded": {
     "message": "ファームセッションを終了"
   },
+  "activityStatsTitle": {
+    "message": "ファーミング統計"
+  },
+  "activityStatsCoverage": {
+    "message": "保存されたセッション: $1、$2 以降。古いセッションや削除されたセッションは集計されません。"
+  },
+  "activityStatsPoints": {
+    "message": "チャンネルポイント"
+  },
+  "activityStatsSessionTime": {
+    "message": "セッション時間"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "1時間あたりのポイント"
+  },
   "activityTotalPoints": {
     "message": "ポイント"
   },

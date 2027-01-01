@@ -1865,6 +1865,21 @@
   "activitySessionEnded": {
     "message": "파밍 세션을 종료했습니다"
   },
+  "activityStatsTitle": {
+    "message": "파밍 통계"
+  },
+  "activityStatsCoverage": {
+    "message": "저장된 세션: $1, $2부터. 오래되었거나 삭제된 세션은 집계되지 않습니다."
+  },
+  "activityStatsPoints": {
+    "message": "채널 포인트"
+  },
+  "activityStatsSessionTime": {
+    "message": "세션 시간"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "시간당 포인트"
+  },
   "activityTotalPoints": {
     "message": "포인트"
   },
