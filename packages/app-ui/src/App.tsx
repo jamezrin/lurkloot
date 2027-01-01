@@ -414,7 +414,12 @@ export function App({
       {adapter ? (
         <Popup adapter={adapter} windowFrame={windowFrame} />
       ) : (
-        <BootScreen phase={phase} t={t} onRetry={() => void connect()} />
+        <BootScreen
+          phase={phase}
+          signingIn={tokenRequest !== null}
+          t={t}
+          onRetry={() => void connect()}
+        />
       )}
       {connectionLost ? (
         <div
@@ -557,16 +562,20 @@ function UpdateBar({
 
 function BootScreen({
   phase,
+  signingIn,
   t,
   onRetry,
 }: {
   phase: Phase;
+  // The sign-in dialog is open over this page, which waits for it.
+  signingIn: boolean;
   t: AppCatalogs["t"];
   onRetry(): void;
 }): React.ReactElement {
   // The frame shows the same page while its first snapshot loads, so opening
   // the app is one placeholder whose line changes, not two.
-  if (phase.kind !== "unreachable") return <WindowLoading>{t("appConnecting")}</WindowLoading>;
+  if (phase.kind !== "unreachable")
+    return <WindowLoading turning={!signingIn}>{t("appConnecting")}</WindowLoading>;
   return (
     <main className="grid h-full place-items-center p-6 text-center">
       <div data-boot="unreachable" className="max-w-sm space-y-3">

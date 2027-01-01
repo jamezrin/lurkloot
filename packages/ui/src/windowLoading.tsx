@@ -6,10 +6,14 @@ import { LurklootMark } from "./mark";
  * ring turning, and one line saying what is going on. */
 export function WindowLoading({
   dir,
+  turning = true,
   children,
 }: {
   // Left out, the page follows the direction of the document around it.
   dir?: "ltr" | "rtl";
+  // False while the page waits for the user, such as behind a sign-in dialog. That can
+  // last for days, and a turning ring is drawn 60 times a second even when it is covered.
+  turning?: boolean;
   children?: React.ReactNode;
 }): React.ReactElement {
   return (
@@ -23,7 +27,7 @@ export function WindowLoading({
       className="grid h-dvh w-full place-items-center bg-zinc-50 p-6 dark:bg-zinc-950"
     >
       <div className="lurk-loading-in flex flex-col items-center gap-5 text-center">
-        <LurklootMark size={72} turning />
+        <LurklootMark size={72} turning={turning} />
         <p className="font-display text-title font-semibold text-zinc-600 dark:text-zinc-400">
           {children}
         </p>

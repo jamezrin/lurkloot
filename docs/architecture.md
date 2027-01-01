@@ -4308,6 +4308,13 @@ mark and one line, centred on the whole page. The app UI shows the same page whi
 serve. The toolbar popup keeps `PopupLoadingShell`, whose fixed 720x600 is what sizes the popup's
 window, so it must not be drawn in a window frame.
 
+While any CSS animation runs, the browser draws the window 60 times a second, even for a dot of six
+pixels or something that is covered. An endless animation is therefore only for work the user waits
+for, and goes when that ends. The mark turns while a window loads, but not behind the app UI's
+sign-in dialog, which can stay open for days. The dot beside a running Twitch extension
+(`lurk-live-dot`) pulses three times when it appears and then stays lit.
+`tests/endlessAnimations.test.ts` reads the sources of every host and lists the endless ones allowed.
+
 The extension hosts the window frame too, in its app tab (#1237): `entrypoints/app/` builds to the
 unlisted page `app.html`, which is neither in the manifest nor web-accessible. It mounts `Popup` on
 `createExtensionPageAdapter` (`src/core/extensionPageAdapter.ts`), the adapter the toolbar popup is
