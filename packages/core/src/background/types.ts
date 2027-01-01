@@ -379,6 +379,8 @@ export interface ControllerCalls<S extends EngineSettings> {
   recordDiscoveryEvent(platform: Platform, event: EngineEvent): void;
   drainDiscoveryEvents(platform: Platform): EngineEvent[];
   selectionGeneration(platform: Platform): number;
+  selectionSettingsRevision(platform: Platform): number;
+  noteSelectionSettingsSaved(platform: Platform): void;
   // tickAdmission.ts
   trackBackgroundWork(run: Promise<unknown>): void;
   suspendTickAdmission(): void;

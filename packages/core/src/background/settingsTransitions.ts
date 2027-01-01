@@ -18,6 +18,7 @@ export function createSettingsTransitions<S extends EngineSettings>(
     | "cancelPendingTick"
     | "invalidateDiscoveryLane"
     | "invalidateSelection"
+    | "noteSelectionSettingsSaved"
     | "rescheduleDropClaimJobs"
     | "rescheduleKickChallengeJob"
     | "rescheduleTickJobs"
@@ -45,6 +46,7 @@ export function createSettingsTransitions<S extends EngineSettings>(
     cancelPendingTick,
     invalidateDiscoveryLane,
     invalidateSelection,
+    noteSelectionSettingsSaved,
     rescheduleDropClaimJobs,
     rescheduleKickChallengeJob,
     rescheduleTickJobs,
@@ -184,6 +186,9 @@ export function createSettingsTransitions<S extends EngineSettings>(
         for (const turn of turns) turn.prepared(commit);
         await transaction.saveSettingsCommit(commit);
         saved = true;
+        // After the save: a tick that read the settings just before it must not
+        // pass for one that read the new ones.
+        for (const platform of invalidatedPlatforms) noteSelectionSettingsSaved(platform);
         // Turning keepFinishedCampaigns off deletes what was kept, at once. Any
         // save while it is off does too, so a deletion that failed is retried.
         await forgetFinishedCampaigns(commit.settings);

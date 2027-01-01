@@ -233,6 +233,56 @@ describe.each(PLATFORMS)("leaving a campaign out (%s)", (platform) => {
     expect(opened).not.toContain(`of-${idOf(platform, 0)}`);
   });
 
+  // The tick chose the campaign from the settings before the save. Without its
+  // own check it would record that choice after them, until the next tick.
+  it.each([
+    { when: "after the scan", starting: false },
+    { when: "during the first scan", starting: true },
+  ])(
+    "never records the campaign when it is excluded while its tab opens, $when",
+    async ({ starting }) => {
+      const at = environment(
+        platform,
+        { watchSourcePriority: ["drops", "watchlist"] },
+        { startingAccount: () => starting },
+      );
+      const [first, second] = [idOf(platform, 0), idOf(platform, 1)];
+      if (starting) {
+        // The early start needs channels looked up one by one.
+        delete at.adapter.checkChannels;
+      }
+      const [opening, scanning] = [deferred<void>(), deferred<void>()];
+      const open = at.env.deps.openWatchTab.getMockImplementation()!;
+      at.env.deps.openWatchTab.mockImplementationOnce(async (...asked) => {
+        await opening.promise;
+        return open(...asked);
+      });
+      const list = vi.mocked(at.adapter.listCandidateChannels).getMockImplementation()!;
+      vi.mocked(at.adapter.listCandidateChannels).mockImplementation(async (of) => {
+        if (starting && of.id === second) await scanning.promise;
+        return list(of);
+      });
+
+      const tick = at.env.rawController.tick([platform], "alarm");
+      await vi.waitFor(() => expect(at.env.deps.openWatchTab).toHaveBeenCalledTimes(1));
+      expect(at.env.deps.openWatchTab.mock.calls[0]![0].username).toBe(`of-${first}`);
+      await at.save({ excludedCampaignIds: [first] });
+      opening.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      scanning.resolve();
+      await tick;
+      await at.settled();
+
+      const recorded = at.env.deps.saveState.mock.calls.map(
+        ([state]) => state.sessions[platform].campaignId,
+      );
+      expect(recorded).not.toContain(first);
+      expect(at.session()).toMatchObject({ status: "watching", campaignId: second });
+      expect(at.refreshes()).toBe(1);
+      expect(at.opens()).toBe(2);
+    },
+  );
+
   it("discovers first when it holds nothing, as after the browser stopped the worker", async () => {
     const before = environment(platform);
     await before.env.rawController.tick([platform]);

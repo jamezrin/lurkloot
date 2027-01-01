@@ -104,6 +104,7 @@ export function createTickRun<S extends EngineSettings>(
     | "recordDiscoveryEvent"
     | "discoverySnapshot"
     | "selectionGeneration"
+    | "selectionSettingsRevision"
   >,
 ): Pick<ControllerCalls<S>, "tickPlatform"> {
   const {
@@ -154,6 +155,7 @@ export function createTickRun<S extends EngineSettings>(
     recordDiscoveryEvent,
     discoverySnapshot,
     selectionGeneration,
+    selectionSettingsRevision,
   } = lateBound(calls);
   // One executor per controller: each scheduler effect type has one handler,
   // registered by the service that owns it. Built on first use, once every
@@ -517,15 +519,26 @@ export function createTickRun<S extends EngineSettings>(
         }
         emit(event);
       };
-      // Snapshot revision is the publication gate. Heartbeat and playback
-      // health bump selectionGeneration without replacing discovery; dropping
-      // the tick for those would discard lastCheckedAt from current inventory.
+      // The publication gate: the discovery and the settings this tick decided
+      // from still hold. Heartbeat and playback health bump selectionGeneration
+      // without replacing either; dropping the tick for those would discard
+      // lastCheckedAt from current inventory.
+      const settingsRevisions: Partial<Record<Platform, number>> = {};
+      const selectionIsCurrent = (selectionPlatform: Platform): boolean => {
+        const prepared = preparedSelections[selectionPlatform];
+        const snapshot = discoverySnapshot(selectionPlatform).snapshot;
+        if (prepared?.snapshotRevision !== snapshot?.revision) return false;
+        // Nothing was chosen without a discovery, so no save can outdate it.
+        return (
+          !prepared
+          || settingsRevisions[selectionPlatform] === selectionSettingsRevision(selectionPlatform)
+        );
+      };
       const selectionsAreCurrent = (): boolean =>
-        schedulerPlatforms.every((selectionPlatform) => {
-          const prepared = preparedSelections[selectionPlatform];
-          const snapshot = discoverySnapshot(selectionPlatform).snapshot;
-          return !prepared || prepared.snapshotRevision === snapshot?.revision;
-        });
+        schedulerPlatforms.every(
+          (selectionPlatform) =>
+            !preparedSelections[selectionPlatform] || selectionIsCurrent(selectionPlatform),
+        );
 
       let decided:
         | {
@@ -539,6 +552,8 @@ export function createTickRun<S extends EngineSettings>(
       let failure: { error: unknown } | undefined;
       await withStateLock(async () => {
         signal.throwIfAborted();
+        for (const schedulerPlatform of schedulerPlatforms)
+          settingsRevisions[schedulerPlatform] = selectionSettingsRevision(schedulerPlatform);
         const settings = await ports.storage.loadSettings();
         const revision = stateRevision();
         const state = await ports.storage.loadState();
@@ -668,15 +683,10 @@ export function createTickRun<S extends EngineSettings>(
                 ]),
               ),
               selectionIsCurrent: Object.fromEntries(
-                schedulerPlatforms.map((selectionPlatform) => {
-                  const prepared = preparedSelections[selectionPlatform];
-                  return [
-                    selectionPlatform,
-                    () =>
-                      prepared?.snapshotRevision
-                      === discoverySnapshot(selectionPlatform).snapshot?.revision,
-                  ];
-                }),
+                schedulerPlatforms.map((selectionPlatform) => [
+                  selectionPlatform,
+                  () => selectionIsCurrent(selectionPlatform),
+                ]),
               ),
               discovery: Object.fromEntries(
                 schedulerPlatforms.map((discoveryPlatform) => {

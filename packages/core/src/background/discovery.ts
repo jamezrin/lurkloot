@@ -96,6 +96,8 @@ export function createDiscovery<S extends EngineSettings>(
   | "recordDiscoveryEvent"
   | "drainDiscoveryEvents"
   | "selectionGeneration"
+  | "selectionSettingsRevision"
+  | "noteSelectionSettingsSaved"
   | "searchCategories"
   | "selectRewardLane"
 > {
@@ -121,6 +123,7 @@ export function createDiscovery<S extends EngineSettings>(
     selectionRuns: {},
     pendingSelections: {},
     selectionGeneration: { twitch: 0, kick: 0 },
+    selectionSettingsRevision: { twitch: 0, kick: 0 },
   };
 
   // Refreshes in a row the platform refused as signed out or blocked, and when to
@@ -458,6 +461,16 @@ export function createDiscovery<S extends EngineSettings>(
     return discoverySlice.selectionGeneration[platform];
   }
 
+  // The settings a tick decides from. It must not commit what it chose once a
+  // save has changed what may be chosen, such as by excluding that campaign.
+  function selectionSettingsRevision(platform: Platform): number {
+    return discoverySlice.selectionSettingsRevision[platform];
+  }
+
+  function noteSelectionSettingsSaved(platform: Platform): void {
+    discoverySlice.selectionSettingsRevision[platform] += 1;
+  }
+
   function invalidateSelection(platform: Platform): void {
     discoverySlice.selectionGeneration[platform] += 1;
     delete discoverySlice.selectionCache[platform];
@@ -751,5 +764,7 @@ export function createDiscovery<S extends EngineSettings>(
     recordDiscoveryEvent,
     drainDiscoveryEvents,
     selectionGeneration,
+    selectionSettingsRevision,
+    noteSelectionSettingsSaved,
   };
 }
