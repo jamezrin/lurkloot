@@ -1,8 +1,9 @@
 import { LANE_BYTES } from "./runtime/twitchExtensionMemory";
 import { setTimeout as delay } from "node:timers/promises";
 import { closeSync, mkdirSync, openSync, statSync } from "node:fs";
-import { dirname } from "node:path";
-import { OversizedDocumentError } from "./storage";
+import { dirname, resolve } from "node:path";
+import { needsStateSnapshot, OversizedDocumentError } from "./storage";
+import { snapshotDocument, type TextStore } from "./snapshotDocument";
 import type { DocumentStore, RuntimeDocuments } from "./runtimeStorage";
 
 // DatabaseSync's busy timeout would stall the farming loop and HTTP server.
@@ -73,15 +74,15 @@ export async function openSqliteStorage(
           connection?.prepare(`INSERT INTO documents(name, body, saved_at) VALUES (?, ?, ?)
       ON CONFLICT(name) DO UPDATE SET body=excluded.body, saved_at=excluded.saved_at`),
         );
-    function document(name: string, limit = Number.MAX_SAFE_INTEGER): DocumentStore {
+    function row(name: string, limit = Number.MAX_SAFE_INTEGER): TextStore {
       return {
         location: path,
         async read() {
-          const row = await retryBusy(() => get?.get(limit, name));
-          if (!row) return undefined;
-          if (row.body === null)
+          const found = await retryBusy(() => get?.get(limit, name));
+          if (!found) return undefined;
+          if (found.body === null)
             throw new OversizedDocumentError("Document exceeds its size limit");
-          return { value: JSON.parse(String(row.body)) as unknown, savedAt: String(row.saved_at) };
+          return { text: String(found.body), savedAt: String(found.saved_at) };
         },
         async write(value) {
           if (!put) throw new Error("Read-only SQLite storage");
@@ -91,9 +92,28 @@ export async function openSqliteStorage(
         },
       };
     }
+    function document(name: string, limit?: number): DocumentStore {
+      const { read, ...stored } = row(name, limit);
+      return {
+        ...stored,
+        async read() {
+          const found = await read();
+          return found && { value: JSON.parse(found.text) as unknown, savedAt: found.savedAt };
+        },
+      };
+    }
+    // Like a file's, in two rows (snapshotDocument.ts).
+    const inTwoRows = (name: string, needsSnapshot?: typeof needsStateSnapshot) =>
+      snapshotDocument(
+        `${resolve(path)}/${name}`,
+        row(name),
+        row(`${name}-changes`),
+        needsSnapshot,
+      );
+    const stateDocument = (name: string) => inTwoRows(name, needsStateSnapshot);
     return {
       diagnosticSource: "saved database",
-      state: document("scheduler"),
+      state: stateDocument("scheduler"),
       activity: document("activity"),
       diagnostics: document("diagnostics"),
       preferences: document("preferences"),
@@ -102,9 +122,9 @@ export async function openSqliteStorage(
       updateCheck: document("update-check"),
       lane: document("twitch-extension-lane", LANE_BYTES),
       account: (id) => ({
-        state: document(`account/${id}/state`),
+        state: stateDocument(`account/${id}/state`),
         activity: document(`account/${id}/activity`),
-        diagnostics: document(`account/${id}/diagnostics`),
+        diagnostics: inTwoRows(`account/${id}/diagnostics`),
         lane: document(`account/${id}/lane`, LANE_BYTES),
         seeded: document(`account/${id}/seeded`),
         // SQLite syncs the database before a commit returns (its defaults,

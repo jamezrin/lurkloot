@@ -131,3 +131,29 @@ describe("no-op tick persistence", () => {
     env.controller.shutdown();
   });
 });
+
+// A routine refresh may reuse for a while what only a claim changes, so the user's
+// own requests and everything that just changed must not be marked as one.
+describe("routine campaign refreshes", () => {
+  it.each([
+    ["alarm", true],
+    ["manual_tick", undefined],
+    ["manual_resume", undefined],
+    ["startup", undefined],
+    ["settings_saved", undefined],
+    ["platform_toggle", undefined],
+    ["claim_handoff", undefined],
+    ["stream_offline", undefined],
+  ] as const)("marks a refresh for %s as routine: %s", async (trigger, routine) => {
+    const env = harness(farming(DEFAULT_SETTINGS));
+
+    await env.controller.tick(["twitch"], trigger);
+
+    expect(env.twitch.refreshCampaigns).toHaveBeenCalledOnce();
+    expect(vi.mocked(env.twitch.refreshCampaigns).mock.calls[0][1]).toEqual({
+      signal: expect.any(AbortSignal),
+      requireComplete: true,
+      ...(routine ? { routine } : {}),
+    });
+  });
+});

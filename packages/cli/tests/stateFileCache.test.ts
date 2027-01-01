@@ -128,11 +128,20 @@ describe("state file cache", () => {
     await file.load();
 
     io.failRename = true;
-    await expect(file.save(stateWithStatus("paused"))).rejects.toThrow("synthetic rename failure");
+    // Most of the state is new, so this writes state.json and not the changes.
+    const paused = stateWithStatus("paused");
+    paused.campaigns.twitch.push({ id: "x".repeat(10_000), rewards: [] } as never);
+    await expect(file.save(paused)).rejects.toThrow("synthetic rename failure");
     const reads = readsOfState();
 
     expect((await file.load()).sessions.twitch.status).toBe("watching");
     expect(readsOfState()).toBe(reads + 1);
+    expect(await fs.readdir(dir)).toEqual(["state.json"]);
+
+    // The same for a save that writes the changes.
+    io.failRename = true;
+    await expect(file.save(stateWithStatus("paused"))).rejects.toThrow("synthetic rename failure");
+    expect((await file.load()).sessions.twitch.status).toBe("watching");
     expect(await fs.readdir(dir)).toEqual(["state.json"]);
   });
 

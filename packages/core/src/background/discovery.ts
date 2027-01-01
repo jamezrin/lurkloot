@@ -17,6 +17,8 @@ import {
   nextRetryAfter,
   reconcileRefreshedCampaigns,
   selectWatchTargetFromSnapshot,
+  watchlistBeforeDrops,
+  type SnapshotSelectionInput,
   type SnapshotSelectionResult,
 } from "../core/scheduler";
 import {
@@ -202,6 +204,27 @@ export function createDiscovery<S extends EngineSettings>(
       : session;
   }
 
+  // What a selection goes by. A refresh asks with it when it may stop, and the
+  // tick with it what to watch, so the two can only differ where the state or the
+  // settings changed in between.
+  function selectionContext(
+    platform: Platform,
+    snapshot: DiscoverySnapshot,
+    settings: S,
+    state: SchedulerState,
+    bypassBackoff: boolean,
+  ): SnapshotSelectionInput {
+    return {
+      snapshot,
+      previous: requestedSession(platform, state),
+      previousCampaigns: rememberedClaims(state, platform, settings, snapshot.accountId),
+      settings,
+      previousBackoff: state.campaignSearchBackoffs?.[platform],
+      bypassBackoff,
+      campaignHolds: state.campaignHolds?.[platform],
+    };
+  }
+
   function createDiscoveryLane(
     platform: Platform,
   ): DiscoverySnapshotLane<TickAdapterHandle<S> | undefined> {
@@ -258,13 +281,12 @@ export function createDiscovery<S extends EngineSettings>(
                   )
                 )
                   return undefined;
-                return (
-                  discoverySlice.discoveryLanes[platform]
-                    .current()
-                    .snapshot?.campaigns.find(
-                      ({ campaign: previous }) => previous.id === campaign.id,
-                    )?.candidates ?? []
-                );
+                const last = discoverySlice.discoveryLanes[platform]
+                  .current()
+                  .snapshot?.campaigns.find(
+                    ({ campaign: previous }) => previous.id === campaign.id,
+                  );
+                return last?.skipped ? undefined : (last?.candidates ?? []);
               },
               settings,
               (refreshed) => {
@@ -276,9 +298,21 @@ export function createDiscovery<S extends EngineSettings>(
                 discoverySlice.listedCampaigns[platform] = { campaigns, accountId };
                 return campaigns;
               },
-              tickAdapter?.onRankedPrefix
-                ? (snapshot) => tickAdapter.onRankedPrefix!({ ...snapshot, accountId }, signal)
-                : undefined,
+              // The Watchlist's channels are read after the campaigns, so where
+              // they go first there is no choice before the end.
+              tickAdapter?.everyCampaign || watchlistBeforeDrops(platform, settings)
+                ? undefined
+                : (read) =>
+                    selectWatchTargetFromSnapshot({
+                      ...selectionContext(
+                        platform,
+                        { ...read, accountId },
+                        settings,
+                        state,
+                        discoverySlice.discoveryBackoffBypasses[platform] > 0,
+                      ),
+                      signal,
+                    }),
               // Only the records the selection will go by: it cannot choose a
               // channel that was left out because of any other.
               (campaigns) =>
@@ -290,6 +324,7 @@ export function createDiscovery<S extends EngineSettings>(
                     now: Date.now(),
                   }).map((hold) => [hold.campaignId, triedChannels(hold)]),
                 ),
+              tickAdapter?.routine,
             );
             return { ...result, accountId };
           } finally {
@@ -320,7 +355,7 @@ export function createDiscovery<S extends EngineSettings>(
         ? "complete"
         : `incomplete (${attempt.failure ?? "unknown failure"})`;
     const workMetrics = metrics
-      ? `campaigns=${metrics.campaigns}, skipped before channel work=${metrics.skippedBeforeChannelWork ?? 0}, without a channel=${metrics.withoutChannel?.length ?? 0}, candidates=${metrics.candidates}, unique channel checks=${metrics.uniqueChannelChecks ?? 0}, cache hits=${metrics.cacheHits}, cache misses=${metrics.cacheMisses}, batch requests=${metrics.batchRequests}, single fallbacks=${metrics.singleFallbacks}`
+      ? `campaigns=${metrics.campaigns}, skipped before channel work=${metrics.skippedBeforeChannelWork ?? 0}, not looked up=${metrics.skipped ?? 0}, without a channel=${metrics.withoutChannel?.length ?? 0}, candidates=${metrics.candidates}, unique channel checks=${metrics.uniqueChannelChecks ?? 0}, cache hits=${metrics.cacheHits}, cache misses=${metrics.cacheMisses}, batch requests=${metrics.batchRequests}, single fallbacks=${metrics.singleFallbacks}`
       : "work metrics=unavailable";
     discoverySlice.discoveryEvents[platform].push({
       category: "diagnostic",
@@ -379,9 +414,10 @@ export function createDiscovery<S extends EngineSettings>(
     const campaignHolds = state.campaignHolds?.[platform];
     return JSON.stringify({
       discovery: {
-        campaigns: snapshot.campaigns.map(({ campaign, candidates, unread }) => ({
+        campaigns: snapshot.campaigns.map(({ campaign, candidates, unread, skipped }) => ({
           campaign,
           unread,
+          skipped,
           candidates: candidates.map(({ observedAt: _observedAt, ...candidate }) => candidate),
         })),
         idleCandidates: snapshot.idleCandidates.map(
@@ -522,19 +558,14 @@ export function createDiscovery<S extends EngineSettings>(
   ): Promise<CommittedSelection> {
     const startedAt = Date.now();
     const result = await select({
-      snapshot: input.snapshot,
-      previous: requestedSession(input.platform, input.state),
-      previousCampaigns: rememberedClaims(
-        input.state,
+      ...selectionContext(
         input.platform,
+        input.snapshot,
         input.settings,
-        input.snapshot.accountId,
+        input.state,
+        selectionBypassesBackoff(input.trigger),
       ),
-      settings: input.settings,
       signal: input.signal,
-      previousBackoff: input.state.campaignSearchBackoffs?.[input.platform],
-      bypassBackoff: selectionBypassesBackoff(input.trigger),
-      campaignHolds: input.state.campaignHolds?.[input.platform],
     });
     discoverySlice.discoveryEvents[input.platform].push({
       category: "diagnostic",
@@ -670,6 +701,7 @@ export function createDiscovery<S extends EngineSettings>(
   ): SnapshotSelectionResult | undefined {
     if (prepared.snapshotRevision !== snapshot.revision) return undefined;
     if (prepared.generation !== discoverySlice.selectionGeneration[platform]) return undefined;
+    if (prepared.result.needs) return undefined;
     const session = state.sessions[platform];
     // The session keeps its counts here, so a new reading would go unchecked,
     // and a heartbeat that fails in every refresh would hold a dead channel
