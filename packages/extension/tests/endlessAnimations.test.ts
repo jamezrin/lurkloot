@@ -30,16 +30,17 @@ const ENDLESS = [
   // Tailwind's own animations, every one of them endless.
   /\banimate-(?:spin|ping|pulse|bounce)\b/g,
   // Motion and the Web Animations API.
-  /\b(?:repeat|iterations|iterationCount|animationIterationCount)\s*[:=]\s*\{?\s*["']?Infinity\b/g,
+  /\b(?:repeat|iterations|iterationCount|animationIterationCount)\s*[:=]\s*\{?\s*["']?(?:Infinity|Number\.POSITIVE_INFINITY)\b/g,
   // SVG's own animations.
   /\brepeat(?:Count|Dur)\s*=\s*\{?\s*["'`]indefinite["'`]/g,
   // A progress bar without a value moves until it gets one.
   /<progress\b(?!(?:[^>"']|"[^"]*"|'[^']*')*\svalue\s*=)/g,
 ];
 
-// A quoted text, which stays and may have comment marks in it, or a comment.
+// A quoted text, which stays and may have comment marks in it, or a comment. The two
+// slashes of a bare address are none.
 const QUOTED_OR_COMMENT =
-  /(?<quoted>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
+  /(?<quoted>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm;
 
 function endlessAnimations(source: string): string[] {
   const code = source.replace(QUOTED_OR_COMMENT, (_, quoted?: string) => quoted ?? "");
@@ -68,6 +69,10 @@ describe("endless animations", () => {
     ['<i className="animate-[glow_2s_infinite]" />', "infinite"],
     ["<motion.i transition={{ repeat: Infinity }} />", "repeat: Infinity"],
     ["node.animate(frames, { iterations: Infinity })", "iterations: Infinity"],
+    [
+      "node.animate(frames, { iterations: Number.POSITIVE_INFINITY })",
+      "iterations: Number.POSITIVE_INFINITY",
+    ],
     ['<animate dur="2s" repeatCount="indefinite" />', 'repeatCount="indefinite"'],
     ['<animate dur="2s" repeatCount={"indefinite"} />', 'repeatCount={"indefinite"'],
     ["<animate dur='2s' repeatDur={ 'indefinite' } />", "repeatDur={ 'indefinite'"],
@@ -77,6 +82,14 @@ describe("endless animations", () => {
       'const all = "https://example.test/*";\n<i className="animate-spin" />\n/* */',
       "animate-spin",
     ],
+    [
+      'draw(); // see https://example.test/*\n<i className="animate-spin" />\n/* */',
+      "animate-spin",
+    ],
+    [
+      ".dot { background: url(https://example.test/a.png); animation: glow 2s infinite; }",
+      "infinite",
+    ],
   ])("are seen in %s", (source, animation) => {
     expect(endlessAnimations(source)).toEqual([animation]);
   });
@@ -85,6 +98,7 @@ describe("endless animations", () => {
     ".dot { animation: glow 2s ease-out 3; }",
     "/* never infinite */",
     "  // not animate-pulse",
+    "rest(); // not animate-pulse",
     "it's /* never infinite */ here",
     "<progress value={1} max={3} />",
     '<progress aria-label="Done" value="1" />',
