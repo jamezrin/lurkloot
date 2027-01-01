@@ -471,7 +471,7 @@ export function createTickRun<S extends EngineSettings>(
           snapshot,
           settings,
           state: currentState,
-          key: selectionKey(selectionPlatform, snapshot, settings, currentState),
+          key: selectionKey(selectionPlatform, snapshot, settings, currentState, trigger),
           force: selectionIsForced(trigger) || selectionBackoffDue(selectionPlatform, currentState),
           signal,
           generation: selectionGeneration(selectionPlatform),
@@ -556,7 +556,7 @@ export function createTickRun<S extends EngineSettings>(
           for (const selectionPlatform of schedulerPlatforms) {
             const snapshot = discoverySnapshot(selectionPlatform).snapshot;
             if (!snapshot) continue;
-            const key = selectionKey(selectionPlatform, snapshot, settings, state);
+            const key = selectionKey(selectionPlatform, snapshot, settings, state, trigger);
             let prepared = preparedSelections[selectionPlatform];
             if (
               !prepared

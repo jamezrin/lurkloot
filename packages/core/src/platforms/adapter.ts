@@ -499,6 +499,14 @@ export interface PlatformAdapter {
   createChannelPointsPushController?(): ChannelPointsPushController;
   // Joins the watched channel's chat while presence is wanted (chatPresence.ts).
   createChatPresenceClient?(): ChatPresenceClient;
+  // The minutes the platform counts toward the reward `session` earns in
+  // `campaign`, in one small request that never opens a tab or asks for a new
+  // token. Undefined when the answer does not name that reward.
+  readWatchedMinutes?(
+    session: WatchSession,
+    campaign: DropCampaign,
+    options?: AdapterOperationOptions,
+  ): Promise<number | undefined>;
   // Whether a bounded post-claim refresh is worthwhile on this platform. Twitch
   // only reveals the next reward in a campaign chain on a subsequent inventory
   // read, so re-polling recovers watch time the fixed alarm would otherwise

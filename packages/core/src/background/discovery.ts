@@ -228,6 +228,27 @@ export function createDiscovery<S extends EngineSettings>(
     };
   }
 
+  // The session a selection judges. A "reward_due" tick comes seconds after
+  // another reading, so finding the same minutes must not count as a stalled
+  // channel: it judges without the last ones. Minutes that rose count as always.
+  // The selection's key says so too, or the next poll would reuse that judgement
+  // instead of counting its own.
+  function judgedSession(
+    platform: Platform,
+    snapshot: DiscoverySnapshot,
+    state: SchedulerState,
+    trigger: TickTrigger,
+  ): WatchSession {
+    const session = requestedSession(platform, state);
+    if (trigger !== "reward_due" || session.lastWatchedMinutes === undefined) return session;
+    const minutes = snapshot.campaigns
+      .find(({ campaign }) => campaign.id === session.campaignId)
+      ?.campaign.rewards.find(({ id }) => id === session.rewardId)?.watchedMinutes;
+    return minutes !== undefined && minutes > session.lastWatchedMinutes
+      ? session
+      : { ...session, lastWatchedMinutes: undefined };
+  }
+
   function createDiscoveryLane(
     platform: Platform,
   ): DiscoverySnapshotLane<TickAdapterHandle<S> | undefined> {
@@ -411,8 +432,9 @@ export function createDiscovery<S extends EngineSettings>(
     snapshot: DiscoverySnapshot,
     settings: S,
     state: SchedulerState,
+    trigger: TickTrigger,
   ): string {
-    const session = requestedSession(platform, state);
+    const session = judgedSession(platform, snapshot, state, trigger);
     const accountId = campaignAccountId(state.authHealth[platform]);
     const campaignHolds = state.campaignHolds?.[platform];
     return JSON.stringify({
@@ -578,6 +600,7 @@ export function createDiscovery<S extends EngineSettings>(
         input.state,
         selectionBypassesBackoff(input.trigger),
       ),
+      previous: judgedSession(input.platform, input.snapshot, input.state, input.trigger),
       signal: input.signal,
     });
     discoverySlice.discoveryEvents[input.platform].push({

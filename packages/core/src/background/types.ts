@@ -71,6 +71,8 @@ export type TickTrigger =
   | "channel_switch"
   // A daily watch pause window started or ended (#1162).
   | "watch_pause"
+  // The platform says the watched reward has all its minutes.
+  | "reward_due"
   | "claim_handoff"
   | "discovery_signal"
   // Another writer committed while the tick ran its effects, so the tick's
@@ -607,6 +609,7 @@ export interface ControllerCalls<S extends EngineSettings> {
   releaseRewardClaims(platform: Platform, rewardIds: Iterable<string>): void;
   abortClaimOnlyOperations(reason: string): void;
   abortClaimHandoffs(platform?: Platform): void;
+  runRewardDue(platform: Platform): Promise<void>;
   runClaimHandoff(
     platform: Platform,
     justClaimedRewardIds?: readonly string[],
@@ -684,6 +687,7 @@ export interface ControllerCalls<S extends EngineSettings> {
     snapshot: DiscoverySnapshot,
     settings: S,
     state: SchedulerState,
+    trigger: TickTrigger,
   ): string;
   selectionIsForced(trigger: TickTrigger): boolean;
   selectionBypassesBackoff(trigger: TickTrigger): boolean;

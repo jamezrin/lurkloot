@@ -24,6 +24,9 @@ export const REWARD_CODES_ALARM_NAME = "lurkloot.reward-codes";
 export const TWITCH_INTEGRITY_ALARM_NAME = "lurkloot.twitch-integrity";
 // One-shot, armed for the next daily watch pause boundary (#1162).
 export const WATCH_PAUSE_ALARM_NAME = "lurkloot.watch-pause";
+// One-shot, armed for the earliest moment the watched reward can be full.
+export const TWITCH_REWARD_DUE_ALARM_NAME = "lurkloot.reward-due.twitch";
+export const KICK_REWARD_DUE_ALARM_NAME = "lurkloot.reward-due.kick";
 export const TWITCH_INTEGRITY_REFRESH_LEAD_MS = 120_000;
 export const TWITCH_INTEGRITY_REFRESH_JITTER_MAX_MS = 30_000;
 
