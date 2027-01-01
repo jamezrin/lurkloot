@@ -70,6 +70,7 @@ import { signedInAccountOnly } from "@lurkloot/shared/platformState";
 import { signedInRewardCodes } from "@lurkloot/shared/rewardCodes";
 import {
   applySubscriptionMarks,
+  earnedLoot,
   isCodeReward,
   isRewardObtained,
   subscriptionMarkKey,
@@ -107,7 +108,6 @@ import { createTranslator, needsFallbackCatalog } from "./translator";
 import { type PopupHostViewFrame, type PopupView, viewForHost, viewForPlatform } from "./shell";
 import { DEFAULT_HOST_CAPABILITIES, HostCapabilitiesContext } from "./hostCapabilities";
 import { GamesPanel } from "./games";
-import { RewardCodesSection } from "./rewardCodes";
 import {
   GITHUB_STAR_NUDGE_MIN_DAYS,
   GUIDE_URL,
@@ -2102,7 +2102,7 @@ export function PopupFrame({
   }, {});
   const railCounts: Partial<Record<PopupView, number>> = {
     queue: campaigns.filter((campaign) => campaign.section === "queue").length,
-    // Both tabs of that view, so the rail's number matches what it opens onto.
+    // The campaigns in that view. Its Loot tab counts rewards, so it is left out.
     completed: campaigns.filter(
       (campaign) => campaign.section === "completed" || campaign.section === "expired",
     ).length,
@@ -2158,16 +2158,18 @@ export function PopupFrame({
   );
   const rewardCodes = signedInRewardCodes(snapshot.state, platform);
   const completedPanel = (
-    <div className="space-y-3">
-      <RewardCodesSection
-        // A code shown for one account must not stay for the next one.
-        key={JSON.stringify([platform, rewardCodes?.accountId, snapshot.accountKeys?.[platform]])}
-        platform={platform}
-        list={rewardCodes}
-        hasCodeRewards={listedCampaigns.some(({ rewards }) =>
+    <CompletedPanel
+      platform={platform}
+      accountId={historyAccountId}
+      campaigns={campaigns}
+      loot={earnedLoot(shownCampaigns)}
+      codes={{
+        owner: JSON.stringify([platform, rewardCodes?.accountId, snapshot.accountKeys?.[platform]]),
+        list: rewardCodes,
+        hasCodeRewards: listedCampaigns.some(({ rewards }) =>
           rewards.some((reward) => isCodeReward(reward) && isRewardObtained(reward)),
-        )}
-        onReveal={async ({ campaignId, rewardId }) =>
+        ),
+        onReveal: async ({ campaignId, rewardId }) =>
           rewardCodes
             ? sendRead<RewardCodeReveal>({
                 type: "revealRewardCode",
@@ -2176,24 +2178,17 @@ export function PopupFrame({
                 campaignId,
                 rewardId,
               })
-            : { ok: false }
-        }
-        onMarkRedeemed={async (record, redeemed) =>
+            : { ok: false },
+        onMarkRedeemed: async (record, redeemed) =>
           rewardCodes !== undefined
-          && markRewardCodeRedeemed(rewardCodes.accountId, record, redeemed)
-        }
-      />
-      <CompletedPanel
-        platform={platform}
-        accountId={historyAccountId}
-        campaigns={campaigns}
-        gameMap={gameMap}
-        focus={campaignFocus}
-        refreshing={refreshing}
-        onRefreshCampaign={() => refreshNow()}
-        onRemove={removeCompletedCampaigns}
-      />
-    </div>
+          && markRewardCodeRedeemed(rewardCodes.accountId, record, redeemed),
+      }}
+      gameMap={gameMap}
+      focus={campaignFocus}
+      refreshing={refreshing}
+      onRefreshCampaign={() => refreshNow()}
+      onRemove={removeCompletedCampaigns}
+    />
   );
   const queueContent = (
     <>

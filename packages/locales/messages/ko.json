@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "만료됨"
   },
+  "completedTabLoot": {
+    "message": "전리품"
+  },
   "completedEmptyFinished": {
     "message": "모든 보상을 받으면 캠페인이 여기에 표시됩니다."
   },
   "completedEmptyExpired": {
     "message": "끝까지 완료하지 못한 캠페인이 여기에 표시됩니다."
+  },
+  "completedLootScope": {
+    "message": "Lurkloot가 아직 표시하는 캠페인에서 획득한 보상입니다."
+  },
+  "lootSearchNoResults": {
+    "message": "“$1”에 해당하는 보상이 없습니다."
   },
   "completedRemove": {
     "message": "영구 삭제"
