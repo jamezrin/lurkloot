@@ -97,7 +97,7 @@ each account's documents, and the old ones only for an account that was never se
 names to take out. `runtimeStorage.test.ts`, `accountSeed.test.ts` and the extension's
 `platformState.test.ts` guard this.
 
-State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The extension stores the scheduler state in parts, described in [Scheduler state in browser storage](#scheduler-state-in-browser-storage). The CLI's JSON adapter reads each account's `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
+State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The extension stores the scheduler state in parts, described in [Scheduler state in browser storage](#scheduler-state-in-browser-storage). The CLI stores it as a snapshot and the changes since, described in [Snapshots and changes in the CLI](#snapshots-and-changes-in-the-cli). Its JSON adapter reads each account's `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
 
 ### Scheduler state in browser storage
 
@@ -117,8 +117,9 @@ parts, and a save writes only the parts whose value changed.
 - **A rollback publishes the version before the split, and it reads only `schedulerState`.** So
   everything that cannot be fetched again is there, always current, and nothing that would mislead it is:
   it finds no sessions and no campaigns, as on a new install, and fetches them. It does find the managed
-  tabs, which it closes or reuses. `FIELD_HOMES` places every `SchedulerState` key and is exhaustive, so
-  a new one fails to compile until it is placed.
+  tabs, which it closes or reuses. `schedulerStateHome` in `packages/core/src/background/platformState.ts`
+  places every `SchedulerState` key. Its map is exhaustive, so a new one fails to compile until it is
+  placed.
 - **A campaign the account earned from can end while nothing runs**, and an older version cannot see the
   campaign keys to keep it. So the kept document's history also has, last, the campaigns that emptying
   the lists would add to it, as a pause does (`recordCampaignHistory`). An older version takes them out
@@ -139,6 +140,36 @@ parts, and a save writes only the parts whose value changed.
 - **The in-page panel reads `schedulerState:live`** for the managed tabs, on every Twitch and Kick page
   load and on each change, so nothing large may go there. While there is none, it reads
   `schedulerState`, which names them too.
+
+### Snapshots and changes in the CLI
+
+The same small saves reach the CLI, a few a minute for each account, and so do the diagnostics, 500 rows
+of which a handful are new. Each used to replace its whole document: on a large account 2.4 MB for about
+1 KB that had changed. `snapshotDocument` (`packages/cli/src/snapshotDocument.ts`) stores such a document
+as two texts, for both backends: a snapshot, and all that changed since.
+
+| Document | Snapshot | Changes since |
+| --- | --- | --- |
+| Scheduler state | `state.json`, or the row `account/<id>/state` | `state.changes.json`, or `account/<id>/state-changes` |
+| Diagnostics | `diagnostics.json`, or `account/<id>/diagnostics` | `diagnostics.changes.json`, or `account/<id>/diagnostics-changes` |
+
+- **Every save is still on the disk before it resolves**, and replaces one of the two texts in one step.
+  So a kill at any moment leaves the save before it or that save, as with one text. The folder is synced
+  after a new snapshot, so that after a power cut no change is there without it.
+- **The change holds the hash of the snapshot it is for.** Whatever else replaced the snapshot (an older
+  version, a restored backup, an edit by hand) wins, and the change is a leftover that is ignored. A
+  reader that finds the two do not match reads them again, in case the snapshot was replaced in between.
+- **A leftover goes before the next snapshot is written**, which could be the very text it is for, such
+  as after a reset. It would apply again.
+- **A failed read fails the save**, which then changes neither text: the changes may be all there is of the
+  latest saves. Only a text that is damaged or over its size limit is replaced.
+- **Saves of one document take turns across all handles in the process** (`exclusive`), since each reads
+  the snapshot before it writes.
+- **A new snapshot is written** once the changes written since come to its size, when it is an hour old,
+  and for the state whenever a field changes that `schedulerStateHome` does not call live. An older version
+  reads only the snapshot, so after a rollback it has everything that cannot be fetched again, and
+  sessions and campaign progress of up to an hour earlier.
+- **`jsonChange` compares as `jsonEquivalent` does**: the order of a record's keys means nothing.
 
 ### Scheduler admission
 
@@ -604,8 +635,8 @@ each account's `state.json` in its folder on the CLI).
 
 The CLI's JSON backend syncs each file it saves through `writeJsonAtomically` (`state.json`, the
 other account documents, the sidecars and `web-login.json`) before renaming it into place, so a
-power cut cannot leave the name with an empty file. Most of these saves do not sync the folder, so
-the latest one can still be lost and the previous version remain: for `web-login.json`, the previous
+power cut cannot leave the name with an empty file. Most of these saves do not sync the folder (a
+new `state.json` or `diagnostics.json` does), so the latest one can still be lost and the previous version remain: for `web-login.json`, the previous
 password or choice, or none after a first setup. Within one process, saves of a `state.json` and the
 recovery below take turns across all handles. Separate processes are not coordinated. If an
 account's file is still not JSON, a writable store renames it to
@@ -1998,6 +2029,18 @@ stops on an Android timeout and reports a refused start to the activity for
 manual retry. JVM tests cover status selection and exercise the native HTTP
 client against the packaged CLI.
 
+The same status decides when the phone may sleep. A foreground service keeps
+its process, but not the CPU: with the screen off Android suspends it, and Node
+timers count only the time awake. `WakePolicy` maps each status to
+a partial wake lock that always has a time limit: renewed while an account
+watches, released at once when everything is off or signed out, and left to
+expire otherwise. While an account is on, an inexact alarm allowed in Doze opens
+a 90-second window for the engine's own jobs, so new work is found without
+holding the lock. `EngineService` owns the lock and the alarm and only applies
+what the policy answers. The alarm's receiver is registered by the running
+service, so an alarm never starts the engine. `WakePolicyTest` drives hours of
+statuses, a hang and flapping sign-ins through it on a simulated clock.
+
 The app UI uses phone navigation at widths up to 600px or heights up to 500px.
 `PHONE_LAYOUT_QUERY` and the drawer styles share that breakpoint, checked by
 `packages/app-ui/tests/phoneLayout.test.ts`. Queue, Games, Watchlist and Settings
@@ -2225,6 +2268,7 @@ tested too (#598).
 | The Diagnostics list, with a search word or without, reads the history once (a search once per pause in typing), then only the newest rows, stops within a slice, goes on after a lost answer, never says “no match” or “no diagnostics” early, and lists what a scan of everything lists | `diagnosticReader.test.ts`, `popupActivitySearchRequests.test.tsx`; `activityStorage.test.ts` (`scanLimit`) |
 | Activity recovered after a storage outage keeps full session totals, and an invalid snapshot is replaced | `packages/cli/tests/activityStore.test.ts` |
 | The CLI's `state.json` save is atomic | `packages/cli/tests/storage.test.ts` |
+| The CLI's state and diagnostics survive a kill at any step of a save, the last of several saves at once wins, an older version finds what cannot be fetched again in the snapshot, and changes for another snapshot are ignored and never come back | `packages/cli/tests/snapshotDocument.test.ts`, `packages/cli/tests/jsonChange.test.ts` |
 | The CLI's `state.json` is synced before the rename, a damaged one is kept aside without stopping the account, and recovery never moves aside a save made by another handle in the process | `packages/cli/tests/stateDurability.test.ts` |
 | The CLI's activity history is bounded, survives a restart, clears, keeps no diagnostics, and is answered over `serve` | `packages/cli/tests/activityStore.test.ts`, `packages/cli/tests/serveActivity.test.ts`, `packages/cli/tests/serve.test.ts` ("control plane message allow-list") |
 | An open Diagnostics list stays bounded over thousands of polls, never drops a row the user loaded, sees or has selected, marks the gap it leaves, and reads dropped rows back without a gap or a duplicate | `diagnosticList.test.ts`; `popupActivityPollSharing.test.tsx` |
@@ -4670,10 +4714,11 @@ new events, and adds both to the stored history once a read succeeds (`mergeSess
 retention never lowers a session total. A snapshot that is oversized or not valid history counts as
 empty, so the next write replaces it. Diagnostics combine the live ring with the previous records.
 Neither history overwrites unread data on shutdown. With JSON, each account's histories are
-`activity.json` and `diagnostics.json` in its folder. `stateSidecarPath` in
+`activity.json` and `diagnostics.json` in its folder, the latter with the rows since in
+`diagnostics.changes.json` ([Snapshots and changes in the CLI](#snapshots-and-changes-in-the-cli)). `stateSidecarPath` in
 `packages/cli/src/storage.ts`, which appends `.activity.json` or `.diagnostics.json` to the full
 state filename, names the previous version's files, which `seedAccount` and an export of an account
-not yet copied still read. Both use `readJsonSidecar` with a 4 MiB limit and the same atomic JSON
+not yet copied still read. Both use `readSidecar` with a 4 MiB limit and the same atomic JSON
 writer. An unsupported activity file version leaves the disk snapshot intact and keeps new history
 in memory.
 The same store answers the three activity messages in `serve`. Clear joins the initial
