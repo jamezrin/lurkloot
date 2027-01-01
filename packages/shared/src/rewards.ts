@@ -309,3 +309,19 @@ export function reconcileCampaignAfterClaims(
     eligibilityReason: completed ? "All rewards are claimed" : campaign.eligibilityReason,
   };
 }
+
+// Keep unclaimed and manually marked subscription rewards out of the
+// inventory. Older saved rewards may have no observation time.
+export function earnedLoot(campaigns: readonly DropCampaign[]) {
+  const items = new Map<string, { campaign: DropCampaign; reward: DropReward }>();
+  for (const campaign of campaigns) {
+    for (const reward of campaign.rewards) {
+      if (reward.status !== "claimed") continue;
+      const key = JSON.stringify([campaign.platform, campaign.id, reward.id]);
+      items.set(key, { campaign, reward });
+    }
+  }
+  return [...items.values()].sort((a, b) =>
+    (b.reward.obtainedAt ?? "").localeCompare(a.reward.obtainedAt ?? ""),
+  );
+}

@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Scadute"
   },
+  "completedTabLoot": {
+    "message": "Bottino"
+  },
   "completedEmptyFinished": {
     "message": "Le campagne arrivano qui quando tutte le ricompense sono riscosse."
   },
   "completedEmptyExpired": {
     "message": "Le campagne arrivano qui quando finiscono incomplete."
+  },
+  "completedLootScope": {
+    "message": "Ricompense ottenute dalle campagne che Lurkloot elenca ancora."
+  },
+  "lootSearchNoResults": {
+    "message": "Nessuna ricompensa corrisponde a “$1”."
   },
   "completedRemove": {
     "message": "Rimuovi definitivamente"

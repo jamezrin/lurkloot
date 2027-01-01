@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "期限切れ"
   },
+  "completedTabLoot": {
+    "message": "戦利品"
+  },
   "completedEmptyFinished": {
     "message": "すべての報酬を受け取るとキャンペーンはここに表示されます。"
   },
   "completedEmptyExpired": {
     "message": "未完了のまま終了したキャンペーンはここに表示されます。"
+  },
+  "completedLootScope": {
+    "message": "Lurkloot がまだ掲載しているキャンペーンで獲得した報酬。"
+  },
+  "lootSearchNoResults": {
+    "message": "「$1」に一致する報酬はありません。"
   },
   "completedRemove": {
     "message": "完全に削除"

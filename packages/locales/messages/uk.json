@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Минулі"
   },
+  "completedTabLoot": {
+    "message": "Здобич"
+  },
   "completedEmptyFinished": {
     "message": "Кампанії потрапляють сюди, коли всі нагороди отримано."
   },
   "completedEmptyExpired": {
     "message": "Кампанії потрапляють сюди, якщо завершилися незавершеними."
+  },
+  "completedLootScope": {
+    "message": "Отримані нагороди з кампаній, які Lurkloot досі показує."
+  },
+  "lootSearchNoResults": {
+    "message": "Немає нагород, що відповідають «$1»."
   },
   "completedRemove": {
     "message": "Видалити назавжди"

@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Expirées"
   },
+  "completedTabLoot": {
+    "message": "Butin"
+  },
   "completedEmptyFinished": {
     "message": "Les campagnes arrivent ici une fois toutes les récompenses réclamées."
   },
   "completedEmptyExpired": {
     "message": "Les campagnes arrivent ici quand elles se terminent inachevées."
+  },
+  "completedLootScope": {
+    "message": "Récompenses obtenues des campagnes que Lurkloot répertorie encore."
+  },
+  "lootSearchNoResults": {
+    "message": "Aucune récompense ne correspond à « $1 »."
   },
   "completedRemove": {
     "message": "Supprimer définitivement"

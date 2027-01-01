@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Abgelaufen"
   },
+  "completedTabLoot": {
+    "message": "Beute"
+  },
   "completedEmptyFinished": {
     "message": "Kampagnen landen hier, sobald alle Belohnungen abgeholt sind."
   },
   "completedEmptyExpired": {
     "message": "Kampagnen landen hier, wenn sie unvollendet enden."
+  },
+  "completedLootScope": {
+    "message": "Abgeholte Belohnungen aus Kampagnen, die Lurkloot noch auflistet."
+  },
+  "lootSearchNoResults": {
+    "message": "Keine Belohnungen entsprechen „$1“."
   },
   "completedRemove": {
     "message": "Dauerhaft entfernen"
