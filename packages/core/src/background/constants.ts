@@ -31,3 +31,7 @@ export const TWITCH_INTEGRITY_REFRESH_LEAD_MS = 120_000;
 export const TWITCH_INTEGRITY_REFRESH_JITTER_MAX_MS = 30_000;
 
 export const PLATFORM_NAMES: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
+
+// How long past its scheduled refresh a held discovery still answers a ranking
+// change. Room for the slowest refresh of a large account.
+export const HELD_DISCOVERY_GRACE_MS = 5 * 60_000;

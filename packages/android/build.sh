@@ -19,8 +19,9 @@ fetch build/node-24.20.0-0-license https://raw.githubusercontent.com/digidem/nod
 # Host-side JVM tests only. Android provides org.json on the device.
 fetch build/json.jar https://repo.maven.apache.org/maven2/org/json/json/20250517/json-20250517.jar 3ea61b2a06e31edf1c91134fe9106b0ebb16628be169f3db75bc7a2b06b45796
 mkdir -p build/tests
-javac --release 17 -cp build/json.jar -d build/tests src/FarmingStatus.java src/ControlPlane.java src/AndroidRelease.java tests/*.java
+javac --release 17 -cp build/json.jar -d build/tests src/WakePolicy.java src/FarmingStatus.java src/ControlPlane.java src/AndroidRelease.java tests/*.java
 java -ea -cp build/tests:build/json.jar com.jamezrin.lurkloot.FarmingStatusTest
+java -ea -cp build/tests:build/json.jar com.jamezrin.lurkloot.WakePolicyTest
 java -ea -cp build/tests:build/json.jar com.jamezrin.lurkloot.AndroidReleaseTest
 rm -rf build/libnode
 unzip -qo build/node-24.20.0-0.zip -d build/libnode

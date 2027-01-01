@@ -41,7 +41,9 @@ Expand the notification to see the active channel and progress. Its title and pr
 
 Swiping the notification away leaves the app running. To end the session, tap *Stop* in the notification or *Stop LurkLoot* in the menu. Reopen the app to start again.
 
-Android can interrupt farming to save battery. Before relying on it overnight, compare your [Twitch inventory](https://www.twitch.tv/drops/inventory) before and after half an hour with the phone locked and unplugged. If progress stalls, reopen the app, tap *Retry* if offered and check **Activity**. After restarting your phone, open the app again.
+While an account is watching a stream, Lurkloot keeps your phone awake behind the locked screen so the minutes keep counting. The screen stays off. This uses more battery than a phone that is asleep, so plug it in for a long session. When there is nothing to watch, your phone can sleep, and Lurkloot looks again about every 10 to 20 minutes, or later if Android holds it back. It may start a new stream that much later than on a computer. Your phone sleeps as usual after you tap *Pause all* or *Stop*.
+
+Some phones still interrupt farming to save battery. Before relying on it overnight, compare your [Twitch inventory](https://www.twitch.tv/drops/inventory) before and after half an hour with the phone locked and unplugged. If progress stalls, reopen the app, tap *Retry* if offered and check **Activity**. After restarting your phone, open the app again.
 
 ## Test builds
 

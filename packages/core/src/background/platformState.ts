@@ -91,6 +91,65 @@ export const SCHEDULER_STATE_MERGE = {
 
 export type SchedulerStateMergeKind = (typeof SCHEDULER_STATE_MERGE)[keyof SchedulerState];
 
+// What a host that stores the state in several documents has to know about each
+// field, because an older version reads only the first of them. The map is
+// exhaustive, so a new SchedulerState key fails to compile until it is placed:
+// - "kept": the safe choice. Lost for good when it is missing, so the first
+//   document always has its latest value, and every change rewrites that one.
+// - "live": changes all the time, and farming restores it by itself when it is
+//   gone. An older version starts without it, or with an earlier value.
+// - "both": kept, and small enough to repeat in the live document, which is all
+//   that the extension's in-page panel reads.
+//
+// The campaigns are not here: each host stores them in its own way.
+const SCHEDULER_STATE_HOMES: Record<
+  Exclude<keyof SchedulerState, "campaigns">,
+  "kept" | "live" | "both"
+> = {
+  sessions: "live",
+  authHealth: "live",
+  criticalHealth: "live",
+  manualWatch: "live",
+  manualWatchTabs: "live",
+  gamification: "live",
+  accountProgress: "live",
+  watchlistStatus: "live",
+  channelPointsBalances: "live",
+  campaignSearchBackoffs: "live",
+  deadlineInfeasibleRewardIds: "live",
+  // Its evidence grows with every tick that credits nothing. Without it a
+  // campaign that credits nothing is tried again before it is set aside.
+  campaignHolds: "live",
+  watchStreakLists: "live",
+  secondChannels: "live",
+  lastTickAt: "live",
+  // Never stored.
+  twitchExtensions: "live",
+  chatPresence: "live",
+  // An older version closes or reuses the tabs it finds here, and would open
+  // others beside them if it did not.
+  managedWatchTabs: "both",
+  managedPageContextTabs: "both",
+  problemAlerts: "kept",
+  manualClosePause: "kept",
+  farmingSessions: "kept",
+  removedCampaigns: "kept",
+  obtainedRewardTimes: "kept",
+  campaignHistory: "kept",
+  campaignAccounts: "kept",
+  watchStreaks: "kept",
+  raidJoins: "kept",
+  rewardCodes: "kept",
+  installedAt: "kept",
+};
+
+// A field of a later version, carried along, is kept.
+export function schedulerStateHome(field: string): "kept" | "live" | "both" {
+  return Object.hasOwn(SCHEDULER_STATE_HOMES, field)
+    ? SCHEDULER_STATE_HOMES[field as keyof typeof SCHEDULER_STATE_HOMES]
+    : "kept";
+}
+
 type KeysOfKind<K extends SchedulerStateMergeKind> = {
   [Key in keyof SchedulerState]-?: (typeof SCHEDULER_STATE_MERGE)[Key] extends K ? Key : never;
 }[keyof SchedulerState];

@@ -18,6 +18,7 @@ export function createSettingsTransitions<S extends EngineSettings>(
     | "cancelPendingTick"
     | "invalidateDiscoveryLane"
     | "invalidateSelection"
+    | "noteSelectionSettingsSaved"
     | "rescheduleDropClaimJobs"
     | "rescheduleKickChallengeJob"
     | "rescheduleTickJobs"
@@ -45,6 +46,7 @@ export function createSettingsTransitions<S extends EngineSettings>(
     cancelPendingTick,
     invalidateDiscoveryLane,
     invalidateSelection,
+    noteSelectionSettingsSaved,
     rescheduleDropClaimJobs,
     rescheduleKickChallengeJob,
     rescheduleTickJobs,
@@ -178,12 +180,20 @@ export function createSettingsTransitions<S extends EngineSettings>(
         for (const platform of invalidatedPlatforms) {
           // Discovery does not depend on the ranking, so a reorder keeps it and
           // only the selection made from it is redone.
-          if (commit.effects[platform] === "discovery") invalidateDiscoveryLane(platform);
+          // The campaigns themselves do not depend on a setting, only on the
+          // platform being on.
+          if (commit.effects[platform] === "discovery")
+            invalidateDiscoveryLane(platform, {
+              keepListed: commit.settings.platform[platform].enabled,
+            });
           invalidateSelection(platform);
         }
         for (const turn of turns) turn.prepared(commit);
         await transaction.saveSettingsCommit(commit);
         saved = true;
+        // After the save: a tick that read the settings just before it must not
+        // pass for one that read the new ones.
+        for (const platform of invalidatedPlatforms) noteSelectionSettingsSaved(platform);
         // Turning keepFinishedCampaigns off deletes what was kept, at once. Any
         // save while it is off does too, so a deletion that failed is retried.
         await forgetFinishedCampaigns(commit.settings);
