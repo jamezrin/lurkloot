@@ -149,8 +149,32 @@ for continuous, user-started watch sessions. The [six-hour data sync limit](http
 does not apply to this type. Google Play would review the declared use case
 before distribution. Android can still suspend network access during
 [Doze](https://developer.android.com/training/monitoring-device-state/doze-standby).
-There is no wake lock, boot receiver or automatic restart. Uninterrupted
+There is no boot receiver or automatic restart. Uninterrupted
 operation is not guaranteed.
+
+### When the phone may sleep
+
+With the screen off and no charger, Android suspends the CPU within seconds. A
+foreground service does not prevent that, and every Node timer stops with the
+CPU, watch heartbeats included. The service therefore holds one partial wake
+lock (`WAKE_LOCK`, granted at install without a prompt) while an account is
+watching a channel. `WakePolicy.java` decides, from the status the
+service reads every 15 seconds:
+
+| State | Wake lock |
+| --- | --- |
+| Starting, or just resumed or signed in | 3 minutes |
+| An account is watching | 5 minutes, renewed by every status |
+| On, but nothing to watch, a scheduled pause, a failure or a refused sign-in | Ends at its time limit. Then 90 seconds every 10 to 20 minutes to look again |
+| Status cannot be read | The same |
+| Every account off or without a sign-in | Released at once, no alarm |
+| Stopped or killed | Ends with the process |
+
+Each hold has a time limit, so a hang cannot drain the battery. The alarm is
+inexact and allowed in Doze. It needs no permission and cannot restart a stopped
+engine. The cost is that the CPU does not suspend while farming. It idles most
+of that time. There is no Wi-Fi lock and no request to ignore battery
+optimization. The screen stays off.
 
 ## Phone layout
 
