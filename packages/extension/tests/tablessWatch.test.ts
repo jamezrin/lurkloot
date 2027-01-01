@@ -833,7 +833,11 @@ describe("kick viewer watcher", () => {
 
     await watcher.start(kickChannel, {});
     expect(createWebSocket).not.toHaveBeenCalled();
-    await expect(watcher.tick({})).resolves.toMatchObject({ ok: false, live: false });
+    await expect(watcher.tick({})).resolves.toMatchObject({
+      ok: false,
+      live: false,
+      streamEnded: true,
+    });
     await watcher.stop();
   });
 
@@ -863,7 +867,11 @@ describe("kick viewer watcher", () => {
     await expect(watcher.tick({})).resolves.toMatchObject({ ok: true, live: true });
 
     now += 61_000;
-    await expect(watcher.tick({})).resolves.toMatchObject({ ok: false, live: false });
+    await expect(watcher.tick({})).resolves.toMatchObject({
+      ok: false,
+      live: false,
+      streamEnded: true,
+    });
     await watcher.stop();
   });
 
