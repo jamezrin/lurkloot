@@ -224,7 +224,8 @@ export interface SettingsCommitOptions {
 }
 
 export interface TickAdapterHandle<S extends EngineSettings> {
-  onRankedPrefix?(snapshot: DiscoverySnapshot, signal: AbortSignal): Promise<boolean>;
+  // The refresh looks up every campaign, also those its choice does not need.
+  everyCampaign?: boolean;
   readonly platform: Platform;
   adapter(settings: S, emit: EventEmitter, reportCompatibility?: boolean): PlatformAdapter;
   // The adapter this tick already built for `settings`, without building one.

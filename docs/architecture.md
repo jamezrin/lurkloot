@@ -174,14 +174,48 @@ infeasible and statically disallowed campaigns stay in the inventory with empty
 channel observations. Claimable rewards and uncertain channel eligibility retain
 their existing behavior. This gate uses the same evaluator as selection.
 
-An adapter may offer `prepareCampaignChannels`. The collector calls it once per
-refresh, with every campaign it is about to look up, and hands the result back
-to `listCandidateChannels`, so campaigns that share a listing or a channel do
-not ask for it one by one. It goes after the early start: while the startup tick
-still looks for a first watch, the ranked campaigns are read one at a time and
-nothing is read ahead. It is only an optimisation. What it could not read is
-left for each campaign's own lookup, with that lookup's requests and failure
-handling, so it rejects only for an abort. Twitch implements it:
+A refresh looks up the channels of no more campaigns than its choice needs. It
+takes them in farming order and runs the real selection
+(`selectWatchTargetFromSnapshot`, through the collector's `choose`) over what it
+has read so far. It ends once that selection watches a campaign without having
+asked for one that was not looked up. There is no second rule about which
+campaigns matter: the selection sees channels only through
+`selectionAdapterFromDiscoverySnapshot`, which reports each question about a
+campaign left out, and the first of them comes back as
+`SnapshotSelectionResult.needs`. Without `needs`, no answer depended on a
+campaign left out, so a refresh that read them all gives the same result.
+
+- It first looks up the watched campaign and those ranked above it, or only the
+  top campaign when nothing is watched. Without a choice it goes on with four
+  times as many each time, so a refresh that has to read everything takes few
+  rounds.
+- The selection is asked only after a campaign with a channel that can start:
+  before that, channels whose broadcast is not known still count.
+- A campaign left out is `skipped` in the snapshot, whose `complete` is then
+  false. It has no channels there, and nothing may read that as "no live
+  channel": no diagnostic names it, no search backoff starts from it, and no
+  older reading of it is kept.
+- When a later selection over the held snapshot needs such a campaign, because
+  the ranking or the state changed since, the tick does nothing yet, refreshes
+  once more and selects again. If that refresh fails, may not run yet
+  (`discoveryRejectionWait`), or the tick's own refresh just failed, it chooses
+  among the campaigns that were read, as after any failed refresh.
+- Everything is still read for a check the user asks for (`manual_tick`), so the
+  diagnostics can name every campaign without a channel, while the Watchlist goes
+  before Drops, whose channels are read after the campaigns, and by an adapter
+  that checks all channels in one batch (`checkChannels`, Kick).
+
+`discoveryChoice.test.ts` compares the selection after such a refresh with the one
+after a full refresh in random accounts, field by field, and
+`backgroundController/discoveryChoice.test.ts` covers the ticks around it.
+
+An adapter may offer `prepareCampaignChannels`. The collector calls it before
+each of those looks, with the campaigns it is about to look up and what was read
+before, and hands the result to `listCandidateChannels`, so campaigns that share
+a listing or a channel do not ask for it one by one, or twice in a refresh. It
+is only an optimisation. What it could not read is left for each campaign's own
+lookup, with that lookup's requests and failure handling, so it rejects only for
+an abort. Twitch implements it:
 
 - Each game directory is read once per refresh, 20 to a request
   (`fetchGameDirectories`). A game without a usable answer gets its own request,
@@ -190,8 +224,8 @@ handling, so it rejects only for an abort. Twitch implements it:
   request, with one `users(logins:)` operation (`readStreamsAhead`). The answers
   go to the per-stream cache described under "Twitch Integration", where each
   campaign finds them, so the refresh's `cache hits` count them. Nothing else
-  uses that query: a channel it leaves out, the early start, the known-channel
-  probe and single checks use `StreamInfo`.
+  uses that query: a channel it leaves out, the known-channel probe and single
+  checks use `StreamInfo`.
 
 `GroupedReads`, one on `TwitchDiscoveryState` for each of the two, decides when
 they may be sent, so that no refresh pays for both ways again and again:
@@ -411,8 +445,8 @@ are read as follows (`checkUnanswered`):
   (`singlesRefused`, `pagesRefused`), the watched channel aside.
 - A channel page does not name the broadcast, which tabless watching needs. A
   channel known to be live only from its page (`broadcastUnknown`) is left out
-  while any campaign has a channel that can start, in the ranked prefix the first
-  tick may start from as well.
+  while any campaign that was looked up has a channel that can start. A refresh
+  does not end at its choice before one has.
 
 `LastStreams` holds these answers. Every answer about a channel is written to it,
 offline and missing channels included, through
@@ -1335,16 +1369,6 @@ The loop has three parts:
   During the first tick, snapshots show an enabled account as starting when the previous session
   still carries a restart or disabled pause. The stored pause prevents heartbeats on the old channel.
   Manual and scheduled pauses keep their own status.
-  On the first continuous CLI tick with Drops first and no current channel, discovery checks
-  campaigns in farming priority order. A saved search backoff only applies while a healthy watch
-  exists, so restart rechecks the higher-ranked campaigns. An adapter that checks channels per
-  campaign can offer the tick a private view of the full inventory with just the channels checked
-  so far (revision zero). Before each offer, discovery checks that those campaigns still lead
-  the ranking. The scheduler must find a watch before the tick uses this view. If the tick
-  commits a watch, the scan finishes without repeating the startup effects. Otherwise a fresh
-  tick selects from the finished scan and latest state without another directory read. Only the finished
-  scan enters the discovery lane cache. A later directory failure cannot undo the published
-  watch. Adapters that check all campaigns together wait for their batch, as before.
   Its controller also ticks the platform the account is not on, switched off in its settings, so
   the engine drops every event about that platform. For the same reason core takes an engine's own
   platform being off for all of farming being off; `disabledReason.ts` turns that `automation_disabled`
@@ -2176,7 +2200,8 @@ tested too (#598).
 | Invariant | Where it is tested |
 | --- | --- |
 | One active tick and one shared follow-up per platform; Twitch and Kick progress independently | `controllerContract.test.ts` (both hosts); `backgroundController/tickAdmission.test.ts` ("coalesces same-platform ticks…", "admits one Twitch tick and one follow-up…"); `backgroundController/stateCommit.test.ts` (the "lets Kick … while Twitch …" cases) |
-| `ranking_changed` re-selects without rediscovery and loses to any trigger that needs fresh discovery | `controllerContract.test.ts`; `backgroundController/settingsTransitions.test.ts` ("reordering what is farmed") |
+| `ranking_changed` re-selects without rediscovery, unless it asks for a campaign that the last refresh left out, and loses to any trigger that needs fresh discovery | `controllerContract.test.ts`; `backgroundController/settingsTransitions.test.ts` ("reordering what is farmed") |
+| A refresh looks up no more campaigns than its choice needs, the choice is the one a full refresh gives, and a campaign left out never counts as one without a channel | `discoveryChoice.test.ts` (random accounts); `backgroundController/discoveryChoice.test.ts`; `twitchCampaignChannels.test.ts` ("asks for no more campaigns than its choice takes") |
 | Cancelled work publishes no state or activity | `controllerContract.test.ts` (shutdown); `backgroundController/lifecycle.test.ts` ("aborts in-flight scheduler work…"); `backgroundController/reporting.test.ts` ("route evidence independent of state publication") |
 | Stale discovery, selection and heartbeat work cannot overwrite newer state | `backgroundController/heartbeat.test.ts` ("rejects a stale heartbeat…", "persists discovery after a due heartbeat invalidates a blocked snapshot selection", "does not let a stale … removal …") |
 | Without browser tabs, a heartbeat that lands during the discovery refresh decides nothing that one landing before it would not; with them, failing heartbeats still reach the tab fallback | `backgroundController/stalledWatch.test.ts` |
@@ -2978,7 +3003,7 @@ which set their headers directly:
 - Progress refresh re-reads `Inventory`; while watching, it also queries `DropCurrentSessionContext` to update the current reward's watched minutes.
 - Reward order: Twitch sends a campaign's `timeBasedDrops` in no fixed order, but the popup's reward list, its "Next reward" and the scheduler's watch target (`activeReward`) all read `campaign.rewards` in order. The Twitch parser uses `orderRewardsByRequirement` in `shared/src/rewards.ts` on parse and after merging progress into cached details. Applying or removing a subscription mark runs the same ordering when it changes a reward’s watch requirement. The order is watch tiers by the minute of watching at which each can be claimed (its own minutes after its preconditions'), then subscription and action tiers by `requiredSubs`. Ties keep Twitch's order. Circular prerequisites sort after reachable watch tiers and keep their order across refreshes. `parsers.test.ts` ("Twitch reward order") enforces it.
 - Candidate discovery prefers campaign allowed-channel data. If none exists, it queries `GameDirectory` with the DropsEnabled tag and sorts by viewer count. An allow list Twitch reports with `allow.isEnabled: false` counts as none.
-- Twitch opts into groups of three independent candidate listings per discovery lane. While the startup tick is looking for an early watch, it requests one listing at a time. Once the tick accepts a partial scan, discovery can group the remaining listings even if the watch expires before commit. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. Most of those listings come from `prepareCampaignChannels` ("Discovery work"), which reads two batches at a time, first the directories and then the streams. A failed group stops the scan, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
+- Twitch opts into groups of three independent candidate listings per discovery lane. Each group settles before ordered selection, so directory requests do not overlap stream-check batches. Most of those listings come from `prepareCampaignChannels` ("Discovery work"), which reads two batches at a time, first the directories and then the streams. A failed listing stops the scan and fails the refresh, unless a campaign ranked above it already was the choice, including a directory HTTP 429 within a multi-category lookup. Other adapters default to one listing at a time.
 - Twitch keeps up to 8,192 successful stream observations per discovery state for allow-listed channels (30 seconds live, up to 150 seconds offline). A login Twitch answers with a null user (deleted or renamed) is kept until the next refresh starts, so campaigns that share it ask once, on a slow connection too, and the next refresh notices if it is back. The first offline observation expires after 30, 90 or 150 seconds by channel ID. Further offline readings last 150 seconds so the three groups stay apart on a one-minute cadence. Each campaign recomputes category and eligibility. Playback notices invalidate that channel and fence outstanding writes. Identity changes replace the cache. Explicit checks and active broadcast observations bypass it.
 - Followed channels come from an inline `FollowedLiveChannels` query (`currentUser.followedLiveUsers`), cached for 5 minutes in `TwitchDiscoveryState` (injected, so the cache survives the extension reconstructing `TwitchAdapter` every tick). A tick never blocks on this: a cached value, even a stale one, is returned immediately and refreshed in the background; only the very first lookup ever (nothing cached yet) awaits the request. A signed-out session or a failed lookup answers with an empty list, and selection falls back to viewer count.
 - Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If a single `StreamInfo` check fails, validation falls back to parsing channel page HTML; a refused batch does not (see [Discovery work](#discovery-work)).

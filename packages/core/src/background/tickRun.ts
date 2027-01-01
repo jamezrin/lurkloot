@@ -14,7 +14,6 @@ import type {
 import { noteOpeningWatchTab, syncManagedTabBreakers } from "../core/tabRegistry";
 import type { PlatformAdapter } from "../platforms/adapter";
 import {
-  type DiscoverySnapshotState,
   adapterFromDiscoverySnapshot,
   selectionAdapterFromDiscoverySnapshot,
 } from "../core/discoverySnapshot";
@@ -41,8 +40,6 @@ import type {
   TickDiagnosticContext,
   TickTrigger,
 } from "./types";
-import { selectWatchTargetFromSnapshot } from "../core/scheduler";
-import { rememberedClaims } from "../core/removedCampaigns";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 // One platform tick: selection, the scheduler tick and what runs around it.
@@ -361,88 +358,59 @@ export function createTickRun<S extends EngineSettings>(
     // A ranking change, or a retry after a superseded tick, re-selects from the
     // discovery already held; only a platform without one refreshes.
     // One the platform keeps rejecting waits, unless the user asked (#1482).
+    const mayRefresh = (platform: Platform) =>
+      trigger === "manual_tick"
+      || trigger === "manual_resume"
+      || trigger === "channel_switch"
+      || trigger === "critical_failure_dismissed"
+      || !discoveryRejectionWait(platform);
     const refreshPlatforms = (
       trigger === "ranking_changed" || trigger === "tick_superseded"
         ? discoveryPlatforms.filter((platform) => !discoverySnapshot(platform).snapshot)
         : discoveryPlatforms
-    ).filter(
-      (platform) =>
-        trigger === "manual_tick"
-        || trigger === "manual_resume"
-        || trigger === "channel_switch"
-        || trigger === "critical_failure_dismissed"
-        || !discoveryRejectionWait(platform),
-    );
-    const apply = (readDiscovery: typeof discoverySnapshot, persisted = onPersisted) =>
+    ).filter(mayRefresh);
+    // A check the user asks for looks up every campaign, so the diagnostics can
+    // say which ones have no channel.
+    if (trigger === "manual_tick")
+      for (const platform of refreshPlatforms) tickAdapters[platform]!.everyCampaign = true;
+    const apply = (despiteSkipped = false) =>
       applyDiscovery({
         tickContext,
         signal,
         trigger,
         tickAdapters,
         heldRewardClaims,
-        onPersisted: persisted,
+        onPersisted,
         schedulerPlatforms,
         discoveryPlatforms,
         currentState,
         settings,
-        discoverySnapshot: readDiscovery,
+        despiteSkipped,
       });
-    const first = refreshPlatforms[0];
-    const handle = first && tickAdapters[first];
-    let startup: Promise<ClaimedRewards> | undefined;
-    let watchCommitted = false;
-    if (
-      handle
-      && ports.startingAccount?.(first)
-      && trigger === "alarm"
-      && !discoverySnapshot(first).snapshot
-      && !currentState.sessions[first].channel
-      && settings.platform[first].watchSourcePriority[0] === "drops"
-    ) {
-      const generation = selectionGeneration(first);
-      handle.onRankedPrefix = async (snapshot, scanSignal) => {
-        if (startup || generation !== selectionGeneration(first)) return false;
-        signal.throwIfAborted();
-        const selection = await selectWatchTargetFromSnapshot({
-          snapshot,
-          previous: currentState.sessions[first],
-          previousBackoff: currentState.campaignSearchBackoffs?.[first],
-          campaignHolds: currentState.campaignHolds?.[first],
-          previousCampaigns: rememberedClaims(currentState, first, settings, snapshot.accountId),
-          settings,
-          signal,
-        });
-        if (selection.decision.action !== "watch" || generation !== selectionGeneration(first))
-          return false;
-        scanSignal.throwIfAborted();
-        // Keep this view local to the deciding tick. Invalidation must still
-        // withdraw it at each publication gate, even under the state lock.
-        const view: DiscoverySnapshotState = { snapshot };
-        startup = apply(
-          (platform) =>
-            platform === first && !scanSignal.aborted ? view : discoverySnapshot(platform),
-          (state) => {
-            watchCommitted = state.sessions[first].status === "watching";
-            onPersisted?.(state);
-          },
-        );
-        await startup;
-        return true;
-      };
-    }
     await refreshDiscovery(refreshPlatforms, selectionBypassesBackoff(trigger), tickAdapters);
-    // The lane records refresh failures. Propagate a failed tick separately
-    // and never run its effects a second time after the remaining scan.
-    if (!startup) return apply(discoverySnapshot);
-    await reportBestEffort(correlateTickDiagnostics(drainDiscoveryEvents(first), tickContext));
-    const claimed = await startup;
-    // The early selection can expire before publication. Re-select from the
-    // finished scan and latest committed state, never replay the prefix tick.
-    if (!watchCommitted && !signal.aborted && discoverySnapshot(first).snapshot)
-      tickInBackground([first], "tick_superseded");
-    return claimed;
+    const claimed = await apply();
+    if (claimed) return claimed;
+    // The last refresh stopped at its choice, and since then the state or the
+    // settings changed, so that this selection asks for a campaign it skipped.
+    // Read on, then select once more, unless this tick's refresh just failed.
+    const readOn = discoveryPlatforms.filter((platform) => {
+      const { snapshot, lastAttempt } = discoverySnapshot(platform);
+      const justFailed = refreshPlatforms.includes(platform) && !lastAttempt?.complete;
+      return snapshot?.complete === false && !justFailed && mayRefresh(platform);
+    });
+    if (readOn.length > 0) {
+      await refreshDiscovery(readOn, selectionBypassesBackoff(trigger), tickAdapters);
+      const claimed = await apply();
+      if (claimed) return claimed;
+    }
+    // The campaign cannot be read now. Choose among the others, as after any
+    // failed refresh: from what the last one found.
+    return (await apply(true)) ?? {};
   }
 
+  // Selects from the held discovery and runs the tick. Unless `despiteSkipped`,
+  // it returns undefined, with nothing done, when a selection asks for a campaign
+  // that the refresh skipped.
   async function applyDiscovery({
     tickContext,
     signal,
@@ -454,7 +422,7 @@ export function createTickRun<S extends EngineSettings>(
     discoveryPlatforms,
     currentState,
     settings,
-    discoverySnapshot,
+    despiteSkipped,
   }: {
     tickContext: TickDiagnosticContext;
     signal: AbortSignal;
@@ -466,8 +434,8 @@ export function createTickRun<S extends EngineSettings>(
     discoveryPlatforms: Platform[];
     currentState: SchedulerState;
     settings: S;
-    discoverySnapshot: ControllerCalls<S>["discoverySnapshot"];
-  }): Promise<ClaimedRewards> {
+    despiteSkipped: boolean;
+  }): Promise<ClaimedRewards | undefined> {
     const claimedRewards: ClaimedRewards = {};
     signal.throwIfAborted();
     const preparedSelections: Partial<Record<Platform, CommittedSelection>> = {};
@@ -492,6 +460,7 @@ export function createTickRun<S extends EngineSettings>(
     signal.throwIfAborted();
 
     const platform = schedulerPlatforms[0];
+    let needsCampaign = false;
     const staleSelection = new Error("Snapshot selection lifecycle changed before publication");
     // Three steps (#599). Under the platform lock, read the state and settings
     // the tick decides from and settle its selections. With no lock held, run
@@ -615,13 +584,10 @@ export function createTickRun<S extends EngineSettings>(
         }
       }, schedulerPlatforms);
       const { settings, state, revision, adapters, selections } = decided!;
-      // A partial inventory of channels cannot justify idle or no-match effects.
-      if (
-        !failure
-        && discoverySnapshot(platform).snapshot?.complete === false
-        && selections[platform]?.decision.action !== "watch"
-      )
+      if (!failure && !despiteSkipped && Object.values(selections).some(({ needs }) => needs)) {
+        needsCampaign = true;
         return;
+      }
       // What storage holds now: the tick's own read, unless something saved since.
       const loadLatest = async (): Promise<SchedulerState> =>
         stateRevision() === revision ? state : await ports.storage.loadState();
@@ -961,7 +927,7 @@ export function createTickRun<S extends EngineSettings>(
 
       if (superseded) tickInBackground([platform], "tick_superseded");
     }, tickContext);
-    return claimedRewards;
+    return needsCampaign ? undefined : claimedRewards;
   }
 
   return {
