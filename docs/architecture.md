@@ -618,7 +618,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `problemAlerts.ts` | the persisted `problemAlerts` (#1449), `lifecycleSlice` (read), a commit hook | `notifications`, `reporting`, `stateCommit` | 0 |
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `watchlistStatus.ts` | its own in-flight reads and the platforms to read again after them, `lifecycleSlice` (read), a commit hook | `reporting`, `stateCommit`, `tickAdmission` | 3 |
-| `channelPointsBalances.ts` | its own in-flight runs, the platforms without balances, the count that tells which balance is newest and the hold after a run that could not be stored (#1455), `lifecycleSlice` (read) | `reporting`, `stateCommit`, `tickAdmission` | 4 |
+| `channelPointsBalances.ts` | its own in-flight runs, the platforms without balances, the count that tells which balance is newest and the hold after a run that could not be stored (#1455), `lifecycleSlice` (read) | `notifications`, `reporting`, `stateCommit`, `tickAdmission` | 4 |
 | `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels, the channels the user is playing (#1272) and the second channel's failures (#1458), `lifecycleSlice` (read) | `channelPoints`, `reporting`, `stateCommit` | 6 |
 | `rewardCodes.ts` | its own request queue per platform and the codes being shown (#1454), `lifecycleSlice` (read) | `lifecycle`, `reporting`, `stateCommit` | 5 |
 | `claimService.ts` | its own handoffs, the reads of a reward about to be full, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
@@ -2597,7 +2597,7 @@ watch, not when the platform was idle already.
 Claiming is not narrowed by either. Only a pin counts as an explicit override for keep-watching — a
 favourite ranks what is picked next but never abandons earned progress.
 - Tab/playback behavior: `tablessMode`, `muteFarmingTabs`, `keepFarmingVideosUnmuted`, `pauseOnManualWatch`, `autoCloseFinishedDrops`, `offlineRetryLimit`.
-- Notifications: `notifyRewardEarned`, `notifyRewardEarnedFavouritesOnly`, `notifyNoDropsLeft`, `notifyProblems`, and the `notifications` channel block (CLI hosts only; see "Notification Channels").
+- Notifications: `notifyRewardEarned`, `notifyRewardEarnedFavouritesOnly`, `notifyNoDropsLeft`, `notifyChannelPointGoals`, `notifyProblems`, and the `notifications` channel block (CLI hosts only; see "Notification Channels").
 
 The popup normalizes snapshots before rendering and normalizes patches before saving, so older stored settings get current defaults before they drive UI toggles.
 
@@ -3593,7 +3593,7 @@ engine, the popup and the CLI read the same answer.
 ## Notification Channels (#1214)
 
 The CLI hosts (`run`, `serve` and its app, Docker, the desktop app) can send the alerts
-`notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` emit to notification channels besides
+`notifyRewardEarned`, `notifyNoDropsLeft`, `notifyChannelPointGoals` and `notifyProblems` emit to notification channels besides
 the host's own notification port: Discord (a channel webhook), ntfy, Telegram (a bot) and a JSON
 webhook (#1450). There are no separate toggles per channel: reward earned, a manual claim, a Kick
 challenge reward, a [reward code about to expire](#reward-codes-1454), no drops left and the problem alerts (see "Problem alerts") reach every configured channel
@@ -3953,7 +3953,10 @@ The Watchlist shows a live badge on every live channel, not only the one being w
 ## Channel Points Balances
 
 Each Watchlist row shows the account's channel points on that channel, on Twitch and Kick (#1455).
-Balances are read only to be shown: nothing in farming, claiming or selection uses them.
+The balance service compares committed before/after balances for the same account. With
+`notifyChannelPointGoals` on (one setting for both platforms), a crossing from below the target raises one
+`channel_point_goal_reached` notification after the state lock is released. The stored balance
+is the baseline across restarts. A first read, settings edit or failed read cannot raise an alert.
 
 - **Model** (`@lurkloot/shared/models`): `state.channelPointsBalances` holds one
   `ChannelPointsBalances` per platform: the `accountId` it belongs to, an optional `retryAt`, and per
@@ -4027,6 +4030,12 @@ Each platform holds `channelPointGoals` by normalized Watchlist login in its own
 A settings patch replaces the map. Both hosts discard non-positive or unsafe integers and entries
 outside the Watchlist. The UI compares targets with the existing balance read; a goal never spends
 points or starts another read.
+
+With `deprioritizeCompletedGoals`, `watchlistGoalOrder` places reached goals last within the
+signed-in account's list, preserving order within each group. Discovery checks candidates in that
+order, as do the scheduler and the second-channel lane (subject to its minimum stay). The scheduler
+keeps a reached Watchlist choice as a fallback while checking lower sources. Drop eligibility,
+streaks and the saved list are unchanged.
 
 ## Chat Presence
 

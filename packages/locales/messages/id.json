@@ -2732,6 +2732,24 @@
   "channelPointsNoneHint": {
     "message": "Kanal ini tidak memiliki poin saluran."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Beri tahu saat target poin tercapai"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Dapatkan peringatan saat saldo channel di Watchlist mencapai targetnya. Membelanjakan poin hingga di bawah target memungkinkan Anda mendapatkan peringatan lagi."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Tonton channel yang sudah mencapai target terakhir"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Coba channel live lainnya terlebih dahulu. Tonton channel yang sudah mencapai target jika tidak ada pilihan lain."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Target poin channel tercapai"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "Target Anda sebesar $1 poin di $2 ($3) tercapai."
+  },
   "channelPointGoal": {
     "message": "Target poin channel untuk $1"
   },

@@ -2732,6 +2732,24 @@
   "channelPointsNoneHint": {
     "message": "Ten kanał nie ma punktów kanału."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Powiadamiaj po osiągnięciu celu punktów"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Otrzymasz alert, gdy saldo kanału z Watchlist osiągnie cel. Wydanie punktów poniżej celu pozwoli otrzymać kolejny alert."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Najpierw oglądaj kanały z osiągniętym celem"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Najpierw wypróbuj inne kanały na żywo. Oglądaj kanały z osiągniętym celem, gdy nic innego nie jest dostępne."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Osiągnięto cel punktów kanału"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "Osiągnięto cel $1 punktów na kanale $2 ($3)."
+  },
   "channelPointGoal": {
     "message": "Cel punktów kanału dla $1"
   },

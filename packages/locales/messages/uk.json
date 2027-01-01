@@ -2732,6 +2732,24 @@
   "channelPointsNoneHint": {
     "message": "На цьому каналі немає балів каналу."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Повідомляти про досягнення мети балів"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Отримуйте сповіщення, коли баланс каналу зі списку перегляду досягає мети. Витративши бали нижче за мету, ви зможете отримати ще одне сповіщення."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Канали, що досягли мети, дивитися в останню чергу"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Спочатку спробуйте інші канали в ефірі. Дивіться канали, що досягли мети, коли більше нічого не доступно."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Мету балів каналу досягнуто"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "Ви досягли своєї мети в $1 балів на каналі $2 ($3)."
+  },
   "channelPointGoal": {
     "message": "Мета балів каналу для $1"
   },

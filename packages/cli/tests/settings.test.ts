@@ -11,6 +11,27 @@ import {
 } from "../src/settings";
 
 describe("parseCliSettings", () => {
+  it("defaults goal alerts on for every platform and preserves an opt-out across hosts", () => {
+    for (const parse of [mergeSettings, parseCliSettings]) {
+      expect(parse({}).notifyChannelPointGoals).toBe(true);
+      expect(parse({ notifyChannelPointGoals: false }).notifyChannelPointGoals).toBe(false);
+    }
+  });
+
+  it.each(PLATFORMS)(
+    "defaults %s goal priority on and preserves an opt-out across hosts",
+    (platform) => {
+      const existing = { platform: structuredClone(DEFAULT_CLI_SETTINGS.platform) };
+      delete existing.platform[platform].deprioritizeCompletedGoals;
+      const optedOut = structuredClone(existing);
+      optedOut.platform[platform].deprioritizeCompletedGoals = false;
+      for (const parse of [mergeSettings, parseCliSettings]) {
+        expect(parse(existing).platform[platform].deprioritizeCompletedGoals).toBe(true);
+        expect(parse(optedOut).platform[platform].deprioritizeCompletedGoals).toBe(false);
+      }
+    },
+  );
+
   it("accepts alwaysEnterChat on both platforms", () => {
     const settings = parseCliSettings({
       platform: { twitch: { alwaysEnterChat: true }, kick: {} },

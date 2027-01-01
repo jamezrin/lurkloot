@@ -39,6 +39,7 @@ describe("setting scopes", () => {
         "criticalFailurePromptEnabled",
         "notifications",
         "notifyNoDropsLeft",
+        "notifyChannelPointGoals",
         "notifyProblems",
         "notifyRewardEarned",
         "notifyRewardEarnedFavouritesOnly",

@@ -2732,6 +2732,24 @@
   "channelPointsNoneHint": {
     "message": "این کانال امتیاز کانال ندارد."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "اعلان هنگام رسیدن به هدف امتیاز"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "وقتی موجودی یک کانال در فهرست تماشا به هدفش برسد، هشدار دریافت کن. با خرج‌کردن و پایین آوردن موجودی از هدف، می‌توانی هشدار دیگری دریافت کنی."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "کانال‌های رسیده به هدف را آخر تماشا کن"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "ابتدا کانال‌های زندهٔ دیگر را امتحان کن. وقتی گزینهٔ دیگری در دسترس نیست، کانال‌های رسیده به هدف را تماشا کن."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "هدف امتیاز کانال محقق شد"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "به هدف $1 امتیاز خود در $2 ($3) رسیدی."
+  },
   "channelPointGoal": {
     "message": "هدف امتیاز کانال برای $1"
   },

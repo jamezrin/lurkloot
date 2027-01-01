@@ -74,6 +74,7 @@ const MUTATIONS: Record<string, unknown> = {
   notifyRewardEarned: false,
   notifyRewardEarnedFavouritesOnly: true,
   notifyNoDropsLeft: false,
+  notifyChannelPointGoals: false,
   notifyProblems: false,
   watchPauseSchedule: {
     enabled: true,
@@ -91,6 +92,7 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.twitch.enabled": false,
   "platform.twitch.watchSourcePriority": ["watchlist", "drops", "nopixel", "fortnite", "alienware"],
   "platform.twitch.watchlistChannels": ["alpha", "beta", "gamma"],
+  "platform.twitch.deprioritizeCompletedGoals": false,
   "platform.twitch.channelPointGoals": { alpha: 500 },
   "platform.twitch.excludedChannels": ["spammer"],
   "platform.twitch.categoryMode": "include",
@@ -126,6 +128,7 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.kick.enabled": false,
   "platform.kick.watchSourcePriority": ["watchlist", "drops"],
   "platform.kick.watchlistChannels": ["kicker"],
+  "platform.kick.deprioritizeCompletedGoals": false,
   "platform.kick.channelPointGoals": { kicker: 750 },
   "platform.kick.excludedChannels": ["kickspam"],
   "platform.kick.categoryMode": "include",

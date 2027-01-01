@@ -2732,6 +2732,24 @@
   "channelPointsNoneHint": {
     "message": "このチャンネルにはチャンネルポイントがありません。"
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "ポイント目標の達成時に通知"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "ウォッチリストの残高が目標に達したときに通知します。目標を下回るまでポイントを使うと、再度通知を受け取れます。"
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "目標達成済みのチャンネルを最後に視聴"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "まず他のライブチャンネルを試します。他に利用できるチャンネルがない場合に、目標達成済みのチャンネルを視聴します。"
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "チャンネルポイント目標達成"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "$2（$3）で $1 ポイントの目標を達成しました。"
+  },
   "channelPointGoal": {
     "message": "$1 のチャンネルポイント目標"
   },

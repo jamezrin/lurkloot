@@ -95,7 +95,7 @@ describe("@lurkloot/core browser-free boundary", () => {
       .map((file) => file.slice(coreSrc.length + 1))
       .sort();
     // platformState.ts only classifies the key for merging, and types.ts names
-    // the file in a comment. Farming reads none of it.
+    // the file in a comment. Selection reads through the shared goal ordering helper.
     expect(users).toEqual([
       "background/channelPointsBalances.ts",
       "background/platformState.ts",

@@ -1,4 +1,10 @@
-import type { ChannelPointsBalanceEntry, ChannelPointsBalances } from "./models";
+import type {
+  SchedulerState,
+  PlatformSettings,
+  Platform,
+  ChannelPointsBalanceEntry,
+  ChannelPointsBalances,
+} from "./models";
 
 // How often each Watchlist channel's balance is asked for. A balance the
 // platform sent by itself in the meantime pushes the next ask back.
@@ -58,4 +64,37 @@ export function nextChannelPointsBalanceChange(
     if (next === undefined || change < next) next = change;
   }
   return next;
+}
+
+// A stable partition for selection only. Never change the user's saved order,
+// or use a balance that belongs to a different account.
+export function watchlistGoalOrder(
+  state: SchedulerState,
+  platform: Platform,
+  choice: PlatformSettings,
+) {
+  const { watchlistChannels, channelPointGoals } = choice;
+  const balances = state.channelPointsBalances?.[platform];
+  const auth = state.authHealth[platform];
+  const reached = new Set<string>();
+  if (
+    choice.deprioritizeCompletedGoals
+    && balances
+    && auth.status === "healthy"
+    && auth.accountId === balances.accountId
+  ) {
+    for (const name of watchlistChannels) {
+      const login = name.trim().toLowerCase();
+      const goal = channelPointGoals?.[login];
+      const points = balances.channels[login]?.points;
+      if (goal && points !== undefined && points >= goal) reached.add(login);
+    }
+  }
+  const last = (name: string) => reached.has(name.trim().toLowerCase());
+  return {
+    reached,
+    channels: reached.size
+      ? [...watchlistChannels.filter((name) => !last(name)), ...watchlistChannels.filter(last)]
+      : watchlistChannels,
+  };
 }

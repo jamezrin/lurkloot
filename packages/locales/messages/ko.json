@@ -2732,6 +2732,24 @@
   "channelPointsNoneHint": {
     "message": "이 채널에는 채널 포인트가 없어요."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "포인트 목표 달성 시 알림"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Watchlist 잔액이 목표에 도달하면 알림을 받습니다. 목표 아래로 포인트를 사용하면 알림을 다시 받을 수 있습니다."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "목표에 도달한 채널은 마지막에 시청"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "먼저 다른 라이브 채널을 시도합니다. 다른 채널을 이용할 수 없을 때 목표에 도달한 채널을 시청합니다."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "채널 포인트 목표 달성"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "$2($3)에서 $1포인트 목표를 달성했습니다."
+  },
   "channelPointGoal": {
     "message": "$1의 채널 포인트 목표"
   },

@@ -2732,6 +2732,24 @@
   "channelPointsNoneHint": {
     "message": "Bu kanalda kanal puanı yok."
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "Puan hedefine ulaşıldığında bildir"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "İzleme listesindeki bir kanalın bakiyesi hedefine ulaştığında uyarı al. Hedefin altına düşecek kadar harcama yapmak yeni bir uyarı almanı sağlar."
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "Hedefine ulaşan kanalları en son izle"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "Önce diğer canlı kanalları dene. Başka seçenek kalmadığında hedefine ulaşan kanalları izle."
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "Kanal puanı hedefine ulaşıldı"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "$2 ($3) kanalındaki $1 puanlık hedefine ulaştın."
+  },
   "channelPointGoal": {
     "message": "$1 için kanal puanı hedefi"
   },

@@ -194,7 +194,7 @@ account:
 
 - In `settings`: `offlineRetryLimit`, `pollIntervalMinutes`, `postClaimHandoff` and its two timings,
   `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyRewardEarnedFavouritesOnly`,
-  `notifyNoDropsLeft`, `notifyProblems`, `notifications`, `watchPauseSchedule` and `compatibility`.
+  `notifyNoDropsLeft`, `notifyChannelPointGoals`, `notifyProblems`, `notifications`, `watchPauseSchedule` and `compatibility`.
 - In an account's entry: `enabled`, `autoClaim`, `priorityMode`, `preferKnownChannels`,
   `preferredStreamLanguages`,
   `completedByRewardFilter`, `keepFinishedCampaigns`, `skipUnfinishableRewards`,
@@ -1152,9 +1152,9 @@ See the [multi-account guide](https://lurkloot.jamezrin.com/guide/accounts/multi
 ## Notification channels
 
 The CLI has no desktop notifications, but it can send the alerts that
-`notifyRewardEarned`, `notifyNoDropsLeft` and `notifyProblems` turn on (reward earned
+`notifyRewardEarned`, `notifyNoDropsLeft`, `notifyChannelPointGoals` and `notifyProblems` turn on (reward earned
 or claimed, Kick challenge rewards, a reward code about to
-expire, no drops left, an account that needs to sign in
+expire, no drops left, a channel points goal reached, an account that needs to sign in
 again, farming that keeps failing) to Discord, ntfy, Telegram and a JSON webhook.
 `notifyRewardEarnedFavouritesOnly` (off by default) limits the `notifyRewardEarned` alerts to
 games in the account's `favouriteCategories`, which leaves out Kick challenge rewards: they have

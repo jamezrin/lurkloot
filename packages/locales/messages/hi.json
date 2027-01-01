@@ -2732,6 +2732,24 @@
   "channelPointsNoneHint": {
     "message": "इस चैनल में कोई चैनल पॉइंट नहीं हैं।"
   },
+  "notifyChannelPointGoalsTitle": {
+    "message": "पॉइंट्स का लक्ष्य पूरा होने पर सूचित करें"
+  },
+  "notifyChannelPointGoalsDescription": {
+    "message": "Watchlist का बैलेंस अपने लक्ष्य तक पहुँचने पर अलर्ट पाएँ। लक्ष्य से नीचे खर्च करने पर आपको एक और अलर्ट मिल सकता है।"
+  },
+  "deprioritizeCompletedGoalsTitle": {
+    "message": "लक्ष्य पूरे कर चुके चैनलों को सबसे अंत में देखें"
+  },
+  "deprioritizeCompletedGoalsDescription": {
+    "message": "पहले दूसरे लाइव चैनल आज़माएँ। जब कुछ और उपलब्ध न हो, तभी लक्ष्य पूरे कर चुके चैनल देखें।"
+  },
+  "notificationChannelPointGoalTitle": {
+    "message": "चैनल पॉइंट्स का लक्ष्य पूरा हुआ"
+  },
+  "notificationChannelPointGoalMessage": {
+    "message": "आप $2 ($3) पर $1 पॉइंट्स के अपने लक्ष्य तक पहुँच गए।"
+  },
   "channelPointGoal": {
     "message": "$1 के लिए चैनल पॉइंट्स का लक्ष्य"
   },

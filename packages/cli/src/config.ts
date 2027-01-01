@@ -104,6 +104,8 @@ export function defaultConfigJsonc(): string {
     // Only alert about rewards of games in favouriteCategories.
     "notifyRewardEarnedFavouritesOnly": ${json(defaults.notifyRewardEarnedFavouritesOnly)},
     "notifyNoDropsLeft": ${json(defaults.notifyNoDropsLeft)},
+    // A Watchlist balance reaches its channelPointGoals target.
+    "notifyChannelPointGoals": ${json(defaults.notifyChannelPointGoals)},
     // An account has to sign in again, or the detector above flags a platform.
     "notifyProblems": ${json(defaults.notifyProblems)},
     // Also post those alerts to other places. One without its address, bot
@@ -207,6 +209,7 @@ export function defaultConfigJsonc(): string {
       "watchlistChannels": ${json(twitch.watchlistChannels)},
       // Optional points targets for listed Twitch channels, e.g. { "name": 5000 }.
       "channelPointGoals": ${json(twitch.channelPointGoals)},
+      "deprioritizeCompletedGoals": ${json(twitch.deprioritizeCompletedGoals)},
       // While one channel is watched, also watch the next live Watchlist channel
       // for channel points. Watch streaks go first.
       "watchlistSecondChannel": ${json(twitch.watchlistSecondChannel)},
@@ -320,6 +323,7 @@ export function defaultConfigJsonc(): string {
       "watchSourcePriority": ${json(kick.watchSourcePriority)},
       "watchlistChannels": ${json(kick.watchlistChannels)},
       "channelPointGoals": ${json(kick.channelPointGoals)},
+      "deprioritizeCompletedGoals": ${json(kick.deprioritizeCompletedGoals)},
       "excludedChannels": ${json(kick.excludedChannels)},
       // "all" farms every category, "include" farms only the categories
       // listed below. Neither mode ranks.

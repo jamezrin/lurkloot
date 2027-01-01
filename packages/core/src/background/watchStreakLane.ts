@@ -1,3 +1,4 @@
+import { watchlistGoalOrder } from "@lurkloot/shared/channelPointsBalances";
 import {
   PLATFORMS,
   type EngineSettings,
@@ -634,9 +635,10 @@ export function createWatchStreakLane<S extends EngineSettings>(
       const played = userWatched(platform, now, WATCH_CREDIT_SETTLE_MS);
       played.delete(farmedLogin);
       const current = currentSecondChannel(latest.secondChannels?.[platform], accountId, now);
+      const goals = watchlistGoalOrder(latest, platform, settings.platform[platform]);
       const channel = nextSecondChannel(
         latest.watchlistStatus?.[platform],
-        settings.platform[platform],
+        { ...settings.platform[platform], watchlistChannels: goals.channels },
         new Set([farmedLogin, ...played]),
         current,
         now,

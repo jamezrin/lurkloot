@@ -1,3 +1,4 @@
+import { watchlistGoalOrder } from "@lurkloot/shared/channelPointsBalances";
 import { campaignAccountId, removalsOf } from "@lurkloot/shared/campaignFilters";
 import { campaignsSetAside } from "@lurkloot/shared/campaignHolds";
 import { DIAGNOSTIC_MESSAGE_LIMIT, redactDiagnosticText } from "@lurkloot/shared/diagnostics";
@@ -287,8 +288,8 @@ export function createDiscovery<S extends EngineSettings>(
               signal,
               Date.now,
               settings.preferKnownChannels,
-              settings.platform[platform].watchlistChannels
-                .map((username) => username.trim().toLowerCase())
+              watchlistGoalOrder(state, platform, settings.platform[platform])
+                .channels.map((username) => username.trim().toLowerCase())
                 .filter(Boolean)
                 .map((username) => channelCandidateForLogin(platform, username)),
               (campaign, campaigns) => {

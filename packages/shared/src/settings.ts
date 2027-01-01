@@ -92,6 +92,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   notifyRewardEarned: true,
   notifyRewardEarnedFavouritesOnly: false,
   notifyNoDropsLeft: true,
+  notifyChannelPointGoals: true,
   notifyProblems: true,
   autoStartDropFarming: true,
   idleWatchlistFallbackOnly: true,
@@ -106,6 +107,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       watchSourcePriority: [...DEFAULT_WATCH_SOURCE_PRIORITY.twitch],
       watchlistChannels: [],
       channelPointGoals: {},
+      deprioritizeCompletedGoals: true,
       excludedChannels: [],
       categoryMode: "all",
       rewardFilter: defaultRewardFilter("twitch"),
@@ -135,6 +137,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       watchSourcePriority: [...DEFAULT_WATCH_SOURCE_PRIORITY.kick],
       watchlistChannels: [],
       channelPointGoals: {},
+      deprioritizeCompletedGoals: true,
       excludedChannels: [],
       categoryMode: "all",
       rewardFilter: defaultRewardFilter("kick"),
@@ -224,6 +227,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
     return {
       watchlistChannels,
       channelPointGoals: normalizeChannelPointGoals(block?.channelPointGoals, watchlistChannels),
+      deprioritizeCompletedGoals: booleanOr(block?.deprioritizeCompletedGoals, true),
     };
   }
   const compatibility = value?.compatibility;
@@ -245,6 +249,10 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
     notifyNoDropsLeft: booleanOr(
       value?.notifyNoDropsLeft,
       DEFAULT_ENGINE_SETTINGS.notifyNoDropsLeft,
+    ),
+    notifyChannelPointGoals: booleanOr(
+      value?.notifyChannelPointGoals,
+      DEFAULT_ENGINE_SETTINGS.notifyChannelPointGoals,
     ),
     notifyProblems: booleanOr(value?.notifyProblems, DEFAULT_ENGINE_SETTINGS.notifyProblems),
     autoStartDropFarming: booleanOr(

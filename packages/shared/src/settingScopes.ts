@@ -15,6 +15,7 @@ export const SETTING_SCOPES = {
   notifyRewardEarned: "all",
   notifyRewardEarnedFavouritesOnly: "all",
   notifyNoDropsLeft: "all",
+  notifyChannelPointGoals: "all",
   notifyProblems: "all",
   autoStartDropFarming: "extension",
   idleWatchlistFallbackOnly: "old-layout",

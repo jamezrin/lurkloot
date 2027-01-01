@@ -7454,3 +7454,76 @@ describe("disabled platform diagnostics", () => {
     });
   });
 });
+
+describe.each(["twitch", "kick"] as const)("%s completed goal priority", (platform) => {
+  async function pick(
+    points: number,
+    options: {
+      offline?: boolean;
+      enabled?: boolean;
+      owner?: string;
+      drops?: boolean;
+      allDone?: boolean;
+      dropsFirst?: boolean;
+    } = {},
+  ) {
+    const state: SchedulerState = {
+      authHealth: { ...HEALTHY_AUTH, [platform]: { status: "healthy", accountId: "me" } },
+      sessions: {
+        twitch: { platform: "twitch", status: "idle", offlineChecks: 0 },
+        kick: { platform: "kick", status: "idle", offlineChecks: 0 },
+      },
+      campaigns: { twitch: [], kick: [] },
+      channelPointsBalances: {
+        [platform]: {
+          accountId: options.owner ?? "me",
+          channels: {
+            alpha: { points, checkedAt: new Date().toISOString() },
+            beta: { points: 100, checkedAt: new Date().toISOString() },
+          },
+        },
+      },
+    };
+    const source = adapter(platform, options.drops ? [campaign("drop", { platform })] : [], [
+      channel("earner", { platform }),
+    ]);
+    vi.mocked(source.checkChannel).mockImplementation(async (candidate) => ({
+      candidate,
+      live: !(options.offline && candidate.username === "beta"),
+      categoryMatches: true,
+    }));
+    const result = await runSchedulerTick(
+      state,
+      settings({
+        platform: {
+          [platform]: {
+            watchSourcePriority: options.dropsFirst
+              ? ["drops", "watchlist"]
+              : ["watchlist", "drops"],
+            watchlistChannels: ["alpha", "beta"],
+            channelPointGoals: options.allDone ? { alpha: 100, beta: 100 } : { alpha: 100 },
+            ...(options.enabled === undefined
+              ? {}
+              : { deprioritizeCompletedGoals: options.enabled }),
+          },
+        },
+      }),
+      { twitch: adapter("twitch", [], []), kick: adapter("kick", [], []), [platform]: source },
+      { platforms: [platform] },
+    );
+    return result.state.sessions[platform].channel?.username;
+  }
+  it("uses a reached channel only as a last resort and restores order after spending", async () => {
+    expect(await pick(100)).toBe("beta");
+    expect(await pick(100, { dropsFirst: true })).toBe("beta");
+    expect(await pick(100, { dropsFirst: true, offline: true })).toBe("alpha");
+    expect(await pick(150, { offline: true })).toBe("alpha");
+    expect(await pick(150, { allDone: true })).toBe("alpha");
+    expect(await pick(99)).toBe("alpha");
+    expect(await pick(100, { owner: "other" })).toBe("alpha");
+    expect(await pick(100, { enabled: false })).toBe("alpha");
+  });
+  it("lets a drop take the place even when Watchlist comes first", async () => {
+    expect(await pick(100, { offline: true, drops: true })).toBe("earner");
+  });
+});
