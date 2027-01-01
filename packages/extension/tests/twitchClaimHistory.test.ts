@@ -295,6 +295,22 @@ describe("when the claim history is read again", () => {
     expect(await next(7, "main")).toEqual([...Array(5).fill("full"), "short", "short"]);
   });
 
+  it("not because a short answer has an empty benefit entry", async () => {
+    twitch = client(
+      () => account,
+      (kind, answer) => {
+        for (const listed of (answer as InventoryAnswer).data.currentUser.inventory
+          .dropCampaignsInProgress)
+          for (const drop of kind === "short"
+            ? (listed.timeBasedDrops as Record<string, unknown>[])
+            : [])
+            drop.benefitEdges = [null];
+        return answer;
+      },
+    );
+    expect(await next(7, "main")).toEqual([...Array(5).fill("full"), "short", "short"]);
+  });
+
   it("when another account answers", async () => {
     const second = new FakeTwitchAccount("someone-else", 200);
     second.campaigns = account.campaigns;

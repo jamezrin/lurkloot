@@ -83,7 +83,7 @@ function termsOf(drop: TwitchInventoryDrop): (number | string | undefined)[] {
     drop.requiredMinutesWatched,
     drop.requiredSubs,
     ids(drop.preconditionDrops),
-    ids(drop.benefitEdges?.map(({ benefit }) => benefit)),
+    ids(drop.benefitEdges?.map((edge) => edge?.benefit)),
   ];
 }
 

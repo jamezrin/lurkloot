@@ -7,7 +7,7 @@ export interface TwitchInventoryDrop {
   requiredMinutesWatched?: number;
   requiredSubs?: number;
   preconditionDrops?: readonly { id: string }[] | null;
-  benefitEdges?: readonly { benefit?: { id?: string } | null }[] | null;
+  benefitEdges?: readonly ({ benefit?: { id?: string } | null } | null)[] | null;
   self?: { isClaimed?: boolean; currentMinutesWatched?: number } | null;
 }
 
