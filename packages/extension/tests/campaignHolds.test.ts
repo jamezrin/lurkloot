@@ -894,7 +894,7 @@ describe("what ends a hold early", () => {
   });
 });
 
-describe("the startup search", () => {
+describe("a search that ended before every campaign", () => {
   const until = new Date(Date.UTC(2026, 11, 24, 0, 30)).toISOString();
   const hold: CampaignHold = {
     campaignId: "dead",
@@ -924,7 +924,11 @@ describe("the startup search", () => {
               },
             ],
           },
-          { campaign: campaign("good"), candidates: [] },
+          {
+            campaign: campaign("good"),
+            candidates: [],
+            ...(complete ? {} : { skipped: true as const }),
+          },
         ],
         idleCandidates: [],
         followedChannels: [],
@@ -944,11 +948,15 @@ describe("the startup search", () => {
       campaignHolds,
     });
 
-  it("does not start on a campaign set aside before the rest was searched", async () => {
-    expect((await select(false, [])).decision.campaign?.id).toBe("dead");
-    expect((await select(false, [hold])).decision.action).toBe("idle");
+  it("does not settle on a campaign set aside before the rest was searched", async () => {
+    const first = await select(false, []);
+    expect(first.decision.campaign?.id).toBe("dead");
+    expect(first.needs).toBeUndefined();
+    expect((await select(false, [hold])).needs).toBe("good");
     // Once the search is done and nothing else is live, it is tried.
-    expect((await select(true, [hold])).decision.campaign?.id).toBe("dead");
+    const searched = await select(true, [hold]);
+    expect(searched.decision.campaign?.id).toBe("dead");
+    expect(searched.needs).toBeUndefined();
   });
 });
 

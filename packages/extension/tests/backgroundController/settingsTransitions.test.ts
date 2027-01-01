@@ -37,7 +37,8 @@ describe("background controller", () => {
 
   describe("reordering what is farmed", () => {
     // Pins, the strategy and favourite games only reorder what discovery found,
-    // so a change to them re-selects at once instead of waiting a full refresh.
+    // so a change to them re-selects at once instead of waiting a full refresh,
+    // unless it ranks first a campaign that the last one had no need to look up.
     function twoCampaigns(env: ReturnType<typeof harness>) {
       const sooner = {
         ...campaign("twitch"),
@@ -60,10 +61,14 @@ describe("background controller", () => {
       ]);
     }
 
-    it("switches to a newly pinned campaign without rediscovering", async () => {
+    it.each([
+      ["without rediscovering when its channels are known", true],
+      ["after one refresh when they were not looked up", false],
+    ])("switches to a newly pinned campaign %s", async (_name, known) => {
       const env = harness();
       twoCampaigns(env);
-      await env.controller.tick(["twitch"]);
+      // A check by hand looks up every campaign.
+      await env.controller.tick(["twitch"], known ? "manual_tick" : "alarm");
       expect(env.state.sessions.twitch.campaignId).toBe("sooner");
       const refreshes = vi.mocked(env.twitch.refreshCampaigns).mock.calls.length;
 
@@ -75,7 +80,9 @@ describe("background controller", () => {
       });
 
       expect(env.state.sessions.twitch.campaignId).toBe("later");
-      expect(vi.mocked(env.twitch.refreshCampaigns).mock.calls.length).toBe(refreshes);
+      expect(vi.mocked(env.twitch.refreshCampaigns).mock.calls.length).toBe(
+        known ? refreshes : refreshes + 1,
+      );
     });
 
     it("still rediscovers a new pin while only pins are farmed", async () => {
