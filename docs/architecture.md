@@ -153,8 +153,8 @@ Pending triggers merge by their existing selection semantics: `manual_tick`,
 `manual_resume`, and `claim_handoff` force selection and bypass backoff; `startup`
 forces selection without bypassing backoff. Other user actions, including
 settings and automation toggles, retain their persisted mutations through fresh
-settings/state loads. Ordinary alarms and discovery signals do not override a
-higher-priority trigger. Equal-priority triggers retain the first reason, while
+settings/state loads. Ordinary alarms, discovery signals and `reward_due` do not
+override a higher-priority trigger. Equal-priority triggers retain the first reason, while
 diagnostics count every merged reason. Valid discovery signals share an already
 pending scheduler follow-up instead of requesting another cycle afterward.
 
@@ -540,7 +540,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `channelPointsBalances.ts` | its own in-flight runs, the platforms without balances, the count that tells which balance is newest and the hold after a run that could not be stored (#1455), `lifecycleSlice` (read) | `reporting`, `stateCommit`, `tickAdmission` | 4 |
 | `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels, the channels the user is playing (#1272) and the second channel's failures (#1458), `lifecycleSlice` (read) | `channelPoints`, `reporting`, `stateCommit` | 6 |
 | `rewardCodes.ts` | its own request queue per platform and the codes being shown (#1454), `lifecycleSlice` (read) | `lifecycle`, `reporting`, `stateCommit` | 5 |
-| `claimService.ts` | its own handoffs, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
+| `claimService.ts` | its own handoffs, the reads of a reward about to be full, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
 | `settingsTransitions.ts` | the transaction, `policySlice` (each platform's switch transition and settings-commit participants; Twitch's settings-transition generation is in `twitchIntegrity.ts`), `lifecycleSlice` (read) | `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `kickRuntime`, `lifecycle`, `stateCommit`, `tickAdmission` | 8 |
 | `lifecycle.ts` | `lifecycleSlice` | `authHealth`, `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `heartbeat`, `kickRuntime`, `reporting`, `settingsTransitions`, `stateCommit`, `tickAdmission`, `twitchIntegrity` | 9 |
@@ -592,7 +592,7 @@ from the default state. Other read errors are still errors. A read-only store (r
 | Manual watch (`manualWatch`, `manualWatchTabs`, `manualClosePause`, playback telemetry) | Persisted | `recordPlaybackTelemetry`, `handleTabUpdated`, `handleTabRemoved`, `resumeAfterManualClose` | Tab events, resume, TTL | Platform lock; dependents react from their commit hooks (#596) | Reloaded | Extension only; the CLI has no tabs |
 | Settings (the Twitch integrity service's `settingsTransitionGeneration`) | Settings persisted, transition generation in memory | `commitSettings` (every popup write, `updateIdleWatchlist`), `normalizeStartupSettings` | Each settings commit. Its per-platform effect decides: `selection` (ranking-only, `isRankingOnlyPatch`) keeps discovery, `discovery` invalidates both | The transaction's settings lock | Reloaded and migrated (schema v7) | Both. A CLI engine has its account's view of an injectable `AccountsSettingsStore`; the default store (`run`) drops saves and applies no patch. `serve` uses the config-file store (`packages/cli/src/settingsStore.ts`, #1000), which applies and saves them |
 | Page contexts and Kick recovery evidence | The controller's tab registry (`createTabRegistry`, one per controller; the extension host passes the one its tab mechanics write to), mirrored in persisted `managedPageContextTabs`. Recovery evidence in the extension host (`kickPageContextRecovery`) | The Kick runtime's `releasePageContexts` effect handler (#588), `registerManagedPageContextTabs`, host fetch fallbacks | Release, reset, restart without auto-start, removal of the context's tab (forgotten whoever closed it, without pausing; #588) | Mirrored into `SchedulerState` by the controller and its state transaction. The tab owner records physical opens before inspection. | Hydrated from storage before the first probe or acquisition in a worker | Extension only |
-| Claim operations (the claim service's drop-claim operations, waiting reward ids and handoffs, the Kick runtime's challenge claim operations, the channel-points service's claim operations, push-claim queue and push observer) and claim guards (the claim service's `RewardClaimGuard`s, the Kick runtime's `KickChallengeClaimGate`, the channel-points `ChannelPointsClaimGate`) | In memory. Claimed rewards are persisted through `campaigns` | Ticks, claim jobs, `claimRewardNow`, `runClaimHandoff`, the push | Disable, auth loss, reset, shutdown, `abortClaimHandoffs` at startup | None for the request: the tick (#599), the drop-claim job and manual claims (#597), the channel-points job and push (#590) and the Kick challenge job (#588) claim with no lock, then commit their result onto the latest state under the platform lock. The guards keep one request per reward, one Kick challenge claim and one channel-points claim in flight across every path | In-flight work is lost; provider inventory is re-read | Both, but manual-watch claim jobs never fire on the CLI |
+| Claim operations (the claim service's drop-claim operations, waiting reward ids, handoffs and reads of a reward about to be full, the Kick runtime's challenge claim operations, the channel-points service's claim operations, push-claim queue and push observer) and claim guards (the claim service's `RewardClaimGuard`s, the Kick runtime's `KickChallengeClaimGate`, the channel-points `ChannelPointsClaimGate`) | In memory. Claimed rewards are persisted through `campaigns` | Ticks, claim jobs, `claimRewardNow`, `runClaimHandoff`, the push | Disable, auth loss, reset, shutdown, `abortClaimHandoffs` at startup | None for the request: the tick (#599), the drop-claim job and manual claims (#597), the channel-points job and push (#590) and the Kick challenge job (#588) claim with no lock, then commit their result onto the latest state under the platform lock. The guards keep one request per reward, one Kick challenge claim and one channel-points claim in flight across every path | In-flight work is lost; provider inventory is re-read | Both, but manual-watch claim jobs never fire on the CLI |
 | Raid joins (`raidJoins`; the channel-points service's join in flight and last raid id) | Record persisted, the rest in memory | The channel-points service, before it sends a join (#1457) | The record keeps the last ten ids. The join in flight is aborted when the raid ends, the watch moves on or the push stops | A transaction commit without the platform lock; the request follows with no lock held | Reloaded, so a raid is not joined twice | Both |
 | Twitch integrity (the token, the persisted token, the lifecycle generation) | The integrity service's own state (#589). The token has one in-memory copy, in the tab registry, with the capture waiters and in-flight acquisition; the service is its only writer; the token is also persisted through `saveTwitchIntegrity` | Header capture, refresh, and Twitch's enabled flag from any settings save (#589): a save that disables Twitch cancels a mint in flight and holds off integrity work until it ends, and a serialized reconcile after it follows the stored flag, so a failed save needs no rollback | A newer lifecycle generation, and for persistence a host reset | The service's own lanes, no controller lock (#589): token bookkeeping, then the refresh alarm. A schedule re-checks it owns the lifecycle inside the alarm lane, where a disable's clear also runs | Token reloaded from storage | Extension only |
 | Compatibility reporting (`reportedCompatibility`, route reports) and `campaignEvaluationFingerprints` | In memory | Adapter construction, ticks | Never, within a process | None | Reported again | Both |
@@ -845,7 +845,7 @@ and never take the commit lock or call `saveState` themselves.
   saved `patch`, each platform's effect and a `startup` flag. Each service reacts to the save from its
   own hook, after the save:
   - claims abort the claim-only work the settings made ineligible, and a patch that switches a
-    platform off ends its post-claim handoff;
+    platform off ends its post-claim handoff and its reads of a reward about to be full;
   - the Kick runtime and channel points abort their ineligible challenge and channel-points claims;
   - discovery signals follow a patch that switches a platform off or on: blocked and stopped, or
     unblocked.
@@ -1043,6 +1043,29 @@ the request reached the provider.
     from `drops/claim` is rethrown from the background transport without a page-tab retry, and
     `claimReward` classifies it as `link_required` only when `campaign.accountLinked === false`;
     otherwise it is a claim failure. Record the observed response here once seen.
+
+### Claiming a reward as it fills up
+
+A poll right after a reward's last minute is luck, and the next reward only starts after the claim. So
+the claim service, from a tick hook, works out when the watched reward can be full at the earliest: a
+minute before its remaining minutes are over, since platforms report whole minutes. If that is before
+the next poll it arms a one-shot job (`lurkloot.reward-due.<platform>`), or starts at once when it is
+now. `runRewardDue` then reads the reward's minutes through `PlatformAdapter.readWatchedMinutes`, one
+small request that never opens a tab, and asks for one ordinary tick (`reward_due`) once it is full.
+
+- **The tick claims, not the reads.** A refused claim is retried by the polls, as always.
+- **Limits.** The post-claim handoff's switch, interval and time limit apply, and both loops share
+  `checkUntil`. The time limit starts a minute after the first moment the reward can be full. A reward
+  gets its reads once per process. One whose minutes credit nothing has a campaign hold (#1448), which is
+  stored, so it gets no more from a worker that keeps restarting either.
+- **Failures.** A failed read, or one that does not name the reward, ends the reads until the next
+  reward. A platform in backoff is not `watching`, so nothing is read. No read is sent while the
+  platform has a tick running or waiting.
+- **Stops.** Each read starts from the stored settings and state, so a pause, a manual watch, a claim,
+  a switch of reward or a changed setting ends the loop. `abortClaimHandoffs` ends it at once.
+- **The tick is no stall reading.** It comes seconds after another reading, so the selection judges the
+  session without the last minutes (`judgedSession` in `discovery.ts`, also in the selection's cache
+  key): finding them unchanged never counts toward leaving the channel.
 
 ### Tabless heartbeat coordinator (#586)
 

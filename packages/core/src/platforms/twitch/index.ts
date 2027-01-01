@@ -5116,6 +5116,28 @@ export class TwitchAdapter implements PlatformAdapter {
     return response.data?.currentUser?.login;
   }
 
+  // One attempt: a rejected integrity token is left to the next tick.
+  async readWatchedMinutes(
+    session: WatchSession,
+    _campaign: DropCampaign,
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<number | undefined> {
+    const channelId = session.channel?.channelId;
+    if (!channelId) return undefined;
+    const current = await this.gql<TwitchCurrentDropData>(
+      "DropCurrentSessionContext",
+      TWITCH_QUERIES.currentDropHash,
+      { channelID: channelId, channelLogin: "" },
+      undefined,
+      undefined,
+      this.emit,
+      signal,
+    );
+    const drop = current.data?.currentUser?.dropCurrentSession;
+    if (drop?.dropID !== session.rewardId) return undefined;
+    return drop?.currentMinutesWatched ?? undefined;
+  }
+
   private async mergeCurrentSessionProgress(
     campaigns: DropCampaign[],
     channel: ChannelCandidate,

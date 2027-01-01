@@ -199,6 +199,19 @@ export function createDiscovery<S extends EngineSettings>(
       : session;
   }
 
+  // The session a selection judges. A "reward_due" tick comes seconds after
+  // another reading, so finding the same minutes must not count as a stalled
+  // channel: it judges without the last ones. The selection's key says so too,
+  // or the next poll would reuse that judgement instead of counting its own.
+  function judgedSession(
+    platform: Platform,
+    state: SchedulerState,
+    trigger: TickTrigger,
+  ): WatchSession {
+    const session = requestedSession(platform, state);
+    return trigger === "reward_due" ? { ...session, lastWatchedMinutes: undefined } : session;
+  }
+
   function createDiscoveryLane(
     platform: Platform,
   ): DiscoverySnapshotLane<TickAdapterHandle<S> | undefined> {
@@ -366,8 +379,9 @@ export function createDiscovery<S extends EngineSettings>(
     snapshot: DiscoverySnapshot,
     settings: S,
     state: SchedulerState,
+    trigger: TickTrigger,
   ): string {
-    const session = requestedSession(platform, state);
+    const session = judgedSession(platform, state, trigger);
     const accountId = campaignAccountId(state.authHealth[platform]);
     const campaignHolds = state.campaignHolds?.[platform];
     return JSON.stringify({
@@ -472,7 +486,7 @@ export function createDiscovery<S extends EngineSettings>(
     const startedAt = Date.now();
     const result = await select({
       snapshot: input.snapshot,
-      previous: requestedSession(input.platform, input.state),
+      previous: judgedSession(input.platform, input.state, input.trigger),
       previousCampaigns: rememberedClaims(
         input.state,
         input.platform,

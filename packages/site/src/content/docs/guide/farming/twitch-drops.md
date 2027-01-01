@@ -23,7 +23,7 @@ Twitch drops are rewards a game gives you for watching its streams for a while: 
 ## Things to know
 
 - **Switching when a stream ends.** Lurkloot checks the channel every minute. When Twitch announces that the stream ended, Lurkloot confirms it a minute later and switches. Otherwise it switches after three checks in a row find the channel offline or playing another game.
-- **Fast reward handoff.** After a claim, Lurkloot checks for the next reward in the campaign every few seconds for up to 45 seconds, rather than waiting for the next minute. This is the **Fast reward handoff** setting.
+- **Fast reward handoff.** When a reward is about to have all its minutes, Lurkloot looks at its progress every few seconds and claims it as soon as Twitch counts the last one. After the claim, it checks for the next reward in the campaign every few seconds for up to 45 seconds. Without this it waits for its next regular check both times. This is the **Fast reward handoff** setting.
 - **Rewards that cannot finish in time.** If a reward needs more watch time than is left before the campaign ends, Lurkloot skips it rather than wasting time on it. Turn this off with **Skip rewards that cannot be completed**.
 - **Linked game accounts.** Many campaigns only pay out when your game account is connected to Twitch. Lurkloot still farms them by default, but you only get the reward once you link the account. See [Linked game accounts](/guide/choosing/linked-accounts).
 - **Subscription rewards.** Some rewards need you to subscribe to a channel. Lurkloot never subscribes for you. See [Subscription rewards](/guide/farming/subscription-rewards).

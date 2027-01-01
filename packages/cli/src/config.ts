@@ -89,8 +89,9 @@ export function defaultConfigJsonc(): string {
     // How often campaign discovery and watch state are refreshed (1-60 minutes).
     "pollIntervalMinutes": ${json(defaults.pollIntervalMinutes)},
 
-    // After claiming a reward, briefly re-check for the next one in the chain
-    // instead of waiting for the regular one-minute watch cycle. Twitch only.
+    // Claim a reward seconds after its last minute instead of at the next
+    // check. On Twitch, also briefly re-check for the next one in the chain
+    // after a claim instead of waiting for the regular one-minute watch cycle.
     "postClaimHandoff": ${json(defaults.postClaimHandoff)},
     // Seconds between re-checks (1-30) and the total budget before giving up
     // and falling back to the regular schedule (5-120).
