@@ -88,10 +88,15 @@ public final class WakePolicyTest {
         phone.run(60 * MINUTE, Work.FARMING);
         assert phone.awake == 62 * MINUTE + 15_000 : phone.awake;
 
-        // A sign-in that Twitch keeps refusing and the engine keeps checking.
+        // An account that flaps for eight hours while other apps keep waking the
+        // phone, so that every status is read. Each resume asks for the lock.
         phone = phone();
-        for (int i = 0; i < 960; i++) phone.run(30_000, i % 2 == 0 ? Work.NONE : Work.LOOKING);
-        assert phone.awake <= 160 * MINUTE : phone.awake / MINUTE;
+        long held = 0;
+        for (int i = 0; i < 1920; i++, phone.now += 15_000) {
+            phone.apply(phone.policy.read(phone.now, i % 2 == 0 ? Work.NONE : Work.LOOKING));
+            if (phone.heldUntil > phone.now) held += 15_000;
+        }
+        assert held > 0 && held <= 15 * MINUTE : held / MINUTE;
     }
 
     // A control plane that stops answering cannot keep the phone awake.

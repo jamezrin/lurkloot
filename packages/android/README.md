@@ -176,6 +176,10 @@ engine. The cost is that the CPU does not suspend while farming. It idles most
 of that time. There is no Wi-Fi lock and no request to ignore battery
 optimization. The screen stays off.
 
+Google Play's [Android vitals](https://developer.android.com/topic/performance/vitals/excessive-wakelock)
+call more than two hours of partial wake lock a day excessive, and an app's
+visibility there can suffer from it. The APK is not on Google Play today.
+
 ## Phone layout
 
 On narrow screens the bottom bar opens Queue, Games, Watchlist and Settings.
