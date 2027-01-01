@@ -1874,6 +1874,21 @@
   "activitySessionEnded": {
     "message": "Relace farmení ukončena"
   },
+  "activityStatsTitle": {
+    "message": "Statistiky farmení"
+  },
+  "activityStatsCoverage": {
+    "message": "Uložené relace: $1, od $2. Starší nebo smazané relace se nezapočítávají."
+  },
+  "activityStatsPoints": {
+    "message": "Body kanálu"
+  },
+  "activityStatsSessionTime": {
+    "message": "Čas relace"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Body za hodinu"
+  },
   "activityTotalPoints": {
     "message": "body"
   },

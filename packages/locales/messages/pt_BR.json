@@ -1874,6 +1874,21 @@
   "activitySessionEnded": {
     "message": "Encerrou a sessão de farm"
   },
+  "activityStatsTitle": {
+    "message": "Estatísticas de farm"
+  },
+  "activityStatsCoverage": {
+    "message": "Sessões salvas: $1, desde $2. Sessões mais antigas ou apagadas não são contabilizadas."
+  },
+  "activityStatsPoints": {
+    "message": "Pontos do canal"
+  },
+  "activityStatsSessionTime": {
+    "message": "Tempo da sessão"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Pontos por hora"
+  },
   "activityTotalPoints": {
     "message": "pontos"
   },

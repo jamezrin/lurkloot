@@ -142,3 +142,28 @@ export function mergeSessionDelta(
     tallies,
   };
 }
+
+// A session can appear in more than one page. Count its newest supplied
+// summary once. Session time includes waiting for a channel to go live.
+export function farmingStatistics(sessions: readonly FarmingSessionSummary[], now: number) {
+  const unique = new Map(sessions.map((s) => [s.id, s]));
+  let points = 0;
+  let rewards = 0;
+  let durationMs = 0;
+  for (const session of unique.values()) {
+    for (const entry of Object.values(session.tallies)) {
+      if (entry.kind === "channel_points") points += entry.total;
+    }
+    for (const count of Object.values(session.rewardCounts)) rewards += count;
+    const end = session.endedAt ? Date.parse(session.endedAt) : now;
+    const elapsed = Math.min(end, now) - Date.parse(session.startedAt);
+    if (elapsed > 0) durationMs += elapsed;
+  }
+  return {
+    sessionCount: unique.size,
+    points,
+    rewards,
+    durationMs,
+    pointsPerHour: durationMs > 0 ? (points * 3_600_000) / durationMs : undefined,
+  };
+}

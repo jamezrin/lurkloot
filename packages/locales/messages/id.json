@@ -1874,6 +1874,21 @@
   "activitySessionEnded": {
     "message": "Mengakhiri sesi farming"
   },
+  "activityStatsTitle": {
+    "message": "Statistik farming"
+  },
+  "activityStatsCoverage": {
+    "message": "Sesi tersimpan: $1, sejak $2. Sesi yang lebih lama atau dihapus tidak dihitung."
+  },
+  "activityStatsPoints": {
+    "message": "Poin channel"
+  },
+  "activityStatsSessionTime": {
+    "message": "Waktu sesi"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Poin per jam"
+  },
   "activityTotalPoints": {
     "message": "poin"
   },

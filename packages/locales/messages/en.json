@@ -1874,6 +1874,21 @@
   "activitySessionEnded": {
     "message": "Ended the farming session"
   },
+  "activityStatsTitle": {
+    "message": "Farming statistics"
+  },
+  "activityStatsCoverage": {
+    "message": "Saved sessions: $1, since $2. Older or cleared sessions are not counted."
+  },
+  "activityStatsPoints": {
+    "message": "Channel points"
+  },
+  "activityStatsSessionTime": {
+    "message": "Session time"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Points per hour"
+  },
   "activityTotalPoints": {
     "message": "points"
   },

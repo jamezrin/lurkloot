@@ -1874,6 +1874,21 @@
   "activitySessionEnded": {
     "message": "Farm oturumunu bitirdi"
   },
+  "activityStatsTitle": {
+    "message": "Farm istatistikleri"
+  },
+  "activityStatsCoverage": {
+    "message": "Kaydedilen oturumlar: $1, $2 tarihinden beri. Daha eski veya silinen oturumlar sayılmaz."
+  },
+  "activityStatsPoints": {
+    "message": "Kanal puanları"
+  },
+  "activityStatsSessionTime": {
+    "message": "Oturum süresi"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Saat başına puan"
+  },
   "activityTotalPoints": {
     "message": "puan"
   },
