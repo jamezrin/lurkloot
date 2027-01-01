@@ -1107,7 +1107,7 @@
     "message": "報酬の高速ハンドオフ"
   },
   "postClaimHandoffDescription": {
-    "message": "ドロップに必要な最後の1分を視聴した数秒後に受け取り、次のスケジュールを待ちません。Twitch では、受け取り後に短時間キャンペーンの次の報酬も確認します。"
+    "message": "ドロップに必要な最後の1分を視聴した数秒後に受け取り、次のスケジュールを待ちません。Twitch では、受け取り後にキャンペーンの次の報酬も短時間確認します。"
   },
   "postClaimHandoffIntervalTitle": {
     "message": "ハンドオフのチェック間隔"
