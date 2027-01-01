@@ -18,6 +18,7 @@ import {
   adapterFromDiscoverySnapshot,
   selectionAdapterFromDiscoverySnapshot,
 } from "../core/discoverySnapshot";
+import { HELD_DISCOVERY_GRACE_MS } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
 import { AuthProbeSetupError } from "./errors";
 import { correlateTickDiagnostics, farmingLifecycleEvents } from "./helpers";
@@ -359,11 +360,19 @@ export function createTickRun<S extends EngineSettings>(
       (platform) => currentState.authHealth[platform].status === "healthy",
     );
     // A ranking change, or a retry after a superseded tick, re-selects from the
-    // discovery already held; only a platform without one refreshes.
+    // discovery already held; only a platform without one refreshes. So does a
+    // ranking change whose discovery missed its refresh, as after a failed one or
+    // while the computer slept: the channels it found live may all be gone.
     // One the platform keeps rejecting waits, unless the user asked (#1482).
+    const missedRefreshAt =
+      Date.now() - settings.pollIntervalMinutes * 60_000 - HELD_DISCOVERY_GRACE_MS;
+    const needsDiscovery = (platform: Platform): boolean => {
+      const held = discoverySnapshot(platform).snapshot;
+      return !held || (trigger === "ranking_changed" && held.observedAt < missedRefreshAt);
+    };
     const refreshPlatforms = (
       trigger === "ranking_changed" || trigger === "tick_superseded"
-        ? discoveryPlatforms.filter((platform) => !discoverySnapshot(platform).snapshot)
+        ? discoveryPlatforms.filter(needsDiscovery)
         : discoveryPlatforms
     ).filter(
       (platform) =>

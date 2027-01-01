@@ -42,7 +42,8 @@ export function correlateTickDiagnostics(
 }
 
 // The tick a settings commit asks for. A change that only reorders what is
-// farmed re-selects from the discovery already held; anything else rediscovers.
+// farmed, or leaves campaigns out of it, re-selects from the discovery already
+// held; anything else rediscovers.
 export function settingsTickTrigger(effects: SettingsEffects): TickTrigger {
   const values = Object.values(effects);
   return values.length > 0 && values.every((effect) => effect === "selection")
