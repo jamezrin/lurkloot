@@ -7,7 +7,7 @@ import type { SchedulerState } from "@lurkloot/shared/models";
 import { schedulerStateHome } from "@lurkloot/core/background/platformState";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
 import type { JsonChange } from "./jsonChange";
-import { snapshotDocument, type TextStore } from "./snapshotDocument";
+import { exclusive, snapshotDocument, type TextStore } from "./snapshotDocument";
 import { createLogger } from "./logger";
 
 // All backends hand their untrusted scheduler document to the same owner.
@@ -45,23 +45,6 @@ export function createStateFile(path: string): StateStore {
 // edit in place another size or modification time.
 function fileVersion(info: BigIntStats): string {
   return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}`;
-}
-
-// The last queued task for each state file, shared by every handle in this
-// process. Saves and damaged-file recovery take turns, so recovery never moves
-// aside a file that a save has just replaced.
-const queues = new Map<string, Promise<unknown>>();
-
-function exclusive<T>(path: string, task: () => Promise<T>): Promise<T> {
-  const key = resolve(path);
-  const run = (queues.get(key) ?? Promise.resolve()).then(task);
-  const tail: Promise<unknown> = run
-    .catch(() => undefined)
-    .then(() => {
-      if (queues.get(key) === tail) queues.delete(key);
-    });
-  queues.set(key, tail);
-  return run;
 }
 
 // A JSON file, with the text of the version last read or written kept in
@@ -117,7 +100,9 @@ function cachedTextFile(path: string, indent: number): TextStore {
 // and reads as missing, so the account starts from the default state instead of
 // failing on every load. A reader that must not change the store leaves it off.
 export function cachedStateDocument(path: string, recover = false): DocumentStore {
+  const key = resolve(path);
   const document = snapshotDocument(
+    key,
     withFolderSync(path, cachedTextFile(path, 2)),
     cachedTextFile(changesPath(path), 0),
     needsStateSnapshot,
@@ -132,8 +117,9 @@ export function cachedStateDocument(path: string, recover = false): DocumentStor
         if (!recover || !(error instanceof SyntaxError)) throw error;
       }
       // The text read may be out of date by now. Read again while no save can
-      // run, and move the file only if it is still damaged.
-      return exclusive(path, async () => {
+      // run, and move the file only if it is still damaged: it may be one that a
+      // save has just replaced, by any handle.
+      return exclusive(key, async () => {
         try {
           return await document.read();
         } catch (error) {
@@ -143,7 +129,7 @@ export function cachedStateDocument(path: string, recover = false): DocumentStor
         }
       });
     },
-    write: (state) => exclusive(path, () => document.write(state)),
+    write: document.write,
   };
 }
 

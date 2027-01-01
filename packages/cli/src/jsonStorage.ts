@@ -1,6 +1,6 @@
 import { LANE_BYTES } from "./runtime/twitchExtensionMemory";
 import { readdir, rm } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   cachedStateDocument,
   changesPath,
@@ -102,6 +102,7 @@ export function openJsonStorage(
         state: cachedStateDocument(file("state"), !readOnly),
         activity: jsonDocument(file("activity")),
         diagnostics: snapshotDocument(
+          resolve(file("diagnostics")),
           withFolderSync(file("diagnostics"), jsonFile(file("diagnostics"))),
           jsonFile(changesPath(file("diagnostics"))),
         ),

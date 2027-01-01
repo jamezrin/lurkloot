@@ -1,7 +1,7 @@
 import { LANE_BYTES } from "./runtime/twitchExtensionMemory";
 import { setTimeout as delay } from "node:timers/promises";
 import { closeSync, mkdirSync, openSync, statSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { needsStateSnapshot, OversizedDocumentError } from "./storage";
 import { snapshotDocument, type TextStore } from "./snapshotDocument";
 import type { DocumentStore, RuntimeDocuments } from "./runtimeStorage";
@@ -103,8 +103,14 @@ export async function openSqliteStorage(
       };
     }
     // Like a file's, in two rows (snapshotDocument.ts).
-    const stateDocument = (name: string) =>
-      snapshotDocument(row(name), row(`${name}-changes`), needsStateSnapshot);
+    const inTwoRows = (name: string, needsSnapshot?: typeof needsStateSnapshot) =>
+      snapshotDocument(
+        `${resolve(path)}/${name}`,
+        row(name),
+        row(`${name}-changes`),
+        needsSnapshot,
+      );
+    const stateDocument = (name: string) => inTwoRows(name, needsStateSnapshot);
     return {
       diagnosticSource: "saved database",
       state: stateDocument("scheduler"),
@@ -118,10 +124,7 @@ export async function openSqliteStorage(
       account: (id) => ({
         state: stateDocument(`account/${id}/state`),
         activity: document(`account/${id}/activity`),
-        diagnostics: snapshotDocument(
-          row(`account/${id}/diagnostics`),
-          row(`account/${id}/diagnostics-changes`),
-        ),
+        diagnostics: inTwoRows(`account/${id}/diagnostics`),
         lane: document(`account/${id}/lane`, LANE_BYTES),
         seeded: document(`account/${id}/seeded`),
         // SQLite syncs the database before a commit returns (its defaults,

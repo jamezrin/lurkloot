@@ -18,6 +18,10 @@ interface StoredChange {
   change: JsonChange;
 }
 
+const NO_CHANGE: JsonChange = { in: [] };
+// Not the hash of any text.
+const NO_SNAPSHOT = "";
+
 // A snapshot is replaced once the changes written since come to its size, so a
 // large change is not written again with every save for long. And when it is this
 // old, so that whoever reads only the snapshot (an older version, a person) finds
@@ -32,11 +36,16 @@ export const SNAPSHOT_MAX_AGE_MS = 60 * 60_000;
 //
 // The change names its snapshot by hash. After anything else replaced the
 // snapshot (an older version, a restored backup, an edit by hand) the change is
-// a leftover, and is ignored. So it need not be removed either when a new
-// snapshot replaces the one it was for.
+// a leftover, and is ignored. So it can stay when a new snapshot replaces the one
+// it was for. Only the snapshot after that could be the same text again, and so
+// bring the change back: the leftover goes first.
 //
+// `key` names the document among all handles of this process, whose saves take
+// turns: a save reads the snapshot first, and another one must not replace it
+// in between.
 // `needsSnapshot` is asked whether a change must not wait for the next snapshot.
 export function snapshotDocument(
+  key: string,
   snapshot: TextStore,
   changes: TextStore,
   needsSnapshot: (change: JsonChange) => boolean = () => false,
@@ -72,6 +81,15 @@ export function snapshotDocument(
     }
   }
 
+  // Overwrites a change that is not for the present snapshot.
+  async function dropLeftover(base: { text: string } | undefined): Promise<void> {
+    const written = await changes.read().catch(() => ({ text: "" }));
+    if (!written) return;
+    const found = parseChange(written.text);
+    if (found?.snapshot === NO_SNAPSHOT || (base && found?.snapshot === hashOf(base.text))) return;
+    await changes.write({ snapshot: NO_SNAPSHOT, change: NO_CHANGE } satisfies StoredChange);
+  }
+
   return {
     location: snapshot.location,
     async read() {
@@ -88,26 +106,48 @@ export function snapshotDocument(
       }
       return { value, savedAt: base.savedAt };
     },
-    async write(value) {
-      // A snapshot that cannot be read is replaced.
-      const base = await snapshot.read().catch(() => undefined);
-      const change = base && changeSince(base, value);
-      if (!change || needsSnapshot(change)) return snapshot.write(value);
-      const next: StoredChange = { snapshot: hashOf(base.text), change };
-      await (affordable(next, base.text.length) ? changes.write(next) : snapshot.write(value));
-    },
+    write: (value) =>
+      exclusive(key, async () => {
+        // A snapshot that cannot be read is replaced.
+        const base = await snapshot.read().catch(() => undefined);
+        const change = base && changeSince(base, value);
+        if (base && change) {
+          const next: StoredChange = { snapshot: hashOf(base.text), change };
+          // The value the snapshot has needs no other one.
+          if (change === NO_CHANGE) return changes.write(next);
+          if (isRecent(base) && !needsSnapshot(change) && affordable(next, base.text.length))
+            return changes.write(next);
+        }
+        await dropLeftover(base);
+        await snapshot.write(value);
+      }),
   };
 }
 
-// The change since a snapshot, or undefined when that one is too old or damaged.
-function changeSince(
-  base: { text: string; savedAt: string },
-  value: unknown,
-): JsonChange | undefined {
-  // Also when the clock was set back.
-  if (!(Math.abs(Date.now() - Date.parse(base.savedAt)) < SNAPSHOT_MAX_AGE_MS)) return undefined;
+// The last queued task for each key. Saves of one document take turns, in the
+// order they were asked for, and so does what else must not meet a save.
+const queues = new Map<string, Promise<unknown>>();
+
+export function exclusive<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const run = (queues.get(key) ?? Promise.resolve()).then(task);
+  const tail: Promise<unknown> = run
+    .catch(() => undefined)
+    .then(() => {
+      if (queues.get(key) === tail) queues.delete(key);
+    });
+  queues.set(key, tail);
+  return run;
+}
+
+// Not when the clock was set back either.
+function isRecent({ savedAt }: { savedAt: string }): boolean {
+  return Math.abs(Date.now() - Date.parse(savedAt)) < SNAPSHOT_MAX_AGE_MS;
+}
+
+// The change since a snapshot, or undefined when that one is damaged.
+function changeSince(base: { text: string }, value: unknown): JsonChange | undefined {
   try {
-    return jsonChange(JSON.parse(base.text), value) ?? { in: [] };
+    return jsonChange(JSON.parse(base.text), value) ?? NO_CHANGE;
   } catch {
     return undefined;
   }

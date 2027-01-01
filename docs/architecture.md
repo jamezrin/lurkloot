@@ -157,9 +157,12 @@ as two texts, for both backends: a snapshot, and all that changed since.
   So a kill at any moment leaves the save before it or that save, as with one text. The folder is synced
   after a new snapshot, so that after a power cut no change is there without it.
 - **The change holds the hash of the snapshot it is for.** Whatever else replaced the snapshot (an older
-  version, a restored backup, an edit by hand) wins, and the change is a leftover that is ignored and
-  replaced later. A reader that finds the two do not match reads them again, in case the snapshot was
-  replaced in between.
+  version, a restored backup, an edit by hand) wins, and the change is a leftover that is ignored. A
+  reader that finds the two do not match reads them again, in case the snapshot was replaced in between.
+- **A leftover goes before the next snapshot is written**, which could be the very text it is for, such
+  as after a reset. It would apply again.
+- **Saves of one document take turns across all handles in the process** (`exclusive`), since each reads
+  the snapshot before it writes.
 - **A new snapshot is written** once the changes written since come to its size, when it is an hour old,
   and for the state whenever a field changes that `schedulerStateHome` does not call live. An older version
   reads only the snapshot, so after a rollback it has everything that cannot be fetched again, and
@@ -2226,7 +2229,7 @@ tested too (#598).
 | The Diagnostics list, with a search word or without, reads the history once (a search once per pause in typing), then only the newest rows, stops within a slice, goes on after a lost answer, never says “no match” or “no diagnostics” early, and lists what a scan of everything lists | `diagnosticReader.test.ts`, `popupActivitySearchRequests.test.tsx`; `activityStorage.test.ts` (`scanLimit`) |
 | Activity recovered after a storage outage keeps full session totals, and an invalid snapshot is replaced | `packages/cli/tests/activityStore.test.ts` |
 | The CLI's `state.json` save is atomic | `packages/cli/tests/storage.test.ts` |
-| The CLI's state and diagnostics survive a kill at any step of a save, an older version finds what cannot be fetched again in the snapshot, and changes for another snapshot are ignored | `packages/cli/tests/snapshotDocument.test.ts`, `packages/cli/tests/jsonChange.test.ts` |
+| The CLI's state and diagnostics survive a kill at any step of a save, the last of several saves at once wins, an older version finds what cannot be fetched again in the snapshot, and changes for another snapshot are ignored and never come back | `packages/cli/tests/snapshotDocument.test.ts`, `packages/cli/tests/jsonChange.test.ts` |
 | The CLI's `state.json` is synced before the rename, a damaged one is kept aside without stopping the account, and recovery never moves aside a save made by another handle in the process | `packages/cli/tests/stateDurability.test.ts` |
 | The CLI's activity history is bounded, survives a restart, clears, keeps no diagnostics, and is answered over `serve` | `packages/cli/tests/activityStore.test.ts`, `packages/cli/tests/serveActivity.test.ts`, `packages/cli/tests/serve.test.ts` ("control plane message allow-list") |
 | An open Diagnostics list stays bounded over thousands of polls, never drops a row the user loaded, sees or has selected, marks the gap it leaves, and reads dropped rows back without a gap or a duplicate | `diagnosticList.test.ts`; `popupActivityPollSharing.test.tsx` |

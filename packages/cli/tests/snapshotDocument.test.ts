@@ -5,8 +5,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { SchedulerState } from "@lurkloot/shared/models";
-import { openRuntimeStorage, type StorageBackend } from "../src/runtimeStorage";
-import { snapshotDocument, SNAPSHOT_MAX_AGE_MS, type TextStore } from "../src/snapshotDocument";
+import { openRuntimeStorage, type DocumentStore, type StorageBackend } from "../src/runtimeStorage";
+import {
+  snapshotDocument as documentOf,
+  SNAPSHOT_MAX_AGE_MS,
+  type TextStore,
+} from "../src/snapshotDocument";
 
 // Called before and after every rename, which is what a save does to a file.
 const hooks = vi.hoisted(() => ({ aroundRename: async () => {} }));
@@ -38,6 +42,9 @@ function memoryText(read: () => void = () => {}) {
     set: (text: string) => {
       stored = { text, savedAt: new Date().toISOString() };
     },
+    remove: () => {
+      stored = undefined;
+    },
     read: async () => {
       const found = stored;
       read();
@@ -52,6 +59,10 @@ function memoryText(read: () => void = () => {}) {
 }
 
 type Text = ReturnType<typeof memoryText>;
+
+let documents = 0;
+const snapshotDocument = (snapshot: Text, changes: Text) =>
+  documentOf(`document ${(documents += 1)}`, snapshot, changes);
 
 // About 5 KB, so a small change is far below the limit.
 const large = (tick: number, filler = "x") => ({ tick, filler: filler.repeat(5_000) });
@@ -81,7 +92,8 @@ describe("a snapshot and the changes since", () => {
     vi.advanceTimersByTime(SNAPSHOT_MAX_AGE_MS);
     expect(await save(large(5, "y"))).toEqual([3, 3]);
     vi.setSystemTime(Date.parse("2025-01-01T00:00:00Z"));
-    expect(await save(large(6, "y"))).toEqual([4, 3]);
+    // The other write drops the changes for the snapshot before.
+    expect(await save(large(6, "y"))).toEqual([4, 4]);
   });
 
   it("takes a new snapshot once the changes written come to its size", async () => {
@@ -129,6 +141,32 @@ describe("a snapshot and the changes since", () => {
     expect((await document.read())?.value).toEqual(large(tick));
     await document.write(large(9));
     expect((await document.read())?.value).toEqual(large(9));
+  });
+
+  it.each<[string, (document: DocumentStore, snapshot: Text, changes: Text) => unknown]>([
+    ["right after a change", () => {}],
+    ["after another snapshot", (document) => document.write(large(3, "y"))],
+    [
+      "after another snapshot and its changes",
+      async (document) => {
+        await document.write(large(3, "y"));
+        await document.write(large(4, "y"));
+      },
+    ],
+    ["once the snapshot is old", () => vi.advanceTimersByTime(SNAPSHOT_MAX_AGE_MS)],
+    ["after the snapshot was removed", (_, snapshot) => snapshot.remove()],
+    ["after the snapshot was damaged", (_, snapshot) => snapshot.set("{")],
+    ["after an edit by hand", (_, snapshot) => snapshot.set(JSON.stringify(large(7, "y")))],
+  ])("does not bring an old change back when the value returns %s", async (_, between) => {
+    vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00Z") });
+    const snapshot = memoryText();
+    const changes = memoryText();
+    const document = snapshotDocument(snapshot, changes);
+    await document.write(large(1));
+    await document.write(large(2));
+    await between(document, snapshot, changes);
+    await document.write(large(1));
+    expect((await document.read())?.value).toEqual(large(1));
   });
 
   it("reads again when the snapshot is replaced between its two reads", async () => {
@@ -233,6 +271,27 @@ describe.each<StorageBackend>(["json", "sqlite"])("the scheduler state in %s", (
       // Before the rename the earlier save is there, and after it this one.
       expect(loaded).toEqual(backend === "json" ? [minute - 1, minute, minute] : [minute]);
     }
+    await storage.close();
+  });
+
+  it("keeps the last of several saves at once, by any handle", async () => {
+    const storage = await open();
+    const handles = [storage.account("twitch").state, storage.account("twitch").state];
+    await handles[0]!.save(farmed(1));
+    // Every fifth needs a new snapshot, the others only a change.
+    for (let minute = 2; minute < 22; minute += 2) {
+      await Promise.all([0, 1].map((later) => handles[later]!.save(farmed(minute + later))));
+      for (const handle of handles)
+        expect((await handle.load()).sessions.twitch.lastWatchedMinutes).toBe(minute + 1);
+    }
+    await storage.close();
+  });
+
+  it("goes back to the state it had", async () => {
+    const storage = await open();
+    const { state } = storage.account("twitch");
+    for (const minute of [1, 2, 5, 1]) await state.save(farmed(minute));
+    expect((await state.load()).sessions.twitch.lastWatchedMinutes).toBe(1);
     await storage.close();
   });
 
