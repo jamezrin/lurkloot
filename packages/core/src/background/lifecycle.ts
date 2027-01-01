@@ -124,6 +124,7 @@ export function createLifecycle<S extends EngineSettings>(
     | "stopTwitchChannelPointsPushAndReport"
     | "stopTwitchChannelPointsPushInBackground"
     | "chatPresenceStatuses"
+    | "withListedCampaigns"
     | "stopChatPresenceAndReport"
     | "stopChatPresenceInBackground"
     | "tick"
@@ -191,6 +192,7 @@ export function createLifecycle<S extends EngineSettings>(
     stopTwitchChannelPointsPushAndReport,
     stopTwitchChannelPointsPushInBackground,
     chatPresenceStatuses,
+    withListedCampaigns,
     stopChatPresenceAndReport,
     stopChatPresenceInBackground,
     tick,
@@ -388,10 +390,12 @@ export function createLifecycle<S extends EngineSettings>(
   }
 
   async function snapshot(): Promise<RuntimeSnapshot<S>> {
-    const state = await ports.storage.loadState();
+    const stored = await ports.storage.loadState();
+    const settings = await ports.storage.loadSettings();
+    const state = withListedCampaigns(settings, stored);
     const chatPresence = chatPresenceStatuses();
     return {
-      settings: await ports.storage.loadSettings(),
+      settings,
       state: Object.keys(chatPresence).length > 0 ? { ...state, chatPresence } : state,
     };
   }

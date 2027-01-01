@@ -374,7 +374,11 @@ export interface ControllerCalls<S extends EngineSettings> {
 
   // Owner methods for state other modules used to write directly (#591).
   // discovery.ts
-  invalidateDiscoveryLane(platform: Platform): void;
+  // `keepListed` for a change that leaves the listed campaigns as they are.
+  invalidateDiscoveryLane(platform: Platform, options?: { keepListed?: boolean }): void;
+  // `state` with the campaigns a refresh has listed but no tick has stored yet.
+  withListedCampaigns(settings: S, state: SchedulerState): SchedulerState;
+  forgetListedCampaigns(platform: Platform): void;
   stopDiscoveryLane(platform: Platform): void;
   recordDiscoveryEvent(platform: Platform, event: EngineEvent): void;
   drainDiscoveryEvents(platform: Platform): EngineEvent[];

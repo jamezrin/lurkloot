@@ -100,6 +100,7 @@ export function createTickRun<S extends EngineSettings>(
     | "withEventCollector"
     | "withStateLock"
     | "drainDiscoveryEvents"
+    | "forgetListedCampaigns"
     | "recordDiscoveryEvent"
     | "discoverySnapshot"
     | "selectionGeneration"
@@ -150,6 +151,7 @@ export function createTickRun<S extends EngineSettings>(
     withEventCollector,
     withStateLock,
     drainDiscoveryEvents,
+    forgetListedCampaigns,
     recordDiscoveryEvent,
     discoverySnapshot,
     selectionGeneration,
@@ -890,6 +892,8 @@ export function createTickRun<S extends EngineSettings>(
             await commitFacts(await loadLatest(), staleSelection.message, factEvents);
             return;
           }
+          // Stored now, so an empty list from here on is meant.
+          for (const stored of discoveryComplete) forgetListedCampaigns(stored);
           syncManagedTabBreakers(
             tabRegistry,
             settings.criticalFailurePromptEnabled ? nextState : {},
