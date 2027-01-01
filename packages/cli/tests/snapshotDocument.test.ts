@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { SchedulerState } from "@lurkloot/shared/models";
 import { openRuntimeStorage, type DocumentStore, type StorageBackend } from "../src/runtimeStorage";
+import { OversizedDocumentError } from "../src/storage";
 import {
   snapshotDocument as documentOf,
   SNAPSHOT_MAX_AGE_MS,
@@ -125,6 +126,23 @@ describe("a snapshot and the changes since", () => {
       7,
     ],
     ["has damaged changes", (_, changes) => changes.set('{"snapshot":"'), 1],
+    // Each names the right snapshot.
+    ...[
+      "[]",
+      "[1,2]",
+      "null",
+      '{"in":{}}',
+      '{"in":[["tick"]]}',
+      '{"in":[["tick",[]]]}',
+      '{"in":[],"without":[1]}',
+      '{"ahead":{},"keep":1}',
+      '{"ahead":[],"keep":-1}',
+    ].map((damaged): [string, (snapshot: Text, changes: Text) => void, number] => [
+      `has ${damaged} for its changes`,
+      (_, changes) =>
+        changes.set(`${changes.text!.slice(0, changes.text!.indexOf('"change":') + 9)}${damaged}}`),
+      1,
+    ]),
     [
       "has changes in a form of a later version",
       (_, changes) => changes.set(changes.text!.replace('"in"', '"later"')),
@@ -167,6 +185,49 @@ describe("a snapshot and the changes since", () => {
     await between(document, snapshot, changes);
     await document.write(large(1));
     expect((await document.read())?.value).toEqual(large(1));
+  });
+
+  it.each(["snapshot", "changes"] as const)(
+    "fails a save and keeps both texts when the %s cannot be read",
+    async (which) => {
+      vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00Z") });
+      const texts = { snapshot: memoryText(), changes: memoryText() };
+      const document = snapshotDocument(texts.snapshot, texts.changes);
+      await document.write(large(1));
+      await document.write(large(2));
+      const before = [texts.snapshot.text, texts.changes.text];
+      // A new snapshot is due, so the save reads both.
+      vi.advanceTimersByTime(SNAPSHOT_MAX_AGE_MS);
+      const { read } = texts[which];
+      texts[which].read = async () => {
+        throw Object.assign(new Error("I/O error"), { code: "EIO" });
+      };
+      await expect(document.write(large(3))).rejects.toThrow("I/O error");
+      expect([texts.snapshot.text, texts.changes.text]).toEqual(before);
+
+      texts[which].read = read;
+      expect((await document.read())?.value).toEqual(large(2));
+      await document.write(large(3));
+      expect((await document.read())?.value).toEqual(large(3));
+    },
+  );
+
+  // No later read can do better with these, so they are replaced.
+  it.each(["snapshot", "changes"] as const)("replaces %s over the size limit", async (which) => {
+    vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00Z") });
+    const texts = { snapshot: memoryText(), changes: memoryText() };
+    const document = snapshotDocument(texts.snapshot, texts.changes);
+    await document.write(large(1));
+    await document.write(large(2));
+    vi.advanceTimersByTime(SNAPSHOT_MAX_AGE_MS);
+    const { read } = texts[which];
+    texts[which].read = async () => {
+      throw new OversizedDocumentError("too large");
+    };
+    if (which === "changes") expect((await document.read())?.value).toEqual(large(1));
+    await document.write(large(3));
+    texts[which].read = read;
+    expect((await document.read())?.value).toEqual(large(3));
   });
 
   it("reads again when the snapshot is replaced between its two reads", async () => {

@@ -161,6 +161,8 @@ as two texts, for both backends: a snapshot, and all that changed since.
   reader that finds the two do not match reads them again, in case the snapshot was replaced in between.
 - **A leftover goes before the next snapshot is written**, which could be the very text it is for, such
   as after a reset. It would apply again.
+- **A failed read fails the save**, which then changes neither text: the changes may be all there is of the
+  latest saves. Only a text that is damaged or over its size limit is replaced.
 - **Saves of one document take turns across all handles in the process** (`exclusive`), since each reads
   the snapshot before it writes.
 - **A new snapshot is written** once the changes written since come to its size, when it is an hour old,

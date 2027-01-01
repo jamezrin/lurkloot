@@ -54,15 +54,16 @@ can connect to that instance. Separate writers can overwrite each other's change
 
 Each account keeps its own state, activity history, diagnostics and cooldowns. With JSON
 they are in `<state file>.accounts/<id>/` (`state.json.accounts/twitch/` by default); with
-SQLite they are separate documents in the same database. While it farms, `state.json`
-and `diagnostics.json` are rewritten at least once an hour, and everything since is in
-`state.changes.json` and `diagnostics.changes.json` beside them, so a backup needs the whole
-folder. The first time an account runs, it
-gets a copy of what the previous version stored for its platform. The previous version's
-files (`state.json` and the files beside it, or its SQLite documents) are only read, never
-changed or deleted, so an older version still finds them. If one of them is damaged, or an
-old history cannot be read, the account starts without it and the log names the file. An old
-state that cannot be read stops the account, and it is tried again every minute.
+SQLite they are separate documents in the same database. While it farms, `state.json` and
+`diagnostics.json` are rewritten at least once an hour, and everything since is in
+`state.changes.json` and `diagnostics.changes.json` beside them. To back an account up,
+stop the CLI and copy the whole folder. A copy made while it farms still loads, but can
+lack up to an hour of progress. The first time an account runs, it gets a copy of what the
+previous version stored for its platform. The previous version's files (`state.json` and
+the files beside it, or its SQLite documents) are only read, never changed or deleted, so
+an older version still finds them. If one of them is damaged, or an old history cannot be
+read, the account starts without it and the log names the file. An old state that cannot
+be read stops the account, and it is tried again every minute.
 `auth remove <id>` deletes an account's folder or documents, and not the previous version's
 files.
 

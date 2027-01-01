@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { isRecord } from "@lurkloot/shared/records";
-import { jsonChange, withJsonChange, type JsonChange } from "./jsonChange";
+import { isJsonChange, jsonChange, withJsonChange, type JsonChange } from "./jsonChange";
 import type { DocumentStore } from "./runtimeStorage";
 
 // A stored text. A write replaces it in one step, so whenever the process is
@@ -70,7 +70,7 @@ export function snapshotDocument(
     for (;;) {
       const base = await snapshot.read();
       if (!base) return undefined;
-      const written = await changes.read();
+      const written = await changes.read().catch(damaged);
       if (!written) return { base };
       const found = parseChange(written.text);
       if (found?.snapshot === hashOf(base.text))
@@ -81,9 +81,10 @@ export function snapshotDocument(
     }
   }
 
-  // Overwrites a change that is not for the present snapshot.
+  // Overwrites a change that is not for the present snapshot. It must be read for
+  // that: one that could not be may be all there is of the latest saves.
   async function dropLeftover(base: { text: string } | undefined): Promise<void> {
-    const written = await changes.read().catch(() => ({ text: "" }));
+    const written = await changes.read().catch(damaged);
     if (!written) return;
     const found = parseChange(written.text);
     if (found?.snapshot === NO_SNAPSHOT || (base && found?.snapshot === hashOf(base.text))) return;
@@ -108,8 +109,7 @@ export function snapshotDocument(
     },
     write: (value) =>
       exclusive(key, async () => {
-        // A snapshot that cannot be read is replaced.
-        const base = await snapshot.read().catch(() => undefined);
+        const base = await snapshot.read().catch(damaged);
         const change = base && changeSince(base, value);
         if (base && change) {
           const next: StoredChange = { snapshot: hashOf(base.text), change };
@@ -139,6 +139,13 @@ export function exclusive<T>(key: string, task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+// For a text over its size limit: it is replaced, like one that is not JSON. Any
+// other error may pass, so the save fails and leaves everything as it is.
+function damaged(error: unknown): { text: string; savedAt: string } {
+  if (error instanceof SyntaxError) return { text: "", savedAt: "" };
+  throw error;
+}
+
 // Not when the clock was set back either.
 function isRecent({ savedAt }: { savedAt: string }): boolean {
   return Math.abs(Date.now() - Date.parse(savedAt)) < SNAPSHOT_MAX_AGE_MS;
@@ -158,8 +165,8 @@ function changeSince(base: { text: string }, value: unknown): JsonChange | undef
 function parseChange(text: string): StoredChange | undefined {
   try {
     const value = JSON.parse(text) as unknown;
-    return isRecord(value) && typeof value.snapshot === "string"
-      ? (value as unknown as StoredChange)
+    return isRecord(value) && typeof value.snapshot === "string" && isJsonChange(value.change)
+      ? { snapshot: value.snapshot, change: value.change }
       : undefined;
   } catch {
     return undefined;

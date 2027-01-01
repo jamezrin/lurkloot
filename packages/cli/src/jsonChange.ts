@@ -11,6 +11,29 @@ export type JsonChange =
   | { ahead: unknown[]; keep: number }
   | { in: [key: string | number, change: JsonChange][]; without?: string[] };
 
+// Whether a parsed JSON value is a change, whole: a damaged one must not pass.
+export function isJsonChange(value: unknown): value is JsonChange {
+  if (Array.isArray(value)) return value.length === 1;
+  if (!isRecord(value)) return false;
+  if ("ahead" in value)
+    return (
+      Array.isArray(value.ahead) && Number.isSafeInteger(value.keep) && Number(value.keep) >= 0
+    );
+  const { in: changes, without = [] } = value;
+  return (
+    Array.isArray(changes)
+    && changes.every(
+      (entry) =>
+        Array.isArray(entry)
+        && entry.length === 2
+        && ["string", "number"].includes(typeof entry[0])
+        && isJsonChange(entry[1]),
+    )
+    && Array.isArray(without)
+    && without.every((key) => typeof key === "string")
+  );
+}
+
 // The change from a parsed JSON value to one about to be stored, or undefined
 // when the two are equivalent. As for jsonEquivalent, the order of a record's
 // keys means nothing, and a key whose value is undefined is not there.
