@@ -1,4 +1,4 @@
-import { campaignAccountId } from "@lurkloot/shared/campaignFilters";
+import { campaignAccountId, removalsOf } from "@lurkloot/shared/campaignFilters";
 import { campaignsSetAside } from "@lurkloot/shared/campaignHolds";
 import { DIAGNOSTIC_MESSAGE_LIMIT, redactDiagnosticText } from "@lurkloot/shared/diagnostics";
 import {
@@ -28,7 +28,7 @@ import {
 } from "../core/discoverySnapshot";
 import { currentCampaignHolds, triedChannels } from "../core/campaignHolds";
 import { authHealthFromError } from "../core/fetchError";
-import { rememberedClaims } from "../core/removedCampaigns";
+import { rememberedClaims, withoutRemovedCampaigns } from "../core/removedCampaigns";
 import { type ControllerSlices, type DiscoverySlice, lateBound } from "./context";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type {
@@ -458,8 +458,9 @@ export function createDiscovery<S extends EngineSettings>(
   // Turning a platform on, or signing in, starts from an empty list. The
   // platform lists its campaigns in a few requests, but the tick stores them only
   // with its decision, once every campaign's channels are looked up. Until then a
-  // snapshot shows the list from here. Nothing else reads it, so no event, alert
-  // or decision comes from a list no tick has stored.
+  // snapshot shows the list from here, without what the user removed, and the
+  // popup's actions on those campaigns find them in it. Nothing else reads it, so
+  // no alert or decision comes from a list no tick has stored.
   function withListedCampaigns(settings: S, state: SchedulerState): SchedulerState {
     let shown = state;
     for (const platform of PLATFORMS) {
@@ -467,16 +468,20 @@ export function createDiscovery<S extends EngineSettings>(
       const health = state.authHealth[platform];
       if (
         !listed
-        || listed.campaigns.length === 0
         || state.campaigns[platform].length > 0
         || !settings.platform[platform].enabled
         || health.status !== "healthy"
         || campaignAccountId(health) !== listed.accountId
       )
         continue;
+      const campaigns = withoutRemovedCampaigns(
+        listed.campaigns,
+        removalsOf(state.removedCampaigns?.[platform], listed.accountId),
+      );
+      if (campaigns.length === 0) continue;
       shown = {
         ...shown,
-        campaigns: { ...shown.campaigns, [platform]: listed.campaigns },
+        campaigns: { ...shown.campaigns, [platform]: campaigns },
         ...(listed.accountId
           ? { campaignAccounts: { ...shown.campaignAccounts, [platform]: listed.accountId } }
           : {}),

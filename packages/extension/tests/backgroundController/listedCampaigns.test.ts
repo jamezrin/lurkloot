@@ -85,6 +85,85 @@ describe.each(PLATFORMS)("campaigns listed by the first refresh (%s)", (platform
     expect((await shown()).campaigns[platform]).toBe(env.state.campaigns[platform]);
   });
 
+  it("shows them while the followed channels are still being read", async () => {
+    const followed = deferred<string[]>();
+    const env = harness(notFarming(DEFAULT_SETTINGS));
+    const adapter = env[platform];
+    vi.mocked(adapter.checkAuthHealth).mockResolvedValue(ACCOUNT);
+    vi.mocked(adapter.refreshCampaigns).mockResolvedValue(campaignsOf(platform));
+    adapter.listFollowedChannels = vi.fn(() => followed.promise);
+    await env.rawController.handleMessage({
+      type: "setPlatformEnabled",
+      platform,
+      enabled: true,
+    });
+    await vi.waitFor(async () => {
+      const { state } = asSnapshot(await env.rawController.handleMessage({ type: "getSnapshot" }));
+      expect(state.campaigns[platform]).toHaveLength(40);
+    });
+    expect(adapter.listCandidateChannels).not.toHaveBeenCalled();
+
+    followed.resolve([]);
+    await env.rawController.settleBackgroundWork();
+    expect(env.state.campaigns[platform]).toHaveLength(40);
+  });
+
+  it("removes a finished one for good, and stores no list for it", async () => {
+    const [finished, ...rest] = campaignsOf(platform);
+    const over: DropCampaign = {
+      ...finished,
+      rewards: finished.rewards.map((reward) => ({
+        ...reward,
+        status: "claimed" as const,
+        claimId: "claim-1",
+      })),
+    };
+    const { env, gate, shown, switchPlatform } = await lookingUpChannels(platform, {
+      listed: [over, ...rest],
+    });
+    expect(ids((await shown()).campaigns[platform])).toContain(over.id);
+    const before = env.state.campaignAccounts?.[platform];
+
+    const reply = asSnapshot(
+      await env.rawController.handleMessage({
+        type: "removeCompletedCampaigns",
+        platform,
+        campaignIds: [over.id, rest[0].id],
+        owners: { [over.id]: "account-1", [rest[0].id]: "account-1" },
+      }),
+    );
+    // Only the finished one goes, as with a stored list.
+    expect(ids(reply.state.campaigns[platform])).toEqual(ids(rest));
+    expect(storedLists(env, platform)).toEqual([]);
+    expect(env.state.campaignAccounts?.[platform]).toBe(before);
+    // Its claim is kept, for the day the platform stops reporting it.
+    expect(env.state.removedCampaigns?.[platform]).toMatchObject([
+      { claimed: [{ id: over.rewards[0].id, claimId: "claim-1" }] },
+    ]);
+
+    gate.resolve();
+    await env.rawController.settleBackgroundWork();
+    expect(ids(env.state.campaigns[platform])).toEqual(ids(rest));
+
+    // And the next early list leaves it out too.
+    await switchPlatform(false);
+    await env.deps.saveState({
+      ...env.state,
+      campaigns: { ...env.state.campaigns, [platform]: [] },
+    });
+    const again = deferred<void>();
+    vi.mocked(env[platform].listCandidateChannels).mockClear();
+    vi.mocked(env[platform].listCandidateChannels).mockImplementation(async () => {
+      await again.promise;
+      return [channel(platform)];
+    });
+    await switchPlatform(true);
+    await vi.waitFor(() => expect(env[platform].listCandidateChannels).toHaveBeenCalled());
+    expect(ids((await shown()).campaigns[platform])).toEqual(ids(rest));
+    again.resolve();
+    await env.rawController.settleBackgroundWork();
+  });
+
   it("stores, reports and notifies nothing before the tick decides", async () => {
     const { env, gate, shown } = await lookingUpChannels(platform);
     const savesBefore = env.deps.saveState.mock.calls.length;

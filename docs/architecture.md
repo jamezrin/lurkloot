@@ -444,12 +444,15 @@ A platform lists its campaigns in a few requests, but each one's channels then
 take one or more, and a tick stores the list only with its decision. Where the
 stored list is empty (the platform was just switched on, or signed in again) that
 left the popup empty for all of it. So `collectDiscoverySnapshot` hands the list
-over as soon as it is read, `listedCampaigns` keeps it in memory, and
+over as soon as it is read, without waiting for the followed channels,
+`listedCampaigns` keeps it in memory, and
 `withListedCampaigns` lays it over the state a snapshot reply carries: only while
 the stored list is empty, the platform is on, its sign-in is healthy and the
-account is the one the list was read for. Nothing is written, and nothing else
-reads it, so notifications, activity, history, the toolbar and the next tick see
-only what a tick stored. A platform just switched on still says `starting`, so
+account is the one the list was read for, and without the campaigns the user
+removed. Nothing is written. Only the actions the popup offers on a listed
+campaign read it too: a reward-lane pick, and a removal from Completed, which
+stores its record but not the list. So notifications, activity, history, the
+toolbar and the next tick see only what a tick stored. A platform just switched on still says `starting`, so
 the popup claims nothing about channels yet. A failed refresh keeps the list on
 screen until the next one.
 
@@ -597,7 +600,7 @@ from the default state. Other read errors are still errors. A read-only store (r
 | Scheduler state (`sessions`, `authHealth`, `campaigns`, `criticalHealth`, `accountProgress`, backoffs, `campaignHolds`, `lastTickAt`) | Persisted | Ticks, heartbeats, auth, claims, the account-progress job, message handlers | Newer commits for the same platform | The transaction's `commit` / `commitPlatformSnapshot`, merged per platform by `mergePlatformState` (derived from `SCHEDULER_STATE_MERGE`) | Reloaded. `reconcileStartup` runs `staleStartupCleanup` on both hosts | Both |
 | Discovery lanes (`discoveryLanes`, `discoveryEvents`) | In memory, one `DiscoverySnapshotLane` per platform | `refreshDiscovery` | Settings saves that are not ranking-only, auth invalidation, `refreshDiscovery` itself, reset and shutdown | None: a snapshot is published by revision, not stored | Rediscovered on the first tick | Both |
 | Selection (`selectionCache`, `selectionRuns`, `pendingSelections`, `selectionGeneration`) | In memory | `prepareSelection` (before the lock), `reselectUnderLock` (inside it, never through `selectionRuns`) | `invalidateSelection`: every settings save (including ranking-only), auth invalidation, heartbeat results, playback telemetry, reset, shutdown | Consumed inside `runTick`'s platform lock | Recomputed | Both |
-| The campaigns a refresh has listed (`listedCampaigns`) | In memory, one list per platform | The refresh, before it looks any channel up | A tick that stores the list, the platform going off, auth invalidation, reset and shutdown. Any other settings save keeps it | None: only `withListedCampaigns` reads it, for a snapshot reply and a reward-lane pick | Empty, like the stored list | Both |
+| The campaigns a refresh has listed (`listedCampaigns`) | In memory, one list per platform | The refresh, before it looks any channel up | A tick that stores the list, the platform going off, auth invalidation, reset and shutdown. Any other settings save keeps it | None: only `withListedCampaigns` reads it, for a snapshot reply, a reward-lane pick and a removal from Completed | Empty, like the stored list | Both |
 | Tick admission (`tickAdmission`, `activeTicks`, `tickBatches`, `backgroundWork`) | In memory | `tick`, `tickInBackground`, `tickAndHandOff` | Disable, reset, shutdown | None | Empty | Both. Extension alarms and CLI intervals request ticks per platform |
 | Heartbeat lanes, watchers and publication leases (`heartbeatLanes`, `tablessWatchers`, private to `heartbeat.ts` since #586) | In memory, with the heartbeat cadence persisted in the session | `requestPlatformHeartbeat`, `reserveTablessWatchers` (inside the tick lock) and its `publish` (after the commit), restart recovery, `commitHeartbeatResult` | Session changes, `clearHeartbeatOwnership`, shutdown | `withHeartbeatLane`, which never spans watcher I/O (#586), then a transaction commit **without** the platform lock | `reconcileStartup` releases ownership on both hosts | Both |
 | Discovery-signal controllers (`discoverySignalSlots`, one `ObserverSlot` per platform, gated by `lifecycleSlice.observersOpen`; a failed start is stopped and cleared, and the next tick starts a fresh observer) | In memory | The discovery-signal service's `onTickConcluded` hook (after a tick commits, against the committed state; a stop since the commit bumps the slot's epoch, so the observer backs off) | Auth transitions, tab removal, settings, reset, shutdown | None | Recreated by the next tick | Both, when the adapter provides a factory |
