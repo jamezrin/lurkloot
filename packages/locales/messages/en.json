@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Expired"
   },
+  "completedTabLoot": {
+    "message": "Loot"
+  },
   "completedEmptyFinished": {
     "message": "Campaigns land here once every reward is claimed."
   },
   "completedEmptyExpired": {
     "message": "Campaigns land here when they end unfinished."
+  },
+  "completedLootScope": {
+    "message": "Claimed rewards from the campaigns Lurkloot still lists."
+  },
+  "lootSearchNoResults": {
+    "message": "No rewards match “$1”."
   },
   "completedRemove": {
     "message": "Remove permanently"

@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Caducadas"
   },
+  "completedTabLoot": {
+    "message": "Botín"
+  },
   "completedEmptyFinished": {
     "message": "Las campañas llegan aquí cuando reclamas todas sus recompensas."
   },
   "completedEmptyExpired": {
     "message": "Las campañas llegan aquí cuando terminan sin completarse."
+  },
+  "completedLootScope": {
+    "message": "Recompensas obtenidas de las campañas que Lurkloot aún muestra."
+  },
+  "lootSearchNoResults": {
+    "message": "Ninguna recompensa coincide con «$1»."
   },
   "completedRemove": {
     "message": "Eliminar permanentemente"

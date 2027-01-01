@@ -21,6 +21,12 @@ function byExpiry(left: RewardCodeRecord, right: RewardCodeRecord): number {
   return first === second ? 0 : first - second;
 }
 
+export interface RewardCodeActions {
+  onReveal(record: RewardCodeRecord): Promise<RewardCodeReveal>;
+  // Whether the mark was saved.
+  onMarkRedeemed(record: RewardCodeRecord, redeemed: boolean): Promise<boolean>;
+}
+
 /** The codes the account's rewards came with (#1454), above the finished
  * campaigns that gave them. The state says only that there is a code: showing
  * one asks the platform for it, and it lives in the row until the view closes.
@@ -30,6 +36,7 @@ export function RewardCodesSection({
   platform,
   list,
   hasCodeRewards,
+  shownElsewhere,
   onReveal,
   onMarkRedeemed,
 }: {
@@ -38,18 +45,18 @@ export function RewardCodesSection({
   // Whether a finished reward shown to the user came with a code, so there is
   // something to miss when the platform does not show the codes.
   hasCodeRewards: boolean;
-  onReveal(record: RewardCodeRecord): Promise<RewardCodeReveal>;
-  // Whether the mark was saved.
-  onMarkRedeemed(record: RewardCodeRecord, redeemed: boolean): Promise<boolean>;
-}): React.ReactElement | null {
+  // The keys (rewardCodeKey) of codes on the page beside their reward.
+  shownElsewhere?: { has(key: string): boolean };
+} & RewardCodeActions): React.ReactElement | null {
   const t = useT();
   const [showRedeemed, setShowRedeemed] = useState(false);
   const now = Date.now();
   const usable = (list?.records ?? [])
     .filter((record) => isRewardCodeUsable(record, now))
     .sort(byExpiry);
-  const waiting = usable.filter((record) => !record.redeemedAt);
-  const redeemed = usable.filter((record) => record.redeemedAt);
+  const listed = usable.filter((record) => !shownElsewhere?.has(rewardCodeKey(record)));
+  const waiting = listed.filter((record) => !record.redeemedAt);
+  const redeemed = listed.filter((record) => record.redeemedAt);
 
   if (usable.length === 0) {
     if (!list?.failures || !hasCodeRewards) return null;
@@ -69,6 +76,7 @@ export function RewardCodesSection({
       </section>
     );
   }
+  if (listed.length === 0) return null;
 
   return (
     <section data-reward-codes="list" className="space-y-1.5">
@@ -106,17 +114,19 @@ export function RewardCodesSection({
   );
 }
 
-function RewardCodeRow({
+/** One code and what can be done with it. `inline` sits inside its reward's own
+ * row, which already names the reward and its game. */
+export function RewardCodeRow({
   platform,
   record,
+  inline = false,
   onReveal,
   onMarkRedeemed,
 }: {
   platform: Platform;
   record: RewardCodeRecord;
-  onReveal(record: RewardCodeRecord): Promise<RewardCodeReveal>;
-  onMarkRedeemed(record: RewardCodeRecord, redeemed: boolean): Promise<boolean>;
-}) {
+  inline?: boolean;
+} & RewardCodeActions) {
   const t = useT();
   const { locale } = useContext(I18nContext);
   const { adapter } = usePopupRuntime();
@@ -160,18 +170,28 @@ function RewardCodeRow({
     <div
       data-reward-code={rewardCodeKey(record)}
       className={cn(
-        "space-y-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 py-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900",
+        "space-y-1.5",
+        !inline
+          && "rounded-xl border border-zinc-200 bg-white px-2.5 py-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900",
         record.redeemedAt && "opacity-60",
       )}
     >
-      <div className="min-w-0">
-        <p className="truncate text-title font-medium leading-tight text-zinc-900 dark:text-zinc-100">
-          {record.rewardName}
-        </p>
-        <p className="truncate text-body leading-tight text-zinc-500 dark:text-zinc-400">
-          {[record.gameName, expires].filter(Boolean).join(" · ")}
-        </p>
-      </div>
+      {inline ? (
+        expires ? (
+          <p className="truncate text-body leading-tight text-zinc-500 dark:text-zinc-400">
+            {expires}
+          </p>
+        ) : null
+      ) : (
+        <div className="min-w-0">
+          <p className="truncate text-title font-medium leading-tight text-zinc-900 dark:text-zinc-100">
+            {record.rewardName}
+          </p>
+          <p className="truncate text-body leading-tight text-zinc-500 dark:text-zinc-400">
+            {[record.gameName, expires].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+      )}
       {code ? (
         <output
           data-reward-code-value

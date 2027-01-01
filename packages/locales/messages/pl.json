@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Wygasłe"
   },
+  "completedTabLoot": {
+    "message": "Łupy"
+  },
   "completedEmptyFinished": {
     "message": "Kampanie trafiają tutaj, gdy wszystkie nagrody zostaną odebrane."
   },
   "completedEmptyExpired": {
     "message": "Kampanie trafiają tutaj, gdy zakończą się bez ukończenia."
+  },
+  "completedLootScope": {
+    "message": "Zdobyte nagrody z kampanii, które Lurkloot nadal wyświetla."
+  },
+  "lootSearchNoResults": {
+    "message": "Brak nagród pasujących do „$1”."
   },
   "completedRemove": {
     "message": "Usuń trwale"

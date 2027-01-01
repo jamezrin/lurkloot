@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Истёкшие"
   },
+  "completedTabLoot": {
+    "message": "Лут"
+  },
   "completedEmptyFinished": {
     "message": "Кампании попадают сюда, когда все награды получены."
   },
   "completedEmptyExpired": {
     "message": "Кампании попадают сюда, если закончились незавершёнными."
+  },
+  "completedLootScope": {
+    "message": "Полученные награды из кампаний, которые Lurkloot всё ещё показывает."
+  },
+  "lootSearchNoResults": {
+    "message": "Нет наград, соответствующих «$1»."
   },
   "completedRemove": {
     "message": "Удалить навсегда"

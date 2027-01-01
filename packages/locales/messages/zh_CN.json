@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "已过期"
   },
+  "completedTabLoot": {
+    "message": "战利品"
+  },
   "completedEmptyFinished": {
     "message": "领取全部奖励后，活动会出现在这里。"
   },
   "completedEmptyExpired": {
     "message": "活动未完成即结束时会出现在这里。"
+  },
+  "completedLootScope": {
+    "message": "从 Lurkloot 仍在列出的活动中获得的奖励。"
+  },
+  "lootSearchNoResults": {
+    "message": "没有与“$1”匹配的奖励。"
   },
   "completedRemove": {
     "message": "永久删除"
