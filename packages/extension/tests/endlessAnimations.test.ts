@@ -34,11 +34,15 @@ const ENDLESS = [
   // SVG's own animations.
   /\brepeat(?:Count|Dur)\s*=\s*["']indefinite["']/g,
   // A progress bar without a value moves until it gets one.
-  /<progress\b(?![^>]*\bvalue\b)/g,
+  /<progress\b(?!(?:[^>"']|"[^"]*"|'[^']*')*\svalue\s*=)/g,
 ];
 
+// A quoted text, which stays and may have comment marks in it, or a comment.
+const QUOTED_OR_COMMENT =
+  /(?<quoted>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
+
 function endlessAnimations(source: string): string[] {
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const code = source.replace(QUOTED_OR_COMMENT, (_, quoted?: string) => quoted ?? "");
   return ENDLESS.flatMap((pattern) => [...code.matchAll(pattern)].map(([found]) => found));
 }
 
@@ -66,6 +70,11 @@ describe("endless animations", () => {
     ["node.animate(frames, { iterations: Infinity })", "iterations: Infinity"],
     ['<animate dur="2s" repeatCount="indefinite" />', 'repeatCount="indefinite"'],
     ["<progress max={3} />", "<progress"],
+    ['<progress aria-label="The value = unknown" />', "<progress"],
+    [
+      'const all = "https://example.test/*";\n<i className="animate-spin" />\n/* */',
+      "animate-spin",
+    ],
   ])("are seen in %s", (source, animation) => {
     expect(endlessAnimations(source)).toEqual([animation]);
   });
@@ -74,7 +83,9 @@ describe("endless animations", () => {
     ".dot { animation: glow 2s ease-out 3; }",
     "/* never infinite */",
     "  // not animate-pulse",
+    "it's /* never infinite */ here",
     "<progress value={1} max={3} />",
+    '<progress aria-label="Done" value="1" />',
     "Math.min(nextExpiry ?? Infinity, limit)",
   ])("are not seen in %s", (source) => {
     expect(endlessAnimations(source)).toEqual([]);

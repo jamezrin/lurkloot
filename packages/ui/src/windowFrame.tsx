@@ -35,6 +35,9 @@ export interface PopupWindowFrame {
   // The host styles a temporary drawer instead of saving the sidebar width.
   drawer?: boolean;
   sidebarFooter?: React.ReactNode;
+  // A dialog of the host's lies over the window until the user answers, which can take
+  // days. The loading screen stands still behind it.
+  covered?: boolean;
   // Without a saved choice or host default, follow the viewport.
   initialSidebar?: "expanded" | "collapsed";
   // The host's accounts. With them the top of the sidebar has the account

@@ -193,6 +193,7 @@ describe("popup authentication health", () => {
       container.querySelector<HTMLButtonElement>('button[data-view="nopixel"]')?.click();
     });
     const provider = container.querySelector('[aria-label="NoPixelV"]');
+    expect(provider).not.toBeNull();
     expect(provider?.querySelector(".lurk-live-dot")).not.toBeNull();
   });
 

@@ -354,6 +354,7 @@ export function App({
         onAdd: () => setAsked("add"),
       },
       combineDropViews: true,
+      covered: tokenRequest !== null,
       drawer,
       sidebarFooter: androidStop ? (
         <div data-android-controls>
@@ -404,6 +405,7 @@ export function App({
       onSignOut,
       selection,
       signIn,
+      tokenRequest,
       viewed,
       webLogin,
     ],

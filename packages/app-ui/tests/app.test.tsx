@@ -790,7 +790,13 @@ describe("the sign-in prompt", () => {
     expect(api.status).toHaveBeenCalled();
   });
 
-  it("stops the loading mark behind it, which nobody can see turn", async () => {
+  it.each([
+    ["before the app is connected", () => true],
+    [
+      "while the first snapshot loads",
+      (body: unknown) => (body as { type?: string } | undefined)?.type === "getSnapshot",
+    ],
+  ])("stops the loading mark behind it %s", async (_, waits) => {
     const tokens = createTokenPromptBridge();
     const fixture = fixtureClient();
     let answer = () => {};
@@ -800,7 +806,7 @@ describe("the sign-in prompt", () => {
     const client: typeof fixture = {
       ...fixture,
       request: async (...request) => {
-        await signedIn;
+        if (waits(request[2])) await signedIn;
         return fixture.request(...request);
       },
     };
