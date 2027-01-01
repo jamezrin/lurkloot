@@ -42,3 +42,25 @@ it("removes a Kick channel's goal without changing the same Twitch login", () =>
   expect(next.platform.kick.channelPointGoals).toEqual({});
   expect(next.platform.twitch.channelPointGoals).toEqual({ blue: 300 });
 });
+
+it("offers a goal only on a channel with points, and keeps a saved one editable", () => {
+  const render = (streamer: { id: string; pointsOff?: boolean }, goals: Record<string, number>) =>
+    renderToStaticMarkup(
+      <IdleWatchlistPanel
+        platform="twitch"
+        streamers={[{ name: streamer.id, live: true, ...streamer }]}
+        pointGoals={goals}
+        onPointGoalChange={() => {}}
+        onChange={() => {}}
+      />,
+    );
+  const add = "data-channel-point-goal-add";
+  const edit = "data-channel-point-goal-edit";
+  expect(render({ id: "red" }, {})).toContain(add);
+  expect(render({ id: "red", pointsOff: true }, {})).not.toContain(add);
+  expect(render({ id: "red", pointsOff: true }, { red: 500 })).toContain(edit);
+  // A login that names an inherited object property has no goal of its own.
+  const inherited = render({ id: "constructor" }, {});
+  expect(inherited).toContain(add);
+  expect(inherited).not.toContain(edit);
+});
