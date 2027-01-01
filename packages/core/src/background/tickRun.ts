@@ -38,6 +38,7 @@ import type {
   TickAdapterHandle,
   TickCycleOutcome,
   TickDiagnosticContext,
+  TickRequest,
   TickTrigger,
 } from "./types";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -184,7 +185,7 @@ export function createTickRun<S extends EngineSettings>(
 
   async function tickPlatform(
     platform: Platform,
-    trigger: TickTrigger,
+    { trigger, reasons }: Pick<TickRequest, "trigger" | "reasons">,
     onPersisted?: (state: SchedulerState) => void,
   ): Promise<readonly [Platform, string[]]> {
     const abort = new AbortController();
@@ -194,7 +195,11 @@ export function createTickRun<S extends EngineSettings>(
       globalTickId: ++tickSlice.globalTickSequence,
       platformTickId: ++tickSlice.platformTickSequence[platform],
     };
-    const tickAdapters = { [platform]: createTickAdapterHandle(platform, tickContext) };
+    const tickAdapter = createTickAdapterHandle(platform, tickContext);
+    // A check the user asks for looks up every campaign, so the diagnostics can
+    // say which ones have no channel. It may share its tick with another request.
+    tickAdapter.everyCampaign = reasons.manual_tick !== undefined;
+    const tickAdapters = { [platform]: tickAdapter };
     // The rewards this tick claims stay reserved until it has committed them
     // (#597), and are released however the tick ends.
     const heldRewardClaims: Record<Platform, Set<string>> = { twitch: new Set(), kick: new Set() };
@@ -369,10 +374,6 @@ export function createTickRun<S extends EngineSettings>(
         ? discoveryPlatforms.filter((platform) => !discoverySnapshot(platform).snapshot)
         : discoveryPlatforms
     ).filter(mayRefresh);
-    // A check the user asks for looks up every campaign, so the diagnostics can
-    // say which ones have no channel.
-    if (trigger === "manual_tick")
-      for (const platform of refreshPlatforms) tickAdapters[platform]!.everyCampaign = true;
     const apply = (despiteSkipped = false) =>
       applyDiscovery({
         tickContext,
@@ -387,20 +388,29 @@ export function createTickRun<S extends EngineSettings>(
         settings,
         despiteSkipped,
       });
-    await refreshDiscovery(refreshPlatforms, selectionBypassesBackoff(trigger), tickAdapters);
-    const claimed = await apply();
+    const refreshed = new Set<Platform>();
+    const refresh = async (platforms: Platform[]) => {
+      for (const platform of platforms) refreshed.add(platform);
+      await refreshDiscovery(platforms, selectionBypassesBackoff(trigger), tickAdapters);
+      return apply();
+    };
+    const claimed = await refresh(refreshPlatforms);
     if (claimed) return claimed;
     // The last refresh stopped at its choice, and since then the state or the
     // settings changed, so that this selection asks for a campaign it skipped.
-    // Read on, then select once more, unless this tick's refresh just failed.
-    const readOn = discoveryPlatforms.filter((platform) => {
-      const { snapshot, lastAttempt } = discoverySnapshot(platform);
-      const justFailed = refreshPlatforms.includes(platform) && !lastAttempt?.complete;
-      return snapshot?.complete === false && !justFailed && mayRefresh(platform);
-    });
-    if (readOn.length > 0) {
-      await refreshDiscovery(readOn, selectionBypassesBackoff(trigger), tickAdapters);
-      const claimed = await apply();
+    // Read on, then select once more, unless this tick's refresh just failed. If
+    // that one's choice is gone too, the second looks up every campaign: then
+    // there is nothing left to ask for.
+    for (const everyCampaign of [false, true]) {
+      const readOn = discoveryPlatforms.filter((platform) => {
+        const { snapshot, lastAttempt } = discoverySnapshot(platform);
+        const justFailed = refreshed.has(platform) && !lastAttempt?.complete;
+        return snapshot?.complete === false && !justFailed && mayRefresh(platform);
+      });
+      if (readOn.length === 0) break;
+      if (everyCampaign)
+        for (const platform of readOn) tickAdapters[platform]!.everyCampaign = true;
+      const claimed = await refresh(readOn);
       if (claimed) return claimed;
     }
     // The campaign cannot be read now. Choose among the others, as after any

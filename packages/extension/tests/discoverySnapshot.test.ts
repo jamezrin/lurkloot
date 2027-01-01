@@ -1335,6 +1335,50 @@ describe("Twitch directory concurrency", () => {
     expect(fetcher.fetchJson).toHaveBeenCalledOnce();
   });
 
+  it("ends at the campaign its choice asked for, also when that one has no channel", async () => {
+    const adapter = twitchAdapter(jsonFetcher(() => ({ data: {} })));
+    const campaigns = ["first", "second", "third"].map((id) =>
+      preferenceCampaign("twitch", id, "13"),
+    );
+    vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue(campaigns);
+    vi.spyOn(adapter, "listCandidateChannels").mockImplementation(async ({ id }) => {
+      if (id === "third") throw new Error("no answer for third");
+      return id === "first"
+        ? [{ platform: "twitch", username: "live", url: "https://www.twitch.tv/live" }]
+        : [];
+    });
+    vi.spyOn(adapter, "selectCandidateChannel").mockImplementation(async (channels) => ({
+      channel: channels[0],
+      checked: channels.length,
+    }));
+    // As with a hold on the first: the second would come before it.
+    const choose = vi.fn(async ({ campaigns: read }: DiscoverySnapshot) => ({
+      decision: {
+        platform: "twitch" as const,
+        action: "watch" as const,
+        reason: "",
+        reasonCode: "eligible_campaign" as const,
+      },
+      ...(read[1].skipped ? { needs: "second" } : {}),
+    }));
+    const settings = mergeSettings(undefined);
+    settings.platform.twitch.campaignPins = ["first", "second", "third"];
+    const { campaigns: read } = await collectDiscoverySnapshot(
+      adapter,
+      undefined,
+      new AbortController().signal,
+      Date.now,
+      false,
+      [],
+      undefined,
+      settings,
+      undefined,
+      choose,
+    );
+    expect(choose).toHaveBeenCalledTimes(2);
+    expect(read.map(({ skipped }) => skipped)).toEqual([undefined, undefined, true]);
+  });
+
   it("looks up the top campaign alone, and the rest only without a choice", async () => {
     const adapter = twitchAdapter(jsonFetcher(() => ({ data: {} })));
     const campaigns = ["first", "second", "third", "fourth"].map((id) =>

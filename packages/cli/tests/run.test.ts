@@ -901,21 +901,31 @@ describe("runLoop heartbeat driver", () => {
     },
   );
 
-  it("reads on when the choice of the refresh expires before the tick makes it", async () => {
-    const endsAt = new Date(HEARTBEAT_TEST_START.getTime() + 2 * 3_600_000).toISOString();
+  it.each([
+    { expiring: ["first"], refreshes: 2 },
+    { expiring: ["first", "second"], refreshes: 3 },
+  ])("reads on when the choices $expiring expire before the tick makes them", async (test) => {
+    const { expiring, refreshes } = test;
+    const hours = (count: number) => HEARTBEAT_TEST_START.getTime() + count * 3_600_000;
     const select = scheduler.selectWatchTargetFromSnapshot;
     const spy = vi
       .spyOn(scheduler, "selectWatchTargetFromSnapshot")
-      .mockImplementationOnce(async (input) => {
+      .mockImplementation(async (input) => {
         const result = await select(input);
-        if (result.decision.action === "watch")
-          vi.setSystemTime(HEARTBEAT_TEST_START.getTime() + 3 * 3_600_000);
+        const { action, campaign } = result.decision;
+        const chosen = expiring.indexOf(campaign?.id ?? "");
+        // Each ends two hours after the one before it, and here once it is chosen.
+        if (action === "watch" && chosen >= 0) vi.setSystemTime(hours(2 * chosen + 2.5));
         return result;
       });
     const { running, readState, watcher, twitch } = await startHeartbeatDriver({
-      twitchSettings: { campaignPins: ["first"] },
+      twitchSettings: { campaignPins: expiring },
       refreshCampaigns: async () => [
-        { ...HEARTBEAT_TEST_CAMPAIGN, id: "first", endsAt },
+        ...expiring.map((id, index) => ({
+          ...HEARTBEAT_TEST_CAMPAIGN,
+          id,
+          endsAt: new Date(hours(2 * index + 2)).toISOString(),
+        })),
         HEARTBEAT_TEST_CAMPAIGN,
       ],
     });
@@ -923,8 +933,8 @@ describe("runLoop heartbeat driver", () => {
       expect(spy).toHaveBeenCalled();
       expect(readState().sessions.twitch.campaignId).toBe(HEARTBEAT_TEST_CAMPAIGN.id);
       expect(watcher.start).toHaveBeenCalledOnce();
-      // In the same tick, once more.
-      expect(twitch.refreshCampaigns).toHaveBeenCalledTimes(2);
+      // All in the same tick.
+      expect(twitch.refreshCampaigns).toHaveBeenCalledTimes(refreshes);
     } finally {
       spy.mockRestore();
       process.emit("SIGTERM");

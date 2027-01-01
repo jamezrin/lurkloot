@@ -716,8 +716,14 @@ export async function collectDiscoverySnapshot(
       ...(unread > 0 ? { unread: true } : {}),
     });
     // A channel that can start has to be among those read: without one, channels
-    // whose broadcast is not known still count (startable).
-    if (observations.length < queue.length && observed.some(canStart) && (await settled())) break;
+    // whose broadcast is not known still count (startable). One was, if the
+    // selection has asked for this campaign.
+    if (
+      observations.length < queue.length
+      && (campaign.id === needs || observed.some(canStart))
+      && (await settled())
+    )
+      break;
   }
   const observedIdleCandidates: DiscoveryCandidateObservation[] = [];
   if (adapter.checkChannels) {

@@ -723,7 +723,7 @@ export interface ControllerCalls<S extends EngineSettings> {
   // tickRun.ts
   tickPlatform(
     platform: Platform,
-    trigger: TickTrigger,
+    request: Pick<TickRequest, "trigger" | "reasons">,
     onPersisted?: (state: SchedulerState) => void,
   ): Promise<readonly [Platform, string[]]>;
 

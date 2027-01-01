@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import {
   allDiagnostics,
   campaign,
+  deferred,
   drainMicrotasks,
   farming,
   harness,
@@ -218,6 +219,26 @@ describe.each(["twitch", "kick"] as const)("a %s refresh that ends at its choice
     expect(test.lookedUp()).toEqual(IDS);
     expect(test.withoutChannel()).toEqual([expect.stringContaining("Campaign c (c, 0 of 1")]);
   });
+
+  it.each(["manual_resume", "claim_handoff"] as const)(
+    "looks up every campaign for a check the user asks for behind a waiting %s",
+    async (waiting) => {
+      const test = setup(platform);
+      await test.tick();
+      const running = deferred<DropCampaign[]>();
+      vi.mocked(test.adapter.refreshCampaigns).mockImplementationOnce(() => running.promise);
+      const first = test.env.rawController.tick([platform], "alarm");
+      await vi.waitFor(() => expect(test.refreshes()).toBe(2));
+
+      const second = test.env.rawController.tick([platform], waiting);
+      const check = test.env.rawController.tick([platform], "manual_tick");
+      running.resolve(structuredClone(test.campaigns));
+      await Promise.all([first, second, check]);
+      await test.settle();
+      expect(test.refreshes()).toBe(3);
+      expect(test.lookedUp()).toEqual(IDS);
+    },
+  );
 
   it("looks up every campaign while the Watchlist goes first", async () => {
     const test = setup(platform, {
