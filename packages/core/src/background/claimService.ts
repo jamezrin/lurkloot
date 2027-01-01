@@ -91,7 +91,7 @@ function rewardToAwait(
   settings: EngineSettings,
   state: SchedulerState,
   platform: Platform,
-): { campaign: DropCampaign; reward: DropReward } | undefined {
+): { campaign: DropCampaign; reward: DropReward; session: WatchSession } | undefined {
   const session = state.sessions[platform];
   if (!settings.postClaimHandoff || !settings.autoClaim || !settings.platform[platform].enabled)
     return undefined;
@@ -103,8 +103,21 @@ function rewardToAwait(
     && isWatchReward(reward)
     && reward.status !== "claimed"
     && reward.watchedMinutes < reward.requiredMinutes
-    ? { campaign, reward }
+    ? { campaign, reward, session }
     : undefined;
+}
+
+// When the reads of that reward end: the handoff's time limit, counted from when
+// the reward should be full at the latest. The tick that stored its minutes says
+// when that is, so a job that runs late, after a sleep, gets no more time.
+function rewardReadsEnd(
+  settings: EngineSettings,
+  { reward, session }: { reward: DropReward; session: WatchSession },
+): number {
+  const fullAt =
+    Date.parse(session.lastCheckedAt ?? "")
+    + (reward.requiredMinutes - reward.watchedMinutes) * MINUTE_MS;
+  return fullAt + settings.postClaimHandoffMaxSeconds * 1000;
 }
 
 // The reward-claim effect a scheduler tick plans (#599). This is its only
@@ -444,8 +457,9 @@ export function createClaimService<S extends EngineSettings>(
   // the platform says it is. Claiming stays the tick's. The time limit starts
   // when the reward should be full at the latest, a minute after the first
   // moment it can be. Each read starts from what is stored, so a pause, a
-  // manual watch, a claim, a switch or a changed setting ends the reads, and a
-  // failed one leaves the reward to the next poll.
+  // manual watch, a claim, a switch or a changed setting ends the reads. A
+  // failed one, or one still open at the limit, leaves the reward to the next
+  // poll.
   async function runRewardDue(platform: Platform): Promise<void> {
     if (lifecycleSlice.controllerShutdown || rewardReads.has(platform)) return;
     const abort = new AbortController();
@@ -456,17 +470,19 @@ export function createClaimService<S extends EngineSettings>(
         ports.storage.loadState(),
       ]);
       const awaited = rewardToAwait(settings, state, platform);
-      return awaited && { ...awaited, settings, session: state.sessions[platform] };
+      return awaited && { ...awaited, settings };
     };
     let full = false;
+    let expiry: ReturnType<typeof setTimeout> | undefined;
     try {
       const first = await load();
       if (!first || awaitedRewardIds.has(first.reward.id)) return;
       const adapter = createAdapter(platform, first.settings, () => undefined);
-      if (!adapter.readWatchedMinutes) return;
+      const deadline = rewardReadsEnd(first.settings, first);
+      if (!adapter.readWatchedMinutes || !(Date.now() < deadline)) return;
       awaitedRewardIds.add(first.reward.id);
-      const limitMs = MINUTE_MS + first.settings.postClaimHandoffMaxSeconds * 1000;
-      await checkUntil(Date.now() + limitMs, first.settings, abort.signal, async () => {
+      expiry = setTimeout(() => abort.abort(), deadline - Date.now());
+      await checkUntil(deadline, first.settings, abort.signal, async () => {
         // A tick on its way reads the minutes itself.
         if (platformTickAdmitted(platform)) return false;
         const latest = await load();
@@ -485,6 +501,7 @@ export function createClaimService<S extends EngineSettings>(
           platform,
         );
     } finally {
+      clearTimeout(expiry);
       if (rewardReads.get(platform) === abort) rewardReads.delete(platform);
     }
     if (full && !abort.signal.aborted) tickInBackground([platform], "reward_due");

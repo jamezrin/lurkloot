@@ -706,7 +706,11 @@ export class KickAdapter implements PlatformAdapter {
   ): Promise<number | undefined> {
     const data = await this.fetchProgressData(signal, this.balanceFetcher);
     const [read] = mergeKickProgress([campaign], data as Parameters<typeof mergeKickProgress>[1]);
-    return read?.rewards.find(({ id }) => id === session.rewardId)?.watchedMinutes;
+    const rewardIn = (source?: DropCampaign) =>
+      source?.rewards.find(({ id }) => id === session.rewardId);
+    const reward = rewardIn(read);
+    // A reward the answer says nothing about comes back as it was stored.
+    return reward === rewardIn(campaign) ? undefined : reward?.watchedMinutes;
   }
 
   private fetchProgressData(

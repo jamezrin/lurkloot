@@ -106,9 +106,11 @@ describe("Kick readWatchedMinutes", () => {
     expect(watched).toEqual(campaign("kick"));
   });
 
-  it("never reports a reward as full when Kick leaves its campaign out", async () => {
+  it("knows nothing when Kick leaves the campaign out", async () => {
     const adapter = kickAdapter(jsonFetcher(() => answer("other")));
 
-    await expect(adapter.readWatchedMinutes(session("kick"), campaign("kick"))).resolves.toBe(58);
+    await expect(
+      adapter.readWatchedMinutes(session("kick"), campaign("kick")),
+    ).resolves.toBeUndefined();
   });
 });

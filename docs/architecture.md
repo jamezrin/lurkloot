@@ -1055,8 +1055,9 @@ small request that never opens a tab, and asks for one ordinary tick (`reward_du
 
 - **The tick claims, not the reads.** A refused claim is retried by the polls, as always.
 - **Limits.** The post-claim handoff's switch, interval and time limit apply, and both loops share
-  `checkUntil`. The time limit starts a minute after the first moment the reward can be full. A reward
-  gets its reads once per process. One whose minutes credit nothing has a campaign hold (#1448), which is
+  `checkUntil`. The time limit starts a minute after the first moment the reward can be full, counted
+  from the tick that stored its minutes (`rewardReadsEnd`): a job that runs late gets no more time, and
+  a read still open at the limit is aborted. A reward gets its reads once per process. One whose minutes credit nothing has a campaign hold (#1448), which is
   stored, so it gets no more from a worker that keeps restarting either.
 - **Failures.** A failed read, or one that does not name the reward, ends the reads until the next
   reward. A platform in backoff is not `watching`, so nothing is read. No read is sent while the
@@ -1065,7 +1066,8 @@ small request that never opens a tab, and asks for one ordinary tick (`reward_du
   a switch of reward or a changed setting ends the loop. `abortClaimHandoffs` ends it at once.
 - **The tick is no stall reading.** It comes seconds after another reading, so the selection judges the
   session without the last minutes (`judgedSession` in `discovery.ts`, also in the selection's cache
-  key): finding them unchanged never counts toward leaving the channel.
+  key): finding them unchanged never counts toward leaving the channel. Finding them higher does end a
+  stall, as in any tick.
 
 ### Tabless heartbeat coordinator (#586)
 

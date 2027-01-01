@@ -27,7 +27,9 @@ interface WorldOptions {
   platform?: Platform;
   settings?: Partial<ExtensionSettings>;
   enabled?: boolean;
-  // Minutes each reward of the campaign needs; the next starts after the claim.
+  // Minutes of watching each reward of the campaign takes. Twitch counts them
+  // from the claim of the one before. Kick has one counter for the campaign,
+  // which goes on while a full reward waits.
   rewards?: number[];
   // The platform reports minutes this late.
   lagMs?: number;
@@ -38,6 +40,8 @@ interface WorldOptions {
   // Where the first reward stands when the world starts.
   watchedMinutes?: number;
   initialState?: SchedulerState;
+  // The browser runs the job this late.
+  jobDelayMs?: number;
 }
 
 // A platform that counts watch time, and a host that runs its two timers.
@@ -51,6 +55,7 @@ function world({
   refuseForMs = 0,
   watchedMinutes = 0,
   initialState,
+  jobDelayMs = 0,
 }: WorldOptions = {}) {
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const armed: string[] = [];
@@ -79,7 +84,10 @@ function world({
         clearTimeout(timers.get(name));
         timers.set(
           name,
-          setTimeout(() => void env.controller.runJob(name), schedule.when - Date.now()),
+          setTimeout(
+            () => void env.controller.runJob(name),
+            schedule.when + jobDelayMs - Date.now(),
+          ),
         );
       },
       clearAlarm: async (name) => {
@@ -90,7 +98,12 @@ function world({
   );
   const adapter = env[platform];
   const pollMs = env.settings.pollIntervalMinutes * MINUTE;
-  // Watched milliseconds of the current reward, as they stood at each moment.
+  const oneCounter = platform === "kick";
+  // What the platform says each reward requires.
+  const required = rewards.map((minutes, position) =>
+    oneCounter ? rewards.slice(0, position + 1).reduce((sum, each) => sum + each) : minutes,
+  );
+  // Watched milliseconds on the counter, as they stood at each moment.
   const history: Array<{ at: number; index: number; ms: number }> = [];
   let index = 0;
   let watchedMs = watchedMinutes * MINUTE;
@@ -100,10 +113,12 @@ function world({
   const ticks: number[] = [];
 
   const reported = (reward: number) => {
-    if (reward < index) return rewards[reward]!;
+    if (reward < index) return required[reward]!;
     const seen = history.filter(({ at }) => at <= Date.now() - lagMs).at(-1);
-    const ms = lagMs === 0 ? watchedMs : seen?.index === index ? seen.ms : 0;
-    return reward === index ? Math.min(rewards[reward]!, Math.floor(ms / MINUTE)) : 0;
+    const ms = lagMs === 0 ? watchedMs : oneCounter || seen?.index === index ? (seen?.ms ?? 0) : 0;
+    return oneCounter || reward === index
+      ? Math.min(required[reward]!, Math.floor(ms / MINUTE))
+      : 0;
   };
   const campaigns = (): DropCampaign[] => [
     {
@@ -111,7 +126,7 @@ function world({
       platform,
       name: "Campaign",
       status: "active",
-      rewards: rewards.map((requiredMinutes, position) => ({
+      rewards: required.map((requiredMinutes, position) => ({
         id: `reward-${position}`,
         name: `Reward ${position}`,
         requiredMinutes,
@@ -134,7 +149,7 @@ function world({
     claims.push({ at: Date.now(), granted });
     if (!granted) return false;
     index += 1;
-    watchedMs = 0;
+    if (!oneCounter) watchedMs = 0;
     fullSince = undefined;
     return true;
   });
@@ -149,10 +164,11 @@ function world({
 
   const counting = setInterval(() => {
     if (env.state.sessions[platform].status !== "watching" || index >= rewards.length) return;
-    const required = rewards[index]! * MINUTE;
-    if (watchedMs >= required) fullMs += STEP;
-    watchedMs = Math.min(watchedMs + STEP, required, stopsAt * MINUTE);
-    if (watchedMs >= required) fullSince ??= Date.now();
+    const fullAt = required[index]! * MINUTE;
+    if (watchedMs >= fullAt) fullMs += STEP;
+    const limit = oneCounter ? required.at(-1)! * MINUTE : fullAt;
+    watchedMs = Math.min(watchedMs + STEP, limit, stopsAt * MINUTE);
+    if (watchedMs >= fullAt) fullSince ??= Date.now();
     history.push({ at: Date.now(), index, ms: watchedMs });
   }, STEP);
   // The watch tab's player, which plays all along.
@@ -195,8 +211,14 @@ function world({
     ticks: () => ticks.length,
     // Ticks beyond the ones the poll ran.
     extraTicks: (ranMs: number) => ticks.length - (1 + Math.floor(ranMs / pollMs)),
-    // Minutes the watch spent on a reward that was already full.
-    lostMinutes: () => fullMs / MINUTE,
+    // Minutes a full reward waited for its claim while the watch went on.
+    waitedMinutes: () => fullMs / MINUTE,
+    // The minutes the platform reports for each reward.
+    reported: () => campaigns()[0]!.rewards.map(({ watchedMinutes }) => watchedMinutes),
+    // Minutes the platform counted that the polls have not seen yet.
+    watch: (minutes: number) => {
+      watchedMs += minutes * MINUTE;
+    },
   };
 }
 
@@ -237,8 +259,8 @@ describe("a watched reward that is about to be full", () => {
       const before = await watch(false);
 
       expect(now.claims.length).toBeGreaterThanOrEqual(before.claims.length);
-      expect(now.lostMinutes() / now.claims.length).toBeLessThan(0.25);
-      expect(before.lostMinutes()).toBeGreaterThan(now.lostMinutes());
+      expect(now.waitedMinutes() / now.claims.length).toBeLessThan(0.25);
+      expect(before.waitedMinutes()).toBeGreaterThan(now.waitedMinutes());
       // One tick per reward at most, and a handful of small reads for each.
       expect(now.extraTicks(hours * HOUR)).toBeLessThanOrEqual(now.claims.length);
       expect(now.readWatchedMinutes.mock.calls.length).toBeLessThanOrEqual(
@@ -249,6 +271,19 @@ describe("a watched reward that is about to be full", () => {
     },
     60_000,
   );
+
+  it("counts Kick's minutes on one counter and Twitch's from each claim", async () => {
+    const watched = async (platform: Platform) => {
+      const run = world({ platform, rewards: [12, 12], settings: { postClaimHandoff: false } });
+      await run.start();
+      await run.run(15 * MINUTE);
+      run.die();
+      expect(run.claims).toHaveLength(1);
+      return run.reported();
+    };
+    expect(await watched("kick")).toEqual([12, 15]);
+    expect(await watched("twitch")).toEqual([12, 2]);
+  });
 
   it("never arms a job at the default interval, where the poll is never far", async () => {
     const run = world({ rewards: [30, 30] });
@@ -322,6 +357,54 @@ describe("a watched reward that is about to be full", () => {
     },
     30_000,
   );
+
+  // The poll at minute 10 reads 9 of 12 minutes. So the reward can be full from
+  // minute 12 on and is at minute 13 at the latest. The reads end 45 seconds later.
+  it.each([
+    { late: 30_000, reads: 15, extraTicks: 1 },
+    { late: 150_000, reads: 0, extraTicks: 0 },
+  ])("gives a job that runs $late ms late no more time", async (test) => {
+    const { late, reads, extraTicks } = test;
+    const run = world({
+      rewards: [12, 12],
+      jobDelayMs: late,
+      settings: { pollIntervalMinutes: 5 },
+    });
+    await run.start();
+    const beforePoll = 14 * MINUTE + 55_000;
+    await run.run(beforePoll);
+    expect(run.readWatchedMinutes.mock.calls.length).toBeLessThanOrEqual(reads);
+    expect(run.readWatchedMinutes.mock.calls.length > 0).toBe(reads > 0);
+    expect(run.extraTicks(beforePoll)).toBe(extraTicks);
+    await run.run(2 * MINUTE);
+    expect(run.claims).toHaveLength(1);
+  });
+
+  it("gives up a read without an answer at the limit, and reads for the next reward", async () => {
+    const run = world({ rewards: [12, 12], settings: { pollIntervalMinutes: 5 } });
+    const signals: AbortSignal[] = [];
+    run.readWatchedMinutes.mockImplementation(
+      (_session, _campaign, { signal } = {}) =>
+        new Promise((_resolve, reject) => {
+          signals.push(signal!);
+          signal!.addEventListener("abort", () => reject(signal!.reason), { once: true });
+        }),
+    );
+    await run.start();
+    await run.run(13 * MINUTE + 40_000);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+    await run.run(10_000);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
+
+    await run.run(16 * MINUTE);
+    expect(run.claims.length).toBeGreaterThan(0);
+    expect(signals).toHaveLength(2);
+    expect(run.extraTicks(30 * MINUTE - 10_000)).toBe(0);
+    // A read given up is no failure to report.
+    expect(
+      allDiagnostics(run.env).filter(({ message }) => message.startsWith("Could not read whether")),
+    ).toEqual([]);
+  });
 
   it("leaves a claim the platform refuses to the polls", async () => {
     const options = {
@@ -551,5 +634,27 @@ describe("a watched reward that is about to be full", () => {
     // The same reading at a poll does count, and ends the watch at this limit.
     await run.env.controller.tick(["twitch"], "alarm");
     expect(run.env.state.sessions.twitch.reasonCode).toBe("no_progress");
+  });
+
+  it("counts minutes that rose, also when its tick is the one to see them", async () => {
+    const run = world({
+      rewards: [30],
+      settings: { offlineRetryLimit: 3, postClaimHandoff: false },
+    });
+    await run.start();
+    await run.run(10 * MINUTE + 5_000);
+    await run.env.controller.tick(["twitch"], "alarm");
+    await run.env.controller.tick(["twitch"], "alarm");
+    expect(run.env.state.sessions.twitch).toMatchObject({
+      noProgressChecks: 1,
+      lastWatchedMinutes: 10,
+    });
+
+    run.watch(1);
+    await run.env.controller.tick(["twitch"], "reward_due");
+    expect(run.env.state.sessions.twitch).toMatchObject({
+      noProgressChecks: 0,
+      lastWatchedMinutes: 11,
+    });
   });
 });
