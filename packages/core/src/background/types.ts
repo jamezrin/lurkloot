@@ -65,7 +65,8 @@ export type TickTrigger =
   | "manual_tick"
   | "critical_failure_dismissed"
   | "tabless_fallback"
-  // The watched Twitch channel's playback topic said its stream ended (#759).
+  // The watched Twitch channel's playback topic said its stream ended (#759), or
+  // a tabless watcher found its stream over.
   | "stream_offline"
   // The user asked to move the drop to another channel (#1456).
   | "channel_switch"

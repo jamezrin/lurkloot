@@ -1080,6 +1080,11 @@ or sends a heartbeat.
   (`tabless_fallback`). The tick moves the watch to a tab through the watch-tab port. The job ends
   once the hook has run. A post-claim handoff's immediate heartbeat leaves the fallback to the next
   job or tick, as before.
+- **A stream that ended.** A watcher whose platform has nothing else that reports the end of a stream
+  sets `streamEnded` when it finds its channel offline (Kick's does; Twitch has its `stream-down`
+  push). The coordinator then asks for one tick (`stream_offline`), once per watch and only while
+  polls are more than a minute apart. That tick reads the channel itself and counts as one offline
+  check, so `offlineRetryLimit` still decides, and a watcher that is wrong or flaps moves nothing.
 - **Fallback expiry (#884).** The scheduler owns the fallback's lifetime. It stamps
   `tablessFallbackAt` and counts `tablessFallbackAttempts` for the channel. Once the fallback is
   older than `TABLESS_FALLBACK_RETRY_BASE_MS` (10 minutes) doubled per earlier attempt, the next tick

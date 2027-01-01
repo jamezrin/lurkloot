@@ -150,7 +150,7 @@ export class KickWatcher implements TablessWatchController {
     // only this read notices that the channel is live again.
     await this.refreshTargetsIfDue();
     if (!this.targets?.isLive) {
-      return { ok: false, live: false, message: "Kick channel is offline" };
+      return { ok: false, live: false, streamEnded: true, message: "Kick channel is offline" };
     }
     // The scheduler owns the category check (checkChannel, every tick); an
     // Watchlist watch has none. A second check here could only disagree.

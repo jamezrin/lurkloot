@@ -124,6 +124,8 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
   const tabFallbacks = new WeakMap<SchedulerState, HeartbeatFallback>();
   // Platforms whose watch job is waiting for its fallback to reach the hook.
   const fallbacksRequested = new Set<Platform>();
+  // Each platform's last watch that had its check for a stream that ended.
+  const streamEndChecks = new Map<Platform, string>();
   const heartbeatLanes: Record<Platform, HeartbeatLane> = {
     twitch: newHeartbeatLane(),
     kick: newHeartbeatLane(),
@@ -1036,11 +1038,13 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
   ): Promise<void> {
     const { watcher } = committed;
     let ok = false;
+    let streamEnded = false;
     let message: string | undefined;
     drainWatcherEvents(watcher, emit);
     try {
       const result = await watcher.tick(tablessWatchContext());
       ok = result.ok;
+      streamEnded = result.streamEnded === true;
       message = result.message;
     } catch (error) {
       message = error instanceof Error ? error.message : "Tabless heartbeat failed";
@@ -1080,6 +1084,22 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
     ]);
 
     if (commitError) throw commitError;
+    // With a poll every minute there is nothing to gain: the next one is as near
+    // as the check, which would only count a short break twice.
+    if (streamEnded && !commit.stale && settings.pollIntervalMinutes > 1)
+      await checkStreamEnd(platform);
+  }
+
+  // The watcher reads its channel every minute, polls can be far apart. So one
+  // that finds the stream over asks for one check, like a stream-down push
+  // does. The check reads the channel itself and the scheduler's rules decide,
+  // so a wrong "offline" changes nothing. A watch asks once.
+  async function checkStreamEnd(platform: Platform): Promise<void> {
+    const session = (await ports.storage.loadState()).sessions[platform];
+    const watch = `${session.startedAt} ${session.channel?.url}`;
+    if (lifecycleSlice.controllerShutdown || streamEndChecks.get(platform) === watch) return;
+    streamEndChecks.set(platform, watch);
+    tickInBackground([platform], "stream_offline");
   }
 
   async function commitHeartbeatResult(
