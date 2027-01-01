@@ -1,20 +1,25 @@
 import { LANE_BYTES } from "./runtime/twitchExtensionMemory";
-import { open, readdir, rm } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { readdir, rm } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   cachedStateDocument,
-  readJsonSidecar,
+  changesPath,
+  readSidecar,
   stateSidecarPath,
+  syncFile,
+  syncFolder,
+  withFolderSync,
   writeJsonAtomically,
 } from "./storage";
+import { snapshotDocument, type TextStore } from "./snapshotDocument";
 import type { DocumentStore, RuntimeDocuments } from "./runtimeStorage";
 
-export function jsonDocument(path: string, limit?: number): DocumentStore {
+function jsonFile(path: string, limit?: number): TextStore {
   return {
     location: path,
     async read() {
       try {
-        return await readJsonSidecar(path, limit);
+        return await readSidecar(path, limit);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
         throw error;
@@ -22,6 +27,20 @@ export function jsonDocument(path: string, limit?: number): DocumentStore {
     },
     async write(value) {
       await writeJsonAtomically(path, value, 0o600, 0, limit);
+    },
+  };
+}
+
+export function jsonDocument(path: string, limit?: number): DocumentStore {
+  return parsedDocument(jsonFile(path, limit));
+}
+
+function parsedDocument({ read, ...file }: TextStore): DocumentStore {
+  return {
+    ...file,
+    async read() {
+      const found = await read();
+      return found && { value: JSON.parse(found.text) as unknown, savedAt: found.savedAt };
     },
   };
 }
@@ -46,29 +65,9 @@ async function namesIn(directory: string): Promise<string[]> {
   }
 }
 
-async function sync(path: string, flags: string): Promise<void> {
-  const file = await open(path, flags);
-  try {
-    await file.sync();
-  } finally {
-    await file.close();
-  }
-}
-
-// Puts the names in a folder on the disk. Not every platform can do that.
-async function syncFolder(folder: string): Promise<void> {
-  await sync(folder, "r").catch(() => undefined);
-}
-
 // A document that survives a power cut once its write resolves.
 function durableDocument(path: string): DocumentStore {
-  return {
-    ...jsonDocument(path),
-    async write(value) {
-      await writeJsonAtomically(path, value, 0o600, 0);
-      await syncFolder(dirname(path));
-    },
-  };
+  return parsedDocument(withFolderSync(path, jsonFile(path)));
 }
 
 // Puts every document in an account's folder on the disk, then the folders that
@@ -76,7 +75,7 @@ function durableDocument(path: string): DocumentStore {
 async function flushAccount(folder: string): Promise<void> {
   for (const name of await namesIn(folder)) {
     // Windows syncs only a file that is open for writing.
-    if (name.endsWith(".json")) await sync(join(folder, name), "r+");
+    if (name.endsWith(".json")) await syncFile(join(folder, name), "r+");
   }
   for (const directory of [folder, dirname(folder), dirname(dirname(folder))])
     await syncFolder(directory);
@@ -102,7 +101,11 @@ export function openJsonStorage(
       return {
         state: cachedStateDocument(file("state"), !readOnly),
         activity: jsonDocument(file("activity")),
-        diagnostics: jsonDocument(file("diagnostics")),
+        diagnostics: snapshotDocument(
+          resolve(file("diagnostics")),
+          withFolderSync(file("diagnostics"), jsonFile(file("diagnostics"))),
+          jsonFile(changesPath(file("diagnostics"))),
+        ),
         lane: jsonDocument(file("lane"), LANE_BYTES),
         seeded: jsonDocument(file("seeded")),
         flush: () => flushAccount(join(accounts, id)),

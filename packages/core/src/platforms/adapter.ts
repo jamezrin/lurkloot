@@ -363,10 +363,11 @@ export interface PlatformAdapter {
   // Reads together what these campaigns' lookups need, so campaigns that share
   // a listing or a channel do not ask for it one by one. Only an optimisation:
   // what it could not read is left for those lookups. It rejects only for an
-  // abort.
+  // abort. `prepared` is what the same refresh read for the campaigns before
+  // these: the answer includes it, and does not read it again.
   prepareCampaignChannels?(
     campaigns: readonly DropCampaign[],
-    options?: AdapterOperationOptions,
+    options?: CandidateListingOptions,
   ): Promise<PreparedCampaignChannels>;
   listCandidateChannels(
     campaign: DropCampaign,

@@ -2987,7 +2987,7 @@ export class TwitchAdapter implements PlatformAdapter {
   // answered here is asked for as its campaign comes up.
   async prepareCampaignChannels(
     campaigns: readonly DropCampaign[],
-    { signal }: AdapterOperationOptions = {},
+    { signal, prepared }: CandidateListingOptions = {},
   ): Promise<PreparedCampaignChannels> {
     const { directoryReads, streamReads } = this.discoveryState;
     const slugs = new Set<string>();
@@ -2995,7 +2995,7 @@ export class TwitchAdapter implements PlatformAdapter {
     for (const campaign of campaigns) {
       const allowed = twitchCandidatesFromCampaign(campaign);
       const slug = allowed.length === 0 ? gameDirectorySlug(campaign) : undefined;
-      if (slug && directoryReads.takes(slug)) slugs.add(slug);
+      if (slug && !prepared?.listings.has(slug) && directoryReads.takes(slug)) slugs.add(slug);
       for (const candidate of allowed) {
         // More than the cache holds would push out what was just read.
         if (channels.size >= STREAM_OBSERVATION_LIMIT) break;
@@ -3010,12 +3010,13 @@ export class TwitchAdapter implements PlatformAdapter {
         : new Map<string, TwitchDirectoryData>();
     const batchRequests = await this.readStreamsAhead([...channels.values()], signal);
     return {
-      listings: new Map(
-        [...directories].map(([slug, directory]) => [
-          slug,
-          Promise.resolve(twitchDirectoryChannels(directory)),
-        ]),
-      ),
+      listings: new Map([
+        ...(prepared?.listings ?? []),
+        ...[...directories].map(
+          ([slug, directory]) =>
+            [slug, Promise.resolve(twitchDirectoryChannels(directory))] as const,
+        ),
+      ]),
       batchRequests,
     };
   }

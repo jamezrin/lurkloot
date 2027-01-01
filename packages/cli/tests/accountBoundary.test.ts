@@ -127,12 +127,10 @@ describe("CLI config file boundary", () => {
       "config.ts": ["writeFileSync"],
       // The --out files; checked below.
       "index.ts": ["writeFile", "writeFileSync"],
-      // Syncs the documents it has already written.
-      "jsonStorage.ts": ["open"],
       "settingsStore.ts": ["open", "rename"],
       // Creates the database file.
       "sqliteStorage.ts": ["openSync"],
-      // Documents; checked below.
+      // Documents, and syncing those already written; checked below.
       "storage.ts": ["open", "rename"],
     });
   });

@@ -79,7 +79,8 @@ describe("file-backed state", () => {
     );
     await Promise.all(states.map((state) => saveState(path, state)));
 
-    expect(await readdir(dir)).toEqual(["state.json"]);
+    // The first save of them wrote state.json, and the others what changed.
+    expect((await readdir(dir)).sort()).toEqual(["state.changes.json", "state.json"]);
     expect(["idle", "watching", "paused"]).toContain(
       (await loadState(path)).sessions.twitch.status,
     );
