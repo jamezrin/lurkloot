@@ -63,7 +63,7 @@ export function snapshotDocument(
   function affordable(change: StoredChange, size: number): boolean {
     if (spent.snapshot !== change.snapshot) spent = { snapshot: change.snapshot, size: 0 };
     spent.size += Buffer.byteLength(JSON.stringify(change));
-    return spent.size <= size;
+    return spent.size < size;
   }
 
   async function readBoth() {

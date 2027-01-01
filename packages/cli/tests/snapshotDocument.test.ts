@@ -110,6 +110,24 @@ describe("a snapshot and the changes since", () => {
     expect((await document.read())?.value).toEqual({ ...grown, tick: 20 });
   });
 
+  // A file's text ends with a line break, which the size of a change leaves out.
+  it("writes a change only while it is shorter than the snapshot", async () => {
+    const base = { text: "x".repeat(900) };
+    const save = async (length: number) => {
+      const snapshot = memoryText();
+      const changes = memoryText();
+      const document = snapshotDocument(snapshot, changes);
+      await document.write(base);
+      const size = snapshot.text!.length;
+      await document.write({ ...base, more: "y".repeat(length) });
+      return { size, change: changes.text?.length };
+    };
+    const { size, change } = await save(1);
+    const room = size - change!;
+    expect((await save(room)).change).toBe(size - 1);
+    expect((await save(room + 1)).change).toBeUndefined();
+  });
+
   it("dates the document by its latest save", async () => {
     vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00Z") });
     const document = snapshotDocument(memoryText(), memoryText());
