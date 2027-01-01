@@ -85,6 +85,7 @@ import {
   installPlatformOriginRules,
   type DynamicRulesApi,
 } from "../src/core/platformRequestOrigin";
+import { keepTwitchAnswersOffDisk, type SessionRulesApi } from "../src/core/twitchAnswerStorage";
 
 interface ChromeOffscreen {
   createDocument(parameters: {
@@ -554,7 +555,13 @@ const dispatchRuntimeMessage = createRuntimeMessageDispatcher({
 
 export default defineBackground(() => {
   installChromeSocketHost();
-  if (import.meta.env.FIREFOX) ensureSocketOriginListener();
+  if (import.meta.env.FIREFOX) {
+    ensureSocketOriginListener();
+    void keepTwitchAnswersOffDisk(
+      browser.declarativeNetRequest as SessionRulesApi | undefined,
+      new URL(extensionOrigin).hostname,
+    );
+  }
   void platformOriginRulesReady();
 
   createCredentialHealthObserver(

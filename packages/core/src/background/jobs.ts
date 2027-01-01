@@ -6,7 +6,7 @@ import { WATCH_STREAK_JOBS } from "./watchStreakLane";
 import { REWARD_CODES_JOBS } from "./rewardCodes";
 import { KICK_ALARM_NAME, TWITCH_ALARM_NAME } from "./constants";
 import { TWITCH_CHANNEL_POINTS_JOBS } from "./channelPoints";
-import { DROP_CLAIM_JOBS } from "./claimService";
+import { DROP_CLAIM_JOBS, REWARD_DUE_JOBS } from "./claimService";
 import { HEARTBEAT_JOBS } from "./heartbeat";
 import { KICK_RUNTIME_JOBS } from "./kickRuntime";
 import type { HostCapabilities } from "./hostPorts";
@@ -54,6 +54,7 @@ export interface JobRunner {
   runWatchHeartbeat(): Promise<void>;
   runTwitchChannelPointsClaim(): Promise<void>;
   runDropClaims(platform: Platform): Promise<void>;
+  runRewardDue(platform: Platform): Promise<void>;
   runKickChallengeClaims(): Promise<void>;
   runAccountProgressPolls(): Promise<void>;
   runWatchlistStatusPolls(): Promise<void>;
@@ -79,6 +80,7 @@ export const BACKGROUND_JOBS: Readonly<Record<string, BackgroundJob>> = {
   ...HEARTBEAT_JOBS,
   ...TWITCH_CHANNEL_POINTS_JOBS,
   ...DROP_CLAIM_JOBS,
+  ...REWARD_DUE_JOBS,
   ...KICK_RUNTIME_JOBS,
   ...TWITCH_INTEGRITY_JOBS,
   ...ACCOUNT_PROGRESS_JOBS,

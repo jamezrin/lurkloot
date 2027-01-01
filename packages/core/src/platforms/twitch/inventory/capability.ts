@@ -1,6 +1,6 @@
 import { isRecord } from "@lurkloot/shared/records";
 import { mergeTwitchCampaignProgress, parseTwitchInventory } from "../parser";
-import type { TwitchInventoryCapability } from "./types";
+import type { TwitchInventoryAnswer, TwitchInventoryCapability } from "./types";
 
 type InventoryFieldCheck = (value: unknown) => boolean;
 
@@ -40,17 +40,23 @@ function hasInventorySchema(
 }
 
 export function twitchInventoryCapability(
-  query: Pick<TwitchInventoryCapability, "id" | "hash" | "variables" | "inlineQuery">,
+  query: Pick<
+    TwitchInventoryCapability,
+    "id" | "hash" | "variables" | "inlineQuery" | "progressQuery"
+  >,
   fieldChecks: Readonly<Record<string, InventoryFieldCheck>>,
 ): TwitchInventoryCapability {
+  const matches = (response: unknown): response is TwitchInventoryAnswer =>
+    hasInventorySchema(response, fieldChecks);
   const checked = (response: unknown) => {
-    if (!hasInventorySchema(response, fieldChecks)) {
+    if (!matches(response)) {
       throw new Error(`${query.id} inventory response schema mismatch`);
     }
     return response;
   };
   return {
     ...query,
+    matches,
     parse: (response) =>
       parseTwitchInventory(checked(response) as Parameters<typeof parseTwitchInventory>[0]),
     reconcileProgress: (campaigns, response) =>

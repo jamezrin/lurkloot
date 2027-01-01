@@ -799,6 +799,8 @@ export interface EngineSettings {
   // that platform on this cadence until the next eligible reward appears, then
   // transmit immediately instead of waiting for the fixed one-minute watch
   // alarm. Only platforms whose adapter sets supportsPostClaimHandoff use it.
+  // The same switch and limits cover the reads of a watched reward that is
+  // about to be full, on platforms whose adapter has readWatchedMinutes.
   postClaimHandoff: boolean;
   postClaimHandoffIntervalSeconds: number;
   postClaimHandoffMaxSeconds: number;

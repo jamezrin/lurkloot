@@ -339,7 +339,7 @@ function ProviderCard({
       {active ? (
         <span
           aria-hidden="true"
-          className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full"
+          className="lurk-live-dot h-1.5 w-1.5 shrink-0 rounded-full"
           style={{ backgroundColor: "var(--accent)" }}
         />
       ) : null}
@@ -517,7 +517,7 @@ export function TwitchExtensionView({
             {active ? (
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 animate-pulse rounded-full"
+                className="lurk-live-dot h-1.5 w-1.5 rounded-full"
                 style={{ backgroundColor: "var(--accent)" }}
               />
             ) : null}

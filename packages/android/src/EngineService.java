@@ -1,7 +1,7 @@
 package com.jamezrin.lurkloot;
 
 import android.app.*;
-import android.content.Intent;
+import android.content.*;
 import android.os.*;
 import java.io.*;
 import java.nio.file.Files;
@@ -32,6 +32,14 @@ public final class EngineService extends Service {
     private FarmingStatus last;
     private int revision;
     private final Runnable poll = () -> refresh("");
+    private final WakePolicy policy = new WakePolicy();
+    private PowerManager.WakeLock awake;
+    private PendingIntent check;
+    private final BroadcastReceiver alarm = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (!stopping) stayAwake(policy.alarmFired(SystemClock.elapsedRealtime()));
+        }
+    };
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (retiring) {
@@ -67,6 +75,8 @@ public final class EngineService extends Service {
                 return START_NOT_STICKY;
             }
             getSystemService(NotificationManager.class).cancel(2);
+            prepareAwake();
+            stayAwake(policy.started(SystemClock.elapsedRealtime()));
             ready = new File(getFilesDir(), "ready.json");
             if (ready.exists() && !ready.delete()) {
                 finishEngine();
@@ -113,6 +123,31 @@ public final class EngineService extends Service {
         return inbox;
     }
 
+    private void prepareAwake() {
+        awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LurkLoot:farming");
+        awake.setReferenceCounted(false);
+        // Registered here and not in the manifest, so an alarm that outlives
+        // the engine finds nobody and cannot start it again.
+        Intent intent = new Intent(getPackageName() + ".CHECK").setPackage(getPackageName());
+        check = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+        IntentFilter filter = new IntentFilter(intent.getAction());
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(alarm, filter, RECEIVER_NOT_EXPORTED);
+        else registerReceiver(alarm, filter);
+    }
+
+    private void stayAwake(long time) {
+        if (time == WakePolicy.RELEASE) awake.release();
+        else if (time != WakePolicy.KEEP) awake.acquire(time);
+        AlarmManager alarms = getSystemService(AlarmManager.class);
+        switch (policy.alarm()) {
+            // Inexact, so it needs no permission, and still delivered in Doze.
+            case SET: alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + WakePolicy.CHECK_EVERY, check); break;
+            case CANCEL: alarms.cancel(check); break;
+            default:
+        }
+    }
+
     private void publish(FarmingStatus status) {
         if (status.sameAs(last)) return;
         last = status;
@@ -136,6 +171,7 @@ public final class EngineService extends Service {
         main.post(() -> {
             if (stopping || request != revision) return;
             publish(status);
+            stayAwake(policy.read(SystemClock.elapsedRealtime(), status.work));
             main.postDelayed(poll, 15000);
         });
     }
@@ -204,6 +240,11 @@ public final class EngineService extends Service {
         result = reason;
         main.removeCallbacks(poll);
         worker.shutdownNow();
+        if (awake != null) {
+            getSystemService(AlarmManager.class).cancel(check);
+            // Time for the engine to save. The lock ends with this process.
+            awake.acquire(20000);
+        }
         stopForeground(STOP_FOREGROUND_REMOVE);
         if (reason == LIMITED) {
             stopSelf();

@@ -1,5 +1,5 @@
 import { MAX_CAMPAIGN_HISTORY, recordCampaignHistory } from "@lurkloot/core/campaignHistory";
-import { jsonEquivalent } from "@lurkloot/core/background/platformState";
+import { jsonEquivalent, schedulerStateHome } from "@lurkloot/core/background/platformState";
 import { PLATFORMS, type SchedulerState } from "@lurkloot/shared/models";
 import type { LegacyEventLogEntry } from "@lurkloot/shared/events";
 import { isRecord } from "@lurkloot/shared/records";
@@ -33,52 +33,6 @@ export const STATE_KEY = "schedulerState";
 // The in-page panel reads this one too, for the managed tabs.
 export const LIVE_STATE_KEY = `${STATE_KEY}:live`;
 const CAMPAIGN_PREFIX = `${STATE_KEY}:campaign:`;
-
-// Which document holds each field. The map is exhaustive, so a new
-// SchedulerState key fails to compile until it is placed:
-// - "kept": the safe choice. Every change rewrites the kept document, with the
-//   whole history in it.
-// - "live": changes all the time, and farming restores it by itself when it is
-//   gone. An older version starts without it.
-// - "both": kept, and small enough to repeat in the live document, which is all
-//   that the in-page panel reads.
-const FIELD_HOMES: Record<Exclude<keyof SchedulerState, "campaigns">, "kept" | "live" | "both"> = {
-  sessions: "live",
-  authHealth: "live",
-  criticalHealth: "live",
-  manualWatch: "live",
-  manualWatchTabs: "live",
-  gamification: "live",
-  accountProgress: "live",
-  watchlistStatus: "live",
-  channelPointsBalances: "live",
-  campaignSearchBackoffs: "live",
-  deadlineInfeasibleRewardIds: "live",
-  // Its evidence grows with every tick that credits nothing. Without it a
-  // campaign that credits nothing is tried again before it is set aside.
-  campaignHolds: "live",
-  watchStreakLists: "live",
-  secondChannels: "live",
-  lastTickAt: "live",
-  // Never stored.
-  twitchExtensions: "live",
-  chatPresence: "live",
-  // An older version closes or reuses the tabs it finds here, and would open
-  // others beside them if it did not.
-  managedWatchTabs: "both",
-  managedPageContextTabs: "both",
-  problemAlerts: "kept",
-  manualClosePause: "kept",
-  farmingSessions: "kept",
-  removedCampaigns: "kept",
-  obtainedRewardTimes: "kept",
-  campaignHistory: "kept",
-  campaignAccounts: "kept",
-  watchStreaks: "kept",
-  raidJoins: "kept",
-  rewardCodes: "kept",
-  installedAt: "kept",
-};
 
 // Stored values by storage key.
 export type StateParts = Record<string, unknown>;
@@ -172,8 +126,7 @@ export function splitSchedulerState(state: SchedulerState): StateParts {
   const kept: Record<string, unknown> = {};
   const live: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(fields)) {
-    // A field of a later version, carried along, is kept.
-    const home = FIELD_HOMES[field as keyof typeof FIELD_HOMES] ?? "kept";
+    const home = schedulerStateHome(field);
     if (home !== "live") kept[field] = value;
     if (home !== "kept") live[field] = value;
   }

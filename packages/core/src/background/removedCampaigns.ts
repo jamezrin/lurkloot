@@ -1,5 +1,5 @@
 import type { CoreRuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
-import type { EngineSettings } from "@lurkloot/shared/models";
+import type { EngineSettings, SchedulerState } from "@lurkloot/shared/models";
 import { removeCampaigns, removeCampaignsFinishedByChoices } from "../core/removedCampaigns";
 import { lateBound } from "./context";
 import type { ControllerCalls } from "./types";
@@ -11,10 +11,11 @@ import type { ControllerCalls } from "./types";
 export function createRemovedCampaigns<S extends EngineSettings>(
   calls: Pick<
     ControllerCalls<S>,
-    "commitState" | "readSettingsAndState" | "reportBestEffort" | "snapshot"
+    "commitState" | "readSettingsAndState" | "reportBestEffort" | "snapshot" | "withListedCampaigns"
   >,
 ): Pick<ControllerCalls<S>, "removeCompletedCampaigns"> {
-  const { commitState, readSettingsAndState, reportBestEffort, snapshot } = lateBound(calls);
+  const { commitState, readSettingsAndState, reportBestEffort, snapshot, withListedCampaigns } =
+    lateBound(calls);
 
   async function removeCompletedCampaigns({
     platform,
@@ -25,14 +26,24 @@ export function createRemovedCampaigns<S extends EngineSettings>(
   > {
     // The Rewards to farm choices decide which running campaigns Completed lists.
     const [settings] = await readSettingsAndState();
-    const result = await commitState([platform], undefined, (latest) =>
+    const remove = (state: SchedulerState) =>
       removeCampaigns(
-        removeCampaignsFinishedByChoices(latest, platform, campaignIds, settings, owners),
+        removeCampaignsFinishedByChoices(state, platform, campaignIds, settings, owners),
         platform,
         campaignIds,
         owners,
-      ),
-    );
+      );
+    const result = await commitState([platform], undefined, (latest) => {
+      if (latest.campaigns[platform].length > 0) return remove(latest);
+      // Completed may show a list no tick has stored yet. It is removed from that
+      // one, and only the record is stored.
+      const shown = withListedCampaigns(settings, latest);
+      const { removedCampaigns, campaignHistory } = remove(shown);
+      return removedCampaigns === shown.removedCampaigns
+        && campaignHistory === shown.campaignHistory
+        ? latest
+        : { ...latest, removedCampaigns, campaignHistory };
+    });
     if (result.status === "accepted") {
       const removed =
         (result.state.removedCampaigns?.[platform]?.length ?? 0)

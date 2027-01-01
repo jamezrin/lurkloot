@@ -5,6 +5,7 @@ import {
   DiscoverySnapshotLane,
   type DiscoveryRefreshMetrics,
   type DiscoveryRefreshResult,
+  type DiscoverySnapshot,
 } from "@lurkloot/core/discoverySnapshot";
 import { selectWatchTargetFromSnapshot } from "@lurkloot/core/scheduler";
 import type { ChannelCheckRequest } from "@lurkloot/core/adapter";
@@ -1334,7 +1335,51 @@ describe("Twitch directory concurrency", () => {
     expect(fetcher.fetchJson).toHaveBeenCalledOnce();
   });
 
-  it("looks up the top campaign alone before overlapping remaining reads", async () => {
+  it("ends at the campaign its choice asked for, also when that one has no channel", async () => {
+    const adapter = twitchAdapter(jsonFetcher(() => ({ data: {} })));
+    const campaigns = ["first", "second", "third"].map((id) =>
+      preferenceCampaign("twitch", id, "13"),
+    );
+    vi.spyOn(adapter, "refreshCampaigns").mockResolvedValue(campaigns);
+    vi.spyOn(adapter, "listCandidateChannels").mockImplementation(async ({ id }) => {
+      if (id === "third") throw new Error("no answer for third");
+      return id === "first"
+        ? [{ platform: "twitch", username: "live", url: "https://www.twitch.tv/live" }]
+        : [];
+    });
+    vi.spyOn(adapter, "selectCandidateChannel").mockImplementation(async (channels) => ({
+      channel: channels[0],
+      checked: channels.length,
+    }));
+    // As with a hold on the first: the second would come before it.
+    const choose = vi.fn(async ({ campaigns: read }: DiscoverySnapshot) => ({
+      decision: {
+        platform: "twitch" as const,
+        action: "watch" as const,
+        reason: "",
+        reasonCode: "eligible_campaign" as const,
+      },
+      ...(read[1].skipped ? { needs: "second" } : {}),
+    }));
+    const settings = mergeSettings(undefined);
+    settings.platform.twitch.campaignPins = ["first", "second", "third"];
+    const { campaigns: read } = await collectDiscoverySnapshot(
+      adapter,
+      undefined,
+      new AbortController().signal,
+      Date.now,
+      false,
+      [],
+      undefined,
+      settings,
+      undefined,
+      choose,
+    );
+    expect(choose).toHaveBeenCalledTimes(2);
+    expect(read.map(({ skipped }) => skipped)).toEqual([undefined, undefined, true]);
+  });
+
+  it("looks up the top campaign alone, and the rest only without a choice", async () => {
     const adapter = twitchAdapter(jsonFetcher(() => ({ data: {} })));
     const campaigns = ["first", "second", "third", "fourth"].map((id) =>
       preferenceCampaign("twitch", id, "13"),
@@ -1349,27 +1394,54 @@ describe("Twitch directory concurrency", () => {
       channel: channels[0],
       checked: channels.length,
     }));
-    const offer = vi.fn(async () => {
-      expect(list).toHaveBeenCalledTimes(1);
-      return true;
-    });
     const settings = mergeSettings(undefined);
     settings.platform.twitch.campaignPins = ["fourth"];
-    const result = await collectDiscoverySnapshot(
-      adapter,
-      undefined,
-      new AbortController().signal,
-      Date.now,
-      false,
-      [],
-      undefined,
-      settings,
-      undefined,
-      offer,
-    );
-    expect(offer).toHaveBeenCalledOnce();
-    expect(list.mock.calls[0][0].id).toBe("fourth");
-    expect(result.campaigns.map((entry) => entry.campaign)).toEqual(campaigns);
+    const collect = (action: "watch" | "idle") => {
+      const choose = vi.fn(async (read: DiscoverySnapshot) => {
+        expect(read.complete).toBe(false);
+        expect(read.campaigns.map((entry) => entry.campaign)).toEqual(campaigns);
+        if (choose.mock.calls.length === 1) {
+          expect(list.mock.calls.map(([{ id }]) => id)).toEqual(["fourth"]);
+          expect(read.campaigns.map(({ skipped }) => skipped)).toEqual([
+            true,
+            true,
+            true,
+            undefined,
+          ]);
+        }
+        return {
+          decision: {
+            platform: "twitch" as const,
+            action,
+            reason: "",
+            reasonCode: "eligible_campaign" as const,
+          },
+        };
+      });
+      return collectDiscoverySnapshot(
+        adapter,
+        undefined,
+        new AbortController().signal,
+        Date.now,
+        false,
+        [],
+        undefined,
+        settings,
+        undefined,
+        choose,
+      );
+    };
+    const stopped = await collect("watch");
+    expect(list).toHaveBeenCalledOnce();
+    expect(stopped.campaigns.map((entry) => entry.campaign)).toEqual(campaigns);
+    expect(stopped.metrics).toMatchObject({ skipped: 3, withoutChannel: [] });
+
+    list.mockClear();
+    const read = await collect("idle");
+    expect(list).toHaveBeenCalledTimes(4);
+    expect(read.campaigns.map((entry) => entry.campaign)).toEqual(campaigns);
+    expect(read.campaigns.some(({ skipped }) => skipped)).toBe(false);
+    expect(read.metrics.skipped).toBeUndefined();
   });
 
   function fixture() {

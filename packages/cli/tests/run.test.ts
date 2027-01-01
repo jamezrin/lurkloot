@@ -862,9 +862,8 @@ describe("runLoop heartbeat driver", () => {
   });
 
   it.each([false, true])(
-    "starts the pinned watch before lower-ranked discovery finishes (saved backoff: %s)",
+    "starts the pinned watch without looking up lower-ranked campaigns (saved backoff: %s)",
     async (saved) => {
-      const slow = deferred<ChannelCandidate[]>();
       const calls: string[] = [];
       const { running, readState, watcher } = await startHeartbeatDriver({
         campaignSearchBackoffs: saved
@@ -884,45 +883,49 @@ describe("runLoop heartbeat driver", () => {
         ],
         listCandidates: async ({ id }) => {
           calls.push(id);
-          return id === "pinned" ? [HEARTBEAT_TEST_CHANNEL] : slow.promise;
+          return [HEARTBEAT_TEST_CHANNEL];
         },
       });
       try {
-        expect(calls).toEqual(["pinned", HEARTBEAT_TEST_CAMPAIGN.id]);
+        expect(calls).toEqual(["pinned"]);
         expect(readState().sessions.twitch.campaignId).toBe("pinned");
         expect(readState().campaigns.twitch).toHaveLength(2);
         expect(watcher.start).toHaveBeenCalledOnce();
-        await vi.advanceTimersByTimeAsync(60_000);
-        expect(watcher.tick).toHaveBeenCalledOnce();
-        slow.resolve([]);
-        await vi.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(7 * 60_000);
+        expect(calls).toEqual(["pinned", "pinned"]);
         expect(watcher.start).toHaveBeenCalledOnce();
       } finally {
-        slow.resolve([]);
         process.emit("SIGTERM");
         await running;
       }
     },
   );
 
-  it("uses the full scan when the first watch expires after preflight", async () => {
+  it.each([
+    { expiring: ["first"], refreshes: 2 },
+    { expiring: ["first", "second"], refreshes: 3 },
+  ])("reads on when the choices $expiring expire before the tick makes them", async (test) => {
+    const { expiring, refreshes } = test;
+    const hours = (count: number) => HEARTBEAT_TEST_START.getTime() + count * 3_600_000;
     const select = scheduler.selectWatchTargetFromSnapshot;
     const spy = vi
       .spyOn(scheduler, "selectWatchTargetFromSnapshot")
-      .mockImplementationOnce(async (input) => {
+      .mockImplementation(async (input) => {
         const result = await select(input);
-        if (result.decision.action === "watch")
-          vi.setSystemTime(HEARTBEAT_TEST_START.getTime() + 3 * 3_600_000);
+        const { action, campaign } = result.decision;
+        const chosen = expiring.indexOf(campaign?.id ?? "");
+        // Each ends two hours after the one before it, and here once it is chosen.
+        if (action === "watch" && chosen >= 0) vi.setSystemTime(hours(2 * chosen + 2.5));
         return result;
       });
     const { running, readState, watcher, twitch } = await startHeartbeatDriver({
-      twitchSettings: { campaignPins: ["first"] },
+      twitchSettings: { campaignPins: expiring },
       refreshCampaigns: async () => [
-        {
+        ...expiring.map((id, index) => ({
           ...HEARTBEAT_TEST_CAMPAIGN,
-          id: "first",
-          endsAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
-        },
+          id,
+          endsAt: new Date(hours(2 * index + 2)).toISOString(),
+        })),
         HEARTBEAT_TEST_CAMPAIGN,
       ],
     });
@@ -930,7 +933,8 @@ describe("runLoop heartbeat driver", () => {
       expect(spy).toHaveBeenCalled();
       expect(readState().sessions.twitch.campaignId).toBe(HEARTBEAT_TEST_CAMPAIGN.id);
       expect(watcher.start).toHaveBeenCalledOnce();
-      expect(twitch.refreshCampaigns).toHaveBeenCalledOnce();
+      // All in the same tick.
+      expect(twitch.refreshCampaigns).toHaveBeenCalledTimes(refreshes);
     } finally {
       spy.mockRestore();
       process.emit("SIGTERM");
@@ -974,7 +978,7 @@ describe("runLoop heartbeat driver", () => {
     }
   });
 
-  it("passes over an offline pin and keeps the first live watch if later discovery fails", async () => {
+  it("passes over an offline pin to the first live one, whatever is wrong below it", async () => {
     const calls: string[] = [];
     const { running, readState, watcher } = await startHeartbeatDriver({
       twitchSettings: { campaignPins: ["offline", "live", "later"] },
@@ -990,7 +994,7 @@ describe("runLoop heartbeat driver", () => {
       },
     });
     try {
-      expect(calls).toEqual(["offline", "live", "later"]);
+      expect(calls).toEqual(["offline", "live"]);
       expect(readState().sessions.twitch.campaignId).toBe("live");
       expect(watcher.start).toHaveBeenCalledOnce();
       await vi.advanceTimersByTimeAsync(60_000);
@@ -1026,7 +1030,7 @@ describe("runLoop heartbeat driver", () => {
     }
   });
 
-  it("cancels the remaining channel scan on shutdown without starting another watch", async () => {
+  it("cancels the channel scan on shutdown without starting a watch", async () => {
     const slow = deferred<ChannelCandidate[]>();
     let scan: AbortSignal | undefined;
     const { running, watcher } = await startHeartbeatDriver({
@@ -1036,14 +1040,14 @@ describe("runLoop heartbeat driver", () => {
         HEARTBEAT_TEST_CAMPAIGN,
       ],
       listCandidates: async ({ id }, options) => {
-        if (id === "first") return [HEARTBEAT_TEST_CHANNEL];
+        if (id === "first") return [];
         scan = options?.signal;
         scan?.addEventListener("abort", () => slow.resolve([]), { once: true });
         return slow.promise;
       },
     });
     try {
-      expect(watcher.start).toHaveBeenCalledOnce();
+      expect(watcher.start).not.toHaveBeenCalled();
       expect(scan?.aborted).toBe(false);
     } finally {
       process.emit("SIGTERM");
@@ -1052,7 +1056,7 @@ describe("runLoop heartbeat driver", () => {
       await running;
     }
     expect(scan?.aborted).toBe(true);
-    expect(watcher.start).toHaveBeenCalledOnce();
+    expect(watcher.start).not.toHaveBeenCalled();
   });
 
   it("attempts heartbeats every minute independently of the seven-minute discovery period", async () => {
