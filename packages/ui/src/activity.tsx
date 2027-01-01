@@ -14,6 +14,7 @@ import { cn, SearchBox } from "./primitives";
 import { ViewToolbar } from "./viewToolbar";
 import { buildActivityExport } from "./activity.logic";
 import { ActivitySessionTimeline, CompactActivityRow } from "./activitySessions";
+import { ActivityStatistics } from "./activityStatistics";
 
 // How long the button stays in its confirmation state after a successful copy.
 const COPY_FEEDBACK_MS = 2500;
@@ -285,6 +286,7 @@ export function ActivityLog({
           placeholder={t("searchDiagnostics")}
         />
       ) : null}
+      {!showDiagnostics && sessions.length > 0 ? <ActivityStatistics sessions={sessions} /> : null}
       <div
         data-tour="activity-list"
         className={

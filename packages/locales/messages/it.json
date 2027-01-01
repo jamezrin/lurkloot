@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Scadute"
   },
+  "completedTabLoot": {
+    "message": "Bottino"
+  },
   "completedEmptyFinished": {
     "message": "Le campagne arrivano qui quando tutte le ricompense sono riscosse."
   },
   "completedEmptyExpired": {
     "message": "Le campagne arrivano qui quando finiscono incomplete."
+  },
+  "completedLootScope": {
+    "message": "Ricompense ottenute dalle campagne che Lurkloot elenca ancora."
+  },
+  "lootSearchNoResults": {
+    "message": "Nessuna ricompensa corrisponde a “$1”."
   },
   "completedRemove": {
     "message": "Rimuovi definitivamente"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "Sessione di farming terminata"
+  },
+  "activityStatsTitle": {
+    "message": "Statistiche del farming"
+  },
+  "activityStatsCoverage": {
+    "message": "Sessioni salvate: $1, dal $2. Le sessioni più vecchie o eliminate non vengono conteggiate."
+  },
+  "activityStatsPoints": {
+    "message": "Punti del canale"
+  },
+  "activityStatsSessionTime": {
+    "message": "Durata della sessione"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Punti all'ora"
   },
   "activityTotalPoints": {
     "message": "punti"

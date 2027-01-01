@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "منقضی‌شده"
   },
+  "completedTabLoot": {
+    "message": "غنیمت‌ها"
+  },
   "completedEmptyFinished": {
     "message": "وقتی همهٔ پاداش‌های کمپین را بگیرید، اینجا نمایش داده می‌شود."
   },
   "completedEmptyExpired": {
     "message": "کمپین‌هایی که پیش از تکمیل تمام شوند، اینجا نمایش داده می‌شوند."
+  },
+  "completedLootScope": {
+    "message": "پاداش‌های دریافت‌شده از کمپین‌هایی که Lurkloot هنوز فهرست می‌کند."
+  },
+  "lootSearchNoResults": {
+    "message": "هیچ پاداشی با «$1» مطابقت ندارد."
   },
   "completedRemove": {
     "message": "حذف دائمی"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "نشست فارم را پایان داد"
+  },
+  "activityStatsTitle": {
+    "message": "آمار فارم"
+  },
+  "activityStatsCoverage": {
+    "message": "نشست‌های ذخیره‌شده: $1، از $2. نشست‌های قدیمی‌تر یا پاک‌شده حساب نمی‌شوند."
+  },
+  "activityStatsPoints": {
+    "message": "امتیازهای کانال"
+  },
+  "activityStatsSessionTime": {
+    "message": "زمان نشست"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "امتیاز در ساعت"
   },
   "activityTotalPoints": {
     "message": "امتیاز"

@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Expiradas"
   },
+  "completedTabLoot": {
+    "message": "Recompensas"
+  },
   "completedEmptyFinished": {
     "message": "As campanhas chegam aqui quando todas as recompensas são resgatadas."
   },
   "completedEmptyExpired": {
     "message": "As campanhas chegam aqui quando terminam incompletas."
+  },
+  "completedLootScope": {
+    "message": "Recompensas obtidas das campanhas que o Lurkloot ainda lista."
+  },
+  "lootSearchNoResults": {
+    "message": "Nenhuma recompensa corresponde a “$1”."
   },
   "completedRemove": {
     "message": "Remover permanentemente"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "Encerrou a sessão de farm"
+  },
+  "activityStatsTitle": {
+    "message": "Estatísticas de farm"
+  },
+  "activityStatsCoverage": {
+    "message": "Sessões salvas: $1, desde $2. Sessões mais antigas ou apagadas não são contabilizadas."
+  },
+  "activityStatsPoints": {
+    "message": "Pontos do canal"
+  },
+  "activityStatsSessionTime": {
+    "message": "Tempo da sessão"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Pontos por hora"
   },
   "activityTotalPoints": {
     "message": "pontos"

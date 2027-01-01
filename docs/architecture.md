@@ -3526,6 +3526,17 @@ rules are pure, in `core/rewardCodes.ts` and, for what the popup needs too,
 Not verified live: whether each kind of sign-in is answered (the browser's web session, and the CLI's
 browser, code and imported ones). One that is refused shows no codes and says so.
 
+### Loot and Completed search
+
+`earnedLoot` projects claimed rewards from the same visible campaigns as the Queue and Completed,
+including retained campaigns. A manual subscription mark alone does not qualify. Campaign removal
+and account selection apply before the projection, so there is no second store to clear or reconcile.
+
+Completed search filters displayed campaigns and rewards by their public names. A filtered view
+offers no bulk removal. Loot associates a usable code record with a reward only when the campaign
+owner, campaign ID and reward ID match. The row uses the same on-demand reveal as Reward codes.
+Search never needs the redeemable value and never triggers a reveal.
+
 ## Tabless Watch
 
 Tabless watching is the default (`tablessMode: true`). When it is on, or the host has no browser tabs, supported adapters create a `TablessWatchController` instead of opening a watch tab. Twitch's default web heartbeat requests HLS segment headers. Older minute-watched heartbeats stay selectable. Kick maintains a viewer WebSocket and sends watch livestream events. The one-minute watch alarm records heartbeat health in the platform session. A browser host falls back to a visible muted tab after repeated failures, and that tab plays stream video. The headless CLI keeps retrying tabless heartbeats because it cannot open a tab.
@@ -4895,6 +4906,11 @@ track emitted diagnostics, not unfinished transport requests. Activity-event mir
 and operational publication rules remain unchanged. CLI `discover --log debug`
 also constructs its adapters with an emitter and flushes/reports its discovery
 diagnostics before disposing the transport.
+
+The Activity view's statistics read the selected platform's saved session summaries.
+`farmingStatistics` (`@lurkloot/shared/farmingSessions`) counts each session ID once and uses elapsed
+session time, including idle time, for the hourly rate. The host's session retention and history
+reset determine coverage, so the view says which sessions it counts.
 
 ## Tabless Twitch Extension rewards
 

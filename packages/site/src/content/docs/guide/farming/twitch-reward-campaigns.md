@@ -15,11 +15,11 @@ Besides game drops, Twitch runs reward campaigns, which its drops page lists und
 
 Some game reward campaigns give you a code to redeem on the game's own site. Lurkloot farms the watch time and, with **Reward earned** notifications on, tells you when the code is ready. Redeeming it on the game's site is up to you.
 
-Your codes are listed under **Reward codes**, at the top of **Completed**, with the game and the date each one expires. A new one usually appears within a few hours of Twitch having it ready.
+Open **Completed** → **Loot** to find a code on the reward that earned it. You can also find codes under **Reward codes** above **Finished** and **Expired**, even after the campaign leaves your list. A new one usually appears within a few hours of Twitch having it ready.
 
 - **Show code** asks Twitch for the code and shows it. **Copy code** then copies it.
 - **Redeem** opens the page where you redeem it, when Twitch gives one.
-- **Mark as redeemed** hides the code from the list. To bring it back, press **Show redeemed** and then **Mark as not redeemed**. This is only a note for you: Lurkloot cannot tell whether a code was used.
+- **Mark as redeemed** hides the code from **Reward codes**. It stays dimmed on the reward in **Loot**, where you can undo the mark. To bring it back, press **Show redeemed** and then **Mark as not redeemed**. This is only a note for you: Lurkloot cannot tell whether a code was used.
 
 With **Reward earned** on, you also get one reminder about a day before a code you have not marked expires. If Lurkloot only finds the code later than that, the reminder comes sooner. A code Twitch gives no expiry date for gets no reminder.
 
