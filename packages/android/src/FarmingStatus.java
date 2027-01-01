@@ -19,21 +19,28 @@ final class FarmingStatus {
     // One line per account for the expanded notification, accounts that are
     // watching first. Empty with a single account, whose detail says it all.
     final List<String> lines;
+    final WakePolicy.Work work;
 
-    FarmingStatus(String title, String detail, String action, int progress) {
-        this(title, detail, action, progress, Collections.emptyList());
+    FarmingStatus(String title, String detail, String action, int progress, WakePolicy.Work work) {
+        this(title, detail, action, progress, work, Collections.emptyList());
     }
 
-    FarmingStatus(String title, String detail, String action, int progress, List<String> lines) {
+    FarmingStatus(String title, String detail, String action, int progress, WakePolicy.Work work,
+            List<String> lines) {
         this.title = title;
         this.detail = detail;
         this.action = action;
         this.progress = progress;
+        this.work = work;
         this.lines = Collections.unmodifiableList(new ArrayList<>(lines));
     }
 
     static FarmingStatus message(String title, String detail) {
-        return new FarmingStatus(title, detail, "", -1);
+        return message(title, detail, WakePolicy.Work.UNKNOWN);
+    }
+
+    private static FarmingStatus message(String title, String detail, WakePolicy.Work work) {
+        return new FarmingStatus(title, detail, "", -1, work);
     }
 
     boolean sameAs(FarmingStatus other) {
@@ -42,7 +49,7 @@ final class FarmingStatus {
     }
 
     static FarmingStatus from(JSONArray accounts) throws JSONException {
-        int count = 0, active = 0, watching = 0;
+        int count = 0, active = 0, watching = 0, signedOut = 0;
         boolean attention = false, paused = false, checking = false, signIn = false;
         JSONObject first = null;
         String firstPlatform = null;
@@ -64,6 +71,9 @@ final class FarmingStatus {
             JSONObject farming = account.optJSONObject("farming");
             if (auth.equals("invalid_credentials") || auth.equals("missing_credentials")) {
                 signIn = true;
+                // A refusal is checked again and can pass. A missing sign-in
+                // waits for the user.
+                if (auth.equals("missing_credentials")) signedOut++;
                 otherLines.add(label + " · Sign-in required");
             } else if (auth.equals("checking")) {
                 checking = true;
@@ -98,20 +108,22 @@ final class FarmingStatus {
         List<String> lines = new ArrayList<>(watchingLines);
         lines.addAll(otherLines);
         if (count < 2) lines.clear();
-        if (count == 0) return message("Sign in to start farming", "Tap to open LurkLoot");
-        if (active == 0) return new FarmingStatus("Farming paused", "All accounts are off", "resume-all", -1, lines);
+        if (count == 0) return message("Sign in to start farming", "Tap to open LurkLoot", WakePolicy.Work.NONE);
+        if (active == 0) return new FarmingStatus("Farming paused", "All accounts are off", "resume-all", -1,
+            WakePolicy.Work.NONE, lines);
         String action = "pause-all";
         if (first != null) {
             String title = "Watching " + first.getString("channel") + " on " + firstPlatform;
             if (watching > 1) title += " +" + (watching - 1);
             return new FarmingStatus(title, firstPlatform + " · " + watchingDetail(first), action,
-                rewardProgress(first), lines);
+                rewardProgress(first), WakePolicy.Work.FARMING, lines);
         }
-        if (signIn) return new FarmingStatus("Sign-in required", "Tap to check your accounts", action, -1, lines);
-        if (attention) return new FarmingStatus("Farming needs attention", "Tap to check activity", action, -1, lines);
-        if (checking) return new FarmingStatus("Checking accounts", "Looking for campaigns", action, -1, lines);
-        if (paused) return new FarmingStatus("Watching paused", "Tap to check the schedule", action, -1, lines);
-        return new FarmingStatus("Waiting for a stream", "Automation is on", action, -1, lines);
+        WakePolicy.Work work = signedOut == active ? WakePolicy.Work.NONE : WakePolicy.Work.LOOKING;
+        if (signIn) return new FarmingStatus("Sign-in required", "Tap to check your accounts", action, -1, work, lines);
+        if (attention) return new FarmingStatus("Farming needs attention", "Tap to check activity", action, -1, work, lines);
+        if (checking) return new FarmingStatus("Checking accounts", "Looking for campaigns", action, -1, work, lines);
+        if (paused) return new FarmingStatus("Watching paused", "Tap to check the schedule", action, -1, work, lines);
+        return new FarmingStatus("Waiting for a stream", "Automation is on", action, -1, work, lines);
     }
 
     private static String platformName(String platform) {
