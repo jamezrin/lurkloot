@@ -698,12 +698,30 @@ export class KickAdapter implements PlatformAdapter {
     );
   }
 
-  private fetchProgressData(signal?: AbortSignal): Promise<unknown> {
+  // Through the fetcher that never opens a page-context tab.
+  async readWatchedMinutes(
+    session: WatchSession,
+    campaign: DropCampaign,
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<number | undefined> {
+    const data = await this.fetchProgressData(signal, this.balanceFetcher);
+    const [read] = mergeKickProgress([campaign], data as Parameters<typeof mergeKickProgress>[1]);
+    const rewardIn = (source?: DropCampaign) =>
+      source?.rewards.find(({ id }) => id === session.rewardId);
+    const reward = rewardIn(read);
+    // A reward the answer says nothing about comes back as it was stored.
+    return reward === rewardIn(campaign) ? undefined : reward?.watchedMinutes;
+  }
+
+  private fetchProgressData(
+    signal?: AbortSignal,
+    fetcher: PageFetcher = this.fetcher,
+  ): Promise<unknown> {
     // Kick's WAF rejects authed drops endpoints that omit X-Client-Token with
     // "Request blocked by security policy." — the reference sends it on
     // /drops/progress and /drops/claim (references/kickautodrops/core/kick.py:
     // 131, 67). pageFetchJson adds the Bearer from session_token on top.
-    return this.fetcher.fetchJson<unknown>(
+    return fetcher.fetchJson<unknown>(
       "https://web.kick.com/api/v1/drops/progress",
       {
         headers: { "X-Client-Token": KICK_CLIENT_TOKEN },

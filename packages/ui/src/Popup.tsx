@@ -373,7 +373,7 @@ function OnboardingTourHost({
   if (phase.kind === "loading")
     return (
       <FrameLoading
-        windowed={Boolean(windowFrame)}
+        windowFrame={windowFrame}
         dir="ltr"
         getMessage={(key) => adapter.getMessage(key)}
       />
@@ -408,16 +408,18 @@ function OnboardingTourHost({
 
 // What a frame shows before there is anything to put in it.
 function FrameLoading({
-  windowed,
+  windowFrame,
   dir,
   getMessage,
 }: {
-  windowed: boolean;
+  windowFrame: PopupWindowFrame | undefined;
   dir: "ltr" | "rtl";
   getMessage(key: string): string;
 }): React.ReactElement {
-  return windowed ? (
-    <WindowLoading dir={dir}>{getMessage("windowLoading")}</WindowLoading>
+  return windowFrame ? (
+    <WindowLoading dir={dir} turning={!windowFrame.covered}>
+      {getMessage("windowLoading")}
+    </WindowLoading>
   ) : (
     <PopupLoadingShell dir={dir}>{getMessage("loading")}</PopupLoadingShell>
   );
@@ -1746,7 +1748,7 @@ export function PopupFrame({
     return (
       <PopupRuntimeContext.Provider value={runtimeValue}>
         <I18nContext.Provider value={i18nValue}>
-          <FrameLoading windowed={Boolean(windowFrame)} dir={dir} getMessage={t} />
+          <FrameLoading windowFrame={windowFrame} dir={dir} getMessage={t} />
         </I18nContext.Provider>
       </PopupRuntimeContext.Provider>
     );

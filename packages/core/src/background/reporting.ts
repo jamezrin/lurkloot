@@ -27,7 +27,12 @@ import { inertAdapterSettings } from "./adapterSettings";
 import { type ControllerSlices, lateBound } from "./context";
 import { platformLabel, wantsRewardAlert } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
-import type { ControllerCalls, TickAdapterHandle, TickDiagnosticContext } from "./types";
+import type {
+  ControllerCalls,
+  TickAdapterHandle,
+  TickDiagnosticContext,
+  TickTrigger,
+} from "./types";
 
 const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationRewardClaimed: "Reward claimed",
@@ -284,6 +289,7 @@ export function createReporting<S extends EngineSettings>(
 
   function createTickAdapterHandle(
     platform: Platform,
+    trigger: TickTrigger,
     tickContext: TickDiagnosticContext,
   ): TickAdapterHandle<S> {
     let pendingEvents: EngineEvent[] | undefined = [];
@@ -299,6 +305,7 @@ export function createReporting<S extends EngineSettings>(
     let settingsFingerprint: string | undefined;
     return {
       platform,
+      routine: trigger === "alarm",
       adapter(settings, emit, reportCompatibility = false) {
         const nextFingerprint = JSON.stringify(settings);
         if (!adapter || settingsFingerprint !== nextFingerprint) {

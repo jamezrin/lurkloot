@@ -354,6 +354,17 @@
   animation: lurk-mark-turning 1.4s linear infinite;
 }
 
+/* The dot beside something that is running. It pulses three times when it appears,
+   which is when its view opens and when the thing starts, and then stays lit. It must
+   not pulse for as long as it is there: while any animation runs, the browser draws the
+   window 60 times a second, and this window can stay open all day. */
+@keyframes lurk-live-dot {
+  50% { opacity: 0.5; }
+}
+.lurk-live-dot {
+  animation: lurk-live-dot 2s cubic-bezier(0.4, 0, 0.6, 1) 3;
+}
+
 /* Reduced motion switches transitions and animations off rather than making
    them near-instant. A tiny transition-duration on every element leaves the
    default transition-property, `all`, in force everywhere: any inherited

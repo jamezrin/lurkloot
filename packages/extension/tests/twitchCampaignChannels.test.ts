@@ -8,7 +8,8 @@ import {
   type DiscoverySnapshot,
 } from "../../core/src/core/discoverySnapshot";
 import type { EngineEvent } from "@lurkloot/shared/events";
-import type { DropCampaign } from "@lurkloot/shared/models";
+import { selectWatchTargetFromSnapshot } from "@lurkloot/core/scheduler";
+import type { DropCampaign, WatchSession } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
 import { jsonFetcher, twitchAdapter } from "./helpers/adapters";
 
@@ -73,6 +74,8 @@ function twitch(options: Partial<TwitchAdapterOptions> = {}) {
   const diagnostics: string[] = [];
   const discoveryState = new TwitchDiscoveryState();
   const missing = new Set<string>();
+  // Games nobody streams with Drops right now.
+  const quiet = new Set<string>();
   const live = (login: string) => Number(login.split("-").at(-1)) % 7 === 0;
   const user = (login: string) =>
     missing.has(login)
@@ -91,13 +94,15 @@ function twitch(options: Partial<TwitchAdapterOptions> = {}) {
           data: {
             game: {
               streams: {
-                edges: logins(`streamer-${variables.slug}`, 3).map((login) => ({
-                  node: {
-                    id: `stream-${login}`,
-                    viewersCount: 100,
-                    broadcaster: { id: `id-${login}`, login },
-                  },
-                })),
+                edges: logins(`streamer-${variables.slug}`, quiet.has(variables.slug) ? 0 : 3).map(
+                  (login) => ({
+                    node: {
+                      id: `stream-${login}`,
+                      viewersCount: 100,
+                      broadcaster: { id: `id-${login}`, login },
+                    },
+                  }),
+                ),
               },
             },
           },
@@ -122,6 +127,7 @@ function twitch(options: Partial<TwitchAdapterOptions> = {}) {
     diagnostics,
     discoveryState,
     missing,
+    quiet,
     answer,
     maxInFlight: 0,
     respond: undefined as ((request: Request) => unknown) | undefined,
@@ -177,12 +183,14 @@ function refresh(
   {
     signal = new AbortController().signal,
     retained,
-    offer,
+    choose,
     settings,
+    session,
   }: {
     signal?: AbortSignal;
+    session?: WatchSession;
     retained?: Parameters<typeof collectDiscoverySnapshot>[6];
-    offer?: (snapshot: DiscoverySnapshot) => Promise<boolean>;
+    choose?: Parameters<typeof collectDiscoverySnapshot>[9];
     settings?: Parameters<typeof collectDiscoverySnapshot>[7];
   } = {},
 ) {
@@ -192,7 +200,7 @@ function refresh(
   ).mockResolvedValue(campaigns);
   return collectDiscoverySnapshot(
     adapter,
-    undefined,
+    session,
     signal,
     Date.now,
     false,
@@ -200,7 +208,7 @@ function refresh(
     retained,
     settings,
     undefined,
-    offer,
+    choose,
   );
 }
 
@@ -276,25 +284,88 @@ describe("Twitch channel lookups of one refresh", () => {
     expect(candidateLogins(result).map((list) => list.length)).toEqual([0, 0, 3, 3]);
   });
 
-  it("starts the first watch before it reads the rest", async () => {
+  it("asks for no more campaigns than its choice takes", async () => {
+    const world = twitch();
+    const settings = mergeSettings(undefined);
+    settings.platform.twitch.campaignPins = [0, 1, 2, 3, 4, 5].map((id) => `campaign-${id}`);
+    for (const id of [0, 1, 2, 3, 4]) world.quiet.add(`game-${id}`);
+    const watch = (session: WatchSession) =>
+      refresh(world.adapter(), LARGE, {
+        settings,
+        session,
+        choose: (snapshot) =>
+          selectWatchTargetFromSnapshot({
+            snapshot,
+            previous: session,
+            previousCampaigns: [],
+            settings,
+          }),
+      });
+
+    // Nothing is watched: the top campaign, the next four, and sixteen more, the
+    // first of which has a live channel. The others have allow lists or games
+    // already asked for.
+    const first = await watch({ platform: "twitch", status: "idle", offlineChecks: 0 });
+    expect(world.count("DirectoryPage_Game")).toEqual({ requests: 3, operations: 1 + 4 + 3 });
+    expect(world.requests.length).toBeLessThanOrEqual(7);
+    expect(first.metrics.skipped).toBe(LARGE.length - 6);
+    const { campaign, candidates } = first.campaigns[5];
+    const channel = candidates.find(({ live }) => live)!.candidate;
+    expect(channel.username).toBe("streamer-game-5-0");
+
+    // It is watched and goes well: the five campaigns above it and its own, in
+    // one request, and the watched channel by itself.
+    world.requests.length = 0;
+    vi.setSystemTime(Date.now() + 60_000);
+    const second = await watch({
+      platform: "twitch",
+      status: "watching",
+      channel: { ...channel, campaignId: campaign.id },
+      campaignId: campaign.id,
+      rewardId: campaign.rewards[0].id,
+      offlineChecks: 0,
+    });
+    expect(world.count("DirectoryPage_Game")).toEqual({ requests: 1, operations: 6 });
+    expect(world.requests).toHaveLength(2);
+    expect(second.metrics.skipped).toBe(LARGE.length - 6);
+  });
+
+  it("reads on in steps and asks for no directory twice", async () => {
     const world = twitch();
     const settings = mergeSettings(undefined);
     settings.platform.twitch.campaignPins = ["campaign-70"];
-    let before: Request[] = [];
-    const offer = vi.fn(async (snapshot: DiscoverySnapshot) => {
-      before = [...world.requests];
-      expect(snapshot.campaigns.filter(({ candidates }) => candidates.length > 0)).toHaveLength(1);
-      return true;
+    const lookedUp: number[] = [];
+    const choose = vi.fn(async ({ campaigns }: DiscoverySnapshot) => {
+      lookedUp.push(campaigns.filter(({ skipped }) => !skipped).length);
+      // The pinned campaign's directory alone, before anything else.
+      if (lookedUp.length === 1)
+        expect(
+          world.requests.map(({ operations, batch }) => [operations[0].variables.slug, batch]),
+        ).toEqual([["game-10", false]]);
+      return {
+        decision: {
+          platform: "twitch" as const,
+          action: "idle" as const,
+          reason: "",
+          reasonCode: "no_eligible_channel" as const,
+        },
+      };
     });
-    const result = await refresh(world.adapter(), LARGE, { offer, settings });
+    const result = await refresh(world.adapter(), LARGE, { choose, settings });
 
-    expect(offer).toHaveBeenCalledOnce();
-    expect(before.map(({ operations, batch }) => [operations[0].variables.slug, batch])).toEqual([
-      ["game-10", false],
-    ]);
+    expect(lookedUp[0]).toBe(1);
     expect(result.campaigns.map(({ campaign: { id } }) => id)).toEqual(LARGE.map(({ id }) => id));
-    // The other campaign of that game reads its directory with the rest.
-    expect(world.count("DirectoryPage_Game")).toEqual({ requests: 4, operations: 61 });
+    expect(result.campaigns.some(({ skipped }) => skipped)).toBe(false);
+    // Another campaign of the pinned game uses the directory already read.
+    const slugs = world.requests.flatMap(({ operations }) =>
+      operations.flatMap(({ operationName, variables }) =>
+        operationName === "DirectoryPage_Game" ? [variables.slug] : [],
+      ),
+    );
+    expect(slugs).toHaveLength(LARGE_DIRECTORIES);
+    expect(new Set(slugs).size).toBe(LARGE_DIRECTORIES);
+    // Steps of 1, 4, 16, 64 and the rest: a few requests more than all at once.
+    expect(world.count("DirectoryPage_Game").requests).toBeLessThanOrEqual(8);
   });
 
   it("asks for the language only while one is preferred", async () => {

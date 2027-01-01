@@ -24,7 +24,14 @@ export const REWARD_CODES_ALARM_NAME = "lurkloot.reward-codes";
 export const TWITCH_INTEGRITY_ALARM_NAME = "lurkloot.twitch-integrity";
 // One-shot, armed for the next daily watch pause boundary (#1162).
 export const WATCH_PAUSE_ALARM_NAME = "lurkloot.watch-pause";
+// One-shot, armed for the earliest moment the watched reward can be full.
+export const TWITCH_REWARD_DUE_ALARM_NAME = "lurkloot.reward-due.twitch";
+export const KICK_REWARD_DUE_ALARM_NAME = "lurkloot.reward-due.kick";
 export const TWITCH_INTEGRITY_REFRESH_LEAD_MS = 120_000;
 export const TWITCH_INTEGRITY_REFRESH_JITTER_MAX_MS = 30_000;
 
 export const PLATFORM_NAMES: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
+
+// How long past its scheduled refresh a held discovery still answers a ranking
+// change. Room for the slowest refresh of a large account.
+export const HELD_DISCOVERY_GRACE_MS = 5 * 60_000;
