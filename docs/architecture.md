@@ -440,6 +440,19 @@ error Twitch answered with still fail the heartbeat (`leftUnanswered`). The
 heartbeat itself still has to succeed, and a channel that stopped earning is left
 by the no-progress limit.
 
+A platform lists its campaigns in a few requests, but each one's channels then
+take one or more, and a tick stores the list only with its decision. Where the
+stored list is empty (the platform was just switched on, or signed in again) that
+left the popup empty for all of it. So `collectDiscoverySnapshot` hands the list
+over as soon as it is read, `listedCampaigns` keeps it in memory, and
+`withListedCampaigns` lays it over the state a snapshot reply carries: only while
+the stored list is empty, the platform is on, its sign-in is healthy and the
+account is the one the list was read for. Nothing is written, and nothing else
+reads it, so notifications, activity, history, the toolbar and the next tick see
+only what a tick stored. A platform just switched on still says `starting`, so
+the popup claims nothing about channels yet. A failed refresh keeps the list on
+screen until the next one.
+
 Missing Kick inventory or progress, malformed directories, missing required
 channel evidence and cancellation leave the last coherent snapshot in place.
 On failure, workers stop taking new work and drain active requests.
@@ -584,6 +597,7 @@ from the default state. Other read errors are still errors. A read-only store (r
 | Scheduler state (`sessions`, `authHealth`, `campaigns`, `criticalHealth`, `accountProgress`, backoffs, `campaignHolds`, `lastTickAt`) | Persisted | Ticks, heartbeats, auth, claims, the account-progress job, message handlers | Newer commits for the same platform | The transaction's `commit` / `commitPlatformSnapshot`, merged per platform by `mergePlatformState` (derived from `SCHEDULER_STATE_MERGE`) | Reloaded. `reconcileStartup` runs `staleStartupCleanup` on both hosts | Both |
 | Discovery lanes (`discoveryLanes`, `discoveryEvents`) | In memory, one `DiscoverySnapshotLane` per platform | `refreshDiscovery` | Settings saves that are not ranking-only, auth invalidation, `refreshDiscovery` itself, reset and shutdown | None: a snapshot is published by revision, not stored | Rediscovered on the first tick | Both |
 | Selection (`selectionCache`, `selectionRuns`, `pendingSelections`, `selectionGeneration`) | In memory | `prepareSelection` (before the lock), `reselectUnderLock` (inside it, never through `selectionRuns`) | `invalidateSelection`: every settings save (including ranking-only), auth invalidation, heartbeat results, playback telemetry, reset, shutdown | Consumed inside `runTick`'s platform lock | Recomputed | Both |
+| The campaigns a refresh has listed (`listedCampaigns`) | In memory, one list per platform | The refresh, before it looks any channel up | A tick that stores the list, the platform going off, auth invalidation, reset and shutdown. Any other settings save keeps it | None: only `withListedCampaigns` reads it, for a snapshot reply and a reward-lane pick | Empty, like the stored list | Both |
 | Tick admission (`tickAdmission`, `activeTicks`, `tickBatches`, `backgroundWork`) | In memory | `tick`, `tickInBackground`, `tickAndHandOff` | Disable, reset, shutdown | None | Empty | Both. Extension alarms and CLI intervals request ticks per platform |
 | Heartbeat lanes, watchers and publication leases (`heartbeatLanes`, `tablessWatchers`, private to `heartbeat.ts` since #586) | In memory, with the heartbeat cadence persisted in the session | `requestPlatformHeartbeat`, `reserveTablessWatchers` (inside the tick lock) and its `publish` (after the commit), restart recovery, `commitHeartbeatResult` | Session changes, `clearHeartbeatOwnership`, shutdown | `withHeartbeatLane`, which never spans watcher I/O (#586), then a transaction commit **without** the platform lock | `reconcileStartup` releases ownership on both hosts | Both |
 | Discovery-signal controllers (`discoverySignalSlots`, one `ObserverSlot` per platform, gated by `lifecycleSlice.observersOpen`; a failed start is stopped and cleared, and the next tick starts a fresh observer) | In memory | The discovery-signal service's `onTickConcluded` hook (after a tick commits, against the committed state; a stop since the commit bumps the slot's epoch, so the observer backs off) | Auth transitions, tab removal, settings, reset, shutdown | None | Recreated by the next tick | Both, when the adapter provides a factory |
@@ -2203,7 +2217,8 @@ tested too (#598).
 | The CLI's `state.json` is synced before the rename, a damaged one is kept aside without stopping the account, and recovery never moves aside a save made by another handle in the process | `packages/cli/tests/stateDurability.test.ts` |
 | The CLI's activity history is bounded, survives a restart, clears, keeps no diagnostics, and is answered over `serve` | `packages/cli/tests/activityStore.test.ts`, `packages/cli/tests/serveActivity.test.ts`, `packages/cli/tests/serve.test.ts` ("control plane message allow-list") |
 | An open Diagnostics list stays bounded over thousands of polls, never drops a row the user loaded, sees or has selected, marks the gap it leaves, and reads dropped rows back without a gap or a duplicate | `diagnosticList.test.ts`; `popupActivityPollSharing.test.tsx` |
-| The popup reads the stored settings and state verbatim | `controllerContract.test.ts` ("runtime snapshot") |
+| The popup reads the stored settings and state verbatim, once a list of campaigns is stored | `controllerContract.test.ts` ("runtime snapshot") |
+| The first list of campaigns is shown before any channel lookup answers, and nothing is stored, reported or notified from it; it goes with the account, the platform switch and the worker | `backgroundController/listedCampaigns.test.ts` |
 | Campaign ranking and #571's selection rules (mid-reward takeover, favourites, discarded refresh hold, just-armed watch) | `ranking.test.ts`, `rankingSettings.test.ts`, `scheduler.test.ts`, `watchSourceScheduler.test.ts` |
 | `updateIdleWatchlist` keeps a concurrent popup change | `backgroundController/settingsTransitions.test.ts` ("Watchlist changes from the page") |
 | Supplemental lane: tabless only, released on completion or manual pause | `supplementalWatch.test.ts`, `twitchExtensionHost.test.ts` |
