@@ -420,8 +420,6 @@ export function harness(
     capabilities?: Partial<HostCapabilities>;
     // A notifications port, as the command-line hosts pass (#1214).
     notificationFetch?: (url: string, init: RequestInit) => Promise<Response>;
-    // Accounts that may start farming before their first scan is over, as in the CLI.
-    startingAccount?: (platform: Platform) => boolean;
   } = {},
 ) {
   let currentSettings = settings;
@@ -578,13 +576,12 @@ export function harness(
   };
 
   const { deps: trackedDeps, tracker: lockTracker } = withLockTracker(deps);
-  const controller = createBackgroundController({
-    ...hostPortsFromMocks(trackedDeps, {
+  const controller = createBackgroundController(
+    hostPortsFromMocks(trackedDeps, {
       ...mockedCapabilities(trackedDeps),
       ...overrides.capabilities,
     }),
-    ...(overrides.startingAccount ? { startingAccount: overrides.startingAccount } : {}),
-  });
+  );
   // User-action messages dispatch their scheduler tick in the background and
   // return the snapshot immediately, so the popup is never held open for a
   // network-bound tick. Tests here assert on what the tick produced, so the

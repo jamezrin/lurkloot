@@ -76,6 +76,9 @@ export interface AdapterOperationOptions {
   // Snapshot discovery must reject missing evidence instead of publishing a
   // partial inventory. Standalone operations may retain their best-effort path.
   requireComplete?: boolean;
+  // A timer started this refresh and nobody waits for it, so the adapter may
+  // reuse for a while what only a claim changes. Without it, everything is read.
+  routine?: boolean;
 }
 
 export interface ChannelPointsClaimOptions extends AdapterOperationOptions {
@@ -360,10 +363,11 @@ export interface PlatformAdapter {
   // Reads together what these campaigns' lookups need, so campaigns that share
   // a listing or a channel do not ask for it one by one. Only an optimisation:
   // what it could not read is left for those lookups. It rejects only for an
-  // abort.
+  // abort. `prepared` is what the same refresh read for the campaigns before
+  // these: the answer includes it, and does not read it again.
   prepareCampaignChannels?(
     campaigns: readonly DropCampaign[],
-    options?: AdapterOperationOptions,
+    options?: CandidateListingOptions,
   ): Promise<PreparedCampaignChannels>;
   listCandidateChannels(
     campaign: DropCampaign,

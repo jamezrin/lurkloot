@@ -180,7 +180,12 @@ export function createSettingsTransitions<S extends EngineSettings>(
         for (const platform of invalidatedPlatforms) {
           // Discovery does not depend on the ranking, so a reorder keeps it and
           // only the selection made from it is redone.
-          if (commit.effects[platform] === "discovery") invalidateDiscoveryLane(platform);
+          // The campaigns themselves do not depend on a setting, only on the
+          // platform being on.
+          if (commit.effects[platform] === "discovery")
+            invalidateDiscoveryLane(platform, {
+              keepListed: commit.settings.platform[platform].enabled,
+            });
           invalidateSelection(platform);
         }
         for (const turn of turns) turn.prepared(commit);
