@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Kedaluwarsa"
   },
+  "completedTabLoot": {
+    "message": "Jarahan"
+  },
   "completedEmptyFinished": {
     "message": "Kampanye masuk ke sini setelah semua hadiah diklaim."
   },
   "completedEmptyExpired": {
     "message": "Kampanye masuk ke sini jika berakhir sebelum selesai."
+  },
+  "completedLootScope": {
+    "message": "Hadiah yang diperoleh dari kampanye yang masih dicantumkan Lurkloot."
+  },
+  "lootSearchNoResults": {
+    "message": "Tidak ada hadiah yang cocok dengan “$1”."
   },
   "completedRemove": {
     "message": "Hapus permanen"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "Mengakhiri sesi farming"
+  },
+  "activityStatsTitle": {
+    "message": "Statistik farming"
+  },
+  "activityStatsCoverage": {
+    "message": "Sesi tersimpan: $1, sejak $2. Sesi yang lebih lama atau dihapus tidak dihitung."
+  },
+  "activityStatsPoints": {
+    "message": "Poin channel"
+  },
+  "activityStatsSessionTime": {
+    "message": "Waktu sesi"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Poin per jam"
   },
   "activityTotalPoints": {
     "message": "poin"

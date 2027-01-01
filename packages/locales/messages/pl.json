@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Wygasłe"
   },
+  "completedTabLoot": {
+    "message": "Łupy"
+  },
   "completedEmptyFinished": {
     "message": "Kampanie trafiają tutaj, gdy wszystkie nagrody zostaną odebrane."
   },
   "completedEmptyExpired": {
     "message": "Kampanie trafiają tutaj, gdy zakończą się bez ukończenia."
+  },
+  "completedLootScope": {
+    "message": "Zdobyte nagrody z kampanii, które Lurkloot nadal wyświetla."
+  },
+  "lootSearchNoResults": {
+    "message": "Brak nagród pasujących do „$1”."
   },
   "completedRemove": {
     "message": "Usuń trwale"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "Zakończono sesję farmienia"
+  },
+  "activityStatsTitle": {
+    "message": "Statystyki farmienia"
+  },
+  "activityStatsCoverage": {
+    "message": "Zapisane sesje: $1, od $2. Starsze lub usunięte sesje nie są uwzględniane."
+  },
+  "activityStatsPoints": {
+    "message": "Punkty kanału"
+  },
+  "activityStatsSessionTime": {
+    "message": "Czas sesji"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Punkty na godzinę"
   },
   "activityTotalPoints": {
     "message": "punkty"

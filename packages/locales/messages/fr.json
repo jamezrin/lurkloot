@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Expirées"
   },
+  "completedTabLoot": {
+    "message": "Butin"
+  },
   "completedEmptyFinished": {
     "message": "Les campagnes arrivent ici une fois toutes les récompenses réclamées."
   },
   "completedEmptyExpired": {
     "message": "Les campagnes arrivent ici quand elles se terminent inachevées."
+  },
+  "completedLootScope": {
+    "message": "Récompenses obtenues des campagnes que Lurkloot répertorie encore."
+  },
+  "lootSearchNoResults": {
+    "message": "Aucune récompense ne correspond à « $1 »."
   },
   "completedRemove": {
     "message": "Supprimer définitivement"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "Session de farm terminée"
+  },
+  "activityStatsTitle": {
+    "message": "Statistiques de farm"
+  },
+  "activityStatsCoverage": {
+    "message": "Sessions enregistrées : $1, depuis $2. Les sessions plus anciennes ou effacées ne sont pas comptées."
+  },
+  "activityStatsPoints": {
+    "message": "Points de chaîne"
+  },
+  "activityStatsSessionTime": {
+    "message": "Durée de la session"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Points par heure"
   },
   "activityTotalPoints": {
     "message": "points"

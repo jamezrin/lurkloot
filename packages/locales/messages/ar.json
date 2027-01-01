@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "منتهية"
   },
+  "completedTabLoot": {
+    "message": "الغنائم"
+  },
   "completedEmptyFinished": {
     "message": "تصل الحملات إلى هنا بعد المطالبة بكل المكافآت."
   },
   "completedEmptyExpired": {
     "message": "تصل الحملات إلى هنا عندما تنتهي دون اكتمال."
+  },
+  "completedLootScope": {
+    "message": "المكافآت التي حصلت عليها من الحملات التي لا يزال Lurkloot يعرضها."
+  },
+  "lootSearchNoResults": {
+    "message": "لا توجد مكافآت تطابق «$1»."
   },
   "completedRemove": {
     "message": "حذف نهائي"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "انتهت جلسة اليفارم"
+  },
+  "activityStatsTitle": {
+    "message": "إحصاءات الفارم"
+  },
+  "activityStatsCoverage": {
+    "message": "الجلسات المحفوظة: $1، منذ $2. لا تُحتسب الجلسات الأقدم أو التي تم مسحها."
+  },
+  "activityStatsPoints": {
+    "message": "نقاط القناة"
+  },
+  "activityStatsSessionTime": {
+    "message": "وقت الجلسة"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "النقاط في الساعة"
   },
   "activityTotalPoints": {
     "message": "نقاط"

@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Минулі"
   },
+  "completedTabLoot": {
+    "message": "Здобич"
+  },
   "completedEmptyFinished": {
     "message": "Кампанії потрапляють сюди, коли всі нагороди отримано."
   },
   "completedEmptyExpired": {
     "message": "Кампанії потрапляють сюди, якщо завершилися незавершеними."
+  },
+  "completedLootScope": {
+    "message": "Отримані нагороди з кампаній, які Lurkloot досі показує."
+  },
+  "lootSearchNoResults": {
+    "message": "Немає нагород, що відповідають «$1»."
   },
   "completedRemove": {
     "message": "Видалити назавжди"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "Завершено сесію фарму"
+  },
+  "activityStatsTitle": {
+    "message": "Статистика фарму"
+  },
+  "activityStatsCoverage": {
+    "message": "Збережені сесії: $1, від $2. Старіші або видалені сесії не враховуються."
+  },
+  "activityStatsPoints": {
+    "message": "Бали каналу"
+  },
+  "activityStatsSessionTime": {
+    "message": "Час сесії"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Балів за годину"
   },
   "activityTotalPoints": {
     "message": "бали"

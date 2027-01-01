@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Vypršelé"
   },
+  "completedTabLoot": {
+    "message": "Kořist"
+  },
   "completedEmptyFinished": {
     "message": "Kampaně se sem přesunou, až budou všechny odměny vyzvednuté."
   },
   "completedEmptyExpired": {
     "message": "Kampaně se sem přesunou, když skončí nedokončené."
+  },
+  "completedLootScope": {
+    "message": "Získané odměny z kampaní, které Lurkloot stále uvádí."
+  },
+  "lootSearchNoResults": {
+    "message": "Žádné odměny neodpovídají výrazu „$1“."
   },
   "completedRemove": {
     "message": "Odebrat trvale"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "Relace farmení ukončena"
+  },
+  "activityStatsTitle": {
+    "message": "Statistiky farmení"
+  },
+  "activityStatsCoverage": {
+    "message": "Uložené relace: $1, od $2. Starší nebo smazané relace se nezapočítávají."
+  },
+  "activityStatsPoints": {
+    "message": "Body kanálu"
+  },
+  "activityStatsSessionTime": {
+    "message": "Čas relace"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Body za hodinu"
   },
   "activityTotalPoints": {
     "message": "body"

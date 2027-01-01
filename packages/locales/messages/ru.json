@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Истёкшие"
   },
+  "completedTabLoot": {
+    "message": "Лут"
+  },
   "completedEmptyFinished": {
     "message": "Кампании попадают сюда, когда все награды получены."
   },
   "completedEmptyExpired": {
     "message": "Кампании попадают сюда, если закончились незавершёнными."
+  },
+  "completedLootScope": {
+    "message": "Полученные награды из кампаний, которые Lurkloot всё ещё показывает."
+  },
+  "lootSearchNoResults": {
+    "message": "Нет наград, соответствующих «$1»."
   },
   "completedRemove": {
     "message": "Удалить навсегда"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "Сессия фарма завершена"
+  },
+  "activityStatsTitle": {
+    "message": "Статистика фарма"
+  },
+  "activityStatsCoverage": {
+    "message": "Сохранённые сессии: $1, с $2. Более старые или удалённые сессии не учитываются."
+  },
+  "activityStatsPoints": {
+    "message": "Баллы канала"
+  },
+  "activityStatsSessionTime": {
+    "message": "Время сессии"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Баллов в час"
   },
   "activityTotalPoints": {
     "message": "баллы"

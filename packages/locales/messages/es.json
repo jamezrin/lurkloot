@@ -200,11 +200,20 @@
   "completedTabExpired": {
     "message": "Caducadas"
   },
+  "completedTabLoot": {
+    "message": "Botín"
+  },
   "completedEmptyFinished": {
     "message": "Las campañas llegan aquí cuando reclamas todas sus recompensas."
   },
   "completedEmptyExpired": {
     "message": "Las campañas llegan aquí cuando terminan sin completarse."
+  },
+  "completedLootScope": {
+    "message": "Recompensas obtenidas de las campañas que Lurkloot aún muestra."
+  },
+  "lootSearchNoResults": {
+    "message": "Ninguna recompensa coincide con «$1»."
   },
   "completedRemove": {
     "message": "Eliminar permanentemente"
@@ -1864,6 +1873,21 @@
   },
   "activitySessionEnded": {
     "message": "Terminaste la sesión de farmeo"
+  },
+  "activityStatsTitle": {
+    "message": "Estadísticas de farmeo"
+  },
+  "activityStatsCoverage": {
+    "message": "Sesiones guardadas: $1, desde $2. Las sesiones antiguas o borradas no cuentan."
+  },
+  "activityStatsPoints": {
+    "message": "Puntos del canal"
+  },
+  "activityStatsSessionTime": {
+    "message": "Tiempo de sesión"
+  },
+  "activityStatsPointsPerHour": {
+    "message": "Puntos por hora"
   },
   "activityTotalPoints": {
     "message": "puntos"
