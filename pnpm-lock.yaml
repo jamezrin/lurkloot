@@ -431,13 +431,13 @@ importers:
         version: 0.43.4(astro@7.5.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.2)
       '@fontsource-variable/archivo':
         specifier: ^6.0.0
-        version: 6.0.1
+        version: 6.0.2
       '@fontsource-variable/geist':
         specifier: ^6.0.0
-        version: 6.0.1
+        version: 6.0.2
       '@fontsource-variable/geist-mono':
         specifier: ^6.0.0
-        version: 6.0.1
+        version: 6.0.2
       '@lurkloot/ui':
         specifier: workspace:*
         version: link:../ui
@@ -492,22 +492,22 @@ importers:
         version: 0.5.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/archivo':
         specifier: ^6.0.0
-        version: 6.0.1
+        version: 6.0.2
       '@fontsource-variable/geist':
         specifier: ^6.0.0
-        version: 6.0.1
+        version: 6.0.2
       '@fontsource-variable/geist-mono':
         specifier: ^6.0.0
-        version: 6.0.1
+        version: 6.0.2
       '@fontsource/bebas-neue':
         specifier: ^6.0.0
-        version: 6.0.0
+        version: 6.0.1
       '@fontsource/cinzel':
         specifier: ^6.0.0
-        version: 6.0.0
+        version: 6.0.1
       '@fontsource/pixelify-sans':
         specifier: ^6.0.0
-        version: 6.0.0
+        version: 6.0.1
       '@lurkloot/locales':
         specifier: workspace:*
         version: link:../locales
@@ -1296,23 +1296,23 @@ packages:
     resolution: {integrity: sha512-5D2qVpZrgpjtqU4eNOcWGp1gnUCgjfM+vKGE2y03kKN6z5EBhtx0qdRFbg8QuNNj8wXNoX93KJoYb+NqoxswmQ==}
     engines: {node: '>=14.0.0', npm: '>=7.0.0'}
 
-  '@fontsource-variable/archivo@6.0.1':
-    resolution: {integrity: sha512-e28Wt+ngitAEXLJ71rhouPdTuZx9NPD7rN8jOwEk4Y5ptb7dkXnnK6jsU3tGoN8HcGiFSBiSwPtW4UL7CQHyXw==}
+  '@fontsource-variable/archivo@6.0.2':
+    resolution: {integrity: sha512-9ymd9HLT2cNlayqv0/VfrdcAm943BlGDPW+q3HAcTBGJBHjN0GckrPo26cmkagYN80E7ltbel0FI0KQsQaoUpA==}
 
-  '@fontsource-variable/geist-mono@6.0.1':
-    resolution: {integrity: sha512-Co7agl6kVwqt2vxr8w+FNJ00PeGAwctARJOR4zEVJfQwRxIl88ZZ65CmnUhDABkdnWKF3JLh1hLUYXQCiBc8JA==}
+  '@fontsource-variable/geist-mono@6.0.2':
+    resolution: {integrity: sha512-RP9ishAvx0A6oybL9Xw+r/BmeQH7uxGfstap9KNO9UkXc4Ces+yRRoO8vW+GgFl3juKSOE0rqUGarwi07ymJPw==}
 
-  '@fontsource-variable/geist@6.0.1':
-    resolution: {integrity: sha512-4/ativG71vj54y7bqfHT6PvSzTmKAIQSg8h9ESi0PeSIdCzwrlrcGW/H9P3yE9UkJ3V1ef6U5XSqrZyKzYzgYw==}
+  '@fontsource-variable/geist@6.0.2':
+    resolution: {integrity: sha512-3yIXCMJPy8zaLUpfw8CryHR5iM+QsVJ56BkYwpU603p3d/9m8IigayEo14uWswYzgs13+pZ3Z22BHyWCj/AdXA==}
 
-  '@fontsource/bebas-neue@6.0.0':
-    resolution: {integrity: sha512-5oVH+B/TkhUeZuMNdHbdZU4Zf1zGwpe7HoIFjs6Qw515Yj/j/PsX0jjvHhq3UI9RCfgZKhw+L43660V5vd+d3g==}
+  '@fontsource/bebas-neue@6.0.1':
+    resolution: {integrity: sha512-qZNDN7TWMmv1gmuhk4d3gHo3HKaXQZbeN0NseGuSG5a1b2YRwoE7F+A5qroXwbCNCrI71iLOQagbNyYpGWRkow==}
 
-  '@fontsource/cinzel@6.0.0':
-    resolution: {integrity: sha512-YiiMP0y+paE2QgqhYfGMp9GYe9k1r4tk8IUnrlHURlxZkTNb2p55YbbwgpM2tTqAHMepcXtybSLISQK5MlJy4w==}
+  '@fontsource/cinzel@6.0.1':
+    resolution: {integrity: sha512-VMzwS6j3qqsfhwQNaazKRQYBbVpn2uLcX/8qHlbqEELcyclgo8chain0cW25GNxT6HgyfhFrcczu53x0wtukrQ==}
 
-  '@fontsource/pixelify-sans@6.0.0':
-    resolution: {integrity: sha512-S/RBjutc/BphF1RreSKTKEVsaXadVdfmXqcyqiz6Z8+poy9X1dZfF57NkBMvu0JucjM9ItG6cnCObQcATNc1iQ==}
+  '@fontsource/pixelify-sans@6.0.1':
+    resolution: {integrity: sha512-TAHz0qnNqPh1I7pf9Tivd+6kk8LoL66H3eRso0KSRxie2crP598Dvh5xEx2soeoDFa1NFrPlBbni6rcPBwd9EQ==}
 
   '@fregante/relaxed-json@2.0.0':
     resolution: {integrity: sha512-PyUXQWB42s4jBli435TDiYuVsadwRHnMc27YaLouINktvTWsL3FcKrRMGawTayFk46X+n5bE23RjUTWQwrukWw==}
@@ -6164,17 +6164,17 @@ snapshots:
 
   '@fluent/syntax@0.19.0': {}
 
-  '@fontsource-variable/archivo@6.0.1': {}
+  '@fontsource-variable/archivo@6.0.2': {}
 
-  '@fontsource-variable/geist-mono@6.0.1': {}
+  '@fontsource-variable/geist-mono@6.0.2': {}
 
-  '@fontsource-variable/geist@6.0.1': {}
+  '@fontsource-variable/geist@6.0.2': {}
 
-  '@fontsource/bebas-neue@6.0.0': {}
+  '@fontsource/bebas-neue@6.0.1': {}
 
-  '@fontsource/cinzel@6.0.0': {}
+  '@fontsource/cinzel@6.0.1': {}
 
-  '@fontsource/pixelify-sans@6.0.0': {}
+  '@fontsource/pixelify-sans@6.0.1': {}
 
   '@fregante/relaxed-json@2.0.0': {}
 
