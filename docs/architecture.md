@@ -1975,8 +1975,8 @@ manual retry. JVM tests cover status selection and exercise the native HTTP
 client against the packaged CLI.
 
 The same status decides when the phone may sleep. A foreground service keeps
-its process and network, but not the CPU: with the screen off Android suspends
-it, and Node timers count only the time awake. `WakePolicy` maps each status to
+its process, but not the CPU: with the screen off Android suspends it, and Node
+timers count only the time awake. `WakePolicy` maps each status to
 a partial wake lock that always has a time limit: renewed while an account
 watches, released at once when everything is off or signed out, and left to
 expire otherwise. While an account is on, an inexact alarm allowed in Doze opens
