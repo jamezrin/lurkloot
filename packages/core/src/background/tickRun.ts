@@ -195,14 +195,13 @@ export function createTickRun<S extends EngineSettings>(
       globalTickId: ++tickSlice.globalTickSequence,
       platformTickId: ++tickSlice.platformTickSequence[platform],
     };
-    const tickAdapter = createTickAdapterHandle(platform, tickContext);
-    // A check the user asks for looks up every campaign, so the diagnostics can
-    // say which ones have no channel. It may share its tick with another request.
-    tickAdapter.everyCampaign = reasons.manual_tick !== undefined;
-    const tickAdapters = { [platform]: tickAdapter };
+    const tickAdapters = { [platform]: createTickAdapterHandle(platform, tickContext) };
     // The rewards this tick claims stay reserved until it has committed them
     // (#597), and are released however the tick ends.
     const heldRewardClaims: Record<Platform, Set<string>> = { twitch: new Set(), kick: new Set() };
+    // A check the user asks for looks up every campaign, so the diagnostics can
+    // say which ones have no channel. It may share its tick with another request.
+    tickAdapters[platform].everyCampaign = reasons.manual_tick !== undefined;
     const tickStartedAt = Date.now();
     diagnosticEvent(
       "debug",
