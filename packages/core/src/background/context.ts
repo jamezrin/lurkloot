@@ -1,4 +1,9 @@
-import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
+import type {
+  DropCampaign,
+  EngineSettings,
+  Platform,
+  SchedulerState,
+} from "@lurkloot/shared/models";
 import { ObserverSlot } from "./observerSlot";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import { createTabRegistry, type TabRegistry } from "../core/tabRegistry";
@@ -103,6 +108,11 @@ export interface DiscoverySlice<S extends EngineSettings> {
   readonly discoveryLanes: Record<
     Platform,
     DiscoverySnapshotLane<TickAdapterHandle<S> | undefined>
+  >;
+  // The list a refresh read from the platform, until a tick stores it with its
+  // decision (withListedCampaigns).
+  readonly listedCampaigns: Partial<
+    Record<Platform, { campaigns: DropCampaign[]; accountId?: string }>
   >;
   readonly discoveryBackoffBypasses: Record<Platform, number>;
   readonly selectionCache: Partial<Record<Platform, CommittedSelection>>;

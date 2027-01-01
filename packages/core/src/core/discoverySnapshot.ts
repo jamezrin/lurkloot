@@ -186,11 +186,17 @@ export async function collectDiscoverySnapshot(
   // Both operations belong to this refresh's fetch-observation lifecycle. Drain
   // the pair even when inventory fails before a followed-channel fallback ends.
   const [campaignResult, followedResult] = await Promise.allSettled([
-    adapter.refreshCampaigns(session, {
-      signal,
-      requireComplete: true,
-      ...(routine ? { routine } : {}),
-    }),
+    // The campaigns are handed on at once, as the followed channels can take longer.
+    adapter
+      .refreshCampaigns(session, {
+        signal,
+        requireComplete: true,
+        ...(routine ? { routine } : {}),
+      })
+      .then((refreshed) => {
+        signal.throwIfAborted();
+        return reconcileCampaigns(refreshed);
+      }),
     preferKnownChannels
       ? (adapter.listFollowedChannels?.({ signal, requireComplete: true }) ?? Promise.resolve([]))
       : Promise.resolve([]),
@@ -198,7 +204,7 @@ export async function collectDiscoverySnapshot(
   signal.throwIfAborted();
   if (campaignResult.status === "rejected") throw campaignResult.reason;
   if (followedResult.status === "rejected") throw followedResult.reason;
-  const campaigns = reconcileCampaigns(campaignResult.value);
+  const campaigns = campaignResult.value;
   const triedLogins = triedChannels?.(campaigns);
   const followedChannels = followedResult.value;
   const excludedChannels = settings?.platform[adapter.platform].excludedChannels ?? [];
