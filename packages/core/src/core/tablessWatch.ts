@@ -30,9 +30,13 @@ export class PendingWatcherDiagnostics {
 // Result of one watch-heartbeat cycle. `ok` is whether the watch signal was
 // accepted (drop progress should advance); `live: false` tells the scheduler the
 // channel went offline so it can re-evaluate; `message` is surfaced to the log.
+// `streamEnded` asks for that check now, once per watch, instead of at the next
+// poll. A watcher sets it when its platform has nothing else that reports the
+// end of a stream.
 export interface HeartbeatResult {
   ok: boolean;
   live?: boolean;
+  streamEnded?: boolean;
   message?: string;
 }
 

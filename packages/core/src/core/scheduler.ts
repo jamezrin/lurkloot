@@ -681,7 +681,7 @@ async function chooseIdleWatchlistDecision(
 
 // Whether the user put the Watchlist ahead of Drops. Selection paths that
 // resolve Drops themselves try it on the side it is on.
-function watchlistBeforeDrops(platform: Platform, settings: EngineSettings): boolean {
+export function watchlistBeforeDrops(platform: Platform, settings: EngineSettings): boolean {
   const order = normalizeWatchSourcePriority(
     platform,
     settings.platform[platform].watchSourcePriority,
@@ -1092,6 +1092,12 @@ export interface SnapshotSelectionResult {
   setAside?: UncreditedWatch;
   backoff?: CampaignSearchBackoff;
   backoffSkippedMs?: number;
+  // The first campaign this selection asked for whose channels the refresh did
+  // not look up (DiscoveryCampaignObservation.skipped). The rest of the result
+  // is then only the choice among the others. Without it, the result is the one a
+  // refresh that looked up every campaign would give: nothing that was left out
+  // was asked for.
+  needs?: string;
 }
 
 export const TWITCH_NEGATIVE_SEARCH_BACKOFF_MS = 5 * 60 * 1000;
@@ -1102,9 +1108,6 @@ interface CampaignHoldContext {
   accountId: string | undefined;
   // When the campaigns were read, or undefined for this very tick.
   observedAt?: number;
-  // Only part of the channel search is done, so a campaign set aside cannot
-  // win yet: one that goes before it may still turn up.
-  partial?: boolean;
 }
 
 function campaignHoldInput(
@@ -1238,7 +1241,6 @@ async function selectWatchTarget(
     holdContext,
   );
   const previousHold = holdOf(previous.campaignId);
-  if (holdContext.partial) campaigns = campaigns.filter(({ id }) => !setAside.has(id));
   // A retained drop is an optimization within its source. A Watchlist ordered
   // ahead of Drops must be checked before taking that optimization.
   let candidatesChecked = 0;
@@ -1663,6 +1665,7 @@ function authoritativeUnavailableCampaign(
   campaigns: DropCampaign[],
   previous: WatchSession,
   settings: EngineSettings,
+  onSkipped: (campaignId: string) => void,
 ): DropCampaign | undefined {
   if (
     snapshot.platform !== "twitch"
@@ -1680,6 +1683,7 @@ function authoritativeUnavailableCampaign(
     const observation = snapshot.campaigns.find(
       ({ campaign: candidate }) => candidate.id === campaign.id,
     );
+    if (observation?.skipped) onSkipped(campaign.id);
     return (
       observation !== undefined
       && !observation.unread
@@ -1729,12 +1733,15 @@ export async function selectWatchTargetFromSnapshot({
   const selectionCampaigns = mayReuseBackoff
     ? campaigns.filter((campaign) => campaign.id !== previousBackoff?.campaignId)
     : campaigns;
-  const selectionView = selectionAdapterFromDiscoverySnapshot(snapshot, previous);
+  let needs: string | undefined;
+  const onSkipped = (campaignId: string) => {
+    needs ??= campaignId;
+  };
+  const selectionView = selectionAdapterFromDiscoverySnapshot(snapshot, previous, onSkipped);
   const holdContext: CampaignHoldContext = {
     holds: campaignHolds,
     accountId: snapshot.accountId,
     observedAt: snapshot.observedAt,
-    partial: !snapshot.complete,
   };
   const ordinary = await selectWatchTarget(
     snapshot.platform,
@@ -1746,7 +1753,7 @@ export async function selectWatchTargetFromSnapshot({
     signal,
     true,
   );
-  const result = await answerChannelSwitch(
+  const answered = await answerChannelSwitch(
     ordinary,
     snapshot,
     previous,
@@ -1755,11 +1762,20 @@ export async function selectWatchTargetFromSnapshot({
     holdContext,
     signal,
   );
+  const result = needs === undefined ? answered : { ...answered, needs };
   if (mayReuseBackoff) {
     return { ...result, backoff: previousBackoff, backoffSkippedMs: retryAt - Date.now() };
   }
-  const unavailable = authoritativeUnavailableCampaign(snapshot, campaigns, previous, settings);
-  if (!unavailable || result.decision.campaign?.id !== previous.campaignId) return result;
+  if (result.decision.campaign?.id !== previous.campaignId) return result;
+  const unavailable = authoritativeUnavailableCampaign(
+    snapshot,
+    campaigns,
+    previous,
+    settings,
+    onSkipped,
+  );
+  if (needs !== undefined) return { ...result, needs };
+  if (!unavailable) return result;
   return {
     ...result,
     backoff: {

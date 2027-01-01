@@ -22,6 +22,7 @@ import {
   type PreparedCampaignChannels,
 } from "../platforms/adapter";
 import { errorMessage } from "@lurkloot/shared/errors";
+import type { SnapshotSelectionResult } from "./scheduler";
 import {
   channelEarned,
   heldLoginGroups,
@@ -56,6 +57,10 @@ export interface DiscoveryCampaignObservation {
   // The platform would not answer for some of its channels, so the candidates
   // cannot show that none of them is live.
   unread?: true;
+  // The refresh had its choice before it came to this campaign, so nothing is
+  // known about its channels. It must not pass for a campaign without a live one:
+  // a selection that asks for it says so (SnapshotSelectionResult.needs).
+  skipped?: true;
 }
 
 export interface DiscoveryRefreshMetrics {
@@ -70,7 +75,10 @@ export interface DiscoveryRefreshMetrics {
   // Channels that may count for the drop the user asked to move (#1456), but
   // whose best-effort check failed. Absent when there are none.
   uncheckedAlternatives?: number;
-  // The farmable campaigns none of whose channels can be watched.
+  // Farmable campaigns left out because the choice was made before them.
+  skipped?: number;
+  // The farmable campaigns that were looked up, none of whose channels can be
+  // watched.
   withoutChannel?: Array<{ campaign: DropCampaign; live: number; checked: number }>;
 }
 
@@ -86,10 +94,14 @@ export interface DiscoverySnapshot {
   // for (WatchSession.channelSwitch), so it looked past that channel for another
   // one. For any other request the snapshot cannot say that there is none.
   switchId?: string;
-  // Only a tick-local startup view can have channel work outstanding.
+  // Whether every campaign's channels were looked up: none is `skipped`.
   complete: boolean;
   metrics: DiscoveryRefreshMetrics;
 }
+
+// A refresh without a choice yet looks up this many times more campaigns at once
+// each time, so one that has to read them all takes few rounds.
+const NEXT_LOOK_FACTOR = 4;
 
 export interface DiscoveryAttempt {
   startedAt: number;
@@ -159,14 +171,32 @@ export async function collectDiscoverySnapshot(
   ) => DiscoveryCandidateObservation[] | undefined,
   settings?: EngineSettings,
   reconcileCampaigns: (campaigns: DropCampaign[]) => DropCampaign[] = (campaigns) => campaigns,
-  onRankedPrefix?: (snapshot: DiscoverySnapshot) => Promise<boolean>,
+  // Runs the selection over what was read so far. With it, campaigns are looked up
+  // in farming order, and the refresh ends once the selection watches one of them
+  // without asking for another. Adapters that check all channels in one batch have
+  // no such point, and read them all.
+  choose?: (
+    read: DiscoverySnapshot,
+  ) => Promise<Pick<SnapshotSelectionResult, "decision" | "needs">>,
   // The logins to check after the others, by campaign (triedChannels).
   triedChannels?: (campaigns: DropCampaign[]) => ReadonlyMap<string, readonly string[]>,
+  // AdapterOperationOptions.routine.
+  routine = false,
 ): Promise<DiscoveryRefreshResult> {
   // Both operations belong to this refresh's fetch-observation lifecycle. Drain
   // the pair even when inventory fails before a followed-channel fallback ends.
   const [campaignResult, followedResult] = await Promise.allSettled([
-    adapter.refreshCampaigns(session, { signal, requireComplete: true }),
+    // The campaigns are handed on at once, as the followed channels can take longer.
+    adapter
+      .refreshCampaigns(session, {
+        signal,
+        requireComplete: true,
+        ...(routine ? { routine } : {}),
+      })
+      .then((refreshed) => {
+        signal.throwIfAborted();
+        return reconcileCampaigns(refreshed);
+      }),
     preferKnownChannels
       ? (adapter.listFollowedChannels?.({ signal, requireComplete: true }) ?? Promise.resolve([]))
       : Promise.resolve([]),
@@ -174,7 +204,7 @@ export async function collectDiscoverySnapshot(
   signal.throwIfAborted();
   if (campaignResult.status === "rejected") throw campaignResult.reason;
   if (followedResult.status === "rejected") throw followedResult.reason;
-  const campaigns = reconcileCampaigns(campaignResult.value);
+  const campaigns = campaignResult.value;
   const triedLogins = triedChannels?.(campaigns);
   const followedChannels = followedResult.value;
   const excludedChannels = settings?.platform[adapter.platform].excludedChannels ?? [];
@@ -211,7 +241,6 @@ export async function collectDiscoverySnapshot(
   let cacheMisses = 0;
   let batchRequests = 0;
   let singleFallbacks = 0;
-  let skippedBeforeChannelWork = 0;
   let uniqueBatchChannelChecks = 0;
   const checkedLogins = new Set<string>();
   let knownChecks: KnownChannelChecks | undefined;
@@ -291,13 +320,21 @@ export async function collectDiscoverySnapshot(
   // under that one, it is still observed, for the selection to leave it.
   const settles = (check: ChannelCheck) => passes(check) && !blocked(check.candidate);
   const eligibilityTime = now();
-  // Batched adapters resolve their candidates only after the entire loop.
-  let offer =
-    settings && !adapter.checkChannels && campaigns.length > 1 ? onRankedPrefix : undefined;
-  const ordered =
-    offer && settings ? rankCampaigns(campaigns, settings, eligibilityTime) : campaigns;
-  const farmable = (campaign: DropCampaign) =>
-    !settings || evaluateCampaignFarming(campaign, settings, { now: eligibilityTime }).farmable;
+  const chooses = settings && !adapter.checkChannels ? choose : undefined;
+  const notFarmable = new Set(
+    settings
+      ? campaigns.filter(
+          (campaign) =>
+            !evaluateCampaignFarming(campaign, settings, { now: eligibilityTime }).farmable,
+        )
+      : [],
+  );
+  const farmable = (campaign: DropCampaign) => !notFarmable.has(campaign);
+  // The campaigns to look up, in that order. The others keep no channels.
+  const queue =
+    chooses && settings
+      ? rankCampaigns(campaigns.filter(farmable), settings, eligibilityTime)
+      : campaigns.filter(farmable);
   const stallsFor = (campaign: DropCampaign) => {
     const record = session?.noProgressChannels;
     return record?.campaignId === campaign.id ? noProgressEntries(record, record) : [];
@@ -361,24 +398,18 @@ export async function collectDiscoverySnapshot(
   const watchCampaignFor = (campaign: DropCampaign) =>
     settings ? campaignForWatching(campaign, settings.platform[campaign.platform]) : campaign;
   let prepared: PreparedCampaignChannels | undefined;
-  const prepare = async (rest: DropCampaign[]) => {
-    if (prepared || !adapter.prepareCampaignChannels) return;
+  const prepare = async (next: DropCampaign[]) => {
+    if (!adapter.prepareCampaignChannels) return;
     prepared = await adapter.prepareCampaignChannels(
-      rest
-        .filter(
-          (campaign) => farmable(campaign) && !retainedCampaignCandidates?.(campaign, campaigns),
-        )
+      next
+        .filter((campaign) => !retainedCampaignCandidates?.(campaign, campaigns))
         .map(watchCampaignFor),
-      { signal },
+      { signal, ...(prepared ? { prepared } : {}) },
     );
     batchRequests += prepared.batchRequests;
   };
   const lookup = async (campaign: DropCampaign) => {
     signal.throwIfAborted();
-    if (!farmable(campaign)) {
-      skippedBeforeChannelWork += 1;
-      return { campaign, retained: [] };
-    }
     const retained = retainedCampaignCandidates?.(campaign, campaigns);
     if (retained) return { campaign, retained };
     const watchCampaign = watchCampaignFor(campaign);
@@ -427,23 +458,74 @@ export async function collectDiscoverySnapshot(
       found,
     };
   };
-  // Do not put lower-ranked reads on the critical path to the first watch.
+  // A watch that goes on needs the campaigns ranked above it, which had no channel
+  // the last time, and its own. Without one, the top campaign may be enough.
+  const firstLook = () =>
+    Math.max(
+      queue.findIndex(({ id }) => id === session?.campaignId),
+      0,
+    ) + 1;
   // Drain a group before selection or propagation of any failure so directory
-  // requests never multiply the adapter's own stream-check concurrency.
+  // requests never multiply the adapter's own stream-check concurrency. A failure
+  // counts once its campaign's turn comes, so not after the choice.
   const width = adapter.candidateLookupConcurrency ?? 1;
   async function* channelLists() {
-    for (let i = 0; i < ordered.length; ) {
-      // The campaigns the early start still looks at are read one by one, and
-      // nothing else goes before them.
-      if (!offer) await prepare(ordered.slice(i));
-      const group = ordered.slice(i, i + (offer ? 1 : width));
-      i += group.length;
-      const results = await Promise.allSettled(group.map(lookup));
-      signal.throwIfAborted();
-      for (const result of results) if (result.status === "rejected") throw result.reason;
-      for (const result of results) if (result.status === "fulfilled") yield result.value;
+    let look = chooses ? firstLook() : queue.length;
+    for (let from = 0; from < queue.length; look *= NEXT_LOOK_FACTOR) {
+      const next = queue.slice(from, from + look);
+      from += next.length;
+      await prepare(next);
+      for (let i = 0; i < next.length; i += width) {
+        const results = await Promise.allSettled(next.slice(i, i + width).map(lookup));
+        signal.throwIfAborted();
+        for (const result of results) {
+          if (result.status === "rejected") throw result.reason;
+          yield result.value;
+        }
+      }
     }
   }
+  const inInventoryOrder = (
+    found: DiscoveryCampaignObservation[],
+  ): DiscoveryCampaignObservation[] => {
+    const byCampaign = new Map(startable(found).map((entry) => [entry.campaign, entry]));
+    return campaigns.map((campaign) => {
+      const entry = byCampaign.get(campaign);
+      if (entry) return entry;
+      const retained = farmable(campaign) ? retainedCampaignCandidates?.(campaign, campaigns) : [];
+      return retained
+        ? { campaign, candidates: retained }
+        : { campaign, candidates: [], skipped: true };
+    });
+  };
+  // Whether the selection, over the campaigns read so far, has its watch. It is
+  // asked again only once it knows more about the campaign it was missing.
+  let needs: string | undefined;
+  const settled = async (): Promise<boolean> => {
+    if (!chooses || (needs !== undefined && !observations.some((o) => o.campaign.id === needs)))
+      return false;
+    const choice = await chooses({
+      platform: adapter.platform,
+      revision: 0,
+      observedAt: now(),
+      campaigns: inInventoryOrder(observations),
+      idleCandidates: [],
+      followedChannels,
+      ...(session?.channelSwitch ? { switchId: session.channelSwitch.id } : {}),
+      complete: false,
+      metrics: {
+        campaigns: campaigns.length,
+        candidates: candidatesChecked,
+        cacheHits,
+        cacheMisses,
+        batchRequests,
+        singleFallbacks,
+      },
+    });
+    signal.throwIfAborted();
+    needs = choice.needs;
+    return needs === undefined && choice.decision.action === "watch";
+  };
   for await (const {
     campaign,
     retained,
@@ -645,44 +727,15 @@ export async function collectDiscoverySnapshot(
       candidates: observed,
       ...(unread > 0 ? { unread: true } : {}),
     });
-    if (offer && observations.length < campaigns.length && observed.some(canStart)) {
-      signal.throwIfAborted();
-      // Keep the entire inventory for progress and claims. Only the startup
-      // tick may select from this prefix; the lane publishes the full scan.
-      const checked = new Map(startable(observations).map((entry) => [entry.campaign, entry]));
-      // A repeat window can open while a directory request is in flight.
-      // Only offer a prefix if it still covers the highest ranked campaigns.
-      const observedAt = now();
-      if (
-        settings
-        && rankCampaigns(campaigns, settings, observedAt)
-          .slice(0, checked.size)
-          .some((item) => !checked.has(item))
-      )
-        continue;
-      const accepted = await offer({
-        platform: adapter.platform,
-        revision: 0,
-        observedAt,
-        campaigns: campaigns.map((item) => checked.get(item) ?? { campaign: item, candidates: [] }),
-        idleCandidates: [],
-        followedChannels,
-        complete: false,
-        metrics: {
-          campaigns: campaigns.length,
-          candidates: candidatesChecked,
-          cacheHits,
-          cacheMisses,
-          batchRequests,
-          singleFallbacks,
-        },
-      });
-      if (accepted) offer = undefined;
-    }
-  }
-  if (ordered !== campaigns) {
-    const index = new Map(campaigns.map((campaign, i) => [campaign, i]));
-    observations.sort((a, b) => index.get(a.campaign)! - index.get(b.campaign)!);
+    // A channel that can start has to be among those read: without one, channels
+    // whose broadcast is not known still count (startable). One was, if the
+    // selection has asked for this campaign.
+    if (
+      observations.length < queue.length
+      && (campaign.id === needs || observed.some(canStart))
+      && (await settled())
+    )
+      break;
   }
   const observedIdleCandidates: DiscoveryCandidateObservation[] = [];
   if (adapter.checkChannels) {
@@ -744,21 +797,24 @@ export async function collectDiscoverySnapshot(
     }
   }
   signal.throwIfAborted();
+  const found = inInventoryOrder(observations);
+  const skipped = found.filter((observation) => observation.skipped).length;
   const withoutChannel = observations.flatMap(({ campaign, candidates }) => {
     const live = candidates.filter((candidate) => candidate.live);
     if (live.some(({ categoryMatches, eligible }) => categoryMatches && eligible !== false))
       return [];
-    return farmable(campaign) ? [{ campaign, live: live.length, checked: candidates.length }] : [];
+    return [{ campaign, live: live.length, checked: candidates.length }];
   });
   return {
-    campaigns: startable(observations),
+    campaigns: found,
     idleCandidates: observedIdleCandidates,
     followedChannels,
     ...(session?.channelSwitch ? { switchId: session.channelSwitch.id } : {}),
     complete: true,
     metrics: {
       campaigns: campaigns.length,
-      skippedBeforeChannelWork,
+      skippedBeforeChannelWork: notFarmable.size,
+      ...(skipped > 0 ? { skipped } : {}),
       uniqueChannelChecks: adapter.checkChannels ? uniqueBatchChannelChecks : checkedLogins.size,
       candidates: candidatesChecked,
       cacheHits,
@@ -863,6 +919,9 @@ export function adapterFromDiscoverySnapshot(
 export function selectionAdapterFromDiscoverySnapshot(
   snapshot: DiscoverySnapshot | undefined,
   session?: WatchSession,
+  // Hears of each question about a campaign the refresh skipped. What it is
+  // answered says nothing, so neither does a selection made from it.
+  onSkipped?: (campaignId: string) => void,
 ): Pick<
   PlatformAdapter,
   | "listCandidateChannels"
@@ -874,15 +933,20 @@ export function selectionAdapterFromDiscoverySnapshot(
   const campaigns = new Map(
     (snapshot?.campaigns ?? []).map((observation) => [observation.campaign.id, observation]),
   );
+  const candidatesOf = (campaign: DropCampaign) => {
+    const observation = campaigns.get(campaign.id);
+    if (observation?.skipped) onSkipped?.(campaign.id);
+    return observation?.candidates ?? [];
+  };
   return {
     campaignScopedCandidates: true,
     listCandidateChannels: async (campaign) =>
-      campaigns.get(campaign.id)?.candidates.map(({ candidate }) => candidate) ?? [],
+      candidatesOf(campaign).map(({ candidate }) => candidate),
     selectCandidateChannel: undefined,
     listFollowedChannels: async () => [...(snapshot?.followedChannels ?? [])],
     checkChannel: async (candidate, options) => {
       const observations = options?.campaign
-        ? (campaigns.get(options.campaign.id)?.candidates ?? [])
+        ? candidatesOf(options.campaign)
         : (snapshot?.idleCandidates ?? []);
       const observation = observations.find(
         ({ candidate: observed }) =>
@@ -1032,7 +1096,7 @@ export class DiscoverySnapshotLane<TRequest = undefined> {
             idleCandidates: result.idleCandidates,
             followedChannels: result.followedChannels,
             ...(result.switchId ? { switchId: result.switchId } : {}),
-            complete: true,
+            complete: !result.campaigns.some(({ skipped }) => skipped),
             metrics: result.metrics,
           },
           lastAttempt: {

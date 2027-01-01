@@ -124,6 +124,8 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
   const tabFallbacks = new WeakMap<SchedulerState, HeartbeatFallback>();
   // Platforms whose watch job is waiting for its fallback to reach the hook.
   const fallbacksRequested = new Set<Platform>();
+  // Each platform's last watch that had its check for a stream that ended.
+  const streamEndChecks = new Map<Platform, string>();
   const heartbeatLanes: Record<Platform, HeartbeatLane> = {
     twitch: newHeartbeatLane(),
     kick: newHeartbeatLane(),
@@ -1036,11 +1038,13 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
   ): Promise<void> {
     const { watcher } = committed;
     let ok = false;
+    let streamEnded = false;
     let message: string | undefined;
     drainWatcherEvents(watcher, emit);
     try {
       const result = await watcher.tick(tablessWatchContext());
       ok = result.ok;
+      streamEnded = result.streamEnded === true;
       message = result.message;
     } catch (error) {
       message = error instanceof Error ? error.message : "Tabless heartbeat failed";
@@ -1048,10 +1052,17 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
       drainWatcherEvents(watcher, emit);
     }
 
-    let commit = { stale: false };
+    let committedSession: WatchSession | undefined;
     let commitError: unknown;
     try {
-      commit = await commitHeartbeatResult(platform, settings, attempt, ok, message, emit);
+      committedSession = await commitHeartbeatResult(
+        platform,
+        settings,
+        attempt,
+        ok,
+        message,
+        emit,
+      );
       await reportBestEffort(events);
     } catch (error) {
       commitError = error;
@@ -1074,14 +1085,35 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
           `synchronizationDelayMs=${attempt.synchronizationDelayMs}`,
           `coalescedCalls=${coalescedCalls}`,
           `outcome=${ok ? "ok" : "failed"}`,
-          `staleResult=${commit.stale}`,
+          `staleResult=${!commitError && !committedSession}`,
         ].join(" "),
       },
     ]);
 
     if (commitError) throw commitError;
+    // With a poll every minute there is nothing to gain: the next one is as near
+    // as the check, which would only count a short break twice.
+    if (streamEnded && committedSession && settings.pollIntervalMinutes > 1)
+      await checkStreamEnd(platform, committedSession);
   }
 
+  // The watcher reads its channel every minute, polls can be far apart. So one
+  // that finds the stream over asks for one check, like a stream-down push
+  // does. The check reads the channel itself and the scheduler's rules decide,
+  // so a wrong "offline" changes nothing. A watch asks once, and only while it
+  // is still the one being watched.
+  async function checkStreamEnd(platform: Platform, ended: WatchSession): Promise<void> {
+    const watchOf = (session: WatchSession) => `${session.startedAt} ${session.channel?.url}`;
+    const watch = watchOf(ended);
+    const current = (await ports.storage.loadState()).sessions[platform];
+    if (lifecycleSlice.controllerShutdown || watchOf(current) !== watch) return;
+    if (streamEndChecks.get(platform) === watch) return;
+    streamEndChecks.set(platform, watch);
+    tickInBackground([platform], "stream_offline");
+  }
+
+  // Returns the session it stored, or undefined when the watch has changed since
+  // the attempt and its result is stale.
   async function commitHeartbeatResult(
     platform: Platform,
     settings: S,
@@ -1089,13 +1121,13 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
     ok: boolean,
     message: string | undefined,
     emit: EventEmitter,
-  ): Promise<{ stale: boolean }> {
+  ): Promise<WatchSession | undefined> {
     const reservation = await reserveHeartbeatResultCommit(platform, attempt);
-    if (!reservation) return { stale: true };
+    if (!reservation) return undefined;
 
     let committedSession: WatchSession | undefined;
     try {
-      let outcome = { stale: true, fallback: false };
+      let fallback = false;
       let invalidatesSelection = false;
       let nextCommittedSession: WatchSession | undefined;
       await commitState(
@@ -1142,7 +1174,7 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
               message: message ?? "Tabless watch heartbeat failed",
             });
           }
-          const fallback = !ok && fallsBackToTab(current, heartbeatChecks, settings);
+          fallback = !ok && fallsBackToTab(current, heartbeatChecks, settings);
           if (fallback) {
             emit({
               category: "diagnostic",
@@ -1155,7 +1187,6 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
           invalidatesSelection =
             current.lastHeartbeatOk !== ok || previousChecks !== heartbeatChecks;
           nextCommittedSession = nextSession;
-          outcome = { stale: false, fallback };
           return {
             ...latest,
             sessions: {
@@ -1171,7 +1202,7 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
             committedSession = nextCommittedSession;
             // The alarm's heartbeats ask for the fallback; a post-claim handoff's
             // immediate one leaves it to the next alarm or tick.
-            if (outcome.fallback && attempt.scheduled) {
+            if (fallback && attempt.scheduled) {
               tabFallbacks.set(state, {
                 platform,
                 generation: attempt.generation,
@@ -1182,7 +1213,7 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
           },
         },
       );
-      return { stale: outcome.stale };
+      return committedSession;
     } finally {
       await finishHeartbeatResultCommit(platform, reservation, committedSession);
     }

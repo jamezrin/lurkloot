@@ -36,6 +36,8 @@ const INLINE_QUERY = `query Inventory($fetchRewardCampaigns: Boolean!) {
   }
 }`;
 
+// No progressQuery: without earned rewards, ownership of a benefit decides about
+// campaigns in progress too, and a short answer cannot show that it changed.
 export const twitchInventoryV1 = twitchInventoryCapability(
   {
     id: "twitch-inventory-v1",

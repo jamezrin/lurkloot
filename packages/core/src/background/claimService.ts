@@ -10,8 +10,9 @@ import {
   type WatchReasonCode,
   type WatchSession,
 } from "@lurkloot/shared/models";
+import { errorMessage } from "@lurkloot/shared/errors";
 import type { EngineEvent, EventEmitter } from "@lurkloot/shared/events";
-import { reconcileCampaignAfterClaims } from "@lurkloot/shared/rewards";
+import { isWatchReward, reconcileCampaignAfterClaims } from "@lurkloot/shared/rewards";
 import {
   claimReadyRewards,
   preserveClaimedRewards,
@@ -24,7 +25,12 @@ import {
 } from "../core/rewardClaims";
 import { campaignsForAccount, rememberedClaims } from "../core/removedCampaigns";
 import type { PlatformAdapter } from "../platforms/adapter";
-import { KICK_DROP_CLAIMS_ALARM_NAME, TWITCH_DROP_CLAIMS_ALARM_NAME } from "./constants";
+import {
+  KICK_DROP_CLAIMS_ALARM_NAME,
+  KICK_REWARD_DUE_ALARM_NAME,
+  TWITCH_DROP_CLAIMS_ALARM_NAME,
+  TWITCH_REWARD_DUE_ALARM_NAME,
+} from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
 import type { BackgroundJob } from "./jobs";
 import type { StateTransaction } from "./stateTransaction";
@@ -66,6 +72,53 @@ const DROP_CLAIM_JOB_NAMES: Record<Platform, string> = {
   twitch: TWITCH_DROP_CLAIMS_ALARM_NAME,
   kick: KICK_DROP_CLAIMS_ALARM_NAME,
 };
+
+const MINUTE_MS = 60_000;
+
+const REWARD_DUE_JOB_NAMES: Record<Platform, string> = {
+  twitch: TWITCH_REWARD_DUE_ALARM_NAME,
+  kick: KICK_REWARD_DUE_ALARM_NAME,
+};
+
+export const REWARD_DUE_JOBS: Readonly<Record<string, BackgroundJob>> = {
+  [TWITCH_REWARD_DUE_ALARM_NAME]: { run: (runner) => runner.runRewardDue("twitch") },
+  [KICK_REWARD_DUE_ALARM_NAME]: { run: (runner) => runner.runRewardDue("kick") },
+};
+
+// The reward the platform's watch earns minutes for, when the fast handoff may
+// claim it as soon as it has them.
+function rewardToAwait(
+  settings: EngineSettings,
+  state: SchedulerState,
+  platform: Platform,
+): { campaign: DropCampaign; reward: DropReward; session: WatchSession } | undefined {
+  const session = state.sessions[platform];
+  if (!settings.postClaimHandoff || !settings.autoClaim || !settings.platform[platform].enabled)
+    return undefined;
+  if (session.status !== "watching") return undefined;
+  const campaign = state.campaigns[platform].find(({ id }) => id === session.campaignId);
+  const reward = campaign?.rewards.find(({ id }) => id === session.rewardId);
+  return campaign
+    && reward
+    && isWatchReward(reward)
+    && reward.status !== "claimed"
+    && reward.watchedMinutes < reward.requiredMinutes
+    ? { campaign, reward, session }
+    : undefined;
+}
+
+// When the reads of that reward end: the handoff's time limit, counted from when
+// the reward should be full at the latest. The tick that stored its minutes says
+// when that is, so a job that runs late, after a sleep, gets no more time.
+function rewardReadsEnd(
+  settings: EngineSettings,
+  { reward, session }: { reward: DropReward; session: WatchSession },
+): number {
+  const fullAt =
+    Date.parse(session.lastCheckedAt ?? "")
+    + (reward.requiredMinutes - reward.watchedMinutes) * MINUTE_MS;
+  return fullAt + settings.postClaimHandoffMaxSeconds * 1000;
+}
 
 // The reward-claim effect a scheduler tick plans (#599). This is its only
 // handler, and it shares `guards` with the drop-claim job and manual claims.
@@ -151,22 +204,25 @@ function withClaimedRewards(
 // onto the latest state.
 export function createClaimService<S extends EngineSettings>(
   ports: BackgroundHostPorts<S>,
-  transaction: Pick<StateTransaction<S>, "onCommit">,
+  transaction: Pick<StateTransaction<S>, "onCommit" | "onTickConcluded">,
   { lifecycleSlice }: Pick<ControllerSlices<S>, "lifecycleSlice">,
   calls: Pick<
     ControllerCalls<S>,
     | "clearOperationalEvents"
     | "createAdapter"
     | "createAdapters"
+    | "diagnosticEvent"
     | "emitNotifications"
     | "flushNotifications"
     | "notifyManualClaim"
     | "persistPlatformAndReport"
     | "persistPlatformState"
+    | "platformTickAdmitted"
     | "reportBestEffort"
     | "requestPlatformHeartbeat"
     | "snapshot"
     | "tick"
+    | "tickInBackground"
     | "withEventCollector"
     | "withStateLock"
   >,
@@ -182,6 +238,7 @@ export function createClaimService<S extends EngineSettings>(
   | "abortClaimOnlyOperations"
   | "abortClaimHandoffs"
   | "runClaimHandoff"
+  | "runRewardDue"
   | "claimRewardNow"
   | "runDropClaims"
 > {
@@ -189,15 +246,18 @@ export function createClaimService<S extends EngineSettings>(
     clearOperationalEvents,
     createAdapter,
     createAdapters,
+    diagnosticEvent,
     emitNotifications,
     flushNotifications,
     notifyManualClaim,
     persistPlatformAndReport,
     persistPlatformState,
+    platformTickAdmitted,
     reportBestEffort,
     requestPlatformHeartbeat,
     snapshot,
     tick,
+    tickInBackground,
     withEventCollector,
     withStateLock,
   } = lateBound(calls);
@@ -206,6 +266,10 @@ export function createClaimService<S extends EngineSettings>(
   // loop rather than starting a second one, which is what keeps the work
   // bounded. These loops coordinate only with each other.
   const claimHandoffs = new Map<Platform, AbortController>();
+  // The reads of a watched reward that is about to be full, one loop per
+  // platform, and the rewards that had theirs.
+  const rewardReads = new Map<Platform, AbortController>();
+  const awaitedRewardIds = new Set<string>();
   // Rewards watched to completion whose claim the platform has not released
   // yet, as of the last committed tick.
   const waitingRewardIds: Record<Platform, Set<string>> = { twitch: new Set(), kick: new Set() };
@@ -250,7 +314,10 @@ export function createClaimService<S extends EngineSettings>(
 
   async function clearDropClaimJobsBestEffort(): Promise<void> {
     await Promise.all(
-      PLATFORMS.map((platform) => DROP_CLAIM_JOB_NAMES[platform]).map(async (name) => {
+      PLATFORMS.flatMap((platform) => [
+        DROP_CLAIM_JOB_NAMES[platform],
+        REWARD_DUE_JOB_NAMES[platform],
+      ]).map(async (name) => {
         try {
           await ports.jobs.cancel(name);
         } catch {
@@ -327,11 +394,117 @@ export function createClaimService<S extends EngineSettings>(
   // Scoped when a single platform is switched off: with per-platform toggles,
   // cancelling every handoff would abort work the other platform still needs.
   function abortClaimHandoffs(platform?: Platform): void {
-    for (const [handoffPlatform, controller] of claimHandoffs) {
-      if (platform && handoffPlatform !== platform) continue;
-      controller.abort();
-      claimHandoffs.delete(handoffPlatform);
+    for (const loops of [claimHandoffs, rewardReads]) {
+      for (const [loopPlatform, controller] of loops) {
+        if (platform && loopPlatform !== platform) continue;
+        controller.abort();
+        loops.delete(loopPlatform);
+      }
     }
+  }
+
+  // The cadence of both handoff loops: runs `check` once per interval until it
+  // returns true, the deadline passes or the loop is aborted.
+  async function checkUntil(
+    deadline: number,
+    settings: EngineSettings,
+    signal: AbortSignal,
+    check: () => Promise<boolean>,
+  ): Promise<void> {
+    const intervalMs = settings.postClaimHandoffIntervalSeconds * 1000;
+    while (!signal.aborted && Date.now() < deadline) {
+      // Capped at the remaining budget, so an interval longer than what is
+      // left cannot push a check past the deadline.
+      await wait(Math.min(intervalMs, deadline - Date.now()), signal);
+      if (signal.aborted || Date.now() >= deadline) return;
+      if (await check()) return;
+    }
+  }
+
+  // The next reward of a campaign only starts once this one is claimed, and a
+  // poll right after the last minute is luck: watches start just after a poll
+  // and rewards last whole minutes, so most fill up just after one too. So each
+  // tick works out when its reward can be full at the earliest. That is a
+  // minute before its remaining minutes are over, because minutes are reported
+  // whole. A moment past the next poll is left to that poll, which reads the
+  // minutes again.
+  // A reward gets its reads once per process. One the platform never fills gets
+  // no more from a worker that keeps restarting either: watched time that
+  // credits nothing leaves a stored record of the campaign until a minute does
+  // (campaignHolds).
+  transaction.onTickConcluded(async ({ platforms, settings, state, signal }) => {
+    for (const platform of platforms) {
+      if (signal.aborted || lifecycleSlice.controllerShutdown) return;
+      const reward = rewardToAwait(settings, state, platform)?.reward;
+      const uncredited = state.campaignHolds?.[platform]?.some(
+        ({ campaignId }) => campaignId === state.sessions[platform].campaignId,
+      );
+      const dueInMs =
+        reward && !uncredited && !awaitedRewardIds.has(reward.id)
+          ? Math.max(0, reward.requiredMinutes - reward.watchedMinutes - 1) * MINUTE_MS
+          : Number.POSITIVE_INFINITY;
+      if (dueInMs > 0 && dueInMs < settings.pollIntervalMinutes * MINUTE_MS) {
+        await ports.jobs.ensure(REWARD_DUE_JOB_NAMES[platform], { when: Date.now() + dueInMs });
+        continue;
+      }
+      await ports.jobs.cancel(REWARD_DUE_JOB_NAMES[platform]);
+      if (dueInMs === 0) void runRewardDue(platform);
+    }
+  });
+
+  // Reads the minutes of a reward that can be full any moment, on the cadence
+  // and within the limits of the post-claim handoff, and asks for one tick once
+  // the platform says it is. Claiming stays the tick's. The time limit starts
+  // when the reward should be full at the latest, a minute after the first
+  // moment it can be. Each read starts from what is stored, so a pause, a
+  // manual watch, a claim, a switch or a changed setting ends the reads. A
+  // failed one, or one still open at the limit, leaves the reward to the next
+  // poll.
+  async function runRewardDue(platform: Platform): Promise<void> {
+    if (lifecycleSlice.controllerShutdown || rewardReads.has(platform)) return;
+    const abort = new AbortController();
+    rewardReads.set(platform, abort);
+    const load = async () => {
+      const [settings, state] = await Promise.all([
+        ports.storage.loadSettings(),
+        ports.storage.loadState(),
+      ]);
+      const awaited = rewardToAwait(settings, state, platform);
+      return awaited && { ...awaited, settings };
+    };
+    let full = false;
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const first = await load();
+      if (!first || awaitedRewardIds.has(first.reward.id)) return;
+      const adapter = createAdapter(platform, first.settings, () => undefined);
+      const deadline = rewardReadsEnd(first.settings, first);
+      if (!adapter.readWatchedMinutes || !(Date.now() < deadline)) return;
+      awaitedRewardIds.add(first.reward.id);
+      expiry = setTimeout(() => abort.abort(), deadline - Date.now());
+      await checkUntil(deadline, first.settings, abort.signal, async () => {
+        // A tick on its way reads the minutes itself.
+        if (platformTickAdmitted(platform)) return false;
+        const latest = await load();
+        if (latest?.reward.id !== first.reward.id) return true;
+        const minutes = await adapter.readWatchedMinutes!(latest.session, latest.campaign, {
+          signal: abort.signal,
+        });
+        full = minutes !== undefined && minutes >= latest.reward.requiredMinutes;
+        return full || minutes === undefined;
+      });
+    } catch (error) {
+      if (!abort.signal.aborted)
+        diagnosticEvent(
+          "debug",
+          `Could not read whether the watched reward is complete; the next check will tell: ${errorMessage(error)}`,
+          platform,
+        );
+    } finally {
+      clearTimeout(expiry);
+      if (rewardReads.get(platform) === abort) rewardReads.delete(platform);
+    }
+    if (full && !abort.signal.aborted) tickInBackground([platform], "reward_due");
   }
 
   // Bounded post-claim handoff (see docs/superpowers/specs/2026-07-19-twitch-claim-handoff-design.md).
@@ -385,29 +558,22 @@ export function createClaimService<S extends EngineSettings>(
       // The deadline is computed once. A claim occurring inside the loop never
       // extends it, so the worst case stays fixed at maxSeconds.
       const deadline = Date.now() + settings.postClaimHandoffMaxSeconds * 1000;
-      const intervalMs = settings.postClaimHandoffIntervalSeconds * 1000;
-
-      while (!abort.signal.aborted && Date.now() < deadline) {
-        // Capped at the remaining budget, so an interval longer than what is
-        // left cannot push a refresh past the deadline.
-        await wait(Math.min(intervalMs, deadline - Date.now()), abort.signal);
-        if (abort.signal.aborted || Date.now() >= deadline) break;
-
+      await checkUntil(deadline, settings, abort.signal, async () => {
         await tick([platform], "claim_handoff", onPersisted);
-        if (abort.signal.aborted) break;
+        if (abort.signal.aborted) return true;
 
         const session = (await ports.storage.loadState()).sessions[platform];
         // Re-checked after the load: a cancellation during it must not still
         // transmit.
-        if (abort.signal.aborted) break;
+        if (abort.signal.aborted) return true;
         if (isSuccessor(session)) {
           await requestPlatformHeartbeat(platform, settings, "immediate", session);
-          return;
+          return true;
         }
         // Nothing eligible left on this platform: the chain is finished, so stop
         // rather than burning the rest of the budget on identical refreshes.
-        if (session.status !== "watching" && isNothingLeftToFarm(session.reasonCode)) return;
-      }
+        return session.status !== "watching" && isNothingLeftToFarm(session.reasonCode);
+      });
     } finally {
       if (claimHandoffs.get(platform) === abort) claimHandoffs.delete(platform);
     }
@@ -711,6 +877,7 @@ export function createClaimService<S extends EngineSettings>(
     abortClaimOnlyOperations,
     abortClaimHandoffs,
     runClaimHandoff,
+    runRewardDue,
     claimRewardNow,
     runDropClaims,
   };

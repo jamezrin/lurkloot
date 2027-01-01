@@ -14,10 +14,10 @@ import type {
 import { noteOpeningWatchTab, syncManagedTabBreakers } from "../core/tabRegistry";
 import type { PlatformAdapter } from "../platforms/adapter";
 import {
-  type DiscoverySnapshotState,
   adapterFromDiscoverySnapshot,
   selectionAdapterFromDiscoverySnapshot,
 } from "../core/discoverySnapshot";
+import { HELD_DISCOVERY_GRACE_MS } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
 import { AuthProbeSetupError } from "./errors";
 import { correlateTickDiagnostics, farmingLifecycleEvents } from "./helpers";
@@ -39,10 +39,9 @@ import type {
   TickAdapterHandle,
   TickCycleOutcome,
   TickDiagnosticContext,
+  TickRequest,
   TickTrigger,
 } from "./types";
-import { selectWatchTargetFromSnapshot } from "../core/scheduler";
-import { rememberedClaims } from "../core/removedCampaigns";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 // One platform tick: selection, the scheduler tick and what runs around it.
@@ -100,9 +99,11 @@ export function createTickRun<S extends EngineSettings>(
     | "withEventCollector"
     | "withStateLock"
     | "drainDiscoveryEvents"
+    | "forgetListedCampaigns"
     | "recordDiscoveryEvent"
     | "discoverySnapshot"
     | "selectionGeneration"
+    | "selectionSettingsRevision"
   >,
 ): Pick<ControllerCalls<S>, "tickPlatform"> {
   const {
@@ -150,9 +151,11 @@ export function createTickRun<S extends EngineSettings>(
     withEventCollector,
     withStateLock,
     drainDiscoveryEvents,
+    forgetListedCampaigns,
     recordDiscoveryEvent,
     discoverySnapshot,
     selectionGeneration,
+    selectionSettingsRevision,
   } = lateBound(calls);
   // One executor per controller: each scheduler effect type has one handler,
   // registered by the service that owns it. Built on first use, once every
@@ -187,7 +190,7 @@ export function createTickRun<S extends EngineSettings>(
 
   async function tickPlatform(
     platform: Platform,
-    trigger: TickTrigger,
+    { trigger, reasons }: Pick<TickRequest, "trigger" | "reasons">,
     onPersisted?: (state: SchedulerState) => void,
   ): Promise<readonly [Platform, string[]]> {
     const abort = new AbortController();
@@ -197,10 +200,13 @@ export function createTickRun<S extends EngineSettings>(
       globalTickId: ++tickSlice.globalTickSequence,
       platformTickId: ++tickSlice.platformTickSequence[platform],
     };
-    const tickAdapters = { [platform]: createTickAdapterHandle(platform, tickContext) };
+    const tickAdapters = { [platform]: createTickAdapterHandle(platform, trigger, tickContext) };
     // The rewards this tick claims stay reserved until it has committed them
     // (#597), and are released however the tick ends.
     const heldRewardClaims: Record<Platform, Set<string>> = { twitch: new Set(), kick: new Set() };
+    // A check the user asks for looks up every campaign, so the diagnostics can
+    // say which ones have no channel. It may share its tick with another request.
+    tickAdapters[platform].everyCampaign = reasons.manual_tick !== undefined;
     const tickStartedAt = Date.now();
     diagnosticEvent(
       "debug",
@@ -359,90 +365,74 @@ export function createTickRun<S extends EngineSettings>(
       (platform) => currentState.authHealth[platform].status === "healthy",
     );
     // A ranking change, or a retry after a superseded tick, re-selects from the
-    // discovery already held; only a platform without one refreshes.
+    // discovery already held; only a platform without one refreshes. So does a
+    // ranking change whose discovery missed its refresh, as after a failed one or
+    // while the computer slept: the channels it found live may all be gone.
     // One the platform keeps rejecting waits, unless the user asked (#1482).
+    const missedRefreshAt =
+      Date.now() - settings.pollIntervalMinutes * 60_000 - HELD_DISCOVERY_GRACE_MS;
+    const needsDiscovery = (platform: Platform): boolean => {
+      const held = discoverySnapshot(platform).snapshot;
+      return !held || (trigger === "ranking_changed" && held.observedAt < missedRefreshAt);
+    };
+    const mayRefresh = (platform: Platform) =>
+      trigger === "manual_tick"
+      || trigger === "manual_resume"
+      || trigger === "channel_switch"
+      || trigger === "critical_failure_dismissed"
+      || !discoveryRejectionWait(platform);
     const refreshPlatforms = (
       trigger === "ranking_changed" || trigger === "tick_superseded"
-        ? discoveryPlatforms.filter((platform) => !discoverySnapshot(platform).snapshot)
+        ? discoveryPlatforms.filter(needsDiscovery)
         : discoveryPlatforms
-    ).filter(
-      (platform) =>
-        trigger === "manual_tick"
-        || trigger === "manual_resume"
-        || trigger === "channel_switch"
-        || trigger === "critical_failure_dismissed"
-        || !discoveryRejectionWait(platform),
-    );
-    const apply = (readDiscovery: typeof discoverySnapshot, persisted = onPersisted) =>
+    ).filter(mayRefresh);
+    const apply = (despiteSkipped = false) =>
       applyDiscovery({
         tickContext,
         signal,
         trigger,
         tickAdapters,
         heldRewardClaims,
-        onPersisted: persisted,
+        onPersisted,
         schedulerPlatforms,
         discoveryPlatforms,
         currentState,
         settings,
-        discoverySnapshot: readDiscovery,
+        despiteSkipped,
       });
-    const first = refreshPlatforms[0];
-    const handle = first && tickAdapters[first];
-    let startup: Promise<ClaimedRewards> | undefined;
-    let watchCommitted = false;
-    if (
-      handle
-      && ports.startingAccount?.(first)
-      && trigger === "alarm"
-      && !discoverySnapshot(first).snapshot
-      && !currentState.sessions[first].channel
-      && settings.platform[first].watchSourcePriority[0] === "drops"
-    ) {
-      const generation = selectionGeneration(first);
-      handle.onRankedPrefix = async (snapshot, scanSignal) => {
-        if (startup || generation !== selectionGeneration(first)) return false;
-        signal.throwIfAborted();
-        const selection = await selectWatchTargetFromSnapshot({
-          snapshot,
-          previous: currentState.sessions[first],
-          previousBackoff: currentState.campaignSearchBackoffs?.[first],
-          campaignHolds: currentState.campaignHolds?.[first],
-          previousCampaigns: rememberedClaims(currentState, first, settings, snapshot.accountId),
-          settings,
-          signal,
-        });
-        if (selection.decision.action !== "watch" || generation !== selectionGeneration(first))
-          return false;
-        scanSignal.throwIfAborted();
-        // Keep this view local to the deciding tick. Invalidation must still
-        // withdraw it at each publication gate, even under the state lock.
-        const view: DiscoverySnapshotState = { snapshot };
-        startup = apply(
-          (platform) =>
-            platform === first && !scanSignal.aborted ? view : discoverySnapshot(platform),
-          (state) => {
-            watchCommitted = state.sessions[first].status === "watching";
-            onPersisted?.(state);
-          },
-        );
-        await startup;
-        return true;
-      };
+    const refreshed = new Set<Platform>();
+    const refresh = async (platforms: Platform[]) => {
+      for (const platform of platforms) refreshed.add(platform);
+      await refreshDiscovery(platforms, selectionBypassesBackoff(trigger), tickAdapters);
+      return apply();
+    };
+    const claimed = await refresh(refreshPlatforms);
+    if (claimed) return claimed;
+    // The last refresh stopped at its choice, and since then the state or the
+    // settings changed, so that this selection asks for a campaign it skipped.
+    // Read on, then select once more, unless this tick's refresh just failed. If
+    // that one's choice is gone too, the second looks up every campaign: then
+    // there is nothing left to ask for.
+    for (const everyCampaign of [false, true]) {
+      const readOn = discoveryPlatforms.filter((platform) => {
+        const { snapshot, lastAttempt } = discoverySnapshot(platform);
+        const justFailed = refreshed.has(platform) && !lastAttempt?.complete;
+        return snapshot?.complete === false && !justFailed && mayRefresh(platform);
+      });
+      if (readOn.length === 0) break;
+      if (everyCampaign)
+        for (const platform of readOn) tickAdapters[platform]!.everyCampaign = true;
+      const claimed = await refresh(readOn);
+      if (claimed) return claimed;
     }
-    await refreshDiscovery(refreshPlatforms, selectionBypassesBackoff(trigger), tickAdapters);
-    // The lane records refresh failures. Propagate a failed tick separately
-    // and never run its effects a second time after the remaining scan.
-    if (!startup) return apply(discoverySnapshot);
-    await reportBestEffort(correlateTickDiagnostics(drainDiscoveryEvents(first), tickContext));
-    const claimed = await startup;
-    // The early selection can expire before publication. Re-select from the
-    // finished scan and latest committed state, never replay the prefix tick.
-    if (!watchCommitted && !signal.aborted && discoverySnapshot(first).snapshot)
-      tickInBackground([first], "tick_superseded");
-    return claimed;
+    // The campaign cannot be read now. Choose among the others, as after any
+    // failed refresh: from what the last one found.
+    return (await apply(true)) ?? {};
   }
 
+  // Selects from the held discovery and runs the tick. Unless `despiteSkipped`,
+  // it returns undefined, with nothing done, when a selection asks for a campaign
+  // that the refresh skipped.
   async function applyDiscovery({
     tickContext,
     signal,
@@ -454,7 +444,7 @@ export function createTickRun<S extends EngineSettings>(
     discoveryPlatforms,
     currentState,
     settings,
-    discoverySnapshot,
+    despiteSkipped,
   }: {
     tickContext: TickDiagnosticContext;
     signal: AbortSignal;
@@ -466,8 +456,8 @@ export function createTickRun<S extends EngineSettings>(
     discoveryPlatforms: Platform[];
     currentState: SchedulerState;
     settings: S;
-    discoverySnapshot: ControllerCalls<S>["discoverySnapshot"];
-  }): Promise<ClaimedRewards> {
+    despiteSkipped: boolean;
+  }): Promise<ClaimedRewards | undefined> {
     const claimedRewards: ClaimedRewards = {};
     signal.throwIfAborted();
     const preparedSelections: Partial<Record<Platform, CommittedSelection>> = {};
@@ -481,7 +471,7 @@ export function createTickRun<S extends EngineSettings>(
           snapshot,
           settings,
           state: currentState,
-          key: selectionKey(selectionPlatform, snapshot, settings, currentState),
+          key: selectionKey(selectionPlatform, snapshot, settings, currentState, trigger),
           force: selectionIsForced(trigger) || selectionBackoffDue(selectionPlatform, currentState),
           signal,
           generation: selectionGeneration(selectionPlatform),
@@ -492,6 +482,7 @@ export function createTickRun<S extends EngineSettings>(
     signal.throwIfAborted();
 
     const platform = schedulerPlatforms[0];
+    let needsCampaign = false;
     const staleSelection = new Error("Snapshot selection lifecycle changed before publication");
     // Three steps (#599). Under the platform lock, read the state and settings
     // the tick decides from and settle its selections. With no lock held, run
@@ -508,15 +499,26 @@ export function createTickRun<S extends EngineSettings>(
         }
         emit(event);
       };
-      // Snapshot revision is the publication gate. Heartbeat and playback
-      // health bump selectionGeneration without replacing discovery; dropping
-      // the tick for those would discard lastCheckedAt from current inventory.
+      // The publication gate: the discovery and the settings this tick decided
+      // from still hold. Heartbeat and playback health bump selectionGeneration
+      // without replacing either; dropping the tick for those would discard
+      // lastCheckedAt from current inventory.
+      const settingsRevisions: Partial<Record<Platform, number>> = {};
+      const selectionIsCurrent = (selectionPlatform: Platform): boolean => {
+        const prepared = preparedSelections[selectionPlatform];
+        const snapshot = discoverySnapshot(selectionPlatform).snapshot;
+        if (prepared?.snapshotRevision !== snapshot?.revision) return false;
+        // Nothing was chosen without a discovery, so no save can outdate it.
+        return (
+          !prepared
+          || settingsRevisions[selectionPlatform] === selectionSettingsRevision(selectionPlatform)
+        );
+      };
       const selectionsAreCurrent = (): boolean =>
-        schedulerPlatforms.every((selectionPlatform) => {
-          const prepared = preparedSelections[selectionPlatform];
-          const snapshot = discoverySnapshot(selectionPlatform).snapshot;
-          return !prepared || prepared.snapshotRevision === snapshot?.revision;
-        });
+        schedulerPlatforms.every(
+          (selectionPlatform) =>
+            !preparedSelections[selectionPlatform] || selectionIsCurrent(selectionPlatform),
+        );
 
       let decided:
         | {
@@ -530,6 +532,8 @@ export function createTickRun<S extends EngineSettings>(
       let failure: { error: unknown } | undefined;
       await withStateLock(async () => {
         signal.throwIfAborted();
+        for (const schedulerPlatform of schedulerPlatforms)
+          settingsRevisions[schedulerPlatform] = selectionSettingsRevision(schedulerPlatform);
         const settings = await ports.storage.loadSettings();
         const revision = stateRevision();
         const state = await ports.storage.loadState();
@@ -552,7 +556,7 @@ export function createTickRun<S extends EngineSettings>(
           for (const selectionPlatform of schedulerPlatforms) {
             const snapshot = discoverySnapshot(selectionPlatform).snapshot;
             if (!snapshot) continue;
-            const key = selectionKey(selectionPlatform, snapshot, settings, state);
+            const key = selectionKey(selectionPlatform, snapshot, settings, state, trigger);
             let prepared = preparedSelections[selectionPlatform];
             if (
               !prepared
@@ -615,13 +619,10 @@ export function createTickRun<S extends EngineSettings>(
         }
       }, schedulerPlatforms);
       const { settings, state, revision, adapters, selections } = decided!;
-      // A partial inventory of channels cannot justify idle or no-match effects.
-      if (
-        !failure
-        && discoverySnapshot(platform).snapshot?.complete === false
-        && selections[platform]?.decision.action !== "watch"
-      )
+      if (!failure && !despiteSkipped && Object.values(selections).some(({ needs }) => needs)) {
+        needsCampaign = true;
         return;
+      }
       // What storage holds now: the tick's own read, unless something saved since.
       const loadLatest = async (): Promise<SchedulerState> =>
         stateRevision() === revision ? state : await ports.storage.loadState();
@@ -659,15 +660,10 @@ export function createTickRun<S extends EngineSettings>(
                 ]),
               ),
               selectionIsCurrent: Object.fromEntries(
-                schedulerPlatforms.map((selectionPlatform) => {
-                  const prepared = preparedSelections[selectionPlatform];
-                  return [
-                    selectionPlatform,
-                    () =>
-                      prepared?.snapshotRevision
-                      === discoverySnapshot(selectionPlatform).snapshot?.revision,
-                  ];
-                }),
+                schedulerPlatforms.map((selectionPlatform) => [
+                  selectionPlatform,
+                  () => selectionIsCurrent(selectionPlatform),
+                ]),
               ),
               discovery: Object.fromEntries(
                 schedulerPlatforms.map((discoveryPlatform) => {
@@ -890,6 +886,8 @@ export function createTickRun<S extends EngineSettings>(
             await commitFacts(await loadLatest(), staleSelection.message, factEvents);
             return;
           }
+          // Stored now, so an empty list from here on is meant.
+          for (const stored of discoveryComplete) forgetListedCampaigns(stored);
           syncManagedTabBreakers(
             tabRegistry,
             settings.criticalFailurePromptEnabled ? nextState : {},
@@ -961,7 +959,7 @@ export function createTickRun<S extends EngineSettings>(
 
       if (superseded) tickInBackground([platform], "tick_superseded");
     }, tickContext);
-    return claimedRewards;
+    return needsCampaign ? undefined : claimedRewards;
   }
 
   return {

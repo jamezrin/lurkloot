@@ -194,6 +194,7 @@ describe("background integrity alarm wiring", () => {
       runWatchHeartbeat: vi.fn(async () => undefined),
       runTwitchIntegrityRefresh: vi.fn(async () => undefined),
       runDropClaims: vi.fn(async () => undefined),
+      runRewardDue: vi.fn(async () => undefined),
       runKickChallengeClaims: vi.fn(async () => undefined),
       runAccountProgressPolls: vi.fn(async () => undefined),
       runWatchPauseBoundary: vi.fn(async () => undefined),

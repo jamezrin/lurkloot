@@ -4,7 +4,9 @@ import {
   runBackgroundJob,
   KICK_CHALLENGES_ALARM_NAME,
   KICK_DROP_CLAIMS_ALARM_NAME,
+  KICK_REWARD_DUE_ALARM_NAME,
   TWITCH_DROP_CLAIMS_ALARM_NAME,
+  TWITCH_REWARD_DUE_ALARM_NAME,
 } from "@lurkloot/core/controller";
 import {
   PLATFORMS,
@@ -60,6 +62,7 @@ describe("background controller", () => {
         runTwitchChannelPointsClaim: vi.fn(async () => undefined),
         runTwitchIntegrityRefresh: vi.fn(async () => undefined),
         runDropClaims: vi.fn(async () => undefined),
+        runRewardDue: vi.fn(async () => undefined),
         runKickChallengeClaims: vi.fn(async () => undefined),
         runAccountProgressPolls: vi.fn(async () => undefined),
         runWatchPauseBoundary: vi.fn(async () => undefined),
@@ -72,11 +75,14 @@ describe("background controller", () => {
         TWITCH_DROP_CLAIMS_ALARM_NAME,
         KICK_DROP_CLAIMS_ALARM_NAME,
         KICK_CHALLENGES_ALARM_NAME,
+        TWITCH_REWARD_DUE_ALARM_NAME,
+        KICK_REWARD_DUE_ALARM_NAME,
       ]) {
         void runBackgroundJob(name, controller, EXTENSION_CAPABILITIES);
       }
 
       expect(controller.runDropClaims.mock.calls).toEqual([["twitch"], ["kick"]]);
+      expect(controller.runRewardDue.mock.calls).toEqual([["twitch"], ["kick"]]);
       expect(controller.runKickChallengeClaims).toHaveBeenCalledOnce();
     });
 
@@ -107,6 +113,8 @@ describe("background controller", () => {
         TWITCH_DROP_CLAIMS_ALARM_NAME,
         KICK_DROP_CLAIMS_ALARM_NAME,
         KICK_CHALLENGES_ALARM_NAME,
+        TWITCH_REWARD_DUE_ALARM_NAME,
+        KICK_REWARD_DUE_ALARM_NAME,
       ]) {
         expect(env.deps.clearAlarm).toHaveBeenCalledWith(alarm);
       }

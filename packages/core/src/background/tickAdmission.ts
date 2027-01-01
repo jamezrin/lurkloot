@@ -201,7 +201,7 @@ export function createTickAdmission<S extends EngineSettings>(
     const lane = tickSlice.tickAdmission[platform];
     lane.active = request;
     let committed: PlatformTickResult[2];
-    void tickPlatform(platform, request.trigger, (state) => {
+    void tickPlatform(platform, request, (state) => {
       committed = { state, sequence: ++tickSlice.tickCommitSequence };
     })
       .then(

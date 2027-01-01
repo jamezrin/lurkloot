@@ -118,9 +118,9 @@ Shared by all accounts, except that each account has its own **Deadline safety m
 | **Scheduler interval** | 1 minute | 1–60 | How often Lurkloot checks campaigns and streams. Longer saves a little work but reacts more slowly. | Yes |
 | **Tabless fallback threshold** | 5 | 1–10 | Failed background checks in a row before a tab opens. | No |
 | **Kick fallback-page recovery** | 3 | 1–10 | Good checks in a row before Lurkloot closes the Kick page it opened to get past Kick's checks. | No |
-| **Fast reward handoff** | On | | After a claim, check quickly for the next reward. Twitch only. | Yes |
+| **Fast reward handoff** | On | | Claim a reward seconds after its last minute, not at the next check. On Twitch, also check quickly for the next reward after a claim. | Yes |
 | **Handoff check interval** | 5 seconds | 1–30 | Time between those checks. | Yes |
-| **Handoff time limit** | 45 seconds | 5–120 | When to give up and go back to the normal schedule. | Yes |
+| **Handoff time limit** | 45 seconds | 5–120 | When to give up and go back to the normal schedule. Before a claim, the time counts from when the reward should be full. | Yes |
 | **Deadline safety margin** | 5 minutes | 0–60 | Spare time a reward must have before its deadline to be farmed. | Yes |
 | **Include diagnostic logs** | On | | Keep extra technical detail for bug reports. | No, use `--log` |
 
