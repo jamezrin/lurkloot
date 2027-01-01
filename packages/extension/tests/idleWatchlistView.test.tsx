@@ -2,6 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Popup, createDemoPopupAdapter } from "@lurkloot/ui";
+import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import { secondChannelWatched } from "@lurkloot/shared/secondChannel";
 import { DEFAULT_ENGINE_SETTINGS, IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
@@ -1304,4 +1306,118 @@ describe("watchlist channel points balances (#1455)", () => {
       ).toEqual(points);
     });
   });
+});
+
+it("keeps a saved target compact and lets the user cancel a draft or explicitly save it", () => {
+  document.body.innerHTML = "<div id=app></div>";
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.getElementById("app")!;
+  const onPointGoalChange = vi.fn();
+  root = createRoot(container);
+  const renderGoal = (points: StreamerItem["points"]) =>
+    act(() => {
+      root!.render(
+        <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+          <IdleWatchlistPanel
+            platform="twitch"
+            streamers={[{ ...streamer("alpha"), points }]}
+            pointGoals={{ alpha: 500 }}
+            onPointGoalChange={onPointGoalChange}
+            onChange={vi.fn()}
+          />
+        </I18nContext.Provider>,
+      );
+    });
+  renderGoal({ kind: "unread" });
+  expect(container.querySelector("[data-channel-point-goal-status]")?.textContent).toBe(
+    "channelPointsUnread",
+  );
+  const goalView = () => container.querySelector('[data-channel-point-goal="view"]')!;
+  expect(goalView().getAttribute("role")).toBe("img");
+  renderGoal({ kind: "balance", points: 400 });
+  expect(container.querySelector("[data-channel-point-goal-amounts]")?.textContent).toBe(
+    "400 / 500",
+  );
+  expect(goalView().getAttribute("role")).toBe("progressbar");
+  expect(goalView().getAttribute("aria-valuetext")).toContain("channelPointGoalRemaining:100");
+  // The target belongs in the same compact row as the channel name. A
+  // separate strip below the row duplicates the balance and pushes channels down.
+  const channelRow = () =>
+    container.querySelector('a[href*="alpha"]')!.parentElement!.parentElement!;
+  expect(channelRow().querySelector("[data-channel-point-goal-amounts]")).not.toBeNull();
+  expect(channelRow().textContent?.match(/400/g)).toHaveLength(1);
+  const field = () => container.querySelector<HTMLInputElement>("[data-channel-point-goal-input]");
+  const edit = () => {
+    const button = container.querySelector<HTMLButtonElement>(
+      'button[aria-label*="channelPointGoal"]',
+    )!;
+    act(() => button.click());
+    const input = field()!;
+    expect(input.value).toBe("500");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "850");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return input;
+  };
+  expect(field()).toBeNull();
+  const draft = edit();
+  expect(channelRow().contains(draft)).toBe(true);
+  act(() => {
+    draft.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(onPointGoalChange).not.toHaveBeenCalled();
+  expect(field()).toBeNull();
+  expect(document.activeElement).toBe(container.querySelector("[data-channel-point-goal-edit]"));
+  const input = edit();
+  const save = container.querySelector<HTMLButtonElement>("[data-channel-point-goal-save]")!;
+  expect(save.form).toBe(input.form);
+  act(() => save.click());
+  expect(onPointGoalChange).toHaveBeenCalledExactlyOnceWith("alpha", 850);
+  edit();
+  act(() =>
+    container.querySelector<HTMLButtonElement>("[data-channel-point-goal-remove]")!.click(),
+  );
+  expect(onPointGoalChange).toHaveBeenLastCalledWith("alpha", undefined);
+});
+
+it("sets and removes an inline Kick goal only for a channel with points", async () => {
+  document.body.innerHTML = "<div id=app></div>";
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.getElementById("app")!;
+  const demo = createDemoPopupAdapter();
+  const patches: unknown[] = [];
+  const adapter: PopupAdapter = {
+    ...demo,
+    getStorage: async () => ({ "popup:selectedPlatform": "kick" }),
+    send: async <T,>(message: RuntimeMessage) => {
+      if (message.type === "saveSettings") patches.push(message.settingsPatch.platform);
+      return demo.send<T>(message);
+    },
+  };
+  await act(async () => {
+    root = createRoot(container);
+    root.render(<Popup adapter={adapter} />);
+  });
+  const click = async (selector: string) => {
+    const button = container.querySelector<HTMLButtonElement>(selector);
+    expect(button, selector).not.toBeNull();
+    await act(async () => button!.click());
+  };
+  await click('[data-view="watchlist"]');
+  expect(container.querySelectorAll("[data-channel-point-goal-add]")).toHaveLength(1);
+  await click("[data-channel-point-goal-add]");
+  const input = container.querySelector<HTMLInputElement>("[data-channel-point-goal-input]")!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "5000");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("[data-channel-point-goal-save]");
+  expect(patches.at(-1)).toEqual({ kick: { channelPointGoals: { greenroomgg: 5000 } } });
+  expect(container.querySelector("[data-channel-point-goal-amounts]")?.textContent).toBe(
+    "3,480 / 5,000",
+  );
+  await click("[data-channel-point-goal-edit]");
+  await click("[data-channel-point-goal-remove]");
+  expect(patches.at(-1)).toEqual({ kick: { channelPointGoals: {} } });
 });

@@ -2732,6 +2732,15 @@
   "channelPointsNoneHint": {
     "message": "На этом канале нет баллов канала."
   },
+  "channelPointGoal": {
+    "message": "Цель баллов канала для $1"
+  },
+  "channelPointGoalRemaining": {
+    "message": "Осталось $1"
+  },
+  "channelPointGoalReached": {
+    "message": "Цель достигнута"
+  },
   "watchlistStreakToggle": {
     "message": "Поддерживать серию просмотра на $1"
   },

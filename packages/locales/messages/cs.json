@@ -2732,6 +2732,15 @@
   "channelPointsNoneHint": {
     "message": "Tento kanál nemá body kanálu."
   },
+  "channelPointGoal": {
+    "message": "Cíl bodů kanálu pro $1"
+  },
+  "channelPointGoalRemaining": {
+    "message": "$1 zbývá"
+  },
+  "channelPointGoalReached": {
+    "message": "Cíl splněn"
+  },
   "watchlistStreakToggle": {
     "message": "Udržovat sérii sledování na kanálu $1"
   },

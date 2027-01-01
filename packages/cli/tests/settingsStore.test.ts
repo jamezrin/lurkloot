@@ -91,6 +91,7 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.twitch.enabled": false,
   "platform.twitch.watchSourcePriority": ["watchlist", "drops", "nopixel", "fortnite", "alienware"],
   "platform.twitch.watchlistChannels": ["alpha", "beta", "gamma"],
+  "platform.twitch.channelPointGoals": { alpha: 500 },
   "platform.twitch.excludedChannels": ["spammer"],
   "platform.twitch.categoryMode": "include",
   "platform.twitch.rewardFilter": {
@@ -125,6 +126,7 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.kick.enabled": false,
   "platform.kick.watchSourcePriority": ["watchlist", "drops"],
   "platform.kick.watchlistChannels": ["kicker"],
+  "platform.kick.channelPointGoals": { kicker: 750 },
   "platform.kick.excludedChannels": ["kickspam"],
   "platform.kick.categoryMode": "include",
   "platform.kick.rewardFilter": {
@@ -747,6 +749,12 @@ describe.each([
   it.each(mutations)("round-trips %s on its own", async (path, value) => {
     const store = createAccountsConfigStore(configPath);
     const account = accountFor(path);
+    if (path === "platform.kick.channelPointGoals") {
+      // The base fixtures have no Kick channels. A goal needs a listed channel.
+      await change(store, account, (settings) => {
+        settings.platform.kick.watchlistChannels = ["kicker"];
+      });
+    }
     const saved = await change(store, account, (settings) =>
       setPath(settings as unknown as Record<string, unknown>, path, value),
     );

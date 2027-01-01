@@ -1,9 +1,9 @@
 import type React from "react";
-import { useContext, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { arrayMove } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { CircleHelp, Coins, Eye, Plus } from "lucide-react";
+import { Check, CircleHelp, Clock3, Coins, Eye, Plus, Target, Trash2, X } from "lucide-react";
 import { Segmented } from "./controls";
 import type { Platform, WatchSourceId } from "@lurkloot/shared/models";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
@@ -17,6 +17,7 @@ import { channelUrl } from "./viewModels";
 import type { StreamerItem } from "./types";
 import {
   CompactRow,
+  cn,
   DragHandle,
   EmptyPanel,
   EmptyPanelAction,
@@ -73,6 +74,8 @@ export function IdleWatchlistPanel({
   onChangeOrder,
   onChange,
   streaks,
+  pointGoals,
+  onPointGoalChange,
   blockedChannels,
   cards = false,
 }: {
@@ -81,6 +84,11 @@ export function IdleWatchlistPanel({
   // The platform's blocked channels. A Watchlist channel on it is never watched.
   blockedChannels?: readonly string[];
   streaks?: IdleWatchlistStreaks;
+  // The channel points goals, by lowercase login. Goals are offered only where
+  // they can be changed.
+  pointGoals?: Readonly<Record<string, number>>;
+  // Undefined removes the goal.
+  onPointGoalChange?(login: string, goal: number | undefined): void;
   // Lays the page out as cards, the channels beside the streaks.
   cards?: boolean;
   // The platform's watch-source priority, which decides when the list is used.
@@ -211,6 +219,12 @@ export function IdleWatchlistPanel({
                     enabled: keepsWatchStreak(streaks.choice, streamer.id),
                     onToggle: (enabled) => streaks.onToggle(streamer.id.toLowerCase(), enabled),
                   }
+                : undefined
+            }
+            goal={pointGoals?.[streamer.id.trim().toLowerCase()]}
+            onGoalChange={
+              onPointGoalChange
+                ? (goal) => onPointGoalChange(streamer.id.trim().toLowerCase(), goal)
                 : undefined
             }
             onRemove={() => void onChange(streamers.filter((entry) => entry.id !== streamer.id))}
@@ -363,6 +377,8 @@ function SortableIdleWatchlist({
   platform,
   blocked,
   streak,
+  goal,
+  onGoalChange,
   onRemove,
   onMove,
 }: {
@@ -372,6 +388,8 @@ function SortableIdleWatchlist({
   platform: Platform;
   blocked: boolean;
   streak?: { enabled: boolean; onToggle(enabled: boolean): void };
+  goal?: number;
+  onGoalChange?(goal: number | undefined): void;
   onRemove(): void;
   onMove(toIndex: number): void;
 }) {
@@ -379,57 +397,361 @@ function SortableIdleWatchlist({
   // and no transform/transition to apply by hand.
   const t = useT();
   const { ref, handleRef, isDragging } = useSortable({ id: streamer.id, index });
+  // What the goal field holds while it is open. Nothing is saved until Done or
+  // Enter: leaving the field keeps the draft, and Cancel or Escape drops it.
+  const [goalDraft, setGoalDraft] = useState<string>();
+  const goalFormId = useId();
+  // The button that opens the editor is gone while it is open, so the keyboard
+  // focus goes back to whichever one is there once it closes.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef(false);
+  useEffect(() => {
+    if (goalDraft !== undefined || !returnFocusRef.current) return;
+    returnFocusRef.current = false;
+    rowRef.current
+      ?.querySelector<HTMLElement>("[data-channel-point-goal-edit], [data-channel-point-goal-add]")
+      ?.focus();
+  }, [goalDraft]);
+  function closeGoalEditor(): void {
+    returnFocusRef.current = true;
+    setGoalDraft(undefined);
+  }
+  function saveGoal(next: number | undefined): void {
+    closeGoalEditor();
+    if (next !== goal) onGoalChange?.(next);
+  }
+  function cancelGoalOnEscape(event: React.KeyboardEvent): void {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeGoalEditor();
+  }
   const status = <IdleWatchlistStatus streamer={streamer} />;
+  // A goal already set stays editable on a channel that lost its points.
+  const canSetGoal =
+    onGoalChange !== undefined && !streamer.notFound && streamer.points?.kind !== "none";
+  const goalEditable = onGoalChange !== undefined && (canSetGoal || goal !== undefined);
+  const editingGoal = goalEditable && goalDraft !== undefined;
+  const goalLabel = t("channelPointGoal", streamer.name);
+  const points = editingGoal ? (
+    <ChannelPointGoalField
+      formId={goalFormId}
+      label={goalLabel}
+      points={streamer.points}
+      value={goalDraft}
+      onValueChange={setGoalDraft}
+      onSave={saveGoal}
+      onRemove={goal === undefined ? undefined : () => saveGoal(undefined)}
+      onKeyDown={cancelGoalOnEscape}
+    />
+  ) : onGoalChange && goal !== undefined ? (
+    <ChannelPointGoal label={goalLabel} goal={goal} points={streamer.points} />
+  ) : streamer.points ? (
+    <ChannelPointsBalance points={streamer.points} />
+  ) : null;
   return (
     <div ref={ref} onDragStart={preventNativeDrag}>
-      <CompactRow
-        index={index}
-        rankCount={count}
-        rankLabel={streamer.name}
-        onRankMove={onMove}
-        avatar={streamer.name.slice(0, 2).toUpperCase()}
-        avatarImageUrl={streamer.imageUrl}
-        avatarStyle={{ backgroundColor: "var(--accent-soft)", color: "var(--accent-text)" }}
-        title={streamer.name}
-        // A name without a channel has no page to open.
-        titleHref={
-          streamer.notFound ? undefined : (streamer.url ?? channelUrl(platform, streamer.id))
-        }
-        subtitle={
-          streamer.points ? (
-            <>
-              <ChannelPointsBalance points={streamer.points} />
-              {streamer.subtitle ? ` · ${streamer.subtitle}` : null}
-            </>
-          ) : (
-            streamer.subtitle
-          )
-        }
-        dimmed={isDragging}
-        dragHandle={<DragHandle handleRef={handleRef} label={t("reorderItem", streamer.name)} />}
-        trailing={
-          <span className="flex shrink-0 items-center gap-1.5">
-            {blocked ? (
-              <BlockedChannelPill />
-            ) : (
+      <div ref={rowRef}>
+        <CompactRow
+          index={index}
+          rankCount={count}
+          rankLabel={streamer.name}
+          onRankMove={onMove}
+          avatar={streamer.name.slice(0, 2).toUpperCase()}
+          avatarImageUrl={streamer.imageUrl}
+          avatarStyle={{ backgroundColor: "var(--accent-soft)", color: "var(--accent-text)" }}
+          title={streamer.name}
+          // A name without a channel has no page to open.
+          titleHref={
+            streamer.notFound ? undefined : (streamer.url ?? channelUrl(platform, streamer.id))
+          }
+          subtitle={
+            points ? (
               <>
-                {streamer.pointsOff ? <ChannelPointsOffPill /> : null}
-                {streamer.alsoWatched ? <AlsoWatchingPill /> : null}
-                {status}
+                {points}
+                {/* The field needs the room, and it is soon closed. */}
+                {streamer.subtitle && !editingGoal ? ` · ${streamer.subtitle}` : null}
               </>
-            )}
-            {streak && !blocked ? (
-              <WatchStreakToggle
-                name={streamer.name}
-                enabled={streak.enabled}
-                onToggle={streak.onToggle}
-              />
-            ) : null}
-            <RemoveRowButton label={t("removeItem", streamer.name)} onClick={onRemove} />
-          </span>
-        }
-      />
+            ) : (
+              streamer.subtitle
+            )
+          }
+          dimmed={isDragging}
+          dragHandle={<DragHandle handleRef={handleRef} label={t("reorderItem", streamer.name)} />}
+          trailing={
+            editingGoal ? (
+              <span className="flex shrink-0 items-center gap-1.5" onKeyDown={cancelGoalOnEscape}>
+                <GoalButton
+                  label={`${t("done")}: ${goalLabel}`}
+                  form={goalFormId}
+                  tone="accent"
+                  disabled={goalFromDraft(goalDraft) === undefined}
+                  attributes={{ "data-channel-point-goal-save": "" }}
+                >
+                  <Check size={14} aria-hidden />
+                </GoalButton>
+                <GoalButton
+                  label={`${t("factoryResetCancel")}: ${goalLabel}`}
+                  attributes={{ "data-channel-point-goal-cancel": "" }}
+                  onClick={closeGoalEditor}
+                >
+                  <X size={14} aria-hidden />
+                </GoalButton>
+                {/* Where the channel's own remove button goes, kept empty: a second
+                  click on Cancel must not land on it. */}
+                <span aria-hidden className="w-6" />
+              </span>
+            ) : (
+              <span
+                className={cn("flex shrink-0 items-center", goalEditable ? "gap-0.5" : "gap-1.5")}
+              >
+                {blocked ? (
+                  <BlockedChannelPill />
+                ) : (
+                  <>
+                    {streamer.pointsOff ? <ChannelPointsOffPill /> : null}
+                    {streamer.alsoWatched ? <AlsoWatchingPill /> : null}
+                    {status}
+                  </>
+                )}
+                {streak && !blocked ? (
+                  <WatchStreakToggle
+                    name={streamer.name}
+                    enabled={streak.enabled}
+                    onToggle={streak.onToggle}
+                  />
+                ) : null}
+                {goalEditable ? (
+                  <GoalButton
+                    label={
+                      goal === undefined ? goalLabel : `${t("queueEditFavourites")}: ${goalLabel}`
+                    }
+                    tone={goal === undefined ? undefined : "accent"}
+                    attributes={
+                      goal === undefined
+                        ? { "data-channel-point-goal-add": "" }
+                        : { "data-channel-point-goal-edit": "" }
+                    }
+                    onClick={() => setGoalDraft(goal === undefined ? "" : String(goal))}
+                  >
+                    <Target size={13} aria-hidden />
+                  </GoalButton>
+                ) : null}
+                <RemoveRowButton label={t("removeItem", streamer.name)} onClick={onRemove} />
+              </span>
+            )
+          }
+        />
+      </div>
     </div>
+  );
+}
+
+// Arabic and Persian keyboards type digits of their own, whose code points end
+// in the digit they stand for.
+const digitsOnly = (value: string): string =>
+  value.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 0xf)).replace(/\D/g, "");
+
+function goalFromDraft(draft: string): number | undefined {
+  const goal = Number(draft);
+  return goal > 0 && Number.isSafeInteger(goal) ? goal : undefined;
+}
+
+/** One of the goal's buttons at the end of the row, the size of the channel's
+ * remove button. With `form` it submits that form. */
+function GoalButton({
+  label,
+  tone,
+  form,
+  disabled,
+  attributes,
+  onClick,
+  children,
+}: {
+  label: string;
+  tone?: "accent";
+  form?: string;
+  disabled?: boolean;
+  attributes: Readonly<Record<`data-${string}`, string>>;
+  onClick?(): void;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <Tip label={label}>
+      <button
+        {...attributes}
+        type={form ? "submit" : "button"}
+        form={form}
+        disabled={disabled}
+        aria-label={label}
+        onClick={onClick}
+        className={cn(
+          "flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors outline-none hover:bg-[var(--ink-soft)] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:pointer-events-none disabled:opacity-40",
+          tone === "accent"
+            ? "text-[var(--accent-text)]"
+            : "text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-200",
+        )}
+      >
+        {children}
+      </button>
+    </Tip>
+  );
+}
+
+/** The row's balance against the goal the user set for it, in the balance's own
+ * place. What is left, and the age of an old balance, are in its tooltip and its
+ * accessible value. A narrow row drops the age and the coins first, as a cut-off
+ * target reads as another. Without a balance it says so instead of counting from
+ * zero. */
+function ChannelPointGoal({
+  label,
+  goal,
+  points,
+}: {
+  label: string;
+  goal: number;
+  points: StreamerItem["points"];
+}): React.ReactElement {
+  const t = useT();
+  const { locale } = useContext(I18nContext);
+  const format = (amount: number) => numberFormat(locale.replace(/_/g, "-")).format(amount);
+  const balance = points?.kind === "balance" ? points.points : undefined;
+  const age =
+    points?.kind === "balance" && points.since ? formatRelative(points.since, t) : undefined;
+  const reached = balance !== undefined && balance >= goal;
+  const amounts = `${balance === undefined ? "–" : format(balance)} / ${format(goal)}`;
+  const status =
+    balance === undefined
+      ? t(points?.kind === "none" ? "channelPointsNone" : "channelPointsUnread")
+      : reached
+        ? t("channelPointGoalReached")
+        : t("channelPointGoalRemaining", format(goal - balance));
+  const value = [
+    amounts,
+    status,
+    ...(balance !== undefined && age
+      ? [t("channelPointsBalanceStale", [format(balance), age])]
+      : []),
+  ].join(" · ");
+  // One icon says the most there is to say: an old balance may no longer hold.
+  const Icon = age ? Clock3 : reached ? Check : Coins;
+  return (
+    <Tip label={`${label}: ${value}`}>
+      <span
+        data-channel-point-goal="view"
+        {...(points ? { "data-channel-points": points.kind } : {})}
+        {...(balance === undefined
+          ? { role: "img", "aria-label": `${label}: ${value}` }
+          : {
+              role: "progressbar",
+              "aria-label": label,
+              "aria-valuemin": 0,
+              "aria-valuemax": goal,
+              "aria-valuenow": Math.min(balance, goal),
+              "aria-valuetext": value,
+            })}
+        className="relative tabular-nums"
+      >
+        <Icon
+          size={11}
+          aria-hidden
+          className={cn(
+            "me-1 inline-block align-[-1px]",
+            Icon === Coins && "@max-sm:hidden",
+            reached && !age && "text-emerald-600 dark:text-emerald-400",
+          )}
+        />
+        <bdi
+          dir="ltr"
+          data-channel-point-goal-amounts
+          className={
+            balance === undefined || age
+              ? undefined
+              : "font-medium text-zinc-700 dark:text-zinc-200"
+          }
+        >
+          {amounts}
+        </bdi>
+        {age ? <span className="hidden @lg:inline">{` (${age})`}</span> : null}
+        <span data-channel-point-goal-status className="sr-only">
+          {status}
+        </span>
+      </span>
+    </Tip>
+  );
+}
+
+/** The goal's field, in the balance's place and no taller than its line. Save
+ * and Cancel are at the end of the row; removing the goal is here beside it, away
+ * from where the channel is removed. */
+function ChannelPointGoalField({
+  formId,
+  label,
+  points,
+  value,
+  onValueChange,
+  onSave,
+  onRemove,
+  onKeyDown,
+}: {
+  formId: string;
+  label: string;
+  points: StreamerItem["points"];
+  value: string;
+  onValueChange(value: string): void;
+  onSave(goal: number): void;
+  // Omitted without a goal to remove.
+  onRemove?(): void;
+  onKeyDown(event: React.KeyboardEvent): void;
+}): React.ReactElement {
+  const t = useT();
+  const { locale } = useContext(I18nContext);
+  const removeLabel = `${t("accountRemove")}: ${label}`;
+  return (
+    <form
+      id={formId}
+      data-channel-point-goal="edit"
+      className="flex h-[1.25em] items-center gap-1 tabular-nums"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const goal = goalFromDraft(value);
+        if (goal !== undefined) onSave(goal);
+      }}
+      onKeyDown={onKeyDown}
+    >
+      <Coins size={11} aria-hidden className="shrink-0" />
+      <span className="shrink-0">
+        {points?.kind === "balance"
+          ? numberFormat(locale.replace(/_/g, "-")).format(points.points)
+          : "–"}
+        {" /"}
+      </span>
+      <input
+        data-channel-point-goal-input
+        // Opened by a button, to type in at once.
+        autoFocus
+        onFocus={(event) => event.target.select()}
+        inputMode="numeric"
+        autoComplete="off"
+        value={value}
+        aria-label={label}
+        onChange={(event) => onValueChange(digitsOnly(event.target.value))}
+        className="h-full w-20 min-w-8 rounded-sm border-b border-[var(--accent-text)] bg-zinc-100 px-1 text-body leading-none font-medium tabular-nums text-zinc-900 outline-none dark:bg-zinc-800 dark:text-zinc-100"
+      />
+      {onRemove ? (
+        <Tip label={removeLabel}>
+          <button
+            type="button"
+            data-channel-point-goal-remove
+            aria-label={removeLabel}
+            onClick={onRemove}
+            className="flex h-full w-5 shrink-0 items-center justify-center rounded-sm text-zinc-400 outline-none hover:text-red-600 focus-visible:bg-red-500/10 focus-visible:text-red-600 dark:text-zinc-500 dark:hover:text-red-400 dark:focus-visible:text-red-400"
+          >
+            <Trash2 size={11} aria-hidden />
+          </button>
+        </Tip>
+      ) : null}
+    </form>
   );
 }
 

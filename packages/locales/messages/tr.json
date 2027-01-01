@@ -2732,6 +2732,15 @@
   "channelPointsNoneHint": {
     "message": "Bu kanalda kanal puanı yok."
   },
+  "channelPointGoal": {
+    "message": "$1 için kanal puanı hedefi"
+  },
+  "channelPointGoalRemaining": {
+    "message": "$1 kaldı"
+  },
+  "channelPointGoalReached": {
+    "message": "Hedefe ulaşıldı"
+  },
   "watchlistStreakToggle": {
     "message": "$1 için izleme serisini açık tut"
   },

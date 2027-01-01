@@ -205,6 +205,8 @@ export function defaultConfigJsonc(): string {
       // enabling under "twitchExtensions" below.
       "watchSourcePriority": ${json(twitch.watchSourcePriority)},
       "watchlistChannels": ${json(twitch.watchlistChannels)},
+      // Optional points targets for listed Twitch channels, e.g. { "name": 5000 }.
+      "channelPointGoals": ${json(twitch.channelPointGoals)},
       // While one channel is watched, also watch the next live Watchlist channel
       // for channel points. Watch streaks go first.
       "watchlistSecondChannel": ${json(twitch.watchlistSecondChannel)},
@@ -317,6 +319,7 @@ export function defaultConfigJsonc(): string {
 
       "watchSourcePriority": ${json(kick.watchSourcePriority)},
       "watchlistChannels": ${json(kick.watchlistChannels)},
+      "channelPointGoals": ${json(kick.channelPointGoals)},
       "excludedChannels": ${json(kick.excludedChannels)},
       // "all" farms every category, "include" farms only the categories
       // listed below. Neither mode ranks.

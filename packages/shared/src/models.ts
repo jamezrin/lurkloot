@@ -645,6 +645,7 @@ export interface PlatformSettings {
   enabled: boolean;
   watchSourcePriority: WatchSourceId[];
   watchlistChannels: string[];
+  channelPointGoals?: Record<string, number>;
   excludedChannels?: string[];
   categoryMode: CategoryMode;
   // Eligibility, like categoryMode: a campaign with no reward the filter allows

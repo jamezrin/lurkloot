@@ -58,6 +58,12 @@ Lurkloot reads each balance about once an hour, and not while the platform is of
 
 The balance is only there to look at. Lurkloot never spends your points.
 
+## Set a channel points goal
+
+On Twitch or Kick, select the target icon on a channel, enter the balance you want and select the check mark or press Enter to save. The balance under the channel name now shows your points and your goal together. For example, *400 / 500* means you need 100 more points. Spending points can put you below the goal again.
+
+Select the target icon again to edit the goal. The bin beside the number removes just the goal. Select the × or press Escape to discard your changes. Removing the channel also removes its goal. Twitch and Kick keep separate goals, even for channels with the same name. Goals do not change the watch order or spend your points.
+
 ## In the CLI
 
 The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.json`](/guide/headless/config) instead:
@@ -67,10 +73,12 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
   "accounts": {
     "twitch": {
       "watchlistChannels": ["firstchoice", "secondchoice"],
+      "channelPointGoals": { "firstchoice": 5000 },
       "watchlistSecondChannel": true
     },
     "kick": {
-      "watchlistChannels": ["kickchannel"]
+      "watchlistChannels": ["kickchannel"],
+      "channelPointGoals": { "kickchannel": 2500 }
     }
   }
 }

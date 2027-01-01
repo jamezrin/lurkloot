@@ -2732,6 +2732,15 @@
   "channelPointsNoneHint": {
     "message": "Kanal ini tidak memiliki poin saluran."
   },
+  "channelPointGoal": {
+    "message": "Target poin channel untuk $1"
+  },
+  "channelPointGoalRemaining": {
+    "message": "Kurang $1 lagi"
+  },
+  "channelPointGoalReached": {
+    "message": "Target tercapai"
+  },
   "watchlistStreakToggle": {
     "message": "Pertahankan streak tonton di $1"
   },

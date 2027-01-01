@@ -2732,6 +2732,15 @@
   "channelPointsNoneHint": {
     "message": "На цьому каналі немає балів каналу."
   },
+  "channelPointGoal": {
+    "message": "Мета балів каналу для $1"
+  },
+  "channelPointGoalRemaining": {
+    "message": "Залишилося $1"
+  },
+  "channelPointGoalReached": {
+    "message": "Мету досягнуто"
+  },
   "watchlistStreakToggle": {
     "message": "Підтримувати серію перегляду на $1"
   },

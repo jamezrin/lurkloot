@@ -2732,6 +2732,15 @@
   "channelPointsNoneHint": {
     "message": "این کانال امتیاز کانال ندارد."
   },
+  "channelPointGoal": {
+    "message": "هدف امتیاز کانال برای $1"
+  },
+  "channelPointGoalRemaining": {
+    "message": "$1 باقی مانده"
+  },
+  "channelPointGoalReached": {
+    "message": "هدف محقق شد"
+  },
   "watchlistStreakToggle": {
     "message": "تداوم تماشا را روی $1 روشن نگه دار"
   },
