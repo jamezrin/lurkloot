@@ -3,6 +3,7 @@ import {
   PLATFORMS,
   type EngineSettings,
   type Platform,
+  type PlatformSettings,
   type SchedulerState,
 } from "@lurkloot/shared/models";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -58,7 +59,8 @@ export class LockOrderError extends Error {
 
 // What a settings commit changes for one platform:
 // - "discovery": discovery and selection are both out of date;
-// - "selection": ranking only, so discovery holds and only selection is redone.
+// - "selection": only the order, or only campaigns left out, so discovery holds
+//   and only selection is redone.
 // A platform the patch does not touch has no entry.
 export type SettingsEffect = "discovery" | "selection";
 export type SettingsEffects = Partial<Record<Platform, SettingsEffect>>;
@@ -94,11 +96,24 @@ function groupMoveKeepsKinds(
   return group === "favourite" || kinds === filter.favouriteKinds.join();
 }
 
+// Whether the list as saved only takes campaigns out of farming: one more
+// excluded, or one pick fewer (in "picked" mode no picks means none, not all).
+// Discovery has looked up every campaign that is left. Lifting an exclusion or
+// picking brings back one it skipped, so that rediscovers.
+function onlyLeavesCampaignsOut(key: string, value: unknown, current: PlatformSettings): boolean {
+  if (!Array.isArray(value)) return false;
+  if (key === "excludedCampaignIds")
+    return current.excludedCampaignIds.every((id) => value.includes(id));
+  return key === "pickedCampaignIds" && value.every((id) => current.pickedCampaignIds.includes(id));
+}
+
 function isRankingOnlyPlatformKey(
   key: string,
+  value: unknown,
   current: Pick<EngineSettings, "platform">,
   platform: Platform,
 ): boolean {
+  if (onlyLeavesCampaignsOut(key, value, current.platform[platform])) return true;
   if (STREAK_PLATFORM_SETTING_KEYS.has(key)) return true;
   if (!RANKING_PLATFORM_SETTING_KEYS.has(key)) return false;
   if (key === "campaignPins") return groupMoveKeepsKinds(current, platform, "pinned");
@@ -116,8 +131,8 @@ export function isRankingOnlyPatch(
     return PLATFORMS.every((platform) => {
       const platformPatch = patch.platform?.[platform];
       if (!platformPatch) return true;
-      return Object.keys(platformPatch).every((platformKey) =>
-        isRankingOnlyPlatformKey(platformKey, current, platform),
+      return Object.entries(platformPatch).every(([platformKey, value]) =>
+        isRankingOnlyPlatformKey(platformKey, value, current, platform),
       );
     });
   });

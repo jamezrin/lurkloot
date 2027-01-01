@@ -419,6 +419,32 @@ describe("state transaction", () => {
       expect(
         settingsPatchEffects({ platform: { twitch: { pickedCampaignIds: ["a"] } } }, off),
       ).toEqual({ twitch: "discovery" });
+      // Leaving campaigns out needs no channel found; letting one back in does.
+      const chosen = {
+        platform: {
+          ...off.platform,
+          twitch: {
+            ...off.platform.twitch,
+            excludedCampaignIds: ["a", "b"],
+            pickedCampaignIds: ["c", "d"],
+          },
+        },
+      };
+      const effectOf = (patch: Partial<typeof chosen.platform.twitch>) =>
+        settingsPatchEffects({ platform: { twitch: patch } }, chosen).twitch;
+      expect(effectOf({ excludedCampaignIds: ["b", "a", "c"], pickedCampaignIds: ["d"] })).toBe(
+        "selection",
+      );
+      expect(effectOf({ pickedCampaignIds: [] })).toBe("selection");
+      expect(effectOf({ excludedCampaignIds: ["a"] })).toBe("discovery");
+      expect(effectOf({ excludedCampaignIds: [] })).toBe("discovery");
+      expect(effectOf({ excludedCampaignIds: undefined })).toBe("discovery");
+      // One goes out as another comes back in.
+      expect(effectOf({ excludedCampaignIds: ["a", "c"] })).toBe("discovery");
+      expect(effectOf({ pickedCampaignIds: ["c", "d", "e"] })).toBe("discovery");
+      expect(effectOf({ excludedCampaignIds: ["a", "b", "c"], campaignMode: "all" })).toBe(
+        "discovery",
+      );
       // A pin touches only its own platform.
       expect(settingsPatchEffects({ platform: { kick: { campaignPins: ["a"] } } }, off)).toEqual({
         kick: "selection",

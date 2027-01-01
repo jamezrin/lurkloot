@@ -119,6 +119,7 @@ export interface DiscoverySlice<S extends EngineSettings> {
   readonly selectionRuns: Partial<Record<Platform, Promise<CommittedSelection>>>;
   readonly pendingSelections: Partial<Record<Platform, SelectionInput<S>>>;
   readonly selectionGeneration: Record<Platform, number>;
+  readonly selectionSettingsRevision: Record<Platform, number>;
 }
 
 export interface TickAdmissionSlice {
