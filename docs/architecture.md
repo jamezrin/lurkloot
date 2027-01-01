@@ -2005,6 +2005,18 @@ stops on an Android timeout and reports a refused start to the activity for
 manual retry. JVM tests cover status selection and exercise the native HTTP
 client against the packaged CLI.
 
+The same status decides when the phone may sleep. A foreground service keeps
+its process, but not the CPU: with the screen off Android suspends it, and Node
+timers count only the time awake. `WakePolicy` maps each status to
+a partial wake lock that always has a time limit: renewed while an account
+watches, released at once when everything is off or signed out, and left to
+expire otherwise. While an account is on, an inexact alarm allowed in Doze opens
+a 90-second window for the engine's own jobs, so new work is found without
+holding the lock. `EngineService` owns the lock and the alarm and only applies
+what the policy answers. The alarm's receiver is registered by the running
+service, so an alarm never starts the engine. `WakePolicyTest` drives hours of
+statuses, a hang and flapping sign-ins through it on a simulated clock.
+
 The app UI uses phone navigation at widths up to 600px or heights up to 500px.
 `PHONE_LAYOUT_QUERY` and the drawer styles share that breakpoint, checked by
 `packages/app-ui/tests/phoneLayout.test.ts`. Queue, Games, Watchlist and Settings
