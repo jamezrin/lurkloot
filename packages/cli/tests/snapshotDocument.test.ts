@@ -187,6 +187,16 @@ describe("a snapshot and the changes since", () => {
     expect((await document.read())?.value).toEqual(large(1));
   });
 
+  it("counts the changes in bytes, as the limit on reading a text does", async () => {
+    const snapshot = memoryText();
+    const changes = memoryText();
+    const document = snapshotDocument(snapshot, changes);
+    await document.write(large(1));
+    // Fewer characters than the snapshot has, and more bytes.
+    await document.write({ ...large(1), more: "\u20ac".repeat(2_500) });
+    expect([snapshot.writes, changes.writes]).toEqual([2, 0]);
+  });
+
   it.each(["snapshot", "changes"] as const)(
     "fails a save and keeps both texts when the %s cannot be read",
     async (which) => {

@@ -48,6 +48,20 @@ describe("json changes", () => {
     });
   });
 
+  it.each<[unknown, JsonChange]>([
+    [[1, 2], { in: [["0", [3]]] }],
+    [[1, 2], { in: [[2, [3]]] }],
+    [[1, 2], { in: [[0, [3]]], without: ["1"] }],
+    [[1, 2], { ahead: [0], keep: 3 }],
+    [{ a: 1 }, { in: [[0, [3]]] }],
+    [{ a: 1 }, { in: [], without: ["b"] }],
+    [{ a: 1 }, { in: [["b", { in: [] }]] }],
+    [{ a: 1 }, { ahead: [], keep: 0 }],
+    ["text", { in: [] }],
+  ])("is refused by a value it is not for: %j, %j", (value, change) => {
+    expect(() => withJsonChange(value, change)).toThrow(TypeError);
+  });
+
   it("restores any pair of values", () => {
     // A fixed sequence, so a failure repeats.
     let seed = 1;

@@ -57,11 +57,12 @@ export function snapshotDocument(
     return hashed.hash;
   }
 
-  // What the changes since a snapshot came to, in characters.
+  // What the changes since a snapshot came to, in bytes. They stay below the
+  // characters of the snapshot, and so below any size limit it was read with.
   let spent = { snapshot: "", size: 0 };
   function affordable(change: StoredChange, size: number): boolean {
     if (spent.snapshot !== change.snapshot) spent = { snapshot: change.snapshot, size: 0 };
-    spent.size += JSON.stringify(change).length;
+    spent.size += Buffer.byteLength(JSON.stringify(change));
     return spent.size <= size;
   }
 

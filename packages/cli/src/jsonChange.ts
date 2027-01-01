@@ -77,22 +77,33 @@ function listChange(from: readonly unknown[], to: readonly unknown[]): JsonChang
 }
 
 // Shares the parts that did not change. Throws on a change that is not for this
-// value.
+// value, whole: a part of one must not pass either.
 export function withJsonChange(value: unknown, change: JsonChange): unknown {
   if (Array.isArray(change)) return change[0];
-  if (Array.isArray(value)) {
-    if ("ahead" in change) return [...change.ahead, ...value.slice(0, change.keep)];
-    const changes = new Map(change.in);
-    return value.map((item, index) => {
-      const own = changes.get(index);
-      return own ? withJsonChange(item, own) : item;
-    });
-  }
-  if (!isRecord(value) || !("in" in change)) throw new TypeError("The change is for another value");
+  if (Array.isArray(value)) return changedList(value, change);
+  if (!isRecord(value) || !("in" in change)) throw notFor();
   const entries = new Map(Object.entries(value));
-  for (const key of change.without ?? []) entries.delete(key);
-  for (const [key, own] of change.in)
-    entries.set(String(key), withJsonChange(entries.get(String(key)), own));
+  for (const key of change.without ?? []) if (!entries.delete(key)) throw notFor();
+  for (const [key, own] of change.in) {
+    if (typeof key !== "string") throw notFor();
+    entries.set(key, withJsonChange(entries.get(key), own));
+  }
   // Not by assignment, which would treat a key such as __proto__ as special.
   return Object.fromEntries(entries);
 }
+
+function changedList(list: readonly unknown[], change: Exclude<JsonChange, [unknown]>): unknown[] {
+  if ("ahead" in change) {
+    if (change.keep > list.length) throw notFor();
+    return [...change.ahead, ...list.slice(0, change.keep)];
+  }
+  if (change.without) throw notFor();
+  const changed = [...list];
+  for (const [index, own] of change.in) {
+    if (typeof index !== "number" || !Object.hasOwn(list, index)) throw notFor();
+    changed[index] = withJsonChange(list[index], own);
+  }
+  return changed;
+}
+
+const notFor = () => new TypeError("The change is for another value");
