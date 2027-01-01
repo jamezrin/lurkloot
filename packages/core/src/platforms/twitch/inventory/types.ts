@@ -2,9 +2,12 @@ import type { DropCampaign } from "@lurkloot/shared/models";
 
 // What claimHistory.ts reads of an inventory answer. Everything else in it is
 // passed on untouched.
-interface TwitchInventoryDrop {
+export interface TwitchInventoryDrop {
   id: string;
+  requiredMinutesWatched?: number;
+  requiredSubs?: number;
   preconditionDrops?: readonly { id: string }[] | null;
+  benefitEdges?: readonly { benefit?: { id?: string } | null }[] | null;
   self?: { isClaimed?: boolean; currentMinutesWatched?: number } | null;
 }
 

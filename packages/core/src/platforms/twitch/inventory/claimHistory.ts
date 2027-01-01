@@ -1,4 +1,4 @@
-import type { TwitchInventoryAnswer, TwitchInventoryCampaign } from "./types";
+import type { TwitchInventoryAnswer, TwitchInventoryCampaign, TwitchInventoryDrop } from "./types";
 
 // The claim history of an account (gameEventDrops, earnedDropRewards) lists every
 // drop it ever got. On an old account that is nearly all of the inventory answer,
@@ -59,11 +59,46 @@ function stillPartOf(campaigns: readonly TwitchInventoryCampaign[]): string {
     .join("\n");
 }
 
-function dropsById(campaigns: readonly TwitchInventoryCampaign[]) {
+function dropsById<T>(
+  campaigns: readonly TwitchInventoryCampaign[],
+  read: (drop: TwitchInventoryDrop) => T,
+): Map<string, T> {
   return new Map(
     campaigns.flatMap(({ id, timeBasedDrops }) =>
-      (timeBasedDrops ?? []).map((drop) => [`${id}#${drop.id}`, drop.self] as const),
+      (timeBasedDrops ?? []).map((drop) => [`${id}#${drop.id}`, read(drop)] as const),
     ),
+  );
+}
+
+const progressOf = (campaigns: readonly TwitchInventoryCampaign[]) =>
+  dropsById(campaigns, ({ self }) => self);
+
+// What a drop asks for and gives, as far as the answer says.
+function termsOf(drop: TwitchInventoryDrop): (number | string | undefined)[] {
+  const ids = (list?: readonly ({ id?: string } | null | undefined)[] | null) => {
+    const named = (list ?? []).map((entry) => entry?.id);
+    return list === undefined || named.includes(undefined) ? undefined : named.sort().join();
+  };
+  return [
+    drop.requiredMinutesWatched,
+    drop.requiredSubs,
+    ids(drop.preconditionDrops),
+    ids(drop.benefitEdges?.map(({ benefit }) => benefit)),
+  ];
+}
+
+// Whether two answers disagree on the terms of a drop. The stored query behind a
+// full read may leave out what ours asks for, so only what both say is compared.
+function haveOtherTerms(
+  campaigns: readonly TwitchInventoryCampaign[],
+  reference: readonly TwitchInventoryCampaign[],
+): boolean {
+  const known = dropsById(reference, termsOf);
+  return [...dropsById(campaigns, termsOf)].some(([key, terms]) =>
+    terms.some((term, index) => {
+      const other = known.get(key)?.[index];
+      return term != null && other != null && term !== other;
+    }),
   );
 }
 
@@ -72,8 +107,8 @@ function isBehind(
   campaigns: readonly TwitchInventoryCampaign[],
   reference: readonly TwitchInventoryCampaign[],
 ): boolean {
-  const seen = dropsById(campaigns);
-  return [...dropsById(reference)].some(
+  const seen = progressOf(campaigns);
+  return [...progressOf(reference)].some(
     ([key, self]) =>
       (seen.get(key)?.currentMinutesWatched ?? 0) < (self?.currentMinutesWatched ?? 0),
   );
@@ -139,15 +174,18 @@ export class TwitchClaimHistory {
     if (outlineOf(campaigns) !== kept.outline || isBehind(campaigns, kept.campaigns))
       return undefined;
     const still = stillPartOf(campaigns);
-    if ((kept.still ??= still) !== still) {
+    if (
+      kept.still === undefined ? haveOtherTerms(campaigns, kept.campaigns) : kept.still !== still
+    ) {
       this.changedAt = now;
       return undefined;
     }
+    kept.still = still;
     this.answeredAt = now;
     this.failures = 0;
     if (kept.campaigns.length === 0) return { data: { currentUser: kept.user } };
     const linked = new Map(campaigns.map(({ id, self }) => [id, self]));
-    const progress = dropsById(campaigns);
+    const progress = progressOf(campaigns);
     return {
       data: {
         currentUser: {
@@ -156,7 +194,7 @@ export class TwitchClaimHistory {
             ...kept.user.inventory,
             dropCampaignsInProgress: kept.campaigns.map((campaign) => ({
               ...campaign,
-              self: campaign.self && { ...campaign.self, ...linked.get(campaign.id) },
+              self: linked.get(campaign.id) ?? campaign.self,
               timeBasedDrops: campaign.timeBasedDrops?.map((drop) => ({
                 ...drop,
                 self: drop.self && { ...drop.self, ...progress.get(`${campaign.id}#${drop.id}`) },
@@ -206,6 +244,7 @@ export class TwitchClaimHistory {
       short.data?.currentUser?.id !== user.id
       || outlineOf(seen) !== outline
       || isBehind(seen, campaigns)
+      || haveOtherTerms(seen, campaigns)
     );
   }
 

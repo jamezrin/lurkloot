@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdapterOperationOptions } from "@lurkloot/core/adapter";
 import { createTwitchInventory, TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
-import type { DropCampaign, WatchSession } from "@lurkloot/shared/models";
+import type { DropCampaign, DropReward, WatchSession } from "@lurkloot/shared/models";
 import { twitchAdapter } from "./helpers/adapters";
 import {
   accountFetcher,
   FakeTwitchAccount,
   type FakeCampaign,
+  type FakeDrop,
   type InventoryRead,
   pathsOf,
   selectionOf,
@@ -20,6 +21,10 @@ import {
 const MINUTE = 60_000;
 const START = Date.UTC(2026, 11, 26, 12);
 const V2 = createTwitchInventory("twitch-inventory-v2");
+
+interface InventoryAnswer {
+  data: { currentUser: { inventory: { dropCampaignsInProgress: Record<string, unknown>[] } } };
+}
 
 const watching = (campaignId?: string) => ({ status: "watching", campaignId }) as WatchSession;
 
@@ -257,6 +262,39 @@ describe("when the claim history is read again", () => {
     expect(await next(6, "main")).toEqual(settling(["short", "full"]));
   });
 
+  // The first short answer after a full one is what later ones are compared with,
+  // so a change before it has to be found against the full answer.
+  it.each<[string, (drop: FakeDrop) => void, Partial<DropReward>]>([
+    ["asks for more minutes", (drop) => (drop.minutes = 120), { requiredMinutes: 120 }],
+    ["asks for a subscription", (drop) => (drop.subs = 2), { requiredSubs: 2 }],
+    ["gives something else", (drop) => (drop.benefit = "new"), { benefitIds: ["new"] }],
+    ["waits for another drop", (drop) => (drop.needs = "x"), { preconditionRewardIds: ["x"] }],
+  ])("in the same refresh when a drop %s right after a full read", async (_, change, reward) => {
+    twitch = client(() => account);
+    expect(await next(5, "main")).toEqual(Array(5).fill("full"));
+    change(account.campaigns[0].drops[0]);
+    account.watch("main");
+    expect(rewardOf(await twitch.refresh("main"), "main-drop-0")).toMatchObject(reward);
+    expect(twitch.kinds()).toEqual(["short", "full"]);
+    expect(twitch.log.filter((line) => line.includes("short inventory"))).toEqual([]);
+  });
+
+  it("not because the stored query leaves out a part of a drop", async () => {
+    const inventoryOf = account.inventory.bind(account);
+    account.inventory = (query) => {
+      const answer = inventoryOf(query) as InventoryAnswer;
+      for (const listed of answer.data.currentUser.inventory.dropCampaignsInProgress)
+        for (const drop of query ? [] : (listed.timeBasedDrops as Record<string, unknown>[])) {
+          delete drop.requiredSubs;
+          delete drop.preconditionDrops;
+          drop.benefitEdges = [{ benefit: { name: "Reward" } }];
+        }
+      return answer;
+    };
+    twitch = client(() => account);
+    expect(await next(7, "main")).toEqual([...Array(5).fill("full"), "short", "short"]);
+  });
+
   it("when another account answers", async () => {
     const second = new FakeTwitchAccount("someone-else", 200);
     second.campaigns = account.campaigns;
@@ -412,6 +450,7 @@ describe("a short read that goes wrong", () => {
 
   it("pauses longer every time, up to a day, until one works", () => {
     const history = twitch.discoveryState.claimHistory;
+    const full = account.inventory() as never;
     const pauses: number[] = [];
     const reported: (number | undefined)[] = [];
     let now = Date.now();
@@ -421,7 +460,7 @@ describe("a short read that goes wrong", () => {
       // A full read every minute, as the refreshes of a pause make.
       do {
         now += MINUTE;
-        history.remember(account.inventory() as never, undefined, now);
+        history.remember(full, undefined, now);
       } while (!history.allowsShortRead("main", now));
       pauses.push((now - failedAt) / MINUTE);
     }
@@ -430,7 +469,7 @@ describe("a short read that goes wrong", () => {
     const short = account.inventory(V2.progressQuery) as never;
     expect(history.join(short, now)).toBeDefined();
     expect(history.noteFailure(now)).toBeUndefined();
-    history.remember(account.inventory() as never, undefined, now);
+    history.remember(full, undefined, now);
     expect(history.allowsShortRead("main", now)).toBe(true);
   });
 
@@ -521,11 +560,7 @@ describe("campaigns joined from a short read", () => {
     account.watch("main", 10);
     const inventoryOf = account.inventory.bind(account);
     account.inventory = (query) => {
-      const answer = inventoryOf(query) as {
-        data: {
-          currentUser: { inventory: { dropCampaignsInProgress: Record<string, unknown>[] } };
-        };
-      };
+      const answer = inventoryOf(query) as InventoryAnswer;
       if (query)
         Object.assign(answer.data.currentUser.inventory.dropCampaignsInProgress[0], {
           endAt: new Date(START - MINUTE).toISOString(),
@@ -542,6 +577,30 @@ describe("campaigns joined from a short read", () => {
       expect(ended?.gameImageUrl).not.toContain("{width}");
     }
     expect(twitch.kinds()).toContain("short");
+  });
+
+  it("take over whether the account is linked, also where the full read did not say", async () => {
+    const account = new FakeTwitchAccount("viewer", 200);
+    account.campaigns = [{ ...campaign("main", 600), unlisted: true, linked: false }];
+    account.watch("main", 10);
+    let says = false;
+    const twitch = client(
+      () => account,
+      (_kind, answer) => {
+        const { inventory } = (answer as InventoryAnswer).data.currentUser;
+        if (!says) for (const listed of inventory.dropCampaignsInProgress) listed.self = null;
+        return answer;
+      },
+    );
+    const linked = async () => (await twitch.refresh("main"))[0].accountLinked;
+    for (let minute = 0; minute < 6; minute += 1, pass()) expect(await linked()).toBe(true);
+    expect(twitch.kinds().at(-1)).toBe("short");
+    says = true;
+    expect(await linked()).toBe(false);
+    pass();
+    says = false;
+    expect(await linked()).toBe(true);
+    expect(twitch.kinds()).toEqual(["short", "short"]);
   });
 
   it("count the claims of a benefit that several watch tiers share", async () => {
