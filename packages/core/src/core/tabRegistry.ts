@@ -113,6 +113,9 @@ export interface TabRegistry {
   adFocusHolds: Map<Platform, number>;
   adFocusExpired: Set<Platform>;
   previousFocus: { tabId?: number; windowId?: number } | undefined;
+  // The watch tab the engine itself put in front, by platform, while it is
+  // there: for playback priming or for an ad. Not one that was in front already.
+  frontedWatchTabs: Map<Platform, number>;
   // The most recently captured Client-Integrity bundle from the live twitch.tv
   // page (see twitchIntegrity.ts). The host feeds it through setTwitchIntegrity
   // so authenticated GQL mutations (e.g. drop claims) carry a valid integrity
@@ -152,6 +155,7 @@ export function createTabRegistry(): TabRegistry {
     adFocusHolds: new Map(),
     adFocusExpired: new Set(),
     previousFocus: undefined,
+    frontedWatchTabs: new Map(),
     twitchIntegrity: undefined,
     latestTwitchIntegrityCapture: undefined,
     twitchIntegrityCapturesBySourceTab: new Map(),

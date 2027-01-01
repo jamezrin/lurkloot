@@ -681,6 +681,52 @@ describe("tab manager", () => {
     expect(browser.tabs.update).toHaveBeenCalledWith(4, { active: true });
   });
 
+  // A page in front that nobody looks at: the farming tab asks for this.
+  it.each([
+    { name: "a tab in the background", active: false, current: 100, fronted: true },
+    { name: "the tab the user is on", active: true, current: 4, fronted: false },
+    { name: "a tab in front in another window", active: true, current: 100, fronted: false },
+  ])(
+    "records that priming put the tab in front only for $name: $fronted",
+    async ({ active, current, fronted }) => {
+      const browser = browserMock();
+      const seen: boolean[] = [];
+      browser.tabs.get.mockResolvedValue({
+        id: 4,
+        url: channel.url,
+        pinned: true,
+        mutedInfo: { muted: true },
+        active,
+      });
+      browser.tabs.query.mockResolvedValue([{ id: current }]);
+      browser.tabs.update.mockImplementation((async (
+        tabId: number,
+        properties: { active?: boolean },
+      ) => {
+        if (tabId === 4 && properties.active)
+          seen.push(registry.frontedWatchTabs.get("twitch") === 4);
+      }) as never);
+
+      await openPinnedMutedTabWithBrowser(registry, browser, channel, managedSession(0));
+
+      expect(seen).toEqual([fronted]);
+      expect(registry.frontedWatchTabs.size).toBe(0);
+    },
+  );
+
+  it("does not keep a tab recorded as in front when priming it fails", async () => {
+    const browser = browserMock();
+    browser.tabs.update.mockImplementation((async (
+      _tabId: number,
+      properties: { active?: boolean },
+    ) => {
+      if (properties.active) throw new Error("Tabs cannot be edited right now");
+    }) as never);
+
+    await expect(openPinnedMutedTabWithBrowser(registry, browser, channel)).rejects.toThrow();
+    expect(registry.frontedWatchTabs.size).toBe(0);
+  });
+
   it("does not update the managed tab when it already matches the target channel, options, and healthy playback", async () => {
     const browser = browserMock();
     browser.tabs.get.mockResolvedValue({
@@ -4374,6 +4420,23 @@ describe("ad focus manager", () => {
 
     expect(browser.tabs.update).toHaveBeenCalledWith(42, { active: true });
     expect(browser.windows.update).not.toHaveBeenCalled();
+  });
+
+  it("records that it put the tab in front, until the ad ends", async () => {
+    const browser = adFocusBrowserMock();
+
+    await applyAdFocusWithBrowser(registry, browser, "twitch", 42, true, "tab");
+    expect(registry.frontedWatchTabs.get("twitch")).toBe(42);
+    await applyAdFocusWithBrowser(registry, browser, "twitch", 42, false, "tab");
+    expect(registry.frontedWatchTabs.size).toBe(0);
+  });
+
+  it("does not record a tab the user already had in front", async () => {
+    const browser = adFocusBrowserMock({ id: 42, windowId: 2, active: true });
+    browser.tabs.get.mockResolvedValue({ id: 42, windowId: 2, active: true });
+
+    await applyAdFocusWithBrowser(registry, browser, "twitch", 42, true, "tab");
+    expect(registry.frontedWatchTabs.size).toBe(0);
   });
 
   it("raises the window in window mode", async () => {

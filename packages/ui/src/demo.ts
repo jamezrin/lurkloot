@@ -157,7 +157,7 @@ function handleDemoMessage(
     case "exportDiagnostics":
       return { events: [] };
     case "getPlaybackControl":
-      return { managed: true, keepVideosUnmuted: true };
+      return { managed: true, keepVideosUnmuted: true, ownTab: true, broughtToFront: false };
   }
 }
 

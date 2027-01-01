@@ -662,13 +662,19 @@ export function createManualWatch<S extends EngineSettings>(
       ports.storage.loadPlaybackSession?.(message.platform)
         ?? ports.storage.loadState().then((state) => state.sessions[message.platform]),
     ]);
+    const managed =
+      senderTabId != null
+      && session.status === "watching"
+      && session.watchMode !== "tabless"
+      && session.tabId === senderTabId;
     return {
-      managed:
-        senderTabId != null
-        && session.status === "watching"
-        && session.watchMode !== "tabless"
-        && session.tabId === senderTabId,
+      managed,
       keepVideosUnmuted: policy?.keepVideosUnmuted ?? true,
+      ownTab:
+        (managed && session.tabManagedByExtension === true)
+        || openingWatchTabs(tabRegistry, message.platform).some((tab) => tab.tabId === senderTabId),
+      broughtToFront:
+        senderTabId != null && tabRegistry.frontedWatchTabs.get(message.platform) === senderTabId,
     };
   }
 

@@ -228,8 +228,8 @@ export async function saveSettings(settings: ExtensionSettings): Promise<void> {
 export async function loadPlaybackSession(platform: Platform) {
   return withStateStorageLock(async () => {
     const state = stateCache.value?.state ?? (await loadStateUnlocked());
-    const { status, tabId, watchMode } = state.sessions[platform];
-    return { status, tabId, watchMode };
+    const { status, tabId, tabManagedByExtension, watchMode } = state.sessions[platform];
+    return { status, tabId, tabManagedByExtension, watchMode };
   });
 }
 
