@@ -2118,6 +2118,7 @@ export function PopupFrame({
   // no streaks, but its Channels card must not move or resize on a switch.
   const combinedWatchlistPage = wideWindow && view === "watchlist" && !hostView;
   const streakChoice = watchStreakChoiceFor(settings, platform);
+  const channelPointGoals = settings.platform[platform].channelPointGoals ?? {};
   // Games and Completed are views of their own in the popup, and the
   // combined drops page's sidebar in a window frame.
   const gamesPanel = (
@@ -2531,10 +2532,10 @@ export function PopupFrame({
         ) : view === "games" ? (
           gamesPanel
         ) : view === "watchlist" ? (
-          // Keyed by platform so a half-typed channel cannot survive a
-          // platform switch and land in the other platform's list.
+          // Keyed by platform and account so a half-typed channel or goal
+          // cannot survive a switch and land in the other one's list.
           <IdleWatchlistPanel
-            key={platform}
+            key={JSON.stringify([platform, snapshot.accountKeys?.[platform]])}
             platform={platform}
             streamers={screenshotWatchlist}
             blockedChannels={settings.platform[platform].excludedChannels}
@@ -2567,12 +2568,35 @@ export function PopupFrame({
                   void updateSettings({ platform: { [platform]: { watchStreakDefault } } }),
               }
             }
+            pointGoals={channelPointGoals}
+            onPointGoalChange={(login, goal) => {
+              const { [login]: _previous, ...others } = channelPointGoals;
+              void updateSettings({
+                platform: {
+                  [platform]: {
+                    channelPointGoals: goal === undefined ? others : { ...others, [login]: goal },
+                  },
+                },
+              });
+            }}
             onChange={(ordered) =>
               updateSettings(
                 {
                   platform: {
                     [platform]: {
                       watchlistChannels: ordered.map((streamer) => streamer.id),
+                      // A removed channel's goal goes with it.
+                      ...(Object.keys(channelPointGoals).some(
+                        (login) => !ordered.some(({ id }) => id.trim().toLowerCase() === login),
+                      )
+                        ? {
+                            channelPointGoals: Object.fromEntries(
+                              Object.entries(channelPointGoals).filter(([login]) =>
+                                ordered.some(({ id }) => id.trim().toLowerCase() === login),
+                              ),
+                            ),
+                          }
+                        : {}),
                     },
                   },
                 },

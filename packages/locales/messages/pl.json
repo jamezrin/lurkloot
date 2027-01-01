@@ -2756,6 +2756,15 @@
   "channelPointsNoneHint": {
     "message": "Ten kanał nie ma punktów kanału."
   },
+  "channelPointGoal": {
+    "message": "Cel punktów kanału dla $1"
+  },
+  "channelPointGoalRemaining": {
+    "message": "Pozostało $1"
+  },
+  "channelPointGoalReached": {
+    "message": "Cel osiągnięty"
+  },
   "watchlistStreakToggle": {
     "message": "Podtrzymuj serię oglądania na $1"
   },

@@ -107,6 +107,7 @@ const PER_PLATFORM: Record<string, Backing> = {
   enabled: engine("turns the platform's ticks on"),
   watchSourcePriority: engine("orders watch sources in the scheduler"),
   watchlistChannels: engine("scheduler channel candidates"),
+  channelPointGoals: engine("app UI Watchlist balance targets"),
   excludedChannels: engine("scheduler channel filter"),
   categoryMode: engine("scheduler campaign filter"),
   rewardFilter: engine("scheduler reward filter"),

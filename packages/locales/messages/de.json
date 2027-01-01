@@ -2756,6 +2756,15 @@
   "channelPointsNoneHint": {
     "message": "Dieser Kanal hat keine Kanalpunkte."
   },
+  "channelPointGoal": {
+    "message": "Kanalpunkte-Ziel für $1"
+  },
+  "channelPointGoalRemaining": {
+    "message": "$1 noch übrig"
+  },
+  "channelPointGoalReached": {
+    "message": "Ziel erreicht"
+  },
   "watchlistStreakToggle": {
     "message": "Watch-Streak für $1 aktiv halten"
   },

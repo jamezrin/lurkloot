@@ -105,6 +105,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       enabled: false,
       watchSourcePriority: [...DEFAULT_WATCH_SOURCE_PRIORITY.twitch],
       watchlistChannels: [],
+      channelPointGoals: {},
       excludedChannels: [],
       categoryMode: "all",
       rewardFilter: defaultRewardFilter("twitch"),
@@ -133,6 +134,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       enabled: false,
       watchSourcePriority: [...DEFAULT_WATCH_SOURCE_PRIORITY.kick],
       watchlistChannels: [],
+      channelPointGoals: {},
       excludedChannels: [],
       categoryMode: "all",
       rewardFilter: defaultRewardFilter("kick"),
@@ -214,6 +216,16 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
 // block that has none, which migration 6 materializes for every stored one.
 export function mergeEngineSettings(value: Partial<EngineSettings> | undefined): EngineSettings {
   const platform = value?.platform;
+  function watchlist(block: TwitchPlatformSettings | KickPlatformSettings | undefined) {
+    const watchlistChannels = normalizeChannelList(
+      watchlistField(block, "watchlistChannels"),
+      IDLE_WATCHLIST_LIMIT,
+    );
+    return {
+      watchlistChannels,
+      channelPointGoals: normalizeChannelPointGoals(block?.channelPointGoals, watchlistChannels),
+    };
+  }
   const compatibility = value?.compatibility;
   return {
     autoClaim: booleanOr(value?.autoClaim, DEFAULT_ENGINE_SETTINGS.autoClaim),
@@ -270,10 +282,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
           platform?.twitch,
           value?.idleWatchlistFallbackOnly,
         ),
-        watchlistChannels: normalizeChannelList(
-          watchlistField(platform?.twitch, "watchlistChannels"),
-          IDLE_WATCHLIST_LIMIT,
-        ),
+        ...watchlist(platform?.twitch),
         excludedChannels: normalizeChannelList(platform?.twitch?.excludedChannels),
         categoryMode: normalizeCategoryMode(platform?.twitch?.categoryMode),
         rewardFilter: normalizeRewardFilter(platform?.twitch?.rewardFilter, "twitch"),
@@ -321,10 +330,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
           platform?.kick,
           value?.idleWatchlistFallbackOnly,
         ),
-        watchlistChannels: normalizeChannelList(
-          watchlistField(platform?.kick, "watchlistChannels"),
-          IDLE_WATCHLIST_LIMIT,
-        ),
+        ...watchlist(platform?.kick),
         excludedChannels: normalizeChannelList(platform?.kick?.excludedChannels),
         categoryMode: normalizeCategoryMode(platform?.kick?.categoryMode),
         rewardFilter: normalizeRewardFilter(platform?.kick?.rewardFilter, "kick"),
@@ -627,6 +633,23 @@ export function normalizeSubscriptionMarks(value: string[] | undefined): string[
 // costs up to this many page fetches per selection; keep that in mind before
 // raising it again.
 export const IDLE_WATCHLIST_LIMIT = 30;
+
+// Removing a channel also forgets its target.
+export function normalizeChannelPointGoals(
+  raw: unknown,
+  channels: readonly string[],
+): Record<string, number> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const listed = new Set(channels);
+  const goals = new Map<string, number>();
+  for (const [name, target] of Object.entries(raw)) {
+    const [login] = normalizeChannelList([name]);
+    if (login && listed.has(login) && Number.isSafeInteger(target) && target > 0) {
+      goals.set(login, target);
+    }
+  }
+  return Object.fromEntries(goals);
+}
 
 export function normalizeChannelList(value: string[] | undefined, limit?: number): string[] {
   if (!Array.isArray(value)) return [];

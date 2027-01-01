@@ -664,3 +664,14 @@ describe("skipped rewards in the CLI config", () => {
     ]);
   });
 });
+
+it("keeps only listed channel point goals through the CLI settings parser", () => {
+  const settings = parseCliSettings({
+    platform: {
+      twitch: { watchlistChannels: ["blue"], channelPointGoals: { Blue: 300, other: 99 } },
+      kick: { watchlistChannels: ["blue"], channelPointGoals: { "@BLUE": 800, other: 99 } },
+    },
+  });
+  expect(settings.platform.twitch.channelPointGoals).toEqual({ blue: 300 });
+  expect(settings.platform.kick.channelPointGoals).toEqual({ blue: 800 });
+});

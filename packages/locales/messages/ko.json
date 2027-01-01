@@ -2756,6 +2756,15 @@
   "channelPointsNoneHint": {
     "message": "이 채널에는 채널 포인트가 없어요."
   },
+  "channelPointGoal": {
+    "message": "$1의 채널 포인트 목표"
+  },
+  "channelPointGoalRemaining": {
+    "message": "$1 남음"
+  },
+  "channelPointGoalReached": {
+    "message": "목표 달성"
+  },
   "watchlistStreakToggle": {
     "message": "$1 연속 시청 기록 유지"
   },

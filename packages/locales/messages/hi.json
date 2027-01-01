@@ -2756,6 +2756,15 @@
   "channelPointsNoneHint": {
     "message": "इस चैनल में कोई चैनल पॉइंट नहीं हैं।"
   },
+  "channelPointGoal": {
+    "message": "$1 के लिए चैनल पॉइंट्स का लक्ष्य"
+  },
+  "channelPointGoalRemaining": {
+    "message": "$1 बाकी"
+  },
+  "channelPointGoalReached": {
+    "message": "लक्ष्य पूरा हुआ"
+  },
   "watchlistStreakToggle": {
     "message": "$1 पर वॉच स्ट्रीक चालू रखें"
   },

@@ -4032,6 +4032,13 @@ Balances are read only to be shown: nothing in farming, claiming or selection us
   to show or moves on by a minute, since an unchanged or missing snapshot does not. A row that says **Points off** shows no balance, and an
   unread one shows nothing while the platform is off or not signed in, as nothing is about to read it.
 
+### Watchlist points goals
+
+Each platform holds `channelPointGoals` by normalized Watchlist login in its own account settings.
+A settings patch replaces the map. Both hosts discard non-positive or unsafe integers and entries
+outside the Watchlist. The UI compares targets with the existing balance read; a goal never spends
+points or starts another read.
+
 ## Chat Presence
 
 Some rewards need the account in the watched channel's chat: NoPixelV credits daily watch time from the channel's chatter list (#683). `background/chatPresence.ts` keeps one `ChatPresenceClient` per platform in an `ObserverSlot` and reconciles it after each tick commit and settings save, against the committed session only (`chatPresenceDecision` in `core/chatPresence.ts`). Presence is wanted while a platform watches **tablessly** with healthy auth and no manual pause, and either `platform.<p>.alwaysEnterChat` is on or the watching Twitch Extension provider declares `needsChatPresence`. Tab watches never use it: the page joins chat itself. A commit that leaves auth unhealthy or ends the watch stops it before any await. Presence never affects heartbeat health, rotation or tab fallback; its status is attached to snapshots as `state.chatPresence` and never persisted.

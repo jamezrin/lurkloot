@@ -2756,6 +2756,15 @@
   "channelPointsNoneHint": {
     "message": "لا تملك هذه القناة نقاط قناة."
   },
+  "channelPointGoal": {
+    "message": "هدف نقاط القناة لـ $1"
+  },
+  "channelPointGoalRemaining": {
+    "message": "متبقي $1"
+  },
+  "channelPointGoalReached": {
+    "message": "تم الوصول إلى الهدف"
+  },
   "watchlistStreakToggle": {
     "message": "إبقاء سلسلة المشاهدة مفعّلة على $1"
   },

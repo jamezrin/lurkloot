@@ -8,6 +8,7 @@ import {
   CATEGORY_MODES,
   normalizeCategoryMode,
   normalizeCategorySelections,
+  normalizeChannelPointGoals,
   normalizeChannelList,
   normalizeWatchStreakSettings,
   normalizeIdList,
@@ -194,6 +195,7 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "enabled",
     "watchSourcePriority",
     "watchlistChannels",
+    "channelPointGoals",
     "excludedChannels",
     "categoryMode",
     "rewardFilter",
@@ -222,6 +224,7 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "enabled",
     "watchSourcePriority",
     "watchlistChannels",
+    "channelPointGoals",
     "excludedChannels",
     "categoryMode",
     "rewardFilter",
@@ -778,12 +781,14 @@ function normalizePlatform(
   const common = (platform: Platform) => {
     const ps = (raw?.[platform] ?? {}) as Partial<TwitchPlatformSettings & KickPlatformSettings>;
     const defaults = DEFAULT_CLI_SETTINGS.platform[platform];
+    const watchlistChannels = limitIdleWatchlist(platform, ps.watchlistChannels, diagnostics);
     return {
       ps,
       base: {
         enabled: booleanOr(ps.enabled, defaults.enabled),
         watchSourcePriority: normalizePlatformWatchSourcePriority(platform, ps, legacyFallbackOnly),
-        watchlistChannels: limitIdleWatchlist(platform, ps.watchlistChannels, diagnostics),
+        watchlistChannels,
+        channelPointGoals: normalizeChannelPointGoals(ps.channelPointGoals, watchlistChannels),
         excludedChannels: normalizeChannelList(ps.excludedChannels),
         categoryMode: normalizeCategoryMode(ps.categoryMode),
         rewardFilter: normalizeRewardFilter(ps.rewardFilter, platform),

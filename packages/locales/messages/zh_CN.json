@@ -2756,6 +2756,15 @@
   "channelPointsNoneHint": {
     "message": "该频道没有频道积分。"
   },
+  "channelPointGoal": {
+    "message": "$1 的频道点数目标"
+  },
+  "channelPointGoalRemaining": {
+    "message": "还差 $1"
+  },
+  "channelPointGoalReached": {
+    "message": "已达成目标"
+  },
   "watchlistStreakToggle": {
     "message": "保持 $1 的观看连续记录开启"
   },
