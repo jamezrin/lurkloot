@@ -54,7 +54,10 @@ can connect to that instance. Separate writers can overwrite each other's change
 
 Each account keeps its own state, activity history, diagnostics and cooldowns. With JSON
 they are in `<state file>.accounts/<id>/` (`state.json.accounts/twitch/` by default); with
-SQLite they are separate documents in the same database. The first time an account runs, it
+SQLite they are separate documents in the same database. While it farms, `state.json`
+and `diagnostics.json` are rewritten at least once an hour, and everything since is in
+`state.changes.json` and `diagnostics.changes.json` beside them, so a backup needs the whole
+folder. The first time an account runs, it
 gets a copy of what the previous version stored for its platform. The previous version's
 files (`state.json` and the files beside it, or its SQLite documents) are only read, never
 changed or deleted, so an older version still finds them. If one of them is damaged, or an
@@ -1210,9 +1213,9 @@ how to set each channel up, and documents the webhook's JSON body.
 The farming engine reports typed activity and diagnostic batches directly to
 the CLI. The CLI preserves their causal order, formats activity records into
 human-readable lines, and passes diagnostic messages through unchanged. Lines
-go to stderr and are filtered only by `--log`; each account's `state.json` in its
-folder contains scheduler state. A line from an account's engine names the account
-in its bracket, as `[twitch-2]` or `[twitch-2/run]`. The first healthy check that
+go to stderr and are filtered only by `--log`; each account's `state.json` and
+`state.changes.json` in its folder contain scheduler state. A line from an account's engine
+names the account in its bracket, as `[twitch-2]` or `[twitch-2/run]`. The first healthy check that
 identifies a user logs the account ID and username once per user during the run.
 Alert lines also include the username when known. Use Docker
 logs, systemd/journald, Loki, or another external collector when long-term
