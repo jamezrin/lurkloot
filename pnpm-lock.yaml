@@ -431,7 +431,7 @@ importers:
         version: 0.43.4(astro@7.5.8(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.2)
       '@fontsource-variable/archivo':
         specifier: ^6.0.0
-        version: 6.0.2
+        version: 6.0.3
       '@fontsource-variable/geist':
         specifier: ^6.0.0
         version: 6.0.2
@@ -492,7 +492,7 @@ importers:
         version: 0.5.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/archivo':
         specifier: ^6.0.0
-        version: 6.0.2
+        version: 6.0.3
       '@fontsource-variable/geist':
         specifier: ^6.0.0
         version: 6.0.2
@@ -501,7 +501,7 @@ importers:
         version: 6.0.2
       '@fontsource/bebas-neue':
         specifier: ^6.0.0
-        version: 6.0.1
+        version: 6.0.2
       '@fontsource/cinzel':
         specifier: ^6.0.0
         version: 6.0.1
@@ -1293,8 +1293,8 @@ packages:
     resolution: {integrity: sha512-5D2qVpZrgpjtqU4eNOcWGp1gnUCgjfM+vKGE2y03kKN6z5EBhtx0qdRFbg8QuNNj8wXNoX93KJoYb+NqoxswmQ==}
     engines: {node: '>=14.0.0', npm: '>=7.0.0'}
 
-  '@fontsource-variable/archivo@6.0.2':
-    resolution: {integrity: sha512-9ymd9HLT2cNlayqv0/VfrdcAm943BlGDPW+q3HAcTBGJBHjN0GckrPo26cmkagYN80E7ltbel0FI0KQsQaoUpA==}
+  '@fontsource-variable/archivo@6.0.3':
+    resolution: {integrity: sha512-VSUAY9KtFEdHErpz5WUjWcJmFwhl0wg2gEZqCO59yQgjooh45ah+3XlMeP1WHEO7sZHE17EdXYvpE2TUJOgwfw==}
 
   '@fontsource-variable/geist-mono@6.0.2':
     resolution: {integrity: sha512-RP9ishAvx0A6oybL9Xw+r/BmeQH7uxGfstap9KNO9UkXc4Ces+yRRoO8vW+GgFl3juKSOE0rqUGarwi07ymJPw==}
@@ -1302,8 +1302,8 @@ packages:
   '@fontsource-variable/geist@6.0.2':
     resolution: {integrity: sha512-3yIXCMJPy8zaLUpfw8CryHR5iM+QsVJ56BkYwpU603p3d/9m8IigayEo14uWswYzgs13+pZ3Z22BHyWCj/AdXA==}
 
-  '@fontsource/bebas-neue@6.0.1':
-    resolution: {integrity: sha512-qZNDN7TWMmv1gmuhk4d3gHo3HKaXQZbeN0NseGuSG5a1b2YRwoE7F+A5qroXwbCNCrI71iLOQagbNyYpGWRkow==}
+  '@fontsource/bebas-neue@6.0.2':
+    resolution: {integrity: sha512-4gVLR6ptGYt+gOStfZ5G6SAiEzamo8qpSUz55powHbVhLpw4GzaKA5KXikYuF2nnOM5Suflz2paXf//iZTI9NQ==}
 
   '@fontsource/cinzel@6.0.1':
     resolution: {integrity: sha512-VMzwS6j3qqsfhwQNaazKRQYBbVpn2uLcX/8qHlbqEELcyclgo8chain0cW25GNxT6HgyfhFrcczu53x0wtukrQ==}
@@ -6156,13 +6156,13 @@ snapshots:
 
   '@fluent/syntax@0.19.0': {}
 
-  '@fontsource-variable/archivo@6.0.2': {}
+  '@fontsource-variable/archivo@6.0.3': {}
 
   '@fontsource-variable/geist-mono@6.0.2': {}
 
   '@fontsource-variable/geist@6.0.2': {}
 
-  '@fontsource/bebas-neue@6.0.1': {}
+  '@fontsource/bebas-neue@6.0.2': {}
 
   '@fontsource/cinzel@6.0.1': {}
 
