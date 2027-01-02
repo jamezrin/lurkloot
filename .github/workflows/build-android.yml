@@ -63,7 +63,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: steps.assets.outputs.required == 'true'
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - name: Select JDK 21 and install Android build tools
         if: steps.assets.outputs.required == 'true'
